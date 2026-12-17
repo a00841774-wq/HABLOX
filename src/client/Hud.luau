@@ -23,6 +23,9 @@ local rotateButton: TextButton
 local playerPanel: Frame
 local playerTitle: TextLabel
 local shownPlayer: Player? = nil
+local roomLabel: TextLabel
+local roomsPanel: Frame
+local roomsList: Frame
 local placingPanel: Frame
 local placingLabel: TextLabel
 local toastLabel: TextLabel
@@ -341,6 +344,57 @@ function Hud.build(gui: ScreenGui, cb)
 	pixelBorder(toastLabel, ACCENT)
 	toastLabel.Parent = gui
 
+	-- Room name and the room browser (top left).
+	if callbacks.onOpenRooms then
+		local top = Instance.new("Frame")
+		top.Name = "RoomBar"
+		top.Position = UDim2.fromOffset(12, 64)
+		top.AutomaticSize = Enum.AutomaticSize.XY
+		top.BackgroundColor3 = PANEL
+		top.BorderSizePixel = 0
+		top.ZIndex = 20
+		top.Active = true
+		pixelBorder(top, ACCENT)
+		local tpad = Instance.new("UIPadding")
+		tpad.PaddingLeft = UDim.new(0, 8)
+		tpad.PaddingRight = UDim.new(0, 8)
+		tpad.PaddingTop = UDim.new(0, 6)
+		tpad.PaddingBottom = UDim.new(0, 6)
+		tpad.Parent = top
+		makeRow(top, 10)
+		local roomsButton = makeButton("Rooms", 76)
+		roomsButton.Name = "RoomsButton"
+		roomsButton.LayoutOrder = 1
+		roomsButton.Parent = top
+		roomsButton.Activated:Connect(function()
+			if roomsPanel.Visible then
+				Hud.showRooms(nil)
+			else
+				callbacks.onOpenRooms()
+			end
+		end)
+		roomLabel = makeTitle(top)
+		roomLabel.LayoutOrder = 2
+		roomLabel.Text = ""
+		top.Parent = gui
+
+		roomsPanel = makePanel("RoomBrowser", gui)
+		roomsPanel.AnchorPoint = Vector2.new(0, 0)
+		roomsPanel.Position = UDim2.fromOffset(12, 112)
+		local title = makeTitle(roomsPanel)
+		title.Text = "Rooms"
+		roomsList = Instance.new("Frame")
+		roomsList.Name = "List"
+		roomsList.BackgroundTransparency = 1
+		roomsList.AutomaticSize = Enum.AutomaticSize.XY
+		roomsList.LayoutOrder = 2
+		local listLayout = Instance.new("UIListLayout")
+		listLayout.Padding = UDim.new(0, 6)
+		listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+		listLayout.Parent = roomsList
+		roomsList.Parent = roomsPanel
+	end
+
 	-- Camera buttons (top right): zoom in/out and turn the room.
 	if callbacks.onZoom then
 		local cam = Instance.new("Frame")
@@ -416,6 +470,66 @@ function Hud.showPlayer(player: Player?)
 		playerTitle.Text = player.DisplayName .. " (@" .. player.Name .. ")"
 	end
 	playerPanel.Visible = player ~= nil
+end
+
+-- Shows which room we're in.
+function Hud.setRoom(name: string, canEdit: boolean, mine: boolean, saving: boolean?)
+	if not roomLabel then
+		return
+	end
+	local text = name
+	if mine and saving == false then
+		text ..= "  (not saved: publish first)"
+	elseif not canEdit then
+		text ..= "  (visiting)"
+	end
+	roomLabel.Text = text
+end
+
+-- Fills the room browser with { id, name, count, mine, here } entries
+-- (or hides it with nil).
+function Hud.showRooms(entries: { any }?)
+	if not roomsPanel then
+		return
+	end
+	if not entries then
+		roomsPanel.Visible = false
+		return
+	end
+	for _, child in ipairs(roomsList:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for i, entry in ipairs(entries) do
+		local line = Instance.new("Frame")
+		line.BackgroundTransparency = 1
+		line.AutomaticSize = Enum.AutomaticSize.XY
+		line.LayoutOrder = i
+		makeRow(line, 10)
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Size = UDim2.fromOffset(230, 30)
+		name.Font = Enum.Font.Arcade
+		name.TextSize = 16
+		name.TextColor3 = if entry.mine then ACCENT else LIGHT
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.Text = string.format("%s  (%d)", entry.name, entry.count)
+		name.LayoutOrder = 1
+		name.Parent = line
+		local go = makeButton(if entry.here then "Here" else "Go", 56)
+		go.Name = "Go_" .. entry.id
+		go.LayoutOrder = 2
+		go.AutoButtonColor = not entry.here
+		go.Parent = line
+		if not entry.here then
+			go.Activated:Connect(function()
+				callbacks.onEnterRoom(entry.id)
+			end)
+		end
+		line.Parent = roomsList
+	end
+	roomsPanel.Visible = true
 end
 
 function Hud.showPlacing(typeId: string?)

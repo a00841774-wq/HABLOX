@@ -30,4 +30,20 @@ Layouts.lounge = {
 	door = { x = 0, y = 6 },
 }
 
+-- Every player's own room starts with this shape.
+Layouts.home = {
+	name = "Home",
+	heightmap = {
+		"11000000",
+		"11000000",
+		"00000000",
+		"00000000",
+		"00000000",
+		"00000000",
+		"00000000",
+		"00000000",
+	},
+	door = { x = 0, y = 4 },
+}
+
 return Layouts

@@ -66,28 +66,42 @@ local function materialNamed(name: string?): Enum.Material
 	return Enum.Material.SmoothPlastic
 end
 
+-- Rooms sit side by side in the world, far apart; slot 0 is at ORIGIN.
+World3D.ROOM_SPACING = 400
+
+function World3D.originForSlot(slot: number): Vector3
+	return World3D.ORIGIN + Vector3.new(slot * World3D.ROOM_SPACING, 0, 0)
+end
+
+-- Where tile (0, 0) of this room starts in the world.
+function World3D.originOf(grid: RoomGrid.Grid): Vector3
+	return grid.origin or World3D.ORIGIN
+end
+
 -- Height (in studs, world Y) of the top of a tile.
 function World3D.tileTop(grid: RoomGrid.Grid, x: number, y: number): number
 	local h = RoomGrid.height(grid, x, y) or 0
-	return World3D.ORIGIN.Y + h * World3D.STEP
+	return World3D.originOf(grid).Y + h * World3D.STEP
 end
 
 -- World position of the middle of a tile's top.
 function World3D.tileCenter(grid: RoomGrid.Grid, x: number, y: number): Vector3
 	local T = World3D.TILE
-	return Vector3.new(World3D.ORIGIN.X + (x + 0.5) * T, World3D.tileTop(grid, x, y), World3D.ORIGIN.Z + (y + 0.5) * T)
+	local O = World3D.originOf(grid)
+	return Vector3.new(O.X + (x + 0.5) * T, World3D.tileTop(grid, x, y), O.Z + (y + 0.5) * T)
 end
 
 -- Which tile is under a world position (ignores height).
-function World3D.tileAt(pos: Vector3): (number, number)
+function World3D.tileAt(grid: RoomGrid.Grid, pos: Vector3): (number, number)
 	local T = World3D.TILE
-	return math.floor((pos.X - World3D.ORIGIN.X) / T), math.floor((pos.Z - World3D.ORIGIN.Z) / T)
+	local O = World3D.originOf(grid)
+	return math.floor((pos.X - O.X) / T), math.floor((pos.Z - O.Z) / T)
 end
 
 -- Middle of the whole room, for the camera.
 function World3D.roomCenter(grid: RoomGrid.Grid): Vector3
 	local T = World3D.TILE
-	return World3D.ORIGIN + Vector3.new(grid.width * T / 2, 2, grid.depth * T / 2)
+	return World3D.originOf(grid) + Vector3.new(grid.width * T / 2, 2, grid.depth * T / 2)
 end
 
 -- Where windows and wall lamps go, by wall side and tile along the wall.
@@ -177,7 +191,7 @@ end
 -- folder (WallsX / WallsZ) so the camera can hide the one in front of it.
 function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	local T = World3D.TILE
-	local O = World3D.ORIGIN
+	local O = World3D.originOf(grid)
 	local model = Instance.new("Model")
 	model.Name = "Room"
 	local floor = Instance.new("Folder")
@@ -272,12 +286,12 @@ end
 -- blocks of buildings with lit windows, all out of reach.
 function World3D.buildCity(grid: RoomGrid.Grid): Model
 	local T = World3D.TILE
-	local O = World3D.ORIGIN
+	local O = World3D.originOf(grid)
 	local model = Instance.new("Model")
 	model.Name = "City"
 	local rng = Random.new(1997)
 	local roomW, roomD = grid.width * T, grid.depth * T
-	local ground = part("Ground", Vector3.new(900, 2, 900), Vector3.new(O.X + roomW / 2, 1, O.Z + roomD / 2), Color3.fromRGB(34, 30, 44), model, Enum.Material.Asphalt)
+	local ground = part("Ground", Vector3.new(World3D.ROOM_SPACING, 2, 900), Vector3.new(O.X + roomW / 2, 1, O.Z + roomD / 2), Color3.fromRGB(34, 30, 44), model, Enum.Material.Asphalt)
 	ground.CanQuery = false
 	local bodyColors = {
 		Color3.fromRGB(96, 88, 140),
@@ -342,7 +356,7 @@ World3D.FACING = FACING
 function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number): Model
 	local def = Furniture.defs[typeId]
 	local T, P = World3D.TILE, World3D.PIXEL
-	local O = World3D.ORIGIN
+	local O = World3D.originOf(grid)
 	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y), O.Z + y * T)
 	local model = Instance.new("Model")
 	model.Name = def.name

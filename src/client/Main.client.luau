@@ -39,9 +39,18 @@ local CAMERA_FOV = 20 -- narrow, so it looks almost flat like isometric art
 local ZOOM_DISTANCES = { 200, 150, 110 } -- far, normal, close
 local CAMERA_PITCH = 1.15 -- how steeply the camera looks down
 
+-- The room we're in (replaced when we move to another room).
 local grid = RoomGrid.load("lounge")
 local roomCenter = World3D.roomCenter(grid)
+local roomId = "lounge"
 Feel.init(grid) -- pixel chat bubbles, tile highlight, dust, sounds
+
+-- The folder with our room's parts (Room, Items, City).
+local function currentRoom(): Instance?
+	local world = Workspace:FindFirstChild("Hablox")
+	local roomsFolder = world and world:FindFirstChild("Rooms")
+	return roomsFolder and roomsFolder:FindFirstChild(roomId)
+end
 
 local zoomLevel = 2
 local turn = 0 -- quarter turns around the room (0-3)
@@ -56,7 +65,8 @@ local function setWallsHidden(side: string, hidden: boolean)
 		return
 	end
 	hiddenSides[side] = hidden
-	local room = Workspace:FindFirstChild("Hablox") and Workspace.Hablox:FindFirstChild("Room")
+	local roomFolder = currentRoom()
+	local room = roomFolder and roomFolder:FindFirstChild("Room")
 	local folder = room and room:FindFirstChild("Walls" .. string.upper(side))
 	if not folder then
 		hiddenSides[side] = nil -- try again once the room has loaded
@@ -192,7 +202,7 @@ local function send(action: string, data: any?)
 end
 
 local function itemModel(id: number): Model?
-	local folder = Workspace:FindFirstChild("Hablox")
+	local folder = currentRoom()
 	local items = folder and folder:FindFirstChild("Items")
 	if not items then
 		return nil
@@ -237,14 +247,35 @@ end
 
 local handlers = {}
 
+-- Sent when we arrive in a room (at the start, and after changing rooms).
 function handlers.snapshot(data)
-	state = { grid = RoomGrid.load(data.layout), items = {}, avatars = {} }
+	local newGrid = RoomGrid.load(data.layout)
+	newGrid.origin = data.origin
+	local changed = data.roomId ~= roomId or state == nil
+	grid = newGrid
+	roomId = data.roomId
+	roomCenter = World3D.roomCenter(grid)
+	state = { grid = grid, items = {}, avatars = {} }
 	for _, item in ipairs(data.items) do
 		state.items[item.id] = item
 	end
 	for _, avatar in ipairs(data.avatars) do
 		state.avatars[avatar.userId] = avatar
 	end
+	if changed then
+		camFocus = roomCenter -- jump straight to the new room
+		hiddenSides = {}
+		setPlacing(nil)
+		selectItem(nil)
+		Hud.showPlayer(nil)
+		Feel.init(grid)
+		Feel.hover(nil, nil)
+	end
+	Hud.setRoom(data.name, data.canEdit, data.mine, data.saving)
+end
+
+function handlers.roomList(entries)
+	Hud.showRooms(entries)
 end
 
 function handlers.join(avatar)
@@ -376,7 +407,8 @@ local function pick(point: Vector2): (number?, number?, number?)
 	if ghost then
 		table.insert(exclude, ghost)
 	end
-	local room = Workspace:FindFirstChild("Hablox") and Workspace.Hablox:FindFirstChild("Room")
+	local roomFolder = currentRoom()
+	local room = roomFolder and roomFolder:FindFirstChild("Room")
 	for side, hidden in pairs(hiddenSides) do
 		local folder = room and room:FindFirstChild("Walls" .. string.upper(side))
 		if hidden and folder then
@@ -394,7 +426,7 @@ local function pick(point: Vector2): (number?, number?, number?)
 	local tx = result.Instance:GetAttribute("TileX")
 	local ty = result.Instance:GetAttribute("TileY")
 	if tx == nil then
-		tx, ty = World3D.tileAt(result.Position - result.Normal * 0.05)
+		tx, ty = World3D.tileAt(grid, result.Position - result.Normal * 0.05)
 	end
 	if not RoomGrid.exists(grid, tx, ty) then
 		tx, ty = nil, nil
@@ -481,6 +513,15 @@ Hud.build(gui, {
 				StarterGui:SetCore("PromptSendFriendRequest", other)
 			end)
 		end
+	end,
+	onOpenRooms = function()
+		Feel.play("ui")
+		send("rooms")
+	end,
+	onEnterRoom = function(id: string)
+		Feel.play("ui")
+		Hud.showRooms(nil)
+		send("enter", { id = id })
 	end,
 	onZoom = function(step: number)
 		Feel.play("ui")

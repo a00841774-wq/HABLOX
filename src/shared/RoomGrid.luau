@@ -9,6 +9,7 @@ export type Grid = {
 	heights: { [number]: { [number]: number } }, -- heights[y][x], nil when no tile
 	door: { x: number, y: number },
 	name: string,
+	origin: Vector3?, -- 3D only: where tile (0, 0) starts in the world (each room has its own spot)
 }
 
 local RoomGrid = {}

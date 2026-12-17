@@ -12,17 +12,22 @@ Everything (names, art, rooms) is original.
 
 ## What the 3D version does
 
-- A **3D room** built from the same text heightmap as the 2D one, seen
-  through a **fixed isometric-style camera** (no camera turning).
-- Players keep their **own Roblox avatars**.
-- **Click or tap a tile to walk.** Keyboard and thumbstick walking are
-  turned off. The server finds the path (A\*) and walks your avatar there
-  tile by tile, so everyone sees the same thing.
-- **Chat** is Roblox's own chat, with bubbles above avatars' heads.
-- **Furniture** is made from the same blocks as the 2D placeholders: pick a
-  piece in the bar, press **R** to rotate, click a tile to place it. Click a
-  piece to **Rotate**, **Pick up**, **Turn on/off** (the lamp really lights
-  up) or **Sit**. Walking onto a chair or sofa makes you sit.
+- **3D rooms** built from text heightmaps, floating above a neon city, seen
+  through an isometric-style camera you can **zoom** (mouse wheel, `+`/`-`)
+  and **turn** (`Q`/`E`). The wall nearest the camera hides itself.
+- **Mood lighting** with a day/night cycle (8 minutes per day), glowing lamps,
+  wallpaper, windows and wall lights.
+- Players keep their **own Roblox avatars**. **Click or tap a tile to walk**;
+  the server finds the path and glides your avatar there. One person per tile.
+- **Pixel-style chat bubbles**, a tile highlight under the mouse, footstep
+  dust and small sounds.
+- **Emotes** (Wave, Dance, Laugh, Cheer) in the bottom bar. Click another
+  player for a menu (Wave / Walk to / Add friend).
+- **Fun furniture**: dice you roll, a drinks machine that gives you a drink,
+  teleporter booths that link to each other, a jukebox, lamps, seats.
+- **Your own room**: press **Rooms** (top left) to see the lounge, your room
+  and the rooms of everyone in the server. Only the owner can change a room.
+  Your room is **saved** between visits once the game is published (below).
 
 ## Switching between 2D and 3D
 
@@ -76,6 +81,25 @@ press Connect next time.
 | Place furniture | Click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
 | Use furniture | Click it: a panel shows Sit / Turn on / Rotate / Pick up |
 | See a name | Hover over (or tap) a person |
+| Zoom / turn | Mouse wheel or `+` `-`, and `Q` `E` (or the buttons top right) |
+| Emotes | Buttons in the bottom bar |
+| Change room | **Rooms** button top left, then **Go** |
+
+### Turning on room saving (do this once)
+
+Saving uses Roblox DataStores, which only work for a published game:
+
+1. In Studio: **File > Publish to Roblox**. Make a new game, give it a name,
+   click **Create**.
+2. **Home** tab > **Game Settings** > **Security**.
+3. Switch on **Enable Studio Access to API Services**, then **Save**.
+4. Stop and start Play again. The "(not saved: publish first)" note next to
+   your room name disappears.
+
+### Jukebox music (optional)
+
+Put the id of an audio you're allowed to use (one you uploaded, or a free
+one from the Creator Store) in `JUKEBOX_MUSIC_ID` in `src/shared/Config.luau`.
 
 Note: Roblox skips chat filtering inside Studio tests. Filtering works
 normally once the game runs on Roblox servers.
@@ -94,10 +118,12 @@ src/shared/   (ReplicatedStorage.Shared: used by server and client)
   World3D.luau              Builds the 3D room and furniture from those
   Iso.luau, IsoRaster.luau  Draw the small furniture pictures in the bar
   Art.luau                  (2D sprite sheet slot, used by the bar pictures)
-src/server/Main.server.luau Room state, walking avatars, furniture, players
+src/server/Main.server.luau Rooms, walking avatars, furniture, players
+src/server/RoomStore.luau   Saves each player's room (DataStores)
 src/client/                 (StarterPlayerScripts.Client)
   Main.client.luau          Camera, clicking, placing furniture
-  Hud.luau                  Furniture bar and panels
+  Hud.luau                  Furniture bar, emotes, panels, room browser
+  Feel.luau                 Chat bubble style, sounds, tile highlight, dust
   PixelSprite.luau          Draws the furniture pictures in the bar
 ```
 
@@ -113,12 +139,11 @@ the same shapes the 2D version draws as pixel art, and the room is built in
 
 ## Known limits of this prototype
 
-- One room per server; furniture is shared by everyone and isn't saved
-  yet (it resets when the server restarts).
-- Anyone can move anyone's furniture (no owner rights yet).
-- Furniture can't be stacked.
+- Only rooms of people in the same server can be visited.
+- The lounge is shared and not saved (it resets when the server restarts).
+- Furniture can't be stacked, and there is no inventory or shop yet.
 
 ## Next steps (from the design plan)
 
-Emotes (wave, dance), saving rooms, owner rights, a room browser, an
-inventory and shop, the first mini-game. See the project's design research.
+An inventory and shop, friends' rooms across servers, the first mini-game.
+See the project's design research.
