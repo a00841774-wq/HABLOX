@@ -219,6 +219,7 @@ type Walker = {
 	target: Vector3?, -- the tile centre we're walking to right now
 	deadline: number,
 	resumeAt: number,
+	blockedSince: number?, -- when someone started blocking our next tile
 }
 local walkers: { [number]: Walker } = {}
 
@@ -274,15 +275,27 @@ local function refreshSeated()
 	end
 end
 
+-- One person per tile: the tiles other people stand on (or are stepping onto).
+local function othersTiles(userId: number): { [number]: boolean }
+	local set = {}
+	for otherId, other in pairs(state.avatars) do
+		if otherId ~= userId then
+			set[Pathfinder.key(other.x, other.y)] = true
+		end
+	end
+	return set
+end
+
 local function walkTo(avatar: RoomRules.Avatar, gx: number, gy: number)
 	local walker = walkers[avatar.userId]
 	if not walker then
 		return
 	end
-	local path = Pathfinder.find(state, avatar.x, avatar.y, gx, gy)
+	local path = Pathfinder.find(state, avatar.x, avatar.y, gx, gy, othersTiles(avatar.userId))
 	if not path then
 		return
 	end
+	walker.blockedSince = nil
 	walker.path = path
 	if #path == 0 then
 		if not walker.target then
@@ -307,8 +320,10 @@ RunService.Heartbeat:Connect(function()
 		if avatar and humanoid and root and now >= walker.resumeAt then
 			-- Reached the current tile (or took too long: snap there)?
 			if walker.target then
+				-- With more tiles to go, start the next step a little early so
+				-- the walk glides through tiles instead of stopping on each one.
 				local flat = (root.Position - walker.target) * Vector3.new(1, 0, 1)
-				if flat.Magnitude < 0.9 then
+				if flat.Magnitude < (if #walker.path > 0 then 1.8 else 0.6) then
 					walker.target = nil
 				elseif now > walker.deadline then
 					root.Parent:PivotTo(CFrame.new(walker.target + Vector3.new(0, 3, 0)) * root.CFrame.Rotation)
@@ -320,9 +335,32 @@ RunService.Heartbeat:Connect(function()
 					local nextTile = walker.path[1]
 					if not Pathfinder.canStep(state, avatar.x, avatar.y, nextTile[1], nextTile[2]) then
 						local goal = walker.path[#walker.path]
-						walker.path = Pathfinder.find(state, avatar.x, avatar.y, goal[1], goal[2]) or {}
+						walker.path = Pathfinder.find(state, avatar.x, avatar.y, goal[1], goal[2], othersTiles(userId)) or {}
 						nextTile = walker.path[1]
 					end
+					-- Someone standing on the next tile?
+					if nextTile and othersTiles(userId)[Pathfinder.key(nextTile[1], nextTile[2])] then
+						if #walker.path == 1 then
+							-- They're on the spot we wanted: stop next to them.
+							walker.path = {}
+							nextTile = nil
+						else
+							walker.blockedSince = walker.blockedSince or now
+							if now - walker.blockedSince > 0.4 then
+								-- Walk around them, or give up after a few seconds.
+								local goal = walker.path[#walker.path]
+								local detour = Pathfinder.find(state, avatar.x, avatar.y, goal[1], goal[2], othersTiles(userId))
+								if detour and #detour > 0 then
+									walker.path = detour
+									walker.blockedSince = nil
+								elseif now - walker.blockedSince > 3 then
+									walker.path = {}
+								end
+							end
+							continue
+						end
+					end
+					walker.blockedSince = nil
 					if nextTile then
 						table.remove(walker.path, 1)
 						local fromH = RoomGrid.height(state.grid, avatar.x, avatar.y) or 0

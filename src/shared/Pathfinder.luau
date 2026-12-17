@@ -86,8 +86,9 @@ local function pop(heap: { { number } }): { number }?
 end
 
 -- Returns the list of tiles to walk through (not including the start),
--- or nil if the goal can't be reached.
-function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: number, gy: number): { { number } }?
+-- or nil if the goal can't be reached. `avoid` (optional) is a set of
+-- tiles, by Pathfinder.key, to walk around (for example other people).
+function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: number, gy: number, avoid: { [number]: boolean }?): { { number } }?
 	if sx == gx and sy == gy then
 		return {}
 	end
@@ -133,7 +134,7 @@ function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: num
 			for _, n in ipairs(NEIGHBOURS) do
 				local nx, ny = x + n[1], y + n[2]
 				local nk = key(nx, ny)
-				if not closed[nk] and canStep(state, x, y, nx, ny) then
+				if not closed[nk] and not (avoid and avoid[nk]) and canStep(state, x, y, nx, ny) then
 					local cost = if n[1] ~= 0 and n[2] ~= 0 then 1.414 else 1
 					local g = gScore[k] + cost
 					if gScore[nk] == nil or g < gScore[nk] then
@@ -148,5 +149,6 @@ function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: num
 end
 
 Pathfinder.canStep = canStep
+Pathfinder.key = key
 
 return Pathfinder

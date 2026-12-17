@@ -8,7 +8,6 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
-local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RoomGrid = require(Shared.RoomGrid)
@@ -17,6 +16,7 @@ local Furniture = require(Shared.Furniture)
 local World3D = require(Shared.World3D)
 
 local Hud = require(script.Parent.Hud)
+local Feel = require(script.Parent.Feel)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -30,11 +30,6 @@ local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 end)
-pcall(function()
-	local bubbles = TextChatService.BubbleChatConfiguration
-	bubbles.MaxDistance = 500
-	bubbles.MinimizeDistance = 500
-end)
 
 ----------------------------------------------------------------------------
 -- Fixed isometric-style camera
@@ -46,6 +41,7 @@ local CAMERA_PITCH = 1.15 -- how steeply the camera looks down
 
 local grid = RoomGrid.load("lounge")
 local roomCenter = World3D.roomCenter(grid)
+Feel.init(grid) -- pixel chat bubbles, tile highlight, dust, sounds
 
 local zoomLevel = 2
 local turn = 0 -- quarter turns around the room (0-3)
@@ -221,15 +217,24 @@ function handlers.avatar(avatar)
 	end
 end
 
+local function itemSpot(item): Vector3
+	return World3D.tileCenter(grid, item.x, item.y)
+end
+
 function handlers.itemAdd(item)
 	if state then
 		state.items[item.id] = item
+		Feel.play("place", itemSpot(item))
 	end
 end
 
 function handlers.itemUpdate(item)
 	if not state then
 		return
+	end
+	local before = state.items[item.id]
+	if before and before.state ~= item.state then
+		Feel.play("toggle", itemSpot(item))
 	end
 	state.items[item.id] = item
 	if selectedId == item.id then
@@ -246,6 +251,10 @@ end
 function handlers.itemRemove(id)
 	if not state then
 		return
+	end
+	local before = state.items[id]
+	if before then
+		Feel.play("pickup", itemSpot(before))
 	end
 	state.items[id] = nil
 	if selectedId == id then
@@ -341,6 +350,7 @@ end
 Hud.build(gui, {
 	onChat = nil, -- Roblox's own chat bar is used in 3D
 	onPickFurniture = function(typeId: string)
+		Feel.play("ui")
 		if placing and placing.typeId == typeId then
 			setPlacing(nil)
 		else
@@ -375,8 +385,14 @@ Hud.build(gui, {
 	onDeselect = function()
 		selectItem(nil)
 	end,
-	onZoom = zoom,
-	onTurn = turnCamera,
+	onZoom = function(step: number)
+		Feel.play("ui")
+		zoom(step)
+	end,
+	onTurn = function(step: number)
+		Feel.play("ui")
+		turnCamera(step)
+	end,
 })
 
 local function onClick(point: Vector2)
@@ -400,6 +416,7 @@ local function onClick(point: Vector2)
 	if itemId and state.items[itemId] then
 		local item = state.items[itemId]
 		selectItem(itemId)
+		Feel.play("ui")
 		local def = Furniture.defs[item.type]
 		if def.walkable then
 			if tx and ty and RoomRules.itemCovers(item, tx, ty) then
@@ -412,6 +429,10 @@ local function onClick(point: Vector2)
 		selectItem(nil)
 		if tx and ty then
 			send("walk", { x = tx, y = ty })
+			if RoomRules.isWalkable(state, tx, ty) then
+				Feel.flash(tx, ty)
+				Feel.play("click")
+			end
 		end
 	end
 end
@@ -448,9 +469,16 @@ UserInputService.InputChanged:Connect(function(input, processed)
 		zoom(if input.Position.Z > 0 then 1 else -1)
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseMovement and placing then
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
 		local tx, ty = pick(screenPoint(nil))
-		showGhost(tx, ty)
+		if placing then
+			Feel.hover(nil, nil)
+			showGhost(tx, ty)
+		elseif state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
+			Feel.hover(tx, ty)
+		else
+			Feel.hover(nil, nil)
+		end
 	end
 end)
 
