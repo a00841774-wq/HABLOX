@@ -1,0 +1,656 @@
+-- HABLOX client (3D version): fixed isometric camera, click-to-walk,
+-- furniture placing. Chat is Roblox's own bubble chat.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local GuiService = game:GetService("GuiService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RoomGrid = require(Shared.RoomGrid)
+local RoomRules = require(Shared.RoomRules)
+local Furniture = require(Shared.Furniture)
+local World3D = require(Shared.World3D)
+
+local Hud = require(script.Parent.Hud)
+local Feel = require(script.Parent.Feel)
+
+local player = Players.LocalPlayer
+local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
+
+----------------------------------------------------------------------------
+-- Turn off the backpack, and make chat bubbles visible from our far-away
+-- camera. (Keyboard/thumbstick walking is turned off by the server with
+-- the "Scriptable" movement modes: players move only by clicking tiles.)
+----------------------------------------------------------------------------
+
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+end)
+
+----------------------------------------------------------------------------
+-- Fixed isometric-style camera
+----------------------------------------------------------------------------
+
+local CAMERA_FOV = 20 -- narrow, so it looks almost flat like isometric art
+local ZOOM_DISTANCES = { 200, 150, 110 } -- far, normal, close
+local CAMERA_PITCH = 1.15 -- how steeply the camera looks down
+
+-- The room we're in (replaced when we move to another room).
+local grid = RoomGrid.load("lounge")
+local roomCenter = World3D.roomCenter(grid)
+local roomId = "lounge"
+Feel.init(grid) -- pixel chat bubbles, tile highlight, dust, sounds
+
+-- The folder with our room's parts (Room, Items, City).
+local function currentRoom(): Instance?
+	local world = Workspace:FindFirstChild("Hablox")
+	local roomsFolder = world and world:FindFirstChild("Rooms")
+	return roomsFolder and roomsFolder:FindFirstChild(roomId)
+end
+
+local zoomLevel = 2
+local turn = 0 -- quarter turns around the room (0-3)
+local camAngle = 0 -- current (smoothed) angle in radians
+local camDistance = ZOOM_DISTANCES[zoomLevel]
+local camFocus = roomCenter
+local hiddenSides: { [string]: boolean } = {}
+
+-- Walls between the camera and the room are hidden (only on this screen).
+local function setWallsHidden(side: string, hidden: boolean)
+	if hiddenSides[side] == hidden then
+		return
+	end
+	hiddenSides[side] = hidden
+	local roomFolder = currentRoom()
+	local room = roomFolder and roomFolder:FindFirstChild("Room")
+	local folder = room and room:FindFirstChild("Walls" .. string.upper(side))
+	if not folder then
+		hiddenSides[side] = nil -- try again once the room has loaded
+		return
+	end
+	for _, p in ipairs(folder:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.LocalTransparencyModifier = if hidden then 1 else 0
+		elseif p:IsA("Light") then
+			p.Enabled = not hidden
+		end
+	end
+	local corner = room:FindFirstChild("Corner")
+	if corner and corner:IsA("BasePart") then
+		corner.LocalTransparencyModifier = if hiddenSides.x or hiddenSides.z then 1 else 0
+	end
+end
+
+local function zoom(step: number)
+	zoomLevel = math.clamp(zoomLevel + step, 1, #ZOOM_DISTANCES)
+end
+
+local function turnCamera(step: number)
+	turn += step
+end
+
+RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local blend = 1 - math.exp(-dt * 8)
+	camAngle += (turn * math.pi / 2 - camAngle) * blend
+	camDistance += (ZOOM_DISTANCES[zoomLevel] - camDistance) * blend
+	-- Zoomed in, the camera drifts towards your avatar (but stays on the room).
+	local target = roomCenter
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and zoomLevel > 1 then
+		local pull = if zoomLevel == 2 then 0.35 else 0.7
+		local p = root.Position
+		target = roomCenter:Lerp(Vector3.new(p.X, roomCenter.Y, p.Z), pull)
+	end
+	camFocus = camFocus:Lerp(target, blend)
+	local dir = (CFrame.Angles(0, camAngle, 0) * Vector3.new(1, 0, 1)).Unit
+	local direction = Vector3.new(dir.X, CAMERA_PITCH / math.sqrt(2), dir.Z).Unit
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = CAMERA_FOV
+	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus)
+	-- Turned so a wall is between us and the room? Hide that wall.
+	setWallsHidden("x", direction.X < -0.05)
+	setWallsHidden("z", direction.Z < -0.05)
+end)
+
+----------------------------------------------------------------------------
+-- Emotes (Roblox's own animations; they show for everyone)
+----------------------------------------------------------------------------
+
+local EMOTES = {
+	R15 = { wave = 507770239, dance = 507771019, laugh = 507770818, cheer = 507770677 },
+	R6 = { wave = 128777973, dance = 182435998, laugh = 129423131, cheer = 129423030 },
+}
+local emoteTrack: AnimationTrack? = nil
+
+local function stopEmote()
+	if emoteTrack then
+		emoteTrack:Stop(0.2)
+		emoteTrack = nil
+	end
+end
+
+local function playEmote(name: string)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if not humanoid or not animator then
+		return
+	end
+	local set = if humanoid.RigType == Enum.HumanoidRigType.R15 then EMOTES.R15 else EMOTES.R6
+	local id = set[name]
+	if not id then
+		return
+	end
+	stopEmote()
+	local animation = Instance.new("Animation")
+	animation.AnimationId = "rbxassetid://" .. id
+	local track = animator:LoadAnimation(animation)
+	track.Priority = Enum.AnimationPriority.Action
+	track.Looped = name == "dance"
+	track:Play(0.2)
+	emoteTrack = track
+end
+
+-- Walking stops a dance.
+local function watchCharacter(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	if humanoid then
+		humanoid.Running:Connect(function(speed)
+			if speed > 1 then
+				stopEmote()
+			end
+		end)
+	end
+end
+player.CharacterAdded:Connect(watchCharacter)
+if player.Character then
+	task.spawn(watchCharacter, player.Character)
+end
+
+----------------------------------------------------------------------------
+-- State (a copy of what the server has, used for placing previews)
+----------------------------------------------------------------------------
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "Hablox"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local state = nil
+local placing: { typeId: string, rot: number }? = nil
+local selectedId: number? = nil
+local ghost: Model? = nil
+local ghostKey: string? = nil
+local highlight = Instance.new("Highlight")
+highlight.FillTransparency = 1
+highlight.OutlineColor = Color3.fromRGB(255, 196, 61)
+highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+
+local function send(action: string, data: any?)
+	remote:FireServer(action, data)
+end
+
+local function itemModel(id: number): Model?
+	local folder = currentRoom()
+	local items = folder and folder:FindFirstChild("Items")
+	if not items then
+		return nil
+	end
+	for _, m in ipairs(items:GetChildren()) do
+		if m:GetAttribute("ItemId") == id then
+			return m :: Model
+		end
+	end
+	return nil
+end
+
+local function selectItem(id: number?)
+	selectedId = id
+	Hud.showSelection(if id and state then state.items[id] else nil)
+	highlight.Adornee = if id then itemModel(id) else nil
+	highlight.Parent = if id then Workspace else nil
+end
+
+local function clearGhost()
+	if ghost then
+		ghost:Destroy()
+		ghost = nil
+		ghostKey = nil
+	end
+end
+
+local function setPlacing(typeId: string?)
+	if typeId then
+		placing = { typeId = typeId, rot = Furniture.defs[typeId].rotations[1] }
+		selectItem(nil)
+	else
+		placing = nil
+	end
+	clearGhost()
+	Hud.showPlacing(typeId)
+end
+
+----------------------------------------------------------------------------
+-- Messages from the server
+----------------------------------------------------------------------------
+
+local handlers = {}
+
+-- Sent when we arrive in a room (at the start, and after changing rooms).
+function handlers.snapshot(data)
+	local newGrid = RoomGrid.load(data.layout)
+	newGrid.origin = data.origin
+	local changed = data.roomId ~= roomId or state == nil
+	grid = newGrid
+	roomId = data.roomId
+	roomCenter = World3D.roomCenter(grid)
+	state = { grid = grid, items = {}, avatars = {} }
+	for _, item in ipairs(data.items) do
+		state.items[item.id] = item
+	end
+	for _, avatar in ipairs(data.avatars) do
+		state.avatars[avatar.userId] = avatar
+	end
+	if changed then
+		camFocus = roomCenter -- jump straight to the new room
+		hiddenSides = {}
+		setPlacing(nil)
+		selectItem(nil)
+		Hud.showPlayer(nil)
+		Feel.init(grid)
+		Feel.hover(nil, nil)
+	end
+	Hud.setRoom(data.name, data.canEdit, data.mine, data.saving)
+end
+
+function handlers.roomList(entries)
+	Hud.showRooms(entries)
+end
+
+function handlers.join(avatar)
+	if state then
+		state.avatars[avatar.userId] = avatar
+	end
+end
+
+function handlers.leave(userId)
+	if state then
+		state.avatars[userId] = nil
+	end
+end
+
+function handlers.move(data)
+	local avatar = state and state.avatars[data.userId]
+	if avatar then
+		avatar.x, avatar.y, avatar.dir = data.x, data.y, data.dir
+	end
+end
+
+function handlers.avatar(avatar)
+	if state then
+		state.avatars[avatar.userId] = avatar
+	end
+end
+
+local function itemSpot(item): Vector3
+	return World3D.tileCenter(grid, item.x, item.y)
+end
+
+function handlers.itemAdd(item)
+	if state then
+		state.items[item.id] = item
+		Feel.play("place", itemSpot(item))
+	end
+end
+
+function handlers.itemUpdate(item)
+	if not state then
+		return
+	end
+	local before = state.items[item.id]
+	if before and before.state ~= item.state then
+		Feel.play("toggle", itemSpot(item))
+	end
+	state.items[item.id] = item
+	if selectedId == item.id then
+		Hud.showSelection(item)
+		-- The new model arrives from the server shortly; re-attach the outline.
+		task.delay(0.2, function()
+			if selectedId == item.id then
+				highlight.Adornee = itemModel(item.id)
+			end
+		end)
+	end
+end
+
+function handlers.itemRemove(id)
+	if not state then
+		return
+	end
+	local before = state.items[id]
+	if before then
+		Feel.play("pickup", itemSpot(before))
+	end
+	state.items[id] = nil
+	if selectedId == id then
+		selectItem(nil)
+	end
+end
+
+function handlers.notice(text)
+	Hud.toast(text)
+end
+
+function handlers.roll(data)
+	Hud.toast(string.format("%s rolled a %d!", tostring(data.name), data.number))
+	local item = state and state.items[data.id]
+	if item then
+		Feel.play("click", itemSpot(item))
+	end
+end
+
+function handlers.vend(data)
+	local item = state and state.items[data.id]
+	if item then
+		Feel.play("place", itemSpot(item))
+	end
+end
+
+function handlers.teleport(data)
+	local item = state and state.items[data.from]
+	if item then
+		Feel.play("pickup", itemSpot(item))
+	end
+end
+
+remote.OnClientEvent:Connect(function(kind, data)
+	local handler = handlers[kind]
+	if handler then
+		handler(data)
+	end
+end)
+
+----------------------------------------------------------------------------
+-- What's under the pointer?
+----------------------------------------------------------------------------
+
+local function screenPoint(input: InputObject?): Vector2
+	if input and input.UserInputType == Enum.UserInputType.Touch then
+		local inset = GuiService:GetGuiInset()
+		return Vector2.new(input.Position.X, input.Position.Y) + inset
+	end
+	return UserInputService:GetMouseLocation()
+end
+
+-- Returns the tile under the pointer, and the furniture item (if any) hit first.
+local function pick(point: Vector2): (number?, number?, number?)
+	local camera = Workspace.CurrentCamera :: Camera
+	local ray = camera:ViewportPointToRay(point.X, point.Y)
+	local params = RaycastParams.new()
+	local exclude = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(exclude, p.Character)
+		end
+	end
+	if ghost then
+		table.insert(exclude, ghost)
+	end
+	local roomFolder = currentRoom()
+	local room = roomFolder and roomFolder:FindFirstChild("Room")
+	for side, hidden in pairs(hiddenSides) do
+		local folder = room and room:FindFirstChild("Walls" .. string.upper(side))
+		if hidden and folder then
+			table.insert(exclude, folder)
+		end
+	end
+	params.FilterDescendantsInstances = exclude
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	if not result then
+		return nil, nil, nil
+	end
+	local model = result.Instance:FindFirstAncestorOfClass("Model")
+	local itemId = model and model:GetAttribute("ItemId")
+	local tx = result.Instance:GetAttribute("TileX")
+	local ty = result.Instance:GetAttribute("TileY")
+	if tx == nil then
+		tx, ty = World3D.tileAt(grid, result.Position - result.Normal * 0.05)
+	end
+	if not RoomGrid.exists(grid, tx, ty) then
+		tx, ty = nil, nil
+	end
+	return tx, ty, itemId
+end
+
+local function showGhost(tx: number?, ty: number?)
+	if not placing or not state or tx == nil or ty == nil then
+		clearGhost()
+		return
+	end
+	local def = Furniture.defs[placing.typeId]
+	local ok = RoomRules.canPlace(state, def, tx, ty, placing.rot)
+	local key = string.format("%s:%d:%d:%d:%s", placing.typeId, placing.rot, tx, ty, tostring(ok))
+	if key == ghostKey then
+		return
+	end
+	clearGhost()
+	local model = World3D.buildItem(grid, placing.typeId, tx, ty, placing.rot, 0)
+	World3D.ghostify(model, not ok)
+	model.Parent = Workspace
+	ghost, ghostKey = model, key
+end
+
+----------------------------------------------------------------------------
+-- Controls
+----------------------------------------------------------------------------
+
+Hud.build(gui, {
+	onChat = nil, -- Roblox's own chat bar is used in 3D
+	onPickFurniture = function(typeId: string)
+		Feel.play("ui")
+		if placing and placing.typeId == typeId then
+			setPlacing(nil)
+		else
+			setPlacing(typeId)
+		end
+	end,
+	onRotatePlacing = function()
+		if placing then
+			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
+			ghostKey = nil
+			showGhost(pick(screenPoint(nil)))
+		end
+	end,
+	onCancelPlacing = function()
+		setPlacing(nil)
+	end,
+	onUse = function()
+		if selectedId then
+			send("use", { id = selectedId })
+		end
+	end,
+	onRotate = function()
+		if selectedId then
+			send("rotate", { id = selectedId })
+		end
+	end,
+	onPickUp = function()
+		if selectedId then
+			send("pickup", { id = selectedId })
+		end
+	end,
+	onDeselect = function()
+		selectItem(nil)
+	end,
+	onEmote = function(name: string)
+		Feel.play("ui")
+		playEmote(name)
+	end,
+	onPlayerAction = function(action: string, other: Player)
+		Feel.play("ui")
+		if action == "wave" then
+			playEmote("wave")
+		elseif action == "walk" then
+			local avatar = state and state.avatars[other.UserId]
+			if avatar then
+				stopEmote()
+				send("walk", { x = avatar.x, y = avatar.y })
+			end
+		elseif action == "friend" then
+			pcall(function()
+				StarterGui:SetCore("PromptSendFriendRequest", other)
+			end)
+		end
+	end,
+	onOpenRooms = function()
+		Feel.play("ui")
+		send("rooms")
+	end,
+	onEnterRoom = function(id: string)
+		Feel.play("ui")
+		Hud.showRooms(nil)
+		send("enter", { id = id })
+	end,
+	onZoom = function(step: number)
+		Feel.play("ui")
+		zoom(step)
+	end,
+	onTurn = function(step: number)
+		Feel.play("ui")
+		turnCamera(step)
+	end,
+})
+
+-- Another player under the pointer?
+local function pickPlayer(point: Vector2): Player?
+	local camera = Workspace.CurrentCamera :: Camera
+	local ray = camera:ViewportPointToRay(point.X, point.Y)
+	local characters = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(characters, p.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = characters
+	local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	local model = result and result.Instance:FindFirstAncestorOfClass("Model")
+	while model and model.Parent ~= Workspace do
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return if model then Players:GetPlayerFromCharacter(model) else nil
+end
+
+local function onClick(point: Vector2)
+	if not state then
+		return
+	end
+	if not placing then
+		local other = pickPlayer(point)
+		if other and other ~= player then
+			selectItem(nil)
+			Hud.showPlayer(other)
+			Feel.play("ui")
+			return
+		end
+	end
+	Hud.showPlayer(nil)
+	local tx, ty, itemId = pick(point)
+	if placing then
+		if tx and ty then
+			local def = Furniture.defs[placing.typeId]
+			local ok, why = RoomRules.canPlace(state, def, tx, ty, placing.rot)
+			if ok then
+				send("place", { type = placing.typeId, x = tx, y = ty, rot = placing.rot })
+				setPlacing(nil)
+			else
+				Hud.toast("Can't place it there (" .. tostring(why) .. ")")
+			end
+		end
+		return
+	end
+	if itemId and state.items[itemId] then
+		local item = state.items[itemId]
+		selectItem(itemId)
+		Feel.play("ui")
+		local def = Furniture.defs[item.type]
+		if def.walkable then
+			if tx and ty and RoomRules.itemCovers(item, tx, ty) then
+				send("walk", { x = tx, y = ty })
+			else
+				send("walk", { x = item.x, y = item.y })
+			end
+		end
+	else
+		selectItem(nil)
+		if tx and ty then
+			stopEmote()
+			send("walk", { x = tx, y = ty })
+			if RoomRules.isWalkable(state, tx, ty) then
+				Feel.flash(tx, ty)
+				Feel.play("click")
+			end
+		end
+	end
+end
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	local t = input.UserInputType
+	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+		onClick(screenPoint(input))
+	elseif t == Enum.UserInputType.Keyboard then
+		if input.KeyCode == Enum.KeyCode.R and placing then
+			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
+			ghostKey = nil
+			showGhost(pick(screenPoint(nil)))
+		elseif input.KeyCode == Enum.KeyCode.Q then
+			turnCamera(-1)
+		elseif input.KeyCode == Enum.KeyCode.E then
+			turnCamera(1)
+		elseif input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus then
+			zoom(1)
+		elseif input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
+			zoom(-1)
+		elseif input.KeyCode == Enum.KeyCode.Escape then
+			setPlacing(nil)
+			selectItem(nil)
+			Hud.showPlayer(nil)
+		end
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+		zoom(if input.Position.Z > 0 then 1 else -1)
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		local tx, ty = pick(screenPoint(nil))
+		if placing then
+			Feel.hover(nil, nil)
+			showGhost(tx, ty)
+		elseif state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
+			Feel.hover(tx, ty)
+		else
+			Feel.hover(nil, nil)
+		end
+	end
+end)
+
+send("hello")

@@ -1,0 +1,370 @@
+--!strict
+-- Furniture definitions.
+--
+-- Each piece is built from simple blocks. A block is
+--   { u0, v0, z0, u1, v1, z1, color, material?, shape? }
+-- where u/v are positions on the floor in tiles (0..footprint) and z is the
+-- height in art pixels (1 art pixel = 0.2 studs in 3D). Blocks are given for
+-- rotation 0 (the piece faces +x); other rotations are computed.
+--   material: a Roblox material name ("Wood", "Fabric", "Neon", ...)
+--   shape:    "cyl" (upright cylinder) or "ball"; default is a box
+
+export type Box = { any } -- { u0, v0, z0, u1, v1, z1, color, material?, shape? }
+
+export type Def = {
+	id: string,
+	name: string,
+	footprint: { w: number, d: number },
+	rotations: { number }, -- which rotations (0-3) are allowed
+	walkable: boolean, -- can avatars stand on / walk through it
+	seat: boolean, -- avatars sit when they stop on it
+	seatHeight: number, -- art pixels above the floor when sitting
+	toggle: boolean, -- "Use" switches state between 0 and 1
+	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
+	useLabel: string?, -- text on the Use button
+	boxes: (state: number) -> { Box },
+}
+
+local Furniture = {}
+
+local WOOD = 0xb5733a
+local WOOD_DARK = 0x7a4a24
+local RED = 0xd2463c
+local RED_DARK = 0x9e2f2a
+local CREAM = 0xf1e3c4
+local TEAL = 0x3fb8ad
+local TEAL_DARK = 0x2a8a82
+local YELLOW = 0xf4c542
+local GREEN = 0x4caf50
+local GREEN_LIGHT = 0x7ccf5a
+local GREEN_DARK = 0x2e7d32
+local POT = 0xc0643a
+local POT_DARK = 0x9c4c2a
+local SOIL = 0x4a3222
+local METAL = 0x5d6470
+local PURPLE = 0x7e57c2
+local LILAC = 0xb39ddb
+local PURPLE_DARK = 0x5e3fa3
+local WHITE = 0xf7f7f2
+local CYAN = 0x45e0ff
+local GOLD = 0xe0b042
+local PINK = 0xff5fa2
+local DARK = 0x2a2230
+
+local function legs(u0: number, v0: number, u1: number, v1: number, h: number, t: number, color: number, material: string?): { Box }
+	return {
+		{ u0, v0, 0, u0 + t, v0 + t, h, color, material },
+		{ u1 - t, v0, 0, u1, v0 + t, h, color, material },
+		{ u0, v1 - t, 0, u0 + t, v1, h, color, material },
+		{ u1 - t, v1 - t, 0, u1, v1, h, color, material },
+	}
+end
+
+local function concat(...: { Box }): { Box }
+	local out = {}
+	for _, list in ipairs({ ... }) do
+		for _, b in ipairs(list) do
+			table.insert(out, b)
+		end
+	end
+	return out
+end
+
+Furniture.defs = {} :: { [string]: Def }
+Furniture.order = {} :: { string } -- order shown in the furniture bar
+
+local function add(def: Def)
+	Furniture.defs[def.id] = def
+	table.insert(Furniture.order, def.id)
+end
+
+add({
+	id = "chair",
+	name = "Red Chair",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = true,
+	seat = true,
+	seatHeight = 12,
+	toggle = false,
+	use = "sit",
+	boxes = function()
+		return concat(legs(0.2, 0.2, 0.8, 0.8, 8, 0.08, WOOD_DARK, "Wood"), {
+			{ 0.18, 0.18, 8, 0.82, 0.82, 10, WOOD, "Wood" },
+			{ 0.24, 0.22, 10, 0.8, 0.78, 12.5, RED, "Fabric" },
+			{ 0.18, 0.18, 10, 0.28, 0.27, 31, WOOD, "Wood" },
+			{ 0.18, 0.73, 10, 0.28, 0.82, 31, WOOD, "Wood" },
+			{ 0.18, 0.18, 28, 0.28, 0.82, 31, WOOD, "Wood" },
+			{ 0.2, 0.27, 14, 0.27, 0.73, 26, RED, "Fabric" },
+		})
+	end,
+})
+
+add({
+	id = "sofa",
+	name = "Teal Sofa",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = true,
+	seat = true,
+	seatHeight = 12,
+	toggle = false,
+	use = "sit",
+	boxes = function()
+		return concat(legs(0.12, 0.08, 0.88, 1.92, 2, 0.08, WOOD_DARK, "Wood"), {
+			{ 0.08, 0.04, 2, 0.92, 1.96, 9, TEAL_DARK, "Fabric" },
+			{ 0.3, 0.14, 9, 0.9, 0.98, 12.5, TEAL, "Fabric" },
+			{ 0.3, 1.02, 9, 0.9, 1.86, 12.5, TEAL, "Fabric" },
+			{ 0.08, 0.04, 9, 0.28, 1.96, 27, TEAL_DARK, "Fabric" },
+			{ 0.28, 0.16, 12, 0.38, 0.96, 25, TEAL, "Fabric" },
+			{ 0.28, 1.04, 12, 0.38, 1.84, 25, TEAL, "Fabric" },
+			{ 0.08, 0.04, 9, 0.92, 0.14, 18, TEAL_DARK, "Fabric" },
+			{ 0.08, 1.86, 9, 0.92, 1.96, 18, TEAL_DARK, "Fabric" },
+			{ 0.36, 0.2, 12.5, 0.46, 0.46, 20, YELLOW, "Fabric" },
+		})
+	end,
+})
+
+add({
+	id = "table",
+	name = "Wood Table",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return concat(legs(0.14, 0.14, 0.86, 0.86, 15, 0.09, WOOD_DARK, "Wood"), {
+			{ 0.06, 0.06, 15, 0.94, 0.94, 18, WOOD, "WoodPlanks" },
+			{ 0.42, 0.42, 18, 0.58, 0.58, 24, 0x6fa8dc, "Glass", "cyl" },
+			{ 0.38, 0.38, 24, 0.62, 0.62, 29, PINK, "Fabric", "ball" },
+		})
+	end,
+})
+
+add({
+	id = "lamp",
+	name = "Floor Lamp",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	boxes = function(state: number)
+		-- When it's on, the shade itself glows (and lights the room).
+		return {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 2, METAL, "Metal", "cyl" },
+			{ 0.47, 0.47, 2, 0.53, 0.53, 36, METAL, "Metal", "cyl" },
+			{ 0.22, 0.22, 34, 0.78, 0.78, 47, if state == 1 then 0xffd58a else CREAM, if state == 1 then "Neon" else "Fabric", "cyl" },
+			{ 0.4, 0.4, 47, 0.6, 0.6, 48, GOLD, "Metal", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "plant",
+	name = "Potted Plant",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 9, POT, "SmoothPlastic", "cyl" },
+			{ 0.27, 0.27, 8, 0.73, 0.73, 10.5, POT_DARK, "SmoothPlastic", "cyl" },
+			{ 0.32, 0.32, 10, 0.68, 0.68, 10.8, SOIL, "Ground", "cyl" },
+			{ 0.47, 0.47, 10, 0.53, 0.53, 18, GREEN_DARK, "Wood" },
+			{ 0.22, 0.22, 15, 0.78, 0.78, 31, GREEN, "Grass", "ball" },
+			{ 0.36, 0.18, 24, 0.78, 0.6, 35, GREEN_LIGHT, "Grass", "ball" },
+			{ 0.18, 0.4, 22, 0.6, 0.82, 33, GREEN_DARK, "Grass", "ball" },
+		}
+	end,
+})
+
+add({
+	id = "rug",
+	name = "Round Rug",
+	footprint = { w = 2, d = 2 },
+	rotations = { 0 },
+	walkable = true,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.1, 0.1, 0, 1.9, 1.9, 0.6, PURPLE, "Fabric", "cyl" },
+			{ 0.35, 0.35, 0.6, 1.65, 1.65, 1, LILAC, "Fabric", "cyl" },
+			{ 0.75, 0.75, 1, 1.25, 1.25, 1.3, PURPLE_DARK, "Fabric", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "dice",
+	name = "Lucky Dice",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "roll",
+	useLabel = "Roll",
+	-- state 0 = rolling (blank), 1-6 = the number on top.
+	boxes = function(state: number)
+		local list: { Box } = {
+			{ 0.25, 0.25, 0, 0.75, 0.75, 10, WOOD, "Wood", "cyl" },
+			{ 0.35, 0.35, 10, 0.65, 0.65, 16, WHITE, "SmoothPlastic" },
+		}
+		-- Dots on the top face, on a 3x3 grid.
+		local spots = ({
+			[1] = { { 2, 2 } },
+			[2] = { { 1, 1 }, { 3, 3 } },
+			[3] = { { 1, 1 }, { 2, 2 }, { 3, 3 } },
+			[4] = { { 1, 1 }, { 1, 3 }, { 3, 1 }, { 3, 3 } },
+			[5] = { { 1, 1 }, { 1, 3 }, { 2, 2 }, { 3, 1 }, { 3, 3 } },
+			[6] = { { 1, 1 }, { 1, 2 }, { 1, 3 }, { 3, 1 }, { 3, 2 }, { 3, 3 } },
+		})[state] or {}
+		for _, spot in ipairs(spots) do
+			local u = 0.35 + spot[1] * 0.075
+			local v = 0.35 + spot[2] * 0.075
+			table.insert(list, { u - 0.022, v - 0.022, 16, u + 0.022, v + 0.022, 16.4, if state == 1 then RED else DARK, "SmoothPlastic" })
+		end
+		return list
+	end,
+})
+
+add({
+	id = "teleporter",
+	name = "Teleport Booth",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = true,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "teleport",
+	useLabel = "Teleport",
+	-- state 1 = beaming someone (a shimmering column of light).
+	boxes = function(state: number)
+		local list = concat(legs(0.06, 0.06, 0.94, 0.94, 42, 0.1, METAL, "Metal"), {
+			{ 0.06, 0.06, 0, 0.94, 0.94, 1.5, METAL, "DiamondPlate" },
+			{ 0.18, 0.18, 1.5, 0.82, 0.82, 2, CYAN, "Neon", "cyl" },
+			{ 0.06, 0.06, 42, 0.94, 0.94, 45, METAL, "Metal" },
+			{ 0.2, 0.2, 40, 0.8, 0.8, 42, CYAN, "Neon" },
+		})
+		if state == 1 then
+			table.insert(list, { 0.2, 0.2, 2, 0.8, 0.8, 40, CYAN, "ForceField", "cyl" })
+		end
+		return list
+	end,
+})
+
+add({
+	id = "jukebox",
+	name = "Jukebox",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	boxes = function(state: number)
+		return {
+			{ 0.15, 0.15, 0, 0.82, 0.85, 30, RED_DARK, "Wood" },
+			{ 0.15, 0.15, 30, 0.82, 0.85, 36, GOLD, "Metal" },
+			{ 0.82, 0.25, 6, 0.86, 0.75, 26, if state == 1 then PINK else DARK, if state == 1 then "Neon" else "Glass" },
+			{ 0.82, 0.2, 27, 0.86, 0.8, 29, if state == 1 then CYAN else GOLD, if state == 1 then "Neon" else "Metal" },
+		}
+	end,
+})
+
+add({
+	id = "vending",
+	name = "Drink Machine",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "vend",
+	useLabel = "Get drink",
+	boxes = function()
+		return {
+			{ 0.12, 0.1, 0, 0.86, 0.9, 46, 0x2f6fd6, "SmoothPlastic" },
+			{ 0.86, 0.2, 16, 0.9, 0.8, 40, 0xbfe6ff, "Glass" },
+			{ 0.86, 0.3, 4, 0.9, 0.7, 10, DARK, "Metal" },
+			{ 0.86, 0.15, 41, 0.9, 0.85, 45, YELLOW, "Neon" },
+		}
+	end,
+})
+
+-- Width and depth (in tiles) of a piece at a rotation.
+function Furniture.footprint(def: Def, rot: number): (number, number)
+	if rot % 2 == 1 then
+		return def.footprint.d, def.footprint.w
+	end
+	return def.footprint.w, def.footprint.d
+end
+
+-- All tiles a piece covers when its corner is at (x, y).
+function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }
+	local w, d = Furniture.footprint(def, rot)
+	local out = {}
+	for dy = 0, d - 1 do
+		for dx = 0, w - 1 do
+			table.insert(out, { x + dx, y + dy })
+		end
+	end
+	return out
+end
+
+-- Rotates a point by 90 degrees `rot` times inside a w x d footprint.
+-- Rotation 1 turns +x into +y.
+local function rotatePoint(u: number, v: number, w: number, d: number, rot: number): (number, number)
+	for _ = 1, rot do
+		u, v = d - v, u
+		w, d = d, w
+	end
+	return u, v
+end
+
+-- The boxes of a piece at a rotation and state, ready to draw.
+function Furniture.boxes(def: Def, rot: number, state: number): { Box }
+	local out = {}
+	local w, d = def.footprint.w, def.footprint.d
+	for _, b in ipairs(def.boxes(state)) do
+		local au, av = rotatePoint(b[1], b[2], w, d, rot)
+		local bu, bv = rotatePoint(b[4], b[5], w, d, rot)
+		table.insert(out, {
+			math.min(au, bu),
+			math.min(av, bv),
+			b[3],
+			math.max(au, bu),
+			math.max(av, bv),
+			b[6],
+			b[7],
+			b[8],
+			b[9],
+		})
+	end
+	return out
+end
+
+function Furniture.isAllowedRotation(def: Def, rot: number): boolean
+	return table.find(def.rotations, rot) ~= nil
+end
+
+function Furniture.nextRotation(def: Def, rot: number): number
+	local i = table.find(def.rotations, rot) or 0
+	return def.rotations[(i % #def.rotations) + 1]
+end
+
+return Furniture
