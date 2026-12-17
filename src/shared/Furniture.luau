@@ -154,15 +154,13 @@ add({
 	toggle = true,
 	use = "toggle",
 	boxes = function(state: number)
-		local list: { Box } = {
+		-- When it's on, the shade itself glows (and lights the room).
+		return {
 			{ 0.3, 0.3, 0, 0.7, 0.7, 2, METAL, "Metal", "cyl" },
 			{ 0.47, 0.47, 2, 0.53, 0.53, 36, METAL, "Metal", "cyl" },
-			{ 0.22, 0.22, 34, 0.78, 0.78, 47, if state == 1 then 0xffe8a0 else CREAM, "Fabric", "cyl" },
+			{ 0.22, 0.22, 34, 0.78, 0.78, 47, if state == 1 then 0xffd58a else CREAM, if state == 1 then "Neon" else "Fabric", "cyl" },
+			{ 0.4, 0.4, 47, 0.6, 0.6, 48, GOLD, "Metal", "cyl" },
 		}
-		if state == 1 then
-			table.insert(list, { 0.4, 0.4, 36, 0.6, 0.6, 42, 0xfff3b0, "Neon", "ball" })
-		end
-		return list
 	end,
 })
 

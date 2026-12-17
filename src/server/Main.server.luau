@@ -95,7 +95,7 @@ atmosphere.Haze = 1.4
 atmosphere.Glare = 0.4
 
 local bloom = ensure("BloomEffect", "HabloxBloom")
-bloom.Intensity = 0.6
+bloom.Intensity = 0.35
 bloom.Size = 28
 bloom.Threshold = 1.6
 
@@ -118,7 +118,7 @@ local function applyTimeOfDay(clock: number)
 	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
 	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
 	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
-	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(70, 66, 110), Color3.fromRGB(150, 150, 150), day)
+	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(100, 92, 150), Color3.fromRGB(150, 150, 150), day)
 	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
 	haze = lerpColor(haze, DUSK_HAZE, dusk)
 	atmosphere.Color = haze

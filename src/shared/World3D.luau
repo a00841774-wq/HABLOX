@@ -91,8 +91,8 @@ end
 
 -- Where windows and wall lamps go, by wall side and tile along the wall.
 -- (Picked for the lounge; other rooms can list their own later.)
-local WINDOWS = { x = { [3] = true, [8] = true }, z = { [6] = true, [8] = true } }
-local SCONCES = { x = { [1] = true, [9] = true }, z = { [4] = true } }
+local WINDOWS = { x = { [3] = true, [8] = true }, z = { [5] = true, [7] = true } }
+local SCONCES = { x = { [1] = true, [9] = true }, z = { [2] = true, [9] = true } }
 
 -- Adds one piece to a wall. side "x" = the wall running along Z at world
 -- X = plane; side "z" = the wall running along X at world Z = plane.
@@ -279,11 +279,11 @@ function World3D.buildCity(grid: RoomGrid.Grid): Model
 	local ground = part("Ground", Vector3.new(900, 2, 900), Vector3.new(O.X + roomW / 2, 1, O.Z + roomD / 2), Color3.fromRGB(34, 30, 44), model, Enum.Material.Asphalt)
 	ground.CanQuery = false
 	local bodyColors = {
-		Color3.fromRGB(58, 52, 86),
-		Color3.fromRGB(72, 60, 96),
-		Color3.fromRGB(46, 58, 82),
-		Color3.fromRGB(88, 66, 90),
-		Color3.fromRGB(60, 70, 100),
+		Color3.fromRGB(96, 88, 140),
+		Color3.fromRGB(118, 98, 150),
+		Color3.fromRGB(80, 98, 136),
+		Color3.fromRGB(138, 104, 140),
+		Color3.fromRGB(100, 114, 160),
 	}
 	local lightColors = {
 		Color3.fromRGB(255, 214, 120),
@@ -372,8 +372,8 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 			light.Color = p.Color
 			-- The lamp's bulb lights the room; other glowing bits just shimmer.
 			local big = def.id == "lamp"
-			light.Range = if big then 18 else 7
-			light.Brightness = if big then 2 else 0.8
+			light.Range = if big then 18 else 6
+			light.Brightness = if big then 2 else 0.35
 			light.Shadows = big
 			light.Parent = p
 		end
