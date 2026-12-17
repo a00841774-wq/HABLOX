@@ -1,0 +1,69 @@
+--!strict
+-- Turns a heightmap layout into a grid you can ask questions about.
+
+local Layouts = require(script.Parent.Layouts)
+
+export type Grid = {
+	width: number,
+	depth: number,
+	heights: { [number]: { [number]: number } }, -- heights[y][x], nil when no tile
+	door: { x: number, y: number },
+	name: string,
+}
+
+local RoomGrid = {}
+
+function RoomGrid.fromLayout(layout: Layouts.Layout): Grid
+	local heights: { [number]: { [number]: number } } = {}
+	local width = 0
+	for y, line in ipairs(layout.heightmap) do
+		local row: { [number]: number } = {}
+		for x = 1, #line do
+			local ch = string.sub(line, x, x)
+			local h = tonumber(ch)
+			if h then
+				-- Grid coordinates start at 0 so they match the documentation.
+				row[x - 1] = h
+			end
+		end
+		heights[y - 1] = row
+		width = math.max(width, #line)
+	end
+	return {
+		width = width,
+		depth = #layout.heightmap,
+		heights = heights,
+		door = layout.door,
+		name = layout.name,
+	}
+end
+
+function RoomGrid.load(layoutId: string): Grid
+	local layout = Layouts[layoutId]
+	assert(layout, "Unknown layout " .. tostring(layoutId))
+	return RoomGrid.fromLayout(layout)
+end
+
+-- Height of a tile, or nil when there is no tile there.
+function RoomGrid.height(grid: Grid, x: number, y: number): number?
+	local row = grid.heights[y]
+	return row and row[x]
+end
+
+function RoomGrid.exists(grid: Grid, x: number, y: number): boolean
+	return RoomGrid.height(grid, x, y) ~= nil
+end
+
+-- Calls fn(x, y, h) for every tile.
+function RoomGrid.forEachTile(grid: Grid, fn: (number, number, number) -> ())
+	for y = 0, grid.depth - 1 do
+		for x = 0, grid.width - 1 do
+			local h = RoomGrid.height(grid, x, y)
+			if h then
+				fn(x, y, h)
+			end
+		end
+	end
+end
+
+return RoomGrid
