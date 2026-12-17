@@ -293,6 +293,41 @@ function Hud.build(gui: ScreenGui, cb)
 	tp.Parent = toastLabel
 	pixelBorder(toastLabel, ACCENT)
 	toastLabel.Parent = gui
+
+	-- Camera buttons (top right): zoom in/out and turn the room.
+	if callbacks.onZoom then
+		local cam = Instance.new("Frame")
+		cam.Name = "Camera"
+		cam.AnchorPoint = Vector2.new(1, 0)
+		cam.Position = UDim2.new(1, -12, 0, 64)
+		cam.AutomaticSize = Enum.AutomaticSize.XY
+		cam.BackgroundColor3 = PANEL
+		cam.BorderSizePixel = 0
+		cam.ZIndex = 20
+		cam.Active = true
+		pixelBorder(cam, ACCENT)
+		local cp = Instance.new("UIPadding")
+		cp.PaddingLeft = UDim.new(0, 6)
+		cp.PaddingRight = UDim.new(0, 6)
+		cp.PaddingTop = UDim.new(0, 6)
+		cp.PaddingBottom = UDim.new(0, 6)
+		cp.Parent = cam
+		makeRow(cam, 6)
+		local camButtons = {
+			{ "+", "Zoom in", function() callbacks.onZoom(1) end },
+			{ "-", "Zoom out", function() callbacks.onZoom(-1) end },
+			{ "<", "Turn left (Q)", function() callbacks.onTurn(-1) end },
+			{ ">", "Turn right (E)", function() callbacks.onTurn(1) end },
+		}
+		for i, info in ipairs(camButtons) do
+			local b = makeButton(info[1], 30)
+			b.Name = info[2]
+			b.LayoutOrder = i
+			b.Parent = cam
+			b.Activated:Connect(info[3])
+		end
+		cam.Parent = gui
+	end
 end
 
 function Hud.focusChat()
@@ -312,9 +347,12 @@ function Hud.showSelection(item)
 	end
 	local def = Furniture.defs[item.type]
 	selectionTitle.Text = def.name
-	useButton.Visible = def.toggle or def.seat
-	useButton.Text = if def.seat then "Sit" else (if item.state == 1 then "Turn off" else "Turn on")
-	useButton.Size = UDim2.fromOffset(if def.seat then 60 else 100, 30)
+	-- (Dice, teleporters and the drink machine get their Use button with
+	-- the gameplay stage.)
+	local use = def.use or (if def.seat then "sit" elseif def.toggle then "toggle" else nil)
+	useButton.Visible = use == "sit" or use == "toggle"
+	useButton.Text = if use == "sit" then "Sit" elseif use == "toggle" then (if item.state == 1 then "Turn off" else "Turn on") else (def.useLabel or "Use")
+	useButton.Size = UDim2.fromOffset(math.max(60, #useButton.Text * 11 + 16), 30)
 	rotateButton.Visible = #def.rotations > 1
 	selectionPanel.Visible = true
 end

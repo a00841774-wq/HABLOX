@@ -40,21 +40,79 @@ end)
 -- Fixed isometric-style camera
 ----------------------------------------------------------------------------
 
-local CAMERA_DIRECTION = Vector3.new(1, 1.15, 1).Unit -- from the room towards the camera
-local CAMERA_DISTANCE = 190
 local CAMERA_FOV = 20 -- narrow, so it looks almost flat like isometric art
+local ZOOM_DISTANCES = { 200, 150, 110 } -- far, normal, close
+local CAMERA_PITCH = 1.15 -- how steeply the camera looks down
 
 local grid = RoomGrid.load("lounge")
 local roomCenter = World3D.roomCenter(grid)
 
-RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1, function()
+local zoomLevel = 2
+local turn = 0 -- quarter turns around the room (0-3)
+local camAngle = 0 -- current (smoothed) angle in radians
+local camDistance = ZOOM_DISTANCES[zoomLevel]
+local camFocus = roomCenter
+local hiddenSides: { [string]: boolean } = {}
+
+-- Walls between the camera and the room are hidden (only on this screen).
+local function setWallsHidden(side: string, hidden: boolean)
+	if hiddenSides[side] == hidden then
+		return
+	end
+	hiddenSides[side] = hidden
+	local room = Workspace:FindFirstChild("Hablox") and Workspace.Hablox:FindFirstChild("Room")
+	local folder = room and room:FindFirstChild("Walls" .. string.upper(side))
+	if not folder then
+		hiddenSides[side] = nil -- try again once the room has loaded
+		return
+	end
+	for _, p in ipairs(folder:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.LocalTransparencyModifier = if hidden then 1 else 0
+		elseif p:IsA("Light") then
+			p.Enabled = not hidden
+		end
+	end
+	local corner = room:FindFirstChild("Corner")
+	if corner and corner:IsA("BasePart") then
+		corner.LocalTransparencyModifier = if hiddenSides.x or hiddenSides.z then 1 else 0
+	end
+end
+
+local function zoom(step: number)
+	zoomLevel = math.clamp(zoomLevel + step, 1, #ZOOM_DISTANCES)
+end
+
+local function turnCamera(step: number)
+	turn += step
+end
+
+RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return
 	end
+	local blend = 1 - math.exp(-dt * 8)
+	camAngle += (turn * math.pi / 2 - camAngle) * blend
+	camDistance += (ZOOM_DISTANCES[zoomLevel] - camDistance) * blend
+	-- Zoomed in, the camera drifts towards your avatar (but stays on the room).
+	local target = roomCenter
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") and zoomLevel > 1 then
+		local pull = if zoomLevel == 2 then 0.35 else 0.7
+		local p = root.Position
+		target = roomCenter:Lerp(Vector3.new(p.X, roomCenter.Y, p.Z), pull)
+	end
+	camFocus = camFocus:Lerp(target, blend)
+	local dir = (CFrame.Angles(0, camAngle, 0) * Vector3.new(1, 0, 1)).Unit
+	local direction = Vector3.new(dir.X, CAMERA_PITCH / math.sqrt(2), dir.Z).Unit
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = CAMERA_FOV
-	camera.CFrame = CFrame.lookAt(roomCenter + CAMERA_DIRECTION * CAMERA_DISTANCE, roomCenter)
+	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus)
+	-- Turned so a wall is between us and the room? Hide that wall.
+	setWallsHidden("x", direction.X < -0.05)
+	setWallsHidden("z", direction.Z < -0.05)
 end)
 
 ----------------------------------------------------------------------------
@@ -232,6 +290,13 @@ local function pick(point: Vector2): (number?, number?, number?)
 	if ghost then
 		table.insert(exclude, ghost)
 	end
+	local room = Workspace:FindFirstChild("Hablox") and Workspace.Hablox:FindFirstChild("Room")
+	for side, hidden in pairs(hiddenSides) do
+		local folder = room and room:FindFirstChild("Walls" .. string.upper(side))
+		if hidden and folder then
+			table.insert(exclude, folder)
+		end
+	end
 	params.FilterDescendantsInstances = exclude
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
@@ -310,6 +375,8 @@ Hud.build(gui, {
 	onDeselect = function()
 		selectItem(nil)
 	end,
+	onZoom = zoom,
+	onTurn = turnCamera,
 })
 
 local function onClick(point: Vector2)
@@ -361,6 +428,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
 			ghostKey = nil
 			showGhost(pick(screenPoint(nil)))
+		elseif input.KeyCode == Enum.KeyCode.Q then
+			turnCamera(-1)
+		elseif input.KeyCode == Enum.KeyCode.E then
+			turnCamera(1)
+		elseif input.KeyCode == Enum.KeyCode.Equals or input.KeyCode == Enum.KeyCode.KeypadPlus then
+			zoom(1)
+		elseif input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
+			zoom(-1)
 		elseif input.KeyCode == Enum.KeyCode.Escape then
 			setPlacing(nil)
 			selectItem(nil)
@@ -368,7 +443,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
-UserInputService.InputChanged:Connect(function(input)
+UserInputService.InputChanged:Connect(function(input, processed)
+	if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
+		zoom(if input.Position.Z > 0 then 1 else -1)
+		return
+	end
 	if input.UserInputType == Enum.UserInputType.MouseMovement and placing then
 		local tx, ty = pick(screenPoint(nil))
 		showGhost(tx, ty)

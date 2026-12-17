@@ -43,17 +43,9 @@ local itemsFolder = Instance.new("Folder")
 itemsFolder.Name = "Items"
 itemsFolder.Parent = worldFolder
 
--- A dark "void" far below the floating room.
-local void = Instance.new("Part")
-void.Name = "Void"
-void.Anchored = true
-void.CanCollide = false
-void.CanQuery = false
-void.Size = Vector3.new(2048, 1, 2048)
-void.Position = World3D.ORIGIN - Vector3.new(0, 80, 0)
-void.Color = Color3.fromRGB(11, 15, 26)
-void.Material = Enum.Material.SmoothPlastic
-void.Parent = worldFolder
+-- A city far below the floating room, seen around it and through the windows.
+local city = World3D.buildCity(state.grid)
+city.Parent = worldFolder
 worldFolder.Parent = Workspace
 
 -- The Baseplate template has a grey floor and a spawn pad we don't use.
@@ -71,8 +63,76 @@ for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
 	end
 end
 
--- Midday sun, so the walls don't throw big shadows across the floor.
-game:GetService("Lighting").ClockTime = 12
+----------------------------------------------------------------------------
+-- Mood lighting and a day/night cycle
+----------------------------------------------------------------------------
+
+local Lighting = game:GetService("Lighting")
+local DAY_LENGTH = 8 * 60 -- seconds for one full day and night
+
+local function ensure(className: string, name: string): any
+	local existing = Lighting:FindFirstChild(name)
+	if existing and existing.ClassName == className then
+		return existing
+	end
+	local inst = Instance.new(className)
+	inst.Name = name
+	inst.Parent = Lighting
+	return inst
+end
+
+Lighting.ClockTime = 17.2 -- start at sunset
+Lighting.Brightness = 2
+Lighting.EnvironmentDiffuseScale = 0.6
+Lighting.EnvironmentSpecularScale = 0.5
+Lighting.ShadowSoftness = 0.6
+Lighting.GlobalShadows = true
+
+local atmosphere = ensure("Atmosphere", "HabloxAtmosphere")
+atmosphere.Density = 0.32
+atmosphere.Offset = 0.1
+atmosphere.Haze = 1.4
+atmosphere.Glare = 0.4
+
+local bloom = ensure("BloomEffect", "HabloxBloom")
+bloom.Intensity = 0.6
+bloom.Size = 28
+bloom.Threshold = 1.6
+
+local grade = ensure("ColorCorrectionEffect", "HabloxColor")
+grade.Saturation = 0.12
+grade.Contrast = 0.06
+
+-- Colours through the day: night (purple-blue), dawn/dusk (orange), day.
+local function lerpColor(a: Color3, b: Color3, t: number): Color3
+	return a:Lerp(b, math.clamp(t, 0, 1))
+end
+local NIGHT_AMBIENT = Color3.fromRGB(78, 70, 110)
+local DAY_AMBIENT = Color3.fromRGB(120, 112, 104)
+local NIGHT_HAZE = Color3.fromRGB(40, 36, 80)
+local DUSK_HAZE = Color3.fromRGB(255, 150, 110)
+local DAY_HAZE = Color3.fromRGB(190, 215, 240)
+
+local function applyTimeOfDay(clock: number)
+	-- day = 1 at noon, 0 at night; dusk = 1 around sunrise and sunset
+	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
+	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
+	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
+	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(70, 66, 110), Color3.fromRGB(150, 150, 150), day)
+	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
+	haze = lerpColor(haze, DUSK_HAZE, dusk)
+	atmosphere.Color = haze
+	atmosphere.Decay = lerpColor(Color3.fromRGB(30, 24, 60), Color3.fromRGB(120, 110, 140), day)
+	grade.TintColor = lerpColor(Color3.fromRGB(235, 225, 255), Color3.fromRGB(255, 246, 236), day)
+end
+
+task.spawn(function()
+	while true do
+		local dt = task.wait(0.25)
+		Lighting.ClockTime = (Lighting.ClockTime + dt * 24 / DAY_LENGTH) % 24
+		applyTimeOfDay(Lighting.ClockTime)
+	end
+end)
 
 local itemModels: { [number]: Model } = {}
 local nextItemId = 1
@@ -100,7 +160,7 @@ local function addItem(typeId: string, x: number, y: number, rot: number): RoomR
 	return item
 end
 
--- Same starter pieces as the 2D version.
+-- Starter pieces (the 2D set, plus a jukebox and a drink machine).
 addItem("rug", 5, 5, 0)
 addItem("sofa", 4, 4, 1)
 addItem("table", 6, 4, 0)
@@ -110,6 +170,8 @@ addItem("plant", 0, 3, 0)
 addItem("plant", 3, 0, 0)
 addItem("chair", 1, 1, 0)
 addItem("chair", 2, 1, 2)
+addItem("jukebox", 6, 0, 1)
+addItem("vending", 8, 0, 1)
 
 ----------------------------------------------------------------------------
 -- Helpers

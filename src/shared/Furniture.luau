@@ -1,16 +1,15 @@
 --!strict
 -- Furniture definitions.
 --
--- Each piece is drawn from simple boxes (placeholder art). A box is
---   { u0, v0, z0, u1, v1, z1, color }
+-- Each piece is built from simple blocks. A block is
+--   { u0, v0, z0, u1, v1, z1, color, material?, shape? }
 -- where u/v are positions on the floor in tiles (0..footprint) and z is the
--- height in art pixels. Boxes are given for rotation 0 (the piece faces +x,
--- which is down-right on screen); other rotations are computed.
---
--- To swap in real pixel art later, give a definition an `image` entry
--- (see Art.luau and the README); the boxes are then only used as a fallback.
+-- height in art pixels (1 art pixel = 0.2 studs in 3D). Blocks are given for
+-- rotation 0 (the piece faces +x); other rotations are computed.
+--   material: a Roblox material name ("Wood", "Fabric", "Neon", ...)
+--   shape:    "cyl" (upright cylinder) or "ball"; default is a box
 
-export type Box = { number } -- { u0, v0, z0, u1, v1, z1, color }
+export type Box = { any } -- { u0, v0, z0, u1, v1, z1, color, material?, shape? }
 
 export type Def = {
 	id: string,
@@ -21,27 +20,43 @@ export type Def = {
 	seat: boolean, -- avatars sit when they stop on it
 	seatHeight: number, -- art pixels above the floor when sitting
 	toggle: boolean, -- "Use" switches state between 0 and 1
+	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
+	useLabel: string?, -- text on the Use button
 	boxes: (state: number) -> { Box },
 }
 
 local Furniture = {}
 
 local WOOD = 0xb5733a
-local WOOD_DARK = 0x8a5328
+local WOOD_DARK = 0x7a4a24
 local RED = 0xd2463c
+local RED_DARK = 0x9e2f2a
 local CREAM = 0xf1e3c4
-local TEAL = 0x2fa39a
+local TEAL = 0x3fb8ad
+local TEAL_DARK = 0x2a8a82
+local YELLOW = 0xf4c542
 local GREEN = 0x4caf50
+local GREEN_LIGHT = 0x7ccf5a
 local GREEN_DARK = 0x2e7d32
 local POT = 0xc0643a
+local POT_DARK = 0x9c4c2a
+local SOIL = 0x4a3222
 local METAL = 0x5d6470
+local PURPLE = 0x7e57c2
+local LILAC = 0xb39ddb
+local PURPLE_DARK = 0x5e3fa3
+local WHITE = 0xf7f7f2
+local CYAN = 0x45e0ff
+local GOLD = 0xe0b042
+local PINK = 0xff5fa2
+local DARK = 0x2a2230
 
-local function legs(u0: number, v0: number, u1: number, v1: number, h: number, t: number, color: number): { Box }
+local function legs(u0: number, v0: number, u1: number, v1: number, h: number, t: number, color: number, material: string?): { Box }
 	return {
-		{ u0, v0, 0, u0 + t, v0 + t, h, color },
-		{ u1 - t, v0, 0, u1, v0 + t, h, color },
-		{ u0, v1 - t, 0, u0 + t, v1, h, color },
-		{ u1 - t, v1 - t, 0, u1, v1, h, color },
+		{ u0, v0, 0, u0 + t, v0 + t, h, color, material },
+		{ u1 - t, v0, 0, u1, v0 + t, h, color, material },
+		{ u0, v1 - t, 0, u0 + t, v1, h, color, material },
+		{ u1 - t, v1 - t, 0, u1, v1, h, color, material },
 	}
 end
 
@@ -70,12 +85,17 @@ add({
 	rotations = { 0, 1, 2, 3 },
 	walkable = true,
 	seat = true,
-	seatHeight = 9,
+	seatHeight = 12,
 	toggle = false,
+	use = "sit",
 	boxes = function()
-		return concat(legs(0.22, 0.22, 0.78, 0.78, 7, 0.1, WOOD_DARK), {
-			{ 0.2, 0.2, 7, 0.8, 0.8, 10, RED },
-			{ 0.2, 0.2, 10, 0.32, 0.8, 26, RED },
+		return concat(legs(0.2, 0.2, 0.8, 0.8, 8, 0.08, WOOD_DARK, "Wood"), {
+			{ 0.18, 0.18, 8, 0.82, 0.82, 10, WOOD, "Wood" },
+			{ 0.24, 0.22, 10, 0.8, 0.78, 12.5, RED, "Fabric" },
+			{ 0.18, 0.18, 10, 0.28, 0.27, 31, WOOD, "Wood" },
+			{ 0.18, 0.73, 10, 0.28, 0.82, 31, WOOD, "Wood" },
+			{ 0.18, 0.18, 28, 0.28, 0.82, 31, WOOD, "Wood" },
+			{ 0.2, 0.27, 14, 0.27, 0.73, 26, RED, "Fabric" },
 		})
 	end,
 })
@@ -87,15 +107,21 @@ add({
 	rotations = { 0, 1, 2, 3 },
 	walkable = true,
 	seat = true,
-	seatHeight = 10,
+	seatHeight = 12,
 	toggle = false,
+	use = "sit",
 	boxes = function()
-		return {
-			{ 0.1, 0.05, 0, 0.9, 1.95, 10, TEAL },
-			{ 0.1, 0.05, 10, 0.36, 1.95, 25, TEAL },
-			{ 0.36, 0.05, 10, 0.9, 0.24, 16, TEAL },
-			{ 0.36, 1.76, 10, 0.9, 1.95, 16, TEAL },
-		}
+		return concat(legs(0.12, 0.08, 0.88, 1.92, 2, 0.08, WOOD_DARK, "Wood"), {
+			{ 0.08, 0.04, 2, 0.92, 1.96, 9, TEAL_DARK, "Fabric" },
+			{ 0.3, 0.14, 9, 0.9, 0.98, 12.5, TEAL, "Fabric" },
+			{ 0.3, 1.02, 9, 0.9, 1.86, 12.5, TEAL, "Fabric" },
+			{ 0.08, 0.04, 9, 0.28, 1.96, 27, TEAL_DARK, "Fabric" },
+			{ 0.28, 0.16, 12, 0.38, 0.96, 25, TEAL, "Fabric" },
+			{ 0.28, 1.04, 12, 0.38, 1.84, 25, TEAL, "Fabric" },
+			{ 0.08, 0.04, 9, 0.92, 0.14, 18, TEAL_DARK, "Fabric" },
+			{ 0.08, 1.86, 9, 0.92, 1.96, 18, TEAL_DARK, "Fabric" },
+			{ 0.36, 0.2, 12.5, 0.46, 0.46, 20, YELLOW, "Fabric" },
+		})
 	end,
 })
 
@@ -109,8 +135,10 @@ add({
 	seatHeight = 0,
 	toggle = false,
 	boxes = function()
-		return concat(legs(0.15, 0.15, 0.85, 0.85, 14, 0.1, WOOD_DARK), {
-			{ 0.08, 0.08, 14, 0.92, 0.92, 18, WOOD },
+		return concat(legs(0.14, 0.14, 0.86, 0.86, 15, 0.09, WOOD_DARK, "Wood"), {
+			{ 0.06, 0.06, 15, 0.94, 0.94, 18, WOOD, "WoodPlanks" },
+			{ 0.42, 0.42, 18, 0.58, 0.58, 24, 0x6fa8dc, "Glass", "cyl" },
+			{ 0.38, 0.38, 24, 0.62, 0.62, 29, PINK, "Fabric", "ball" },
 		})
 	end,
 })
@@ -124,13 +152,17 @@ add({
 	seat = false,
 	seatHeight = 0,
 	toggle = true,
+	use = "toggle",
 	boxes = function(state: number)
-		local shade = if state == 1 then 0xffe066 else CREAM
-		return {
-			{ 0.3, 0.3, 0, 0.7, 0.7, 3, METAL },
-			{ 0.46, 0.46, 3, 0.54, 0.54, 34, METAL },
-			{ 0.25, 0.25, 34, 0.75, 0.75, 46, shade },
+		local list: { Box } = {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 2, METAL, "Metal", "cyl" },
+			{ 0.47, 0.47, 2, 0.53, 0.53, 36, METAL, "Metal", "cyl" },
+			{ 0.22, 0.22, 34, 0.78, 0.78, 47, if state == 1 then 0xffe8a0 else CREAM, "Fabric", "cyl" },
 		}
+		if state == 1 then
+			table.insert(list, { 0.4, 0.4, 36, 0.6, 0.6, 42, 0xfff3b0, "Neon", "ball" })
+		end
+		return list
 	end,
 })
 
@@ -145,9 +177,13 @@ add({
 	toggle = false,
 	boxes = function()
 		return {
-			{ 0.28, 0.28, 0, 0.72, 0.72, 10, POT },
-			{ 0.2, 0.2, 10, 0.8, 0.8, 24, GREEN_DARK },
-			{ 0.3, 0.3, 24, 0.7, 0.7, 32, GREEN },
+			{ 0.3, 0.3, 0, 0.7, 0.7, 9, POT, "SmoothPlastic", "cyl" },
+			{ 0.27, 0.27, 8, 0.73, 0.73, 10.5, POT_DARK, "SmoothPlastic", "cyl" },
+			{ 0.32, 0.32, 10, 0.68, 0.68, 10.8, SOIL, "Ground", "cyl" },
+			{ 0.47, 0.47, 10, 0.53, 0.53, 18, GREEN_DARK, "Wood" },
+			{ 0.22, 0.22, 15, 0.78, 0.78, 31, GREEN, "Grass", "ball" },
+			{ 0.36, 0.18, 24, 0.78, 0.6, 35, GREEN_LIGHT, "Grass", "ball" },
+			{ 0.18, 0.4, 22, 0.6, 0.82, 33, GREEN_DARK, "Grass", "ball" },
 		}
 	end,
 })
@@ -163,8 +199,90 @@ add({
 	toggle = false,
 	boxes = function()
 		return {
-			{ 0.1, 0.1, 0, 1.9, 1.9, 1, 0x7e57c2 },
-			{ 0.4, 0.4, 1, 1.6, 1.6, 1, 0xb39ddb },
+			{ 0.1, 0.1, 0, 1.9, 1.9, 0.6, PURPLE, "Fabric", "cyl" },
+			{ 0.35, 0.35, 0.6, 1.65, 1.65, 1, LILAC, "Fabric", "cyl" },
+			{ 0.75, 0.75, 1, 1.25, 1.25, 1.3, PURPLE_DARK, "Fabric", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "dice",
+	name = "Lucky Dice",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "roll",
+	useLabel = "Roll",
+	boxes = function()
+		return {
+			{ 0.25, 0.25, 0, 0.75, 0.75, 10, WOOD, "Wood", "cyl" },
+			{ 0.35, 0.35, 10, 0.65, 0.65, 19, WHITE, "SmoothPlastic" },
+		}
+	end,
+})
+
+add({
+	id = "teleporter",
+	name = "Teleport Booth",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = true,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "teleport",
+	useLabel = "Teleport",
+	boxes = function()
+		return concat(legs(0.06, 0.06, 0.94, 0.94, 42, 0.1, METAL, "Metal"), {
+			{ 0.06, 0.06, 0, 0.94, 0.94, 1.5, METAL, "DiamondPlate" },
+			{ 0.18, 0.18, 1.5, 0.82, 0.82, 2, CYAN, "Neon", "cyl" },
+			{ 0.06, 0.06, 42, 0.94, 0.94, 45, METAL, "Metal" },
+			{ 0.2, 0.2, 40, 0.8, 0.8, 42, CYAN, "Neon" },
+		})
+	end,
+})
+
+add({
+	id = "jukebox",
+	name = "Jukebox",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	boxes = function(state: number)
+		return {
+			{ 0.15, 0.15, 0, 0.82, 0.85, 30, RED_DARK, "Wood" },
+			{ 0.15, 0.15, 30, 0.82, 0.85, 36, GOLD, "Metal" },
+			{ 0.82, 0.25, 6, 0.86, 0.75, 26, if state == 1 then PINK else DARK, if state == 1 then "Neon" else "Glass" },
+			{ 0.82, 0.2, 27, 0.86, 0.8, 29, if state == 1 then CYAN else GOLD, if state == 1 then "Neon" else "Metal" },
+		}
+	end,
+})
+
+add({
+	id = "vending",
+	name = "Drink Machine",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "vend",
+	useLabel = "Get drink",
+	boxes = function()
+		return {
+			{ 0.12, 0.1, 0, 0.86, 0.9, 46, 0x2f6fd6, "SmoothPlastic" },
+			{ 0.86, 0.2, 16, 0.9, 0.8, 40, 0xbfe6ff, "Glass" },
+			{ 0.86, 0.3, 4, 0.9, 0.7, 10, DARK, "Metal" },
+			{ 0.86, 0.15, 41, 0.9, 0.85, 45, YELLOW, "Neon" },
 		}
 	end,
 })
@@ -214,6 +332,8 @@ function Furniture.boxes(def: Def, rot: number, state: number): { Box }
 			math.max(av, bv),
 			b[6],
 			b[7],
+			b[8],
+			b[9],
 		})
 	end
 	return out
