@@ -17,6 +17,10 @@
         "Client": {
           "$path": "src/client"
         }
+      },
+      "$properties": {
+        "DevComputerMovementMode": "Scriptable",
+        "DevTouchMovementMode": "Scriptable"
       }
     },
     "Players": {

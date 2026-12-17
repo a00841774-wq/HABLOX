@@ -71,6 +71,9 @@ for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
 	end
 end
 
+-- Midday sun, so the walls don't throw big shadows across the floor.
+game:GetService("Lighting").ClockTime = 12
+
 local itemModels: { [number]: Model } = {}
 local nextItemId = 1
 
@@ -430,6 +433,9 @@ local function onCharacterAdded(player: Player, character: Model)
 end
 
 local function onPlayerAdded(player: Player)
+	-- No WASD / thumbstick / jump: you move by clicking tiles.
+	player.DevComputerMovementMode = Enum.DevComputerMovementMode.Scriptable
+	player.DevTouchMovementMode = Enum.DevTouchMovementMode.Scriptable
 	local door = state.grid.door
 	state.avatars[player.UserId] = {
 		userId = player.UserId,

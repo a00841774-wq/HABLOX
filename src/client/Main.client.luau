@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
+local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RoomGrid = require(Shared.RoomGrid)
@@ -21,20 +22,18 @@ local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
 
 ----------------------------------------------------------------------------
--- Turn off things we don't use: keyboard/thumbstick walking, the backpack.
--- Players move only by clicking tiles, like the 2D version.
+-- Turn off the backpack, and make chat bubbles visible from our far-away
+-- camera. (Keyboard/thumbstick walking is turned off by the server with
+-- the "Scriptable" movement modes: players move only by clicking tiles.)
 ----------------------------------------------------------------------------
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 end)
-task.spawn(function()
-	local ok, playerModule = pcall(function()
-		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")) :: any
-	end)
-	if ok and playerModule then
-		playerModule:GetControls():Disable()
-	end
+pcall(function()
+	local bubbles = TextChatService.BubbleChatConfiguration
+	bubbles.MaxDistance = 500
+	bubbles.MinimizeDistance = 500
 end)
 
 ----------------------------------------------------------------------------
