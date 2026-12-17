@@ -34,6 +34,11 @@ local Config = {
 	BUBBLE_DRIFT_TIME = 5, -- seconds before old bubbles move up a row by themselves
 	MAX_CHAT_LENGTH = 100,
 
+	-- Music the jukebox plays when it's on, e.g. "rbxassetid://1234567890".
+	-- Pick a free track in the Creator Store (Audio > Music) and paste its id.
+	-- Empty = the jukebox only lights up and shows music notes.
+	JUKEBOX_MUSIC_ID = "",
+
 	-- Background colour behind the room (the "void").
 	VOID_COLOR = 0x0b0f1a,
 }

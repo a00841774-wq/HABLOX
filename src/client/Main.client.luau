@@ -112,6 +112,61 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 end)
 
 ----------------------------------------------------------------------------
+-- Emotes (Roblox's own animations; they show for everyone)
+----------------------------------------------------------------------------
+
+local EMOTES = {
+	R15 = { wave = 507770239, dance = 507771019, laugh = 507770818, cheer = 507770677 },
+	R6 = { wave = 128777973, dance = 182435998, laugh = 129423131, cheer = 129423030 },
+}
+local emoteTrack: AnimationTrack? = nil
+
+local function stopEmote()
+	if emoteTrack then
+		emoteTrack:Stop(0.2)
+		emoteTrack = nil
+	end
+end
+
+local function playEmote(name: string)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if not humanoid or not animator then
+		return
+	end
+	local set = if humanoid.RigType == Enum.HumanoidRigType.R15 then EMOTES.R15 else EMOTES.R6
+	local id = set[name]
+	if not id then
+		return
+	end
+	stopEmote()
+	local animation = Instance.new("Animation")
+	animation.AnimationId = "rbxassetid://" .. id
+	local track = animator:LoadAnimation(animation)
+	track.Priority = Enum.AnimationPriority.Action
+	track.Looped = name == "dance"
+	track:Play(0.2)
+	emoteTrack = track
+end
+
+-- Walking stops a dance.
+local function watchCharacter(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	if humanoid then
+		humanoid.Running:Connect(function(speed)
+			if speed > 1 then
+				stopEmote()
+			end
+		end)
+	end
+end
+player.CharacterAdded:Connect(watchCharacter)
+if player.Character then
+	task.spawn(watchCharacter, player.Character)
+end
+
+----------------------------------------------------------------------------
 -- State (a copy of what the server has, used for placing previews)
 ----------------------------------------------------------------------------
 
@@ -266,6 +321,28 @@ function handlers.notice(text)
 	Hud.toast(text)
 end
 
+function handlers.roll(data)
+	Hud.toast(string.format("%s rolled a %d!", tostring(data.name), data.number))
+	local item = state and state.items[data.id]
+	if item then
+		Feel.play("click", itemSpot(item))
+	end
+end
+
+function handlers.vend(data)
+	local item = state and state.items[data.id]
+	if item then
+		Feel.play("place", itemSpot(item))
+	end
+end
+
+function handlers.teleport(data)
+	local item = state and state.items[data.from]
+	if item then
+		Feel.play("pickup", itemSpot(item))
+	end
+end
+
 remote.OnClientEvent:Connect(function(kind, data)
 	local handler = handlers[kind]
 	if handler then
@@ -385,6 +462,26 @@ Hud.build(gui, {
 	onDeselect = function()
 		selectItem(nil)
 	end,
+	onEmote = function(name: string)
+		Feel.play("ui")
+		playEmote(name)
+	end,
+	onPlayerAction = function(action: string, other: Player)
+		Feel.play("ui")
+		if action == "wave" then
+			playEmote("wave")
+		elseif action == "walk" then
+			local avatar = state and state.avatars[other.UserId]
+			if avatar then
+				stopEmote()
+				send("walk", { x = avatar.x, y = avatar.y })
+			end
+		elseif action == "friend" then
+			pcall(function()
+				StarterGui:SetCore("PromptSendFriendRequest", other)
+			end)
+		end
+	end,
 	onZoom = function(step: number)
 		Feel.play("ui")
 		zoom(step)
@@ -395,10 +492,41 @@ Hud.build(gui, {
 	end,
 })
 
+-- Another player under the pointer?
+local function pickPlayer(point: Vector2): Player?
+	local camera = Workspace.CurrentCamera :: Camera
+	local ray = camera:ViewportPointToRay(point.X, point.Y)
+	local characters = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(characters, p.Character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = characters
+	local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	local model = result and result.Instance:FindFirstAncestorOfClass("Model")
+	while model and model.Parent ~= Workspace do
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return if model then Players:GetPlayerFromCharacter(model) else nil
+end
+
 local function onClick(point: Vector2)
 	if not state then
 		return
 	end
+	if not placing then
+		local other = pickPlayer(point)
+		if other and other ~= player then
+			selectItem(nil)
+			Hud.showPlayer(other)
+			Feel.play("ui")
+			return
+		end
+	end
+	Hud.showPlayer(nil)
 	local tx, ty, itemId = pick(point)
 	if placing then
 		if tx and ty then
@@ -428,6 +556,7 @@ local function onClick(point: Vector2)
 	else
 		selectItem(nil)
 		if tx and ty then
+			stopEmote()
 			send("walk", { x = tx, y = ty })
 			if RoomRules.isWalkable(state, tx, ty) then
 				Feel.flash(tx, ty)
@@ -460,6 +589,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		elseif input.KeyCode == Enum.KeyCode.Escape then
 			setPlacing(nil)
 			selectItem(nil)
+			Hud.showPlayer(nil)
 		end
 	end
 end)

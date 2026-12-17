@@ -153,7 +153,8 @@ local function addItem(typeId: string, x: number, y: number, rot: number): RoomR
 	if not def or not RoomRules.canPlace(state, def, x, y, rot) then
 		return nil
 	end
-	local item: RoomRules.Item = { id = nextItemId, type = typeId, x = x, y = y, rot = rot, state = 0 }
+	-- Dice start showing a 1; everything else starts "off".
+	local item: RoomRules.Item = { id = nextItemId, type = typeId, x = x, y = y, rot = rot, state = if typeId == "dice" then 1 else 0 }
 	nextItemId += 1
 	state.items[item.id] = item
 	buildItemModel(item)
@@ -172,6 +173,9 @@ addItem("chair", 1, 1, 0)
 addItem("chair", 2, 1, 2)
 addItem("jukebox", 6, 0, 1)
 addItem("vending", 8, 0, 1)
+addItem("dice", 8, 6, 0)
+addItem("teleporter", 0, 9, 0)
+addItem("teleporter", 9, 9, 0)
 
 ----------------------------------------------------------------------------
 -- Helpers
@@ -220,6 +224,7 @@ type Walker = {
 	deadline: number,
 	resumeAt: number,
 	blockedSince: number?, -- when someone started blocking our next tile
+	onArrive: (() -> ())?, -- something to do when this walk ends (use a piece)
 }
 local walkers: { [number]: Walker } = {}
 
@@ -291,7 +296,12 @@ local function walkTo(avatar: RoomRules.Avatar, gx: number, gy: number)
 	if not walker then
 		return
 	end
-	local path = Pathfinder.find(state, avatar.x, avatar.y, gx, gy, othersTiles(avatar.userId))
+	walker.onArrive = nil -- a new walk cancels whatever we were going to do
+	-- Walk around other people. If someone stands on the goal itself, head
+	-- there anyway: we'll stop on the tile next to them.
+	local avoid = othersTiles(avatar.userId)
+	avoid[Pathfinder.key(gx, gy)] = nil
+	local path = Pathfinder.find(state, avatar.x, avatar.y, gx, gy, avoid)
 	if not path then
 		return
 	end
@@ -343,6 +353,7 @@ RunService.Heartbeat:Connect(function()
 						if #walker.path == 1 then
 							-- They're on the spot we wanted: stop next to them.
 							walker.path = {}
+							walker.onArrive = nil
 							nextTile = nil
 						else
 							walker.blockedSince = walker.blockedSince or now
@@ -386,6 +397,11 @@ RunService.Heartbeat:Connect(function()
 					-- Just finished a walk.
 					walker.deadline = 0
 					settle(avatar)
+					local onArrive = walker.onArrive
+					walker.onArrive = nil
+					if onArrive then
+						task.spawn(onArrive)
+					end
 				end
 			end
 		end
@@ -477,6 +493,225 @@ function actions.pickup(_player: Player, data: any)
 	refreshSeated()
 end
 
+----------------------------------------------------------------------------
+-- Using furniture: walk up to it first, then do its thing
+----------------------------------------------------------------------------
+
+-- Walk to (gx, gy) and run `action` on arrival (right away if already there).
+local function walkThen(avatar: RoomRules.Avatar, gx: number, gy: number, action: () -> ())
+	local walker = walkers[avatar.userId]
+	if not walker then
+		return
+	end
+	if avatar.x == gx and avatar.y == gy and not walker.target and #walker.path == 0 then
+		walker.onArrive = nil
+		task.spawn(action)
+		return
+	end
+	walkTo(avatar, gx, gy)
+	if #walker.path > 0 or walker.target then
+		walker.onArrive = action
+	end
+end
+
+-- The closest free tile right next to a piece (or where we already stand).
+local function tileNextTo(avatar: RoomRules.Avatar, item: RoomRules.Item): (number?, number?)
+	local def = Furniture.defs[item.type]
+	local covered = {}
+	for _, t in ipairs(Furniture.tiles(def, item.x, item.y, item.rot)) do
+		covered[Pathfinder.key(t[1], t[2])] = true
+	end
+	local others = othersTiles(avatar.userId)
+	local best, bestLen = nil, math.huge
+	for _, t in ipairs(Furniture.tiles(def, item.x, item.y, item.rot)) do
+		for dy = -1, 1 do
+			for dx = -1, 1 do
+				local nx, ny = t[1] + dx, t[2] + dy
+				local k = Pathfinder.key(nx, ny)
+				if not covered[k] and not others[k] and RoomRules.isWalkable(state, nx, ny) then
+					if nx == avatar.x and ny == avatar.y then
+						return nx, ny
+					end
+					local path = Pathfinder.find(state, avatar.x, avatar.y, nx, ny, others)
+					if path and #path < bestLen then
+						best, bestLen = { nx, ny }, #path
+					end
+				end
+			end
+		end
+	end
+	if best then
+		return best[1], best[2]
+	end
+	return nil, nil
+end
+
+-- Turn the avatar to look at a piece.
+local function face(avatar: RoomRules.Avatar, item: RoomRules.Item)
+	local _, root = humanoidOf(avatar.userId)
+	if root then
+		local target = World3D.tileCenter(state.grid, item.x, item.y)
+		local pos = root.Position
+		local look = Vector3.new(target.X, pos.Y, target.Z)
+		if (look - pos).Magnitude > 0.1 then
+			root.CFrame = CFrame.lookAt(pos, look)
+		end
+	end
+end
+
+local function setState(item: RoomRules.Item, value: number)
+	if state.items[item.id] ~= item then
+		return -- it was picked up meanwhile
+	end
+	item.state = value
+	buildItemModel(item)
+	broadcast("itemUpdate", item)
+end
+
+-- Gives the player a drink to hold for a while.
+local function giveDrink(player: Player)
+	local character = player.Character
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
+	if not character or not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local old = character:FindFirstChild("HabloxDrink")
+	if old then
+		old:Destroy()
+	end
+	local cup = Instance.new("Part")
+	cup.Name = "HabloxDrink"
+	cup.Shape = Enum.PartType.Cylinder
+	cup.Size = Vector3.new(0.9, 0.55, 0.55)
+	cup.Color = Color3.fromRGB(220, 60, 60)
+	cup.Material = Enum.Material.SmoothPlastic
+	cup.CanCollide = false
+	cup.CanQuery = false
+	cup.Massless = true
+	local lid = Instance.new("Part")
+	lid.Name = "Lid"
+	lid.Shape = Enum.PartType.Cylinder
+	lid.Size = Vector3.new(0.08, 0.6, 0.6)
+	lid.Color = Color3.fromRGB(245, 245, 245)
+	lid.CanCollide = false
+	lid.CanQuery = false
+	lid.Massless = true
+	lid.Parent = cup
+	-- Upright in the hand.
+	local grip = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.1, -0.3) * CFrame.Angles(0, 0, math.pi / 2)
+	cup.CFrame = grip
+	lid.CFrame = grip * CFrame.new(0.47, 0, 0)
+	local w1 = Instance.new("WeldConstraint")
+	w1.Part0, w1.Part1 = hand, cup
+	w1.Parent = cup
+	local w2 = Instance.new("WeldConstraint")
+	w2.Part0, w2.Part1 = cup, lid
+	w2.Parent = lid
+	cup.Parent = character
+	task.delay(30, function()
+		if cup.Parent then
+			cup:Destroy()
+		end
+	end)
+end
+
+-- What each kind of piece does when used.
+local uses = {}
+
+function uses.toggle(_player: Player, _avatar: RoomRules.Avatar, item: RoomRules.Item)
+	setState(item, 1 - item.state)
+end
+
+function uses.sit(_player: Player, avatar: RoomRules.Avatar, item: RoomRules.Item)
+	local def = Furniture.defs[item.type]
+	local best, bestDist = nil, math.huge
+	for _, t in ipairs(Furniture.tiles(def, item.x, item.y, item.rot)) do
+		local d = math.abs(t[1] - avatar.x) + math.abs(t[2] - avatar.y)
+		if d < bestDist then
+			best, bestDist = t, d
+		end
+	end
+	if best then
+		walkTo(avatar, best[1], best[2])
+	end
+end
+
+function uses.roll(player: Player, avatar: RoomRules.Avatar, item: RoomRules.Item)
+	local x, y = tileNextTo(avatar, item)
+	if not x or not y then
+		remote:FireClient(player, "notice", "Can't get to the dice")
+		return
+	end
+	walkThen(avatar, x, y, function()
+		if item.state == 0 or state.items[item.id] ~= item then
+			return -- already rolling
+		end
+		face(avatar, item)
+		setState(item, 0)
+		task.wait(1.2)
+		local number = math.random(1, 6)
+		setState(item, number)
+		broadcast("roll", { name = player.DisplayName, number = number, id = item.id })
+	end)
+end
+
+function uses.vend(player: Player, avatar: RoomRules.Avatar, item: RoomRules.Item)
+	local x, y = tileNextTo(avatar, item)
+	if not x or not y then
+		remote:FireClient(player, "notice", "Can't get to the machine")
+		return
+	end
+	walkThen(avatar, x, y, function()
+		face(avatar, item)
+		broadcast("vend", { id = item.id })
+		task.wait(0.8)
+		giveDrink(player)
+		remote:FireClient(player, "notice", "Enjoy your drink!")
+	end)
+end
+
+function uses.teleport(player: Player, avatar: RoomRules.Avatar, item: RoomRules.Item)
+	walkThen(avatar, item.x, item.y, function()
+		if avatar.x ~= item.x or avatar.y ~= item.y or state.items[item.id] ~= item then
+			return
+		end
+		-- The next booth in the room (by id, going round).
+		local booths = {}
+		for _, other in pairs(state.items) do
+			if other.type == "teleporter" then
+				table.insert(booths, other)
+			end
+		end
+		table.sort(booths, function(a, b)
+			return a.id < b.id
+		end)
+		if #booths < 2 then
+			remote:FireClient(player, "notice", "Place a second booth to link them!")
+			return
+		end
+		local index = table.find(booths, item) or 1
+		local target = booths[(index % #booths) + 1]
+		if othersTiles(avatar.userId)[Pathfinder.key(target.x, target.y)] then
+			remote:FireClient(player, "notice", "Someone is in the other booth")
+			return
+		end
+		setState(item, 1)
+		setState(target, 1)
+		broadcast("teleport", { from = item.id, to = target.id })
+		task.wait(0.9)
+		local _, root = humanoidOf(avatar.userId)
+		if root and state.avatars[avatar.userId] == avatar then
+			avatar.x, avatar.y = target.x, target.y
+			local spot = World3D.tileCenter(state.grid, target.x, target.y) + Vector3.new(0, 3, 0)
+			root.Parent:PivotTo(CFrame.new(spot) * root.CFrame.Rotation)
+			broadcast("move", { userId = avatar.userId, x = avatar.x, y = avatar.y, dir = avatar.dir, time = 0 })
+		end
+		task.wait(0.5)
+		setState(item, 0)
+		setState(target, 0)
+	end)
+end
+
 function actions.use(player: Player, data: any)
 	local item = itemFrom(data)
 	local avatar = state.avatars[player.UserId]
@@ -484,21 +719,10 @@ function actions.use(player: Player, data: any)
 		return
 	end
 	local def = Furniture.defs[item.type]
-	if def.toggle then
-		item.state = 1 - item.state
-		buildItemModel(item)
-		broadcast("itemUpdate", item)
-	elseif def.seat then
-		local best, bestDist = nil, math.huge
-		for _, t in ipairs(Furniture.tiles(def, item.x, item.y, item.rot)) do
-			local d = math.abs(t[1] - avatar.x) + math.abs(t[2] - avatar.y)
-			if d < bestDist then
-				best, bestDist = t, d
-			end
-		end
-		if best then
-			walkTo(avatar, best[1], best[2])
-		end
+	local use = def.use or (if def.seat then "sit" elseif def.toggle then "toggle" else nil)
+	local handler = use and uses[use]
+	if handler then
+		handler(player, avatar, item)
 	end
 end
 

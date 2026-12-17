@@ -215,11 +215,27 @@ add({
 	toggle = false,
 	use = "roll",
 	useLabel = "Roll",
-	boxes = function()
-		return {
+	-- state 0 = rolling (blank), 1-6 = the number on top.
+	boxes = function(state: number)
+		local list: { Box } = {
 			{ 0.25, 0.25, 0, 0.75, 0.75, 10, WOOD, "Wood", "cyl" },
-			{ 0.35, 0.35, 10, 0.65, 0.65, 19, WHITE, "SmoothPlastic" },
+			{ 0.35, 0.35, 10, 0.65, 0.65, 16, WHITE, "SmoothPlastic" },
 		}
+		-- Dots on the top face, on a 3x3 grid.
+		local spots = ({
+			[1] = { { 2, 2 } },
+			[2] = { { 1, 1 }, { 3, 3 } },
+			[3] = { { 1, 1 }, { 2, 2 }, { 3, 3 } },
+			[4] = { { 1, 1 }, { 1, 3 }, { 3, 1 }, { 3, 3 } },
+			[5] = { { 1, 1 }, { 1, 3 }, { 2, 2 }, { 3, 1 }, { 3, 3 } },
+			[6] = { { 1, 1 }, { 1, 2 }, { 1, 3 }, { 3, 1 }, { 3, 2 }, { 3, 3 } },
+		})[state] or {}
+		for _, spot in ipairs(spots) do
+			local u = 0.35 + spot[1] * 0.075
+			local v = 0.35 + spot[2] * 0.075
+			table.insert(list, { u - 0.022, v - 0.022, 16, u + 0.022, v + 0.022, 16.4, if state == 1 then RED else DARK, "SmoothPlastic" })
+		end
+		return list
 	end,
 })
 
@@ -234,13 +250,18 @@ add({
 	toggle = false,
 	use = "teleport",
 	useLabel = "Teleport",
-	boxes = function()
-		return concat(legs(0.06, 0.06, 0.94, 0.94, 42, 0.1, METAL, "Metal"), {
+	-- state 1 = beaming someone (a shimmering column of light).
+	boxes = function(state: number)
+		local list = concat(legs(0.06, 0.06, 0.94, 0.94, 42, 0.1, METAL, "Metal"), {
 			{ 0.06, 0.06, 0, 0.94, 0.94, 1.5, METAL, "DiamondPlate" },
 			{ 0.18, 0.18, 1.5, 0.82, 0.82, 2, CYAN, "Neon", "cyl" },
 			{ 0.06, 0.06, 42, 0.94, 0.94, 45, METAL, "Metal" },
 			{ 0.2, 0.2, 40, 0.8, 0.8, 42, CYAN, "Neon" },
 		})
+		if state == 1 then
+			table.insert(list, { 0.2, 0.2, 2, 0.8, 0.8, 40, CYAN, "ForceField", "cyl" })
+		end
+		return list
 	end,
 })
 

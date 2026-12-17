@@ -8,6 +8,7 @@
 
 local RoomGrid = require(script.Parent.RoomGrid)
 local Furniture = require(script.Parent.Furniture)
+local Config = require(script.Parent.Config)
 
 local World3D = {}
 
@@ -376,6 +377,41 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 			light.Brightness = if big then 2 else 0.35
 			light.Shadows = big
 			light.Parent = p
+		end
+	end
+	if def.id == "jukebox" and state == 1 then
+		-- Music notes floating up, and the music itself (if one is set).
+		local top = Instance.new("Part")
+		top.Name = "Speaker"
+		top.Anchored = true
+		top.CanCollide = false
+		top.CanQuery = false
+		top.CanTouch = false
+		top.Transparency = 1
+		top.Size = Vector3.new(1, 0.2, 1)
+		top.Position = base + Vector3.new(T / 2, 36 * P + 0.3, T / 2)
+		top.Parent = model
+		local notes = Instance.new("ParticleEmitter")
+		notes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		notes.Color = ColorSequence.new(Color3.fromRGB(255, 120, 200), Color3.fromRGB(120, 220, 255))
+		notes.LightEmission = 1
+		notes.Size = NumberSequence.new(0.5, 0.2)
+		notes.Transparency = NumberSequence.new(0.1, 1)
+		notes.Lifetime = NumberRange.new(1.2, 1.8)
+		notes.Rate = 4
+		notes.Speed = NumberRange.new(1.5, 2.5)
+		notes.SpreadAngle = Vector2.new(25, 25)
+		notes.EmissionDirection = Enum.NormalId.Top
+		notes.Parent = top
+		if Config.JUKEBOX_MUSIC_ID ~= "" then
+			local music = Instance.new("Sound")
+			music.Name = "Music"
+			music.SoundId = Config.JUKEBOX_MUSIC_ID
+			music.Looped = true
+			music.Volume = 0.5
+			music.RollOffMaxDistance = 120
+			music.Playing = true
+			music.Parent = top
 		end
 	end
 	if def.seat then
