@@ -430,9 +430,15 @@ function RoomView.build(gui: ScreenGui, roomState)
 	local r = Instance.new("Frame")
 	r.Name = "Room"
 	r.BackgroundTransparency = 1
-	r.AnchorPoint = Vector2.new(0.5, 0.5)
-	r.Position = UDim2.new(0.5, 0, 0.5, -HUD_SPACE / 2)
-	r.Size = UDim2.fromOffset((x1 - x0) * pixelSize, (y1 - y0) * pixelSize)
+	-- Centre the room on whole pixels so the pixel art stays sharp.
+	local roomW = math.floor((x1 - x0) * pixelSize)
+	local roomH = math.floor((y1 - y0) * pixelSize)
+	local screen = gui.AbsoluteSize
+	r.Position = UDim2.fromOffset(
+		math.floor((screen.X - roomW * uiScale) / 2),
+		math.floor((screen.Y - HUD_SPACE - roomH * uiScale) / 2)
+	)
+	r.Size = UDim2.fromOffset(roomW, roomH)
 	r.ZIndex = 2
 	if uiScale < 1 then
 		local s = Instance.new("UIScale")

@@ -75,17 +75,26 @@ function ChatBubbles.add(avatar, text: string, nameColor: number)
 	stroke.LineJoinMode = Enum.LineJoinMode.Miter
 	stroke.Parent = bubble
 
+	-- The head and text sit in a row inside this frame; the tail stays
+	-- outside the row so the layout doesn't move it.
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.AutomaticSize = Enum.AutomaticSize.X
+	content.Size = UDim2.fromOffset(0, BUBBLE_HEIGHT * ps)
+	content.Parent = bubble
+
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, ps)
 	pad.PaddingRight = UDim.new(0, ps * 4)
-	pad.Parent = bubble
+	pad.Parent = content
 
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	list.Padding = UDim.new(0, ps * 3)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = bubble
+	list.Parent = content
 
 	-- The speaker's little head.
 	local headGrid = AvatarArt.head(avatar.figure)
@@ -96,7 +105,7 @@ function ChatBubbles.add(avatar, text: string, nameColor: number)
 	local head = PixelSprite.fromGrid(headGrid, ps)
 	head.Position = UDim2.fromOffset(0, ps)
 	head.Parent = headHolder
-	headHolder.Parent = bubble
+	headHolder.Parent = content
 
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
@@ -109,7 +118,7 @@ function ChatBubbles.add(avatar, text: string, nameColor: number)
 	label.LayoutOrder = 2
 	local hex = string.format("#%06x", IsoRaster.shade(nameColor, 0.7))
 	label.Text = string.format('<font color="%s">%s:</font> %s', hex, escape(avatar.name), text)
-	label.Parent = bubble
+	label.Parent = content
 
 	-- A tiny tail under the bubble.
 	local tail = Instance.new("Frame")

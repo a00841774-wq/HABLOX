@@ -132,13 +132,21 @@ function Hud.build(gui: ScreenGui, cb)
 	topLine.BackgroundColor3 = ACCENT
 	topLine.BorderSizePixel = 0
 	topLine.Parent = bar
+	bar.Parent = gui
+
+	-- Everything in the bar sits in a row inside this frame (the yellow
+	-- top line stays outside the row).
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 1)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 12)
 	pad.PaddingRight = UDim.new(0, 12)
 	pad.PaddingTop = UDim.new(0, 3)
-	pad.Parent = bar
-	makeRow(bar, 10)
-	bar.Parent = gui
+	pad.Parent = row
+	makeRow(row, 10)
+	row.Parent = bar
 
 	-- Chat box.
 	chatBox = Instance.new("TextBox")
@@ -168,7 +176,7 @@ function Hud.build(gui: ScreenGui, cb)
 			end
 		end
 	end)
-	chatBox.Parent = bar
+	chatBox.Parent = row
 
 	-- Furniture buttons.
 	local label = Instance.new("TextLabel")
@@ -180,7 +188,7 @@ function Hud.build(gui: ScreenGui, cb)
 	label.TextSize = 16
 	label.TextColor3 = LIGHT
 	label.Text = "Furniture:"
-	label.Parent = bar
+	label.Parent = row
 	for i, typeId in ipairs(Furniture.order) do
 		local b = Instance.new("TextButton")
 		b.Name = typeId
@@ -195,39 +203,39 @@ function Hud.build(gui: ScreenGui, cb)
 		b.Activated:Connect(function()
 			callbacks.onPickFurniture(typeId)
 		end)
-		b.Parent = bar
+		b.Parent = row
 	end
 
 	-- Panel for a selected piece.
 	selectionPanel = makePanel("Selection", gui)
 	selectionTitle = makeTitle(selectionPanel)
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.AutomaticSize = Enum.AutomaticSize.XY
-	row.LayoutOrder = 2
-	makeRow(row, 8)
-	row.Parent = selectionPanel
+	local buttons = Instance.new("Frame")
+	buttons.BackgroundTransparency = 1
+	buttons.AutomaticSize = Enum.AutomaticSize.XY
+	buttons.LayoutOrder = 2
+	makeRow(buttons, 8)
+	buttons.Parent = selectionPanel
 	useButton = makeButton("Use", 70)
 	useButton.LayoutOrder = 1
-	useButton.Parent = row
+	useButton.Parent = buttons
 	useButton.Activated:Connect(function()
 		callbacks.onUse()
 	end)
 	rotateButton = makeButton("Rotate", 80)
 	rotateButton.LayoutOrder = 2
-	rotateButton.Parent = row
+	rotateButton.Parent = buttons
 	rotateButton.Activated:Connect(function()
 		callbacks.onRotate()
 	end)
 	local pickup = makeButton("Pick up", 86)
 	pickup.LayoutOrder = 3
-	pickup.Parent = row
+	pickup.Parent = buttons
 	pickup.Activated:Connect(function()
 		callbacks.onPickUp()
 	end)
 	local close = makeButton("X", 30)
 	close.LayoutOrder = 4
-	close.Parent = row
+	close.Parent = buttons
 	close.Activated:Connect(function()
 		callbacks.onDeselect()
 	end)
