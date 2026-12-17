@@ -1,106 +1,126 @@
--- HABLOX client: draws the 2D room, sends clicks to the server and shows
--- what the server says happened.
+-- HABLOX client (3D version): fixed isometric camera, click-to-walk,
+-- furniture placing. Chat is Roblox's own bubble chat.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local TextChatService = game:GetService("TextChatService")
 local StarterGui = game:GetService("StarterGui")
 local GuiService = game:GetService("GuiService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared.Config)
 local RoomGrid = require(Shared.RoomGrid)
 local RoomRules = require(Shared.RoomRules)
-local Iso = require(Shared.Iso)
 local Furniture = require(Shared.Furniture)
-local AvatarArt = require(Shared.AvatarArt)
+local World3D = require(Shared.World3D)
 
-local RoomView = require(script.Parent.RoomView)
-local ChatBubbles = require(script.Parent.ChatBubbles)
 local Hud = require(script.Parent.Hud)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
 
 ----------------------------------------------------------------------------
--- Hide the default Roblox 3D bits we don't use.
+-- Turn off things we don't use: keyboard/thumbstick walking, the backpack.
+-- Players move only by clicking tiles, like the 2D version.
 ----------------------------------------------------------------------------
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
-	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
-	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.EmotesMenu, false)
 end)
-pcall(function()
-	-- We draw our own chat bar and bubbles; messages still go through
-	-- TextChatService, so Roblox filtering and chat settings still apply.
-	TextChatService.ChatWindowConfiguration.Enabled = false
-	TextChatService.ChatInputBarConfiguration.Enabled = false
-	TextChatService.BubbleChatConfiguration.Enabled = false
+task.spawn(function()
+	local ok, playerModule = pcall(function()
+		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")) :: any
+	end)
+	if ok and playerModule then
+		playerModule:GetControls():Disable()
+	end
 end)
+
+----------------------------------------------------------------------------
+-- Fixed isometric-style camera
+----------------------------------------------------------------------------
+
+local CAMERA_DIRECTION = Vector3.new(1, 1.15, 1).Unit -- from the room towards the camera
+local CAMERA_DISTANCE = 190
+local CAMERA_FOV = 20 -- narrow, so it looks almost flat like isometric art
+
+local grid = RoomGrid.load("lounge")
+local roomCenter = World3D.roomCenter(grid)
+
+RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1, function()
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = CAMERA_FOV
+	camera.CFrame = CFrame.lookAt(roomCenter + CAMERA_DIRECTION * CAMERA_DISTANCE, roomCenter)
+end)
+
+----------------------------------------------------------------------------
+-- State (a copy of what the server has, used for placing previews)
+----------------------------------------------------------------------------
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Hablox"
-gui.IgnoreGuiInset = true
 gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-local void = Instance.new("Frame")
-void.Name = "Void"
-void.Size = UDim2.fromScale(1, 1)
-void.BackgroundColor3 = Color3.fromRGB((Config.VOID_COLOR // 65536) % 256, (Config.VOID_COLOR // 256) % 256, Config.VOID_COLOR % 256)
-void.BorderSizePixel = 0
-void.ZIndex = 1
-void.Parent = gui
-
 gui.Parent = player:WaitForChild("PlayerGui")
 
-----------------------------------------------------------------------------
--- State (a copy of what the server has)
-----------------------------------------------------------------------------
-
-local state = nil -- RoomRules.State once the snapshot arrives
+local state = nil
 local placing: { typeId: string, rot: number }? = nil
 local selectedId: number? = nil
-local hoverTile: { number }? = nil
+local ghost: Model? = nil
+local ghostKey: string? = nil
+local highlight = Instance.new("Highlight")
+highlight.FillTransparency = 1
+highlight.OutlineColor = Color3.fromRGB(255, 196, 61)
+highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 
 local function send(action: string, data: any?)
 	remote:FireServer(action, data)
 end
 
+local function itemModel(id: number): Model?
+	local folder = Workspace:FindFirstChild("Hablox")
+	local items = folder and folder:FindFirstChild("Items")
+	if not items then
+		return nil
+	end
+	for _, m in ipairs(items:GetChildren()) do
+		if m:GetAttribute("ItemId") == id then
+			return m :: Model
+		end
+	end
+	return nil
+end
+
 local function selectItem(id: number?)
 	selectedId = id
-	Hud.showSelection(if id then state.items[id] else nil)
+	Hud.showSelection(if id and state then state.items[id] else nil)
+	highlight.Adornee = if id then itemModel(id) else nil
+	highlight.Parent = if id then Workspace else nil
+end
+
+local function clearGhost()
+	if ghost then
+		ghost:Destroy()
+		ghost = nil
+		ghostKey = nil
+	end
 end
 
 local function setPlacing(typeId: string?)
 	if typeId then
-		local def = Furniture.defs[typeId]
-		placing = { typeId = typeId, rot = def.rotations[1] }
+		placing = { typeId = typeId, rot = Furniture.defs[typeId].rotations[1] }
 		selectItem(nil)
 	else
 		placing = nil
 	end
+	clearGhost()
 	Hud.showPlacing(typeId)
-	RoomView.showGhost(nil)
-end
-
-local function refreshPlacingPreview()
-	if not state then
-		return
-	end
-	if placing and hoverTile then
-		local def = Furniture.defs[placing.typeId]
-		local ok = RoomRules.canPlace(state, def, hoverTile[1], hoverTile[2], placing.rot)
-		RoomView.showGhost(placing.typeId, placing.rot, hoverTile[1], hoverTile[2], ok)
-		RoomView.showCursor(hoverTile[1], hoverTile[2], not ok)
-	else
-		RoomView.showGhost(nil)
-		RoomView.showCursor(if hoverTile then hoverTile[1] else nil, if hoverTile then hoverTile[2] else nil, false)
-	end
 end
 
 ----------------------------------------------------------------------------
@@ -110,64 +130,44 @@ end
 local handlers = {}
 
 function handlers.snapshot(data)
-	state = {
-		grid = RoomGrid.load(data.layout),
-		items = {},
-		avatars = {},
-	}
+	state = { grid = RoomGrid.load(data.layout), items = {}, avatars = {} }
 	for _, item in ipairs(data.items) do
 		state.items[item.id] = item
 	end
 	for _, avatar in ipairs(data.avatars) do
 		state.avatars[avatar.userId] = avatar
 	end
-	RoomView.build(gui, state)
 end
 
 function handlers.join(avatar)
-	if not state then
-		return
+	if state then
+		state.avatars[avatar.userId] = avatar
 	end
-	state.avatars[avatar.userId] = avatar
-	RoomView.addAvatar(avatar)
 end
 
 function handlers.leave(userId)
-	if not state then
-		return
+	if state then
+		state.avatars[userId] = nil
 	end
-	state.avatars[userId] = nil
-	RoomView.removeAvatar(userId)
 end
 
 function handlers.move(data)
-	if not state then
-		return
+	local avatar = state and state.avatars[data.userId]
+	if avatar then
+		avatar.x, avatar.y, avatar.dir = data.x, data.y, data.dir
 	end
-	local avatar = state.avatars[data.userId]
-	if not avatar then
-		return
-	end
-	avatar.x, avatar.y, avatar.dir = data.x, data.y, data.dir
-	avatar.sit, avatar.seatZ = false, 0
-	RoomView.stepAvatar(avatar, data.time)
 end
 
 function handlers.avatar(avatar)
-	if not state then
-		return
+	if state then
+		state.avatars[avatar.userId] = avatar
 	end
-	state.avatars[avatar.userId] = avatar
-	RoomView.updateAvatar(avatar)
 end
 
 function handlers.itemAdd(item)
-	if not state then
-		return
+	if state then
+		state.items[item.id] = item
 	end
-	state.items[item.id] = item
-	RoomView.addItem(item)
-	refreshPlacingPreview()
 end
 
 function handlers.itemUpdate(item)
@@ -175,9 +175,14 @@ function handlers.itemUpdate(item)
 		return
 	end
 	state.items[item.id] = item
-	RoomView.addItem(item)
 	if selectedId == item.id then
 		Hud.showSelection(item)
+		-- The new model arrives from the server shortly; re-attach the outline.
+		task.delay(0.2, function()
+			if selectedId == item.id then
+				highlight.Adornee = itemModel(item.id)
+			end
+		end)
 	end
 end
 
@@ -186,7 +191,6 @@ function handlers.itemRemove(id)
 		return
 	end
 	state.items[id] = nil
-	RoomView.removeItem(id)
 	if selectedId == id then
 		selectItem(nil)
 	end
@@ -204,26 +208,74 @@ remote.OnClientEvent:Connect(function(kind, data)
 end)
 
 ----------------------------------------------------------------------------
+-- What's under the pointer?
+----------------------------------------------------------------------------
+
+local function screenPoint(input: InputObject?): Vector2
+	if input and input.UserInputType == Enum.UserInputType.Touch then
+		local inset = GuiService:GetGuiInset()
+		return Vector2.new(input.Position.X, input.Position.Y) + inset
+	end
+	return UserInputService:GetMouseLocation()
+end
+
+-- Returns the tile under the pointer, and the furniture item (if any) hit first.
+local function pick(point: Vector2): (number?, number?, number?)
+	local camera = Workspace.CurrentCamera :: Camera
+	local ray = camera:ViewportPointToRay(point.X, point.Y)
+	local params = RaycastParams.new()
+	local exclude = {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(exclude, p.Character)
+		end
+	end
+	if ghost then
+		table.insert(exclude, ghost)
+	end
+	params.FilterDescendantsInstances = exclude
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+	if not result then
+		return nil, nil, nil
+	end
+	local model = result.Instance:FindFirstAncestorOfClass("Model")
+	local itemId = model and model:GetAttribute("ItemId")
+	local tx = result.Instance:GetAttribute("TileX")
+	local ty = result.Instance:GetAttribute("TileY")
+	if tx == nil then
+		tx, ty = World3D.tileAt(result.Position - result.Normal * 0.05)
+	end
+	if not RoomGrid.exists(grid, tx, ty) then
+		tx, ty = nil, nil
+	end
+	return tx, ty, itemId
+end
+
+local function showGhost(tx: number?, ty: number?)
+	if not placing or not state or tx == nil or ty == nil then
+		clearGhost()
+		return
+	end
+	local def = Furniture.defs[placing.typeId]
+	local ok = RoomRules.canPlace(state, def, tx, ty, placing.rot)
+	local key = string.format("%s:%d:%d:%d:%s", placing.typeId, placing.rot, tx, ty, tostring(ok))
+	if key == ghostKey then
+		return
+	end
+	clearGhost()
+	local model = World3D.buildItem(grid, placing.typeId, tx, ty, placing.rot, 0)
+	World3D.ghostify(model, not ok)
+	model.Parent = Workspace
+	ghost, ghostKey = model, key
+end
+
+----------------------------------------------------------------------------
 -- Controls
 ----------------------------------------------------------------------------
 
 Hud.build(gui, {
-	onChat = function(text: string)
-		local channels = TextChatService:FindFirstChild("TextChannels")
-		local general = channels and channels:FindFirstChild("RBXGeneral")
-		if general and general:IsA("TextChannel") then
-			task.spawn(function()
-				local ok, err = pcall(function()
-					general:SendAsync(string.sub(text, 1, Config.MAX_CHAT_LENGTH))
-				end)
-				if not ok then
-					warn("Chat failed:", err)
-				end
-			end)
-		else
-			Hud.toast("Chat is not available")
-		end
-	end,
+	onChat = nil, -- Roblox's own chat bar is used in 3D
 	onPickFurniture = function(typeId: string)
 		if placing and placing.typeId == typeId then
 			setPlacing(nil)
@@ -234,7 +286,8 @@ Hud.build(gui, {
 	onRotatePlacing = function()
 		if placing then
 			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
-			refreshPlacingPreview()
+			ghostKey = nil
+			showGhost(pick(screenPoint(nil)))
 		end
 	end,
 	onCancelPlacing = function()
@@ -260,28 +313,11 @@ Hud.build(gui, {
 	end,
 })
 
--- Screen position of a click or touch, measured from the very top-left of
--- the screen (the same space as our IgnoreGuiInset ScreenGui).
-local function pointerPosition(input: InputObject): Vector2
-	if input.UserInputType == Enum.UserInputType.Touch then
-		local inset = GuiService:GetGuiInset()
-		return Vector2.new(input.Position.X, input.Position.Y) + inset
-	end
-	return UserInputService:GetMouseLocation()
-end
-
-local function tileAt(screen: Vector2): (number?, number?)
-	local ax, ay = RoomView.screenToArt(screen)
-	return Iso.pick(state.grid, ax, ay)
-end
-
-local function onClick(screen: Vector2)
+local function onClick(point: Vector2)
 	if not state then
 		return
 	end
-	local ax, ay = RoomView.screenToArt(screen)
-	local tx, ty = Iso.pick(state.grid, ax, ay)
-
+	local tx, ty, itemId = pick(point)
 	if placing then
 		if tx and ty then
 			local def = Furniture.defs[placing.typeId]
@@ -295,22 +331,17 @@ local function onClick(screen: Vector2)
 		end
 		return
 	end
-
-	local kind, id = RoomView.hitTest(ax, ay)
-	if kind == "item" and id then
-		local item = state.items[id]
-		selectItem(id)
+	if itemId and state.items[itemId] then
+		local item = state.items[itemId]
+		selectItem(itemId)
 		local def = Furniture.defs[item.type]
 		if def.walkable then
-			-- Rugs and seats can be walked onto; seats make you sit.
 			if tx and ty and RoomRules.itemCovers(item, tx, ty) then
 				send("walk", { x = tx, y = ty })
 			else
 				send("walk", { x = item.x, y = item.y })
 			end
 		end
-	elseif kind == "avatar" and id then
-		RoomView.showName(id)
 	else
 		selectItem(nil)
 		if tx and ty then
@@ -325,86 +356,24 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-		onClick(pointerPosition(input))
+		onClick(screenPoint(input))
 	elseif t == Enum.UserInputType.Keyboard then
 		if input.KeyCode == Enum.KeyCode.R and placing then
 			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
-			refreshPlacingPreview()
+			ghostKey = nil
+			showGhost(pick(screenPoint(nil)))
 		elseif input.KeyCode == Enum.KeyCode.Escape then
 			setPlacing(nil)
 			selectItem(nil)
-		elseif input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.Slash then
-			task.defer(Hud.focusChat)
 		end
 	end
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-	if not state or input.UserInputType ~= Enum.UserInputType.MouseMovement then
-		return
-	end
-	local screen = UserInputService:GetMouseLocation()
-	local tx, ty = tileAt(screen)
-	hoverTile = if tx and ty then { tx, ty } else nil
-	refreshPlacingPreview()
-	if not placing then
-		local ax, ay = RoomView.screenToArt(screen)
-		local kind, id = RoomView.hitTest(ax, ay)
-		RoomView.showName(if kind == "avatar" then id else nil)
+	if input.UserInputType == Enum.UserInputType.MouseMovement and placing then
+		local tx, ty = pick(screenPoint(nil))
+		showGhost(tx, ty)
 	end
 end)
 
-----------------------------------------------------------------------------
--- Chat: everything goes through TextChatService, so Roblox filters it for
--- each player and respects their chat settings. We only draw the bubbles.
-----------------------------------------------------------------------------
-
-local shownMessages: { [string]: boolean } = {}
-TextChatService.MessageReceived:Connect(function(message: TextChatMessage)
-	if not state or message.Status ~= Enum.TextChatMessageStatus.Success then
-		return
-	end
-	if shownMessages[message.MessageId] then
-		return
-	end
-	shownMessages[message.MessageId] = true
-	local source = message.TextSource
-	if not source then
-		return
-	end
-	local avatar = state.avatars[source.UserId]
-	if avatar and message.Text ~= "" then
-		local shirt = AvatarArt.SHIRT[avatar.figure[3]] or 0x333333
-		ChatBubbles.add(avatar, message.Text, shirt)
-	end
-end)
-
-----------------------------------------------------------------------------
--- Every frame, and when the window changes size
-----------------------------------------------------------------------------
-
-RunService.RenderStepped:Connect(function()
-	if state then
-		RoomView.animate()
-		ChatBubbles.update()
-	end
-end)
-
-local resizeToken = 0
-local function watchCamera(camera: Camera)
-	camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		resizeToken += 1
-		local my = resizeToken
-		task.delay(0.4, function()
-			if my == resizeToken and state then
-				ChatBubbles.clear()
-				RoomView.build(gui, state)
-				refreshPlacingPreview()
-			end
-		end)
-	end)
-end
-watchCamera(Workspace.CurrentCamera :: Camera)
-
--- Ask the server for the room now that we're listening.
 send("hello")

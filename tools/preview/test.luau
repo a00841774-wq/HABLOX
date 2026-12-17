@@ -4,7 +4,7 @@ local Pathfinder = require("./Pathfinder")
 local Furniture = require("./Furniture")
 local Iso = require("./Iso")
 local IsoRaster = require("./IsoRaster")
-local AvatarArt = require("./AvatarArt")
+
 local Config = require("./Config")
 
 local fails = 0
@@ -63,13 +63,6 @@ for _, t in ipairs({ {0,0}, {5,5}, {9,9}, {3,2}, {0,9}, {9,0} }) do
 end
 check(Iso.pick(grid, -500, -500) == nil, "pick outside")
 
--- Avatars
-for _, pose in ipairs(AvatarArt.POSES) do
-  for dir = 0, 3 do
-    local g = AvatarArt.build({1,2,3,4}, pose, dir)
-    check(g.width == 16 and g.height > 20, "avatar " .. pose .. dir .. " " .. g.width .. "x" .. g.height)
-  end
-end
 
 -- Rasters
 for _, tid in ipairs(Furniture.order) do

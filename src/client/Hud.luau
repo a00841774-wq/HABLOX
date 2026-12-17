@@ -148,35 +148,37 @@ function Hud.build(gui: ScreenGui, cb)
 	makeRow(row, 10)
 	row.Parent = bar
 
-	-- Chat box.
-	chatBox = Instance.new("TextBox")
-	chatBox.Name = "ChatBox"
-	chatBox.LayoutOrder = 1
-	chatBox.Size = UDim2.new(0.45, 0, 0, 34)
-	chatBox.BackgroundColor3 = LIGHT
-	chatBox.BorderSizePixel = 0
-	chatBox.ClearTextOnFocus = false
-	chatBox.Font = Enum.Font.Arcade
-	chatBox.TextSize = 18
-	chatBox.TextColor3 = DARK
-	chatBox.PlaceholderText = "Say something... (press Enter)"
-	chatBox.PlaceholderColor3 = Color3.fromRGB(130, 120, 140)
-	chatBox.TextXAlignment = Enum.TextXAlignment.Left
-	chatBox.Text = ""
-	local chatPad = Instance.new("UIPadding")
-	chatPad.PaddingLeft = UDim.new(0, 8)
-	chatPad.Parent = chatBox
-	pixelBorder(chatBox)
-	chatBox.FocusLost:Connect(function(enterPressed)
-		if enterPressed then
-			local text = chatBox.Text
-			chatBox.Text = ""
-			if text:match("%S") then
-				callbacks.onChat(text)
+	-- Chat box (the 3D version uses Roblox's own chat instead).
+	if callbacks.onChat then
+		chatBox = Instance.new("TextBox")
+		chatBox.Name = "ChatBox"
+		chatBox.LayoutOrder = 1
+		chatBox.Size = UDim2.new(0.45, 0, 0, 34)
+		chatBox.BackgroundColor3 = LIGHT
+		chatBox.BorderSizePixel = 0
+		chatBox.ClearTextOnFocus = false
+		chatBox.Font = Enum.Font.Arcade
+		chatBox.TextSize = 18
+		chatBox.TextColor3 = DARK
+		chatBox.PlaceholderText = "Say something... (press Enter)"
+		chatBox.PlaceholderColor3 = Color3.fromRGB(130, 120, 140)
+		chatBox.TextXAlignment = Enum.TextXAlignment.Left
+		chatBox.Text = ""
+		local chatPad = Instance.new("UIPadding")
+		chatPad.PaddingLeft = UDim.new(0, 8)
+		chatPad.Parent = chatBox
+		pixelBorder(chatBox)
+		chatBox.FocusLost:Connect(function(enterPressed)
+			if enterPressed then
+				local text = chatBox.Text
+				chatBox.Text = ""
+				if text:match("%S") then
+					callbacks.onChat(text)
+				end
 			end
-		end
-	end)
-	chatBox.Parent = row
+		end)
+		chatBox.Parent = row
+	end
 
 	-- Furniture buttons.
 	local label = Instance.new("TextLabel")

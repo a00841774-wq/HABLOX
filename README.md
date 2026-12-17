@@ -5,25 +5,37 @@ A 2D pixel-art social hangout for Roblox, inspired by the feel of classic
 bubbles that drift up the screen, and furniture you can place and sit on.
 Everything (names, art, rooms) is original.
 
-![Preview of the prototype room](docs/preview.png)
+> **This is the 3D version** (branch `claude/hablox-3d`). The 2D pixel
+> version lives on branch `claude/project-thread-ez0gwa`. Both use the same
+> rooms, furniture and rules, so you can switch between them to compare
+> (see "Switching between 2D and 3D" below).
 
-*The picture above is drawn by the game's own art code, outside Roblox.*
+## What the 3D version does
 
-## What the prototype does
+- A **3D room** built from the same text heightmap as the 2D one, seen
+  through a **fixed isometric-style camera** (no camera turning).
+- Players keep their **own Roblox avatars**.
+- **Click or tap a tile to walk.** Keyboard and thumbstick walking are
+  turned off. The server finds the path (A\*) and walks your avatar there
+  tile by tile, so everyone sees the same thing.
+- **Chat** is Roblox's own chat, with bubbles above avatars' heads.
+- **Furniture** is made from the same blocks as the 2D placeholders: pick a
+  piece in the bar, press **R** to rotate, click a tile to place it. Click a
+  piece to **Rotate**, **Pick up**, **Turn on/off** (the lamp really lights
+  up) or **Sit**. Walking onto a chair or sofa makes you sit.
 
-- The whole game is **2D**, drawn in a ScreenGui. The 3D world and the
-  normal Roblox character are hidden.
-- An **isometric room** built from a text "heightmap", with a raised stage,
-  two walls and a doorway.
-- Every player is a **custom pixel avatar** with their own colours.
-- **Click or tap a tile to walk.** The server finds the path (A\*), checks
-  every step and tells everyone, so other players see you walk.
-- **Chat bubbles** pop up above the room and drift upwards like a log.
-  Messages go through Roblox's `TextChatService`, so Roblox filters them.
-- **Furniture**: pick a piece from the bar at the bottom, press **R** to
-  rotate, click a tile to place it. Click a piece to **Rotate**,
-  **Pick up**, **Turn on/off** (lamp) or **Sit** (chair, sofa). Walking onto
-  a chair or sofa makes you sit.
+## Switching between 2D and 3D
+
+Rojo follows whatever branch VS Code has checked out, so switching is one
+terminal command while Rojo is connected:
+
+```sh
+git checkout claude/hablox-3d            # 3D version
+git checkout claude/project-thread-ez0gwa  # 2D version
+```
+
+Then press **Stop** and **Play** in Studio again. (If git says a branch
+doesn't exist yet, run `git fetch` first.)
 
 ## Run it (step by step)
 
@@ -47,8 +59,8 @@ You need: **Roblox Studio**, **VS Code** and the **Rojo** extension for VS Code
    **Connect**. The code now appears in Studio (under ReplicatedStorage,
    ServerScriptService and StarterPlayer) and stays in sync while you edit
    in VS Code.
-5. **Play.** Press **Play** (or `F5`). You should see the pixel room fill
-   the screen with your avatar at the doorway on the left.
+5. **Play.** Press **Play** (or `F5`). You should see the room from above
+   at an angle, with your avatar at the doorway on the left.
 6. **Try multiplayer.** In Studio's **Test** tab, set **Clients** to 2 and
    click **Start**. Two windows open: walk and chat in one, watch the other.
 
@@ -60,7 +72,7 @@ press Connect next time.
 | Action | How |
 | --- | --- |
 | Walk | Click / tap a floor tile |
-| Chat | Type in the box at the bottom, press Enter (or press Enter / `/` to jump to the box) |
+| Chat | Roblox's chat (press `/` or click the chat icon) |
 | Place furniture | Click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
 | Use furniture | Click it: a panel shows Sit / Turn on / Rotate / Pick up |
 | See a name | Hover over (or tap) a person |
@@ -73,67 +85,38 @@ normally once the game runs on Roblox servers.
 ```
 default.project.json        Tells Rojo where each folder goes in Studio
 src/shared/   (ReplicatedStorage.Shared: used by server and client)
-  Config.luau               All the numbers to tweak (sizes, speeds)
+  Config.luau               Numbers to tweak (limits, speeds)
   Layouts.luau              Room shapes as heightmaps (add new rooms here)
   RoomGrid.luau             Reads a heightmap into a grid
   RoomRules.luau            Where you can walk, place and sit
   Pathfinder.luau           A* pathfinding on the tiles
-  Furniture.luau            Furniture list (size, rotations, seat, toggle, look)
-  Iso.luau                  Isometric maths (tile <-> screen)
-  IsoRaster.luau            Draws boxes as isometric pixel art
-  RoomArt.luau              Placeholder floor and walls
-  AvatarArt.luau            Placeholder pixel people, drawn as text
-  Art.luau                  Where uploaded sprite sheets plug in
-src/server/Main.server.luau Room state, walking, furniture, players
+  Furniture.luau            Furniture list (size, rotations, seat, toggle, shape)
+  World3D.luau              Builds the 3D room and furniture from those
+  Iso.luau, IsoRaster.luau  Draw the small furniture pictures in the bar
+  Art.luau                  (2D sprite sheet slot, used by the bar pictures)
+src/server/Main.server.luau Room state, walking avatars, furniture, players
 src/client/                 (StarterPlayerScripts.Client)
-  Main.client.luau          Input, talking to the server, chat
-  RoomView.luau             Draws the room, furniture and avatars
-  PixelSprite.luau          Turns pixel art into GUI frames or images
-  ChatBubbles.luau          Rising chat bubbles
-  Hud.luau                  Chat box, furniture bar, panels
+  Main.client.luau          Camera, clicking, placing furniture
+  Hud.luau                  Furniture bar and panels
+  PixelSprite.luau          Draws the furniture pictures in the bar
 ```
 
 The **server is the boss**: clients only ask ("walk to 5,3", "place a chair
 here") and the server checks the request, changes the room and tells
 everyone.
 
-## Swapping in real art
+## Art
 
-Right now all art is generated by code, so nothing needs uploading:
-furniture is made of shaded boxes and avatars are drawn as text in
-`AvatarArt.luau` (each letter is a colour slot, so every player gets
-different colours from the same drawing). You can redraw the avatars just
-by editing those letters.
-
-When you have real pixel art:
-
-1. **Draw a sprite sheet**: one PNG with every frame of an item in a grid,
-   all frames the same size, transparent background. For furniture, one
-   frame per rotation (and per state, like lamp on/off). For avatars, one
-   frame per pose (`stand`, `walk1`, `walk2`, `sit`) and direction (0-3).
-   Draw it at **1x size** (one art pixel = one image pixel). The game
-   enlarges it with crisp, unblurred pixels.
-2. **Upload it to Roblox**: in Studio open **Window > Asset Manager**
-   (or go to the Creator Hub, **Creations > Development Items > Decals /
-   Images**) and import the PNG. After Roblox approves it, right-click it and
-   **Copy Asset ID**.
-3. **Plug it in**: open `src/shared/Art.luau` and add an entry with the
-   asset id, frame size and frame positions (there is a filled-in example
-   in the comments). That piece then shows your image instead of the boxes.
-
-Uploaded images are checked by Roblox moderation, so only upload your own
-original art.
+All furniture is built from simple blocks (`src/shared/Furniture.luau`),
+the same shapes the 2D version draws as pixel art, and the room is built in
+`src/shared/World3D.luau`. Real models or textures can replace them later.
 
 ## Known limits of this prototype
 
 - One room per server; furniture is shared by everyone and isn't saved
   yet (it resets when the server restarts).
 - Anyone can move anyone's furniture (no owner rights yet).
-- Avatars can walk through each other.
-- Furniture can't be stacked, and a person sitting on a chair that faces
-  away from the camera is drawn in front of its backrest.
-- The floor is drawn from a few thousand small frames. That's fine for one
-  room, but a big room may need a single uploaded floor image later.
+- Furniture can't be stacked.
 
 ## Next steps (from the design plan)
 
