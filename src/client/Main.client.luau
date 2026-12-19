@@ -1926,6 +1926,40 @@ local function onClick(point: Vector2)
 	end
 end
 
+-- Photo mode (the Z key).
+local photo = false
+local function photoHint(on: boolean)
+	local old = player.PlayerGui:FindFirstChild("HabloxPhoto")
+	if old then
+		old:Destroy()
+	end
+	if not on then
+		return
+	end
+	local hintGui = Instance.new("ScreenGui")
+	hintGui.Name = "HabloxPhoto"
+	hintGui.ResetOnSpawn = false
+	local hint = Instance.new("TextLabel")
+	hint.AnchorPoint = Vector2.new(0.5, 1)
+	hint.Position = UDim2.new(0.5, 0, 1, -24)
+	hint.AutomaticSize = Enum.AutomaticSize.XY
+	hint.BackgroundColor3 = Color3.fromRGB(38, 29, 31)
+	hint.BackgroundTransparency = 0.2
+	hint.BorderSizePixel = 0
+	hint.Font = Enum.Font.Arcade
+	hint.TextSize = 16
+	hint.TextColor3 = Color3.fromRGB(250, 240, 222)
+	hint.Text = "  " .. Text.get("photo.hint") .. "  "
+	hint.Parent = hintGui
+	hintGui.Parent = player.PlayerGui
+	-- The hint goes too, so the picture is clean.
+	task.delay(2.2, function()
+		if hint.Parent then
+			TweenService:Create(hint, TweenInfo.new(0.5), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+		end
+	end)
+end
+
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed then
 		return
@@ -1953,7 +1987,17 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			zoom(1)
 		elseif input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
 			zoom(-1)
+		elseif input.KeyCode == Enum.KeyCode.Z and not editing then
+			-- Photo mode: everything on the screen steps aside for a clean picture.
+			photo = not photo
+			gui.Enabled = not photo
+			photoHint(photo)
 		elseif input.KeyCode == Enum.KeyCode.Escape then
+			if photo then
+				photo = false
+				gui.Enabled = true
+				photoHint(false)
+			end
 			cancelDrag()
 			setPlacing(nil)
 			setDoorPick(nil)

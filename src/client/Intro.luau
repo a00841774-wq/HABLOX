@@ -13,7 +13,7 @@ local Intro = {}
 local BACK = Color3.fromRGB(38, 29, 31)
 local GOLD = Color3.fromRGB(255, 196, 92)
 local CREAM = Color3.fromRGB(250, 240, 222)
-local TIPS = 6
+local TIPS = 7
 local SHORTEST = 2.6 -- seconds the card always stays, so it never just flashes
 
 local gui: ScreenGui? = nil
