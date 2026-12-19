@@ -45,6 +45,8 @@ local placingPanel: Frame
 local placingLabel: TextLabel
 local toastLabel: TextLabel
 local toastToken = 0
+local screen: ScreenGui
+local liftPanel: Frame? = nil
 
 local function pixelBorder(parent: GuiObject, color: Color3?)
 	local stroke = Instance.new("UIStroke")
@@ -137,6 +139,7 @@ end
 
 function Hud.build(gui: ScreenGui, cb)
 	callbacks = cb
+	screen = gui
 
 	-- Bottom bar.
 	local bar = Instance.new("Frame")
@@ -585,10 +588,13 @@ function Hud.setRoom(data)
 		return
 	end
 	local text
-	if not data.ownerId then
-		text = Text.get("room.lounge")
+	if data.title then
+		text = Text.get(data.title.key, data.title.args)
 	else
 		text = if data.mine then Text.get("room.mine") else Text.get("room.theirs", { name = data.ownerName })
+		if data.address then
+			text ..= " " .. data.address
+		end
 		if data.number > 1 then
 			text ..= ", " .. Text.get("room.number", { n = data.number })
 		end
@@ -823,7 +829,7 @@ function Hud.showRooms(entries: { any }?)
 		name.TextSize = 16
 		name.TextColor3 = if entry.mine then ACCENT else LIGHT
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local title = if entry.mine then Text.get("room.mine") elseif entry.ownerName then Text.get("room.theirs", { name = entry.ownerName }) else Text.get("room.lounge")
+		local title = if entry.title then Text.get(entry.title.key, entry.title.args) elseif entry.mine then Text.get("room.mine") else Text.get("room.theirs", { name = entry.ownerName })
 		name.Text = string.format("%s  (%d)", title, entry.count)
 		name.LayoutOrder = 1
 		name.Parent = line
@@ -840,6 +846,87 @@ function Hud.showRooms(entries: { any }?)
 		line.Parent = roomsList
 	end
 	roomsPanel.Visible = true
+end
+
+-- The elevator's panel: the floors that matter to you, and a box to type any
+-- other floor (nil hides it).
+function Hud.showLift(data: any?)
+	if liftPanel then
+		liftPanel:Destroy()
+		liftPanel = nil
+	end
+	if not data then
+		return
+	end
+	local panel = makePanel("Lift", screen)
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.45)
+	makeTitle(panel).Text = Text.get("lift.title")
+	local order = 10
+	local function floorButton(floor: number, text: string)
+		local b = makeButton(text, 280)
+		b.Name = "Floor" .. floor
+		b.LayoutOrder = order
+		order += 1
+		b.TextTruncate = Enum.TextTruncate.AtEnd
+		b.Parent = panel
+		if floor == data.here then
+			b.BackgroundColor3 = ACCENT
+			b.AutoButtonColor = false
+			b.Text ..= " - " .. Text.get("go.here")
+		else
+			b.Activated:Connect(function()
+				callbacks.onLift(floor)
+			end)
+		end
+	end
+	floorButton(0, Text.get("lift.lobby"))
+	if data.mine then
+		floorButton(data.mine, Text.get("lift.mine", { n = data.mine }))
+	end
+	for i, entry in ipairs(data.floors) do
+		if i <= 6 then
+			floorButton(entry.floor, Text.get("lift.theirs", { n = entry.floor, name = table.concat(entry.names, ", ") }))
+		end
+	end
+	local line = Instance.new("Frame")
+	line.BackgroundTransparency = 1
+	line.AutomaticSize = Enum.AutomaticSize.XY
+	line.LayoutOrder = order
+	makeRow(line, 8)
+	line.Parent = panel
+	local box = Instance.new("TextBox")
+	box.Name = "FloorBox"
+	box.LayoutOrder = 1
+	box.Size = UDim2.fromOffset(196, 30)
+	box.BackgroundColor3 = DARK
+	box.BorderSizePixel = 0
+	box.Font = Enum.Font.Arcade
+	box.TextSize = 16
+	box.TextColor3 = LIGHT
+	box.PlaceholderText = Text.get("lift.type", { n = data.top })
+	box.Text = ""
+	box.ClearTextOnFocus = true
+	box.Parent = line
+	pixelBorder(box)
+	local go = makeButton(Text.get("go.in"), 76)
+	go.Name = "FloorGo"
+	go.LayoutOrder = 2
+	go.Parent = line
+	local function typed()
+		local floor = tonumber(box.Text)
+		if floor and floor % 1 == 0 then
+			callbacks.onLift(floor)
+		end
+	end
+	go.Activated:Connect(typed)
+	box.FocusLost:Connect(function(enter)
+		if enter then
+			typed()
+		end
+	end)
+	panel.Visible = true
+	liftPanel = panel
 end
 
 function Hud.showPlacing(typeId: string?)

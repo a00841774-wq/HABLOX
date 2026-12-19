@@ -22,6 +22,7 @@ export type Def = {
 	seatForward: number?, -- studs in front of the tile's middle, clear of the back cushion
 	toggle: boolean, -- "Use" switches state between 0 and 1
 	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
+	hotel: boolean?, -- part of the hotel: players can't place it
 	useLabel: string?, -- text on the Use button
 	boxes: (state: number) -> { Box },
 }
@@ -391,6 +392,118 @@ function Furniture.footprint(def: Def, rot: number): (number, number)
 	end
 	return def.footprint.w, def.footprint.d
 end
+
+-- Pieces that belong to the hotel itself: not in the bar, and players can't
+-- place them.
+local MARBLE = 0xe8dcc6
+local function addHotel(def: Def)
+	def.hotel = true
+	Furniture.defs[def.id] = def
+end
+
+addHotel({
+	id = "desk",
+	name = "Reception",
+	footprint = { w = 1, d = 4 },
+	rotations = { 0, 1 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "talk",
+	boxes = function()
+		local list: { Box } = {
+			{ 0.2, 0.05, 0, 0.85, 3.95, 2, WOOD_DARK, "Wood" },
+			{ 0.25, 0.1, 2, 0.8, 3.9, 19, WOOD, "Wood" },
+			{ 0.1, 0, 19, 0.95, 4, 21, MARBLE, "Marble" },
+			{ 0.8, 0.1, 17.5, 0.86, 3.9, 18.5, GOLD, "Metal" },
+			{ 0.8, 0.1, 2, 0.86, 3.9, 3, GOLD, "Metal" },
+			-- the bell
+			{ 0.55, 1.9, 21, 0.75, 2.1, 21.6, WOOD_DARK, "Wood", "cyl" },
+			{ 0.57, 1.92, 21.3, 0.73, 2.08, 23, GOLD, "Metal", "ball" },
+			-- the guest book
+			{ 0.4, 2.7, 21, 0.75, 3.2, 21.5, RED_DARK, "Fabric" },
+			{ 0.43, 2.73, 21.5, 0.72, 3.17, 21.9, CREAM, "SmoothPlastic" },
+			-- a lamp with a green shade
+			{ 0.4, 0.5, 21, 0.6, 0.7, 21.6, GOLD, "Metal", "cyl" },
+			{ 0.48, 0.58, 21.6, 0.52, 0.62, 26, GOLD, "Metal", "cyl" },
+			{ 0.35, 0.35, 26, 0.65, 0.85, 28, 0x3f8f63, "Glass" },
+		}
+		for i = 0, 3 do -- panels on the front
+			table.insert(list, { 0.8, i + 0.2, 5, 0.84, i + 0.8, 15.5, 0xc98a4b, "Wood" })
+			table.insert(list, { 0.84, i + 0.4, 9, 0.87, i + 0.6, 12, GOLD, "Metal" })
+		end
+		return list
+	end,
+})
+
+addHotel({
+	id = "board",
+	name = "Notice Board",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "read",
+	boxes = function()
+		return {
+			{ 0.15, 0.15, 0, 0.35, 0.3, 36, WOOD_DARK, "Wood" },
+			{ 0.15, 1.7, 0, 0.35, 1.85, 36, WOOD_DARK, "Wood" },
+			{ 0.1, 0.1, 12, 0.3, 1.9, 37, WOOD, "Wood" },
+			{ 0.3, 0.2, 13.5, 0.34, 1.8, 35, 0xc79a62, "Fabric" },
+			{ 0.05, 0, 37, 0.45, 2, 39, WOOD_DARK, "Wood" },
+			{ 0.34, 0.3, 23, 0.36, 0.75, 33, CREAM, "SmoothPlastic" },
+			{ 0.34, 0.9, 25, 0.36, 1.35, 34, YELLOW, "SmoothPlastic" },
+			{ 0.34, 1.45, 22, 0.36, 1.72, 30, TEAL, "SmoothPlastic" },
+			{ 0.34, 0.85, 15, 0.36, 1.2, 22.5, PINK, "SmoothPlastic" },
+			{ 0.34, 0.35, 15, 0.36, 0.7, 21, WHITE, "SmoothPlastic" },
+			{ 0.36, 0.5, 31.5, 0.39, 0.55, 32.5, RED, "SmoothPlastic" },
+			{ 0.36, 1.1, 32.5, 0.39, 1.15, 33.5, RED, "SmoothPlastic" },
+		}
+	end,
+})
+
+addHotel({
+	id = "fountain",
+	name = "Fountain",
+	footprint = { w = 2, d = 2 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.05, 0.05, 0, 1.95, 1.95, 2, MARBLE, "Marble", "cyl" },
+			{ 0.12, 0.12, 2, 1.88, 1.88, 8, 0xd8c8ac, "Marble", "cyl" },
+			{ 0.06, 0.06, 8, 1.94, 1.94, 10, MARBLE, "Marble", "cyl" },
+			{ 0.2, 0.2, 9, 1.8, 1.8, 10.4, 0x5cc4dc, "Glass", "cyl" },
+			{ 0.85, 0.85, 10, 1.15, 1.15, 21, 0xd8c8ac, "Marble", "cyl" },
+			{ 0.55, 0.55, 20, 1.45, 1.45, 22.5, MARBLE, "Marble", "cyl" },
+			{ 0.62, 0.62, 22, 1.38, 1.38, 23, 0x7fd8ea, "Glass", "cyl" },
+			{ 0.92, 0.92, 22.5, 1.08, 1.08, 28, MARBLE, "Marble", "cyl" },
+			{ 0.86, 0.86, 28, 1.14, 1.14, 33, GOLD, "Metal", "ball" },
+		}
+	end,
+})
+
+-- The tile the concierge stands on (the server adds the person).
+addHotel({
+	id = "concierge",
+	name = "Concierge",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "talk",
+	boxes = function()
+		return {}
+	end,
+})
 
 -- All tiles a piece covers when its corner is at (x, y).
 function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }

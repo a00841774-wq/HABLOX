@@ -25,8 +25,12 @@ Everything (names, art, rooms) is original.
   player for a menu (Wave / Walk to / Add friend).
 - **Fun furniture**: dice you roll, a drinks machine that gives you a drink,
   teleporter booths that link to each other, a jukebox, lamps, seats.
-- **Your own suite**: press **Rooms** (top left) to see the lounge, your suite
-  and everyone else's in the server. In your suite, **My suite** lets you pay
+- **The hotel**: you arrive in the lobby. The elevator is a floor picker that
+  puts you straight into that floor's hallway, 12 doors to a floor. Everyone
+  gets a floor and room number for good when their suite is made (1207 is the
+  7th door on floor 12). Doors have a lamp: green is open, amber means ring
+  first, red is closed. The **Rooms** button (top left) is a shortcut.
+- **Your own suite**: **My suite** lets you pay
   Coins to make a room bigger on any side (8 x 8 up to 14 x 14) and to add
   rooms next door or upstairs (6 rooms, 3 floors), each behind its own door.
 - **Your door, your rules**: Ask me (visitors ring the bell), Friends,
@@ -80,8 +84,6 @@ You need: **Roblox Studio**, **VS Code** and the **Rojo** extension for VS Code
    in VS Code.
 5. **Play.** Press **Play** (or `F5`). You should see the room from above
    at an angle, with your avatar at the doorway on the left.
-6. **Try multiplayer.** In Studio's **Test** tab, set **Clients** to 2 and
-   click **Start**. Two windows open: walk and chat in one, watch the other.
 
 Tip: save the place (`File > Save to File`) so you can reopen it and just
 press Connect next time.
@@ -132,6 +134,7 @@ src/shared/   (ReplicatedStorage.Shared: used by server and client)
   Pathfinder.luau           A* pathfinding on the tiles
   Furniture.luau            Furniture list (size, rotations, seat, toggle, shape)
   Suites.luau               Rooms, doors and floors of a suite; growing them
+  Hotel.luau                Floors, hallways and room numbers
   Access.luau               Who may come in: door modes, passes, bans
   Pricing.luau              What growing and extra rooms cost
   Text.luau                 All the words players see
@@ -159,8 +162,8 @@ the same shapes the 2D version draws as pixel art, and the room is built in
 
 ## Known limits of this prototype
 
-- The way out of a suite leads to the lounge until the hotel hallways are built.
 - Only rooms of people in the same server can be visited.
+- The front doors stay shut until there is an outside.
 - The lounge is shared and not saved (it resets when the server restarts).
 - Furniture can't be stacked, and there is no inventory or shop yet.
 

@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared:Clone() -- fresh copi
 local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
+local Hotel = require(Shared.Hotel)
 local RoomGrid = require(Shared.RoomGrid)
 local passed, failed = 0, {}
 local function test(name, fn)
@@ -111,6 +112,29 @@ test("at most 50 passes", function()
 	eq(Access.givePass(rules, 51), false) eq(Access.givePass(rules, 50), true)
 	Access.takePass(rules, 1)
 	eq(Access.givePass(rules, 51), true)
+end)
+test("room numbers: 12 to a floor, never two the same", function()
+	local seen = {}
+	for n = 1, 500 do
+		local home = Hotel.homeAt(n)
+		local number = Hotel.number(home)
+		assert(not seen[number] and home.spot >= 1 and home.spot <= 12)
+		seen[number] = true
+		eq(Hotel.indexOf(home), n)
+	end
+	eq(Hotel.number(Hotel.homeAt(1)), 101) eq(Hotel.number(Hotel.homeAt(12)), 112) eq(Hotel.number(Hotel.homeAt(13)), 201)
+	eq(Hotel.number({ floor = 12, spot = 7 }), 1207)
+	eq(Hotel.topFloor(0), 1) eq(Hotel.topFloor(12), 1) eq(Hotel.topFloor(13), 2)
+end)
+test("every hallway door is on its own floor tile", function()
+	local grid = RoomGrid.fromLayout(Hotel.hallLayout(3))
+	local tiles, spots = {}, {}
+	for _, door in grid.doors do
+		assert(RoomGrid.exists(grid, door.x, door.y) and not tiles[door.x .. "," .. door.y] and not spots[door.to])
+		tiles[door.x .. "," .. door.y], spots[door.to] = true, true
+		eq(if door.wall == "x" then door.x else door.y, 0)
+	end
+	eq(#grid.doors, 13)
 end)
 Shared:Destroy()
 return string.format("%d passed, %d failed\n%s", passed, #failed, table.concat(failed, "\n"))

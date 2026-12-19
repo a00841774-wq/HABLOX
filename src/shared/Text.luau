@@ -6,7 +6,9 @@
 local Text = {}
 
 local EN: { [string]: string } = {
+	["room.lobby"] = "Lobby",
 	["room.lounge"] = "Sunset Lounge",
+	["room.hall"] = "Floor {n}",
 	["room.mine"] = "My suite",
 	["room.theirs"] = "{name}'s suite",
 	["room.number"] = "room {n}",
@@ -20,6 +22,16 @@ local EN: { [string]: string } = {
 	["door.room"] = "Room {n}",
 	["door.up"] = "Upstairs",
 	["door.down"] = "Downstairs",
+	["door.lift"] = "Elevator",
+	["door.lobby"] = "Lobby",
+	["door.lounge"] = "Sunset Lounge",
+	["door.street"] = "Front doors",
+
+	["lift.title"] = "Which floor?",
+	["lift.lobby"] = "Lobby",
+	["lift.mine"] = "Floor {n} (my floor)",
+	["lift.theirs"] = "Floor {n} ({name})",
+	["lift.type"] = "Floor 1 to {n}",
 
 	["suite.title"] = "My suite",
 	["suite.info"] = "Room {w} x {d}, {floor}. Rooms: {rooms} of {max}",
@@ -58,6 +70,12 @@ local EN: { [string]: string } = {
 	["go.closed"] = "Closed",
 	["go.here"] = "Here",
 
+	["notice.empty"] = "Nobody lives here yet",
+	["notice.away"] = "Nobody is home right now",
+	["notice.noFloor"] = "The hotel has {n} floors so far",
+	["notice.street"] = "The gardens open later. For now, stay in with us!",
+	["notice.welcome"] = "Welcome to HABLOX! You're in suite {n}. Take the elevator to floor {floor}.",
+	["notice.board"] = "Nothing planned tonight. Parties and contests will be posted here.",
 	["notice.noWay"] = "Can't get there",
 	["notice.drink"] = "Enjoy your drink!",
 	["notice.secondBooth"] = "Place a second booth to link them!",

@@ -3,7 +3,8 @@
 -- place this); the server checks every request, moves the avatar one tile
 -- at a time along its own path, and builds furniture in the world.
 --
--- Rooms: the public "lounge", plus every player's suite: one or more rooms
+-- Rooms: the hotel's own ("lobby", "lounge", and a hallway "hall:<floor>" for
+-- every 12 players), plus every player's suite: one or more rooms
 -- joined by doors ("home:<userId>:<room number>"), kept in their one save.
 -- Rooms sit side by side in the world, far apart, and a room is only built
 -- while someone is in it. Nobody enters a suite without permission.
@@ -26,6 +27,7 @@ local Layouts = require(Shared.Layouts)
 local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
+local Hotel = require(Shared.Hotel)
 local PlayerStore = require(script.Parent.PlayerStore)
 
 Players.CharacterAutoLoads = true
@@ -35,7 +37,7 @@ remote.Name = "HabloxRemote"
 remote.Parent = ReplicatedStorage
 
 local WALK_SPEED = 10
-local LOUNGE_ID = "lounge"
+local LOBBY_ID, LOUNGE_ID = Hotel.LOBBY, Hotel.LOUNGE
 local RING_TIME = 60 -- seconds a visitor waits at the door
 local IS_STUDIO = RunService:IsStudio()
 
@@ -109,8 +111,10 @@ grade.Contrast = 0.06
 local function lerpColor(a: Color3, b: Color3, t: number): Color3
 	return a:Lerp(b, math.clamp(t, 0, 1))
 end
-local NIGHT_AMBIENT = Color3.fromRGB(104, 92, 104)
-local DAY_AMBIENT = Color3.fromRGB(122, 112, 104)
+-- Bright enough to see the whole room by itself: on slow devices Roblox skips
+-- the lamps' light, and a room must never look dark and gloomy there.
+local NIGHT_AMBIENT = Color3.fromRGB(168, 144, 128)
+local DAY_AMBIENT = Color3.fromRGB(172, 156, 140)
 local NIGHT_HAZE = Color3.fromRGB(40, 36, 80)
 local DUSK_HAZE = Color3.fromRGB(255, 150, 110)
 local DAY_HAZE = Color3.fromRGB(190, 215, 240)
@@ -120,7 +124,7 @@ local function applyTimeOfDay(clock: number)
 	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
 	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
 	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
-	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(96, 84, 112), Color3.fromRGB(138, 130, 120), day)
+	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(168, 144, 132), Color3.fromRGB(176, 162, 146), day)
 	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
 	haze = lerpColor(haze, DUSK_HAZE, dusk)
 	atmosphere.Color = haze
@@ -158,6 +162,7 @@ local rooms: { [string]: Room } = {}
 local avatarRoom: { [number]: Room } = {} -- userId -> the room they're in
 local away: { [number]: RoomRules.Avatar } = {} -- people in edit mode: their avatar, out of the room
 local usedSlots: { [number]: boolean } = {}
+local homes: { [number]: Hotel.Home } = {} -- userId -> their door in a hallway
 
 local function freeSlot(): number
 	local slot = 0
@@ -264,6 +269,92 @@ local function createRoom(id: string, layout: Layouts.Layout, owner: Player?, da
 	return room
 end
 
+----------------------------------------------------------------------------
+-- The hotel: hallway doors and the concierge
+----------------------------------------------------------------------------
+
+-- Writes who lives behind a hallway door, if that hallway is built.
+local function paintDoor(home: Hotel.Home)
+	local hall = rooms[Hotel.hallId(home.floor)]
+	if not hall then
+		return
+	end
+	local label, access = tostring(Hotel.number(home)), nil
+	for userId, theirs in pairs(homes) do
+		local owner = theirs.floor == home.floor and theirs.spot == home.spot and Players:GetPlayerByUserId(userId)
+		if owner then
+			local profile = PlayerStore.get(userId)
+			local mode = profile and profile.data.access.mode
+			label ..= " " .. owner.DisplayName
+			access = if mode == "everyone" then "in" elseif mode == "ask" or mode == "friends" then "ring" else "closed"
+		end
+	end
+	World3D.setSuiteDoor(hall.folder, home.spot, label, access)
+end
+
+local function paintDoorOf(userId: number)
+	local home = homes[userId]
+	if home then
+		paintDoor(home)
+	end
+end
+
+-- The concierge behind the reception desk: a bellhop in our colours.
+local function addConcierge(room: Room, item: RoomRules.Item)
+	local description = Instance.new("HumanoidDescription")
+	local skin, red, navy = Color3.fromRGB(234, 184, 146), Color3.fromRGB(176, 48, 58), Color3.fromRGB(46, 48, 78)
+	description.HeadColor, description.LeftArmColor, description.RightArmColor = skin, red, red
+	description.TorsoColor, description.LeftLegColor, description.RightLegColor = red, navy, navy
+	local ok, rig = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	local model = room.models[item.id]
+	if not ok or not model or not model.Parent then
+		return
+	end
+	rig.Name = "Concierge"
+	rig:SetAttribute("ItemId", item.id)
+	local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
+	root.Anchored = true
+	local function wear(onto: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
+		local limb = rig:FindFirstChild(onto)
+		if limb and limb:IsA("BasePart") then
+			local p = Instance.new("Part")
+			p.Name = "Uniform"
+			p.CanCollide, p.CanTouch, p.Massless = false, false, true
+			p.Size, p.Color, p.Material = size, color, material or Enum.Material.Fabric
+			p.Shape = shape or Enum.PartType.Block
+			local weld = Instance.new("Weld") -- (follows the limb when the body is moved into place)
+			weld.Part0, weld.Part1, weld.C0 = limb, p, offset
+			weld.Parent = p
+			p.Parent = rig
+		end
+	end
+	local gold = Color3.fromRGB(224, 176, 66)
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	wear("Head", Vector3.new(0.5, 1.05, 1.05), CFrame.new(0, 0.75, 0) * upright, red, nil, Enum.PartType.Cylinder) -- pillbox hat
+	wear("Head", Vector3.new(0.12, 1.1, 1.1), CFrame.new(0, 0.52, 0) * upright, gold, Enum.Material.Metal, Enum.PartType.Cylinder)
+	for _, x in ipairs({ -0.35, 0.35 }) do
+		for _, y in ipairs({ -0.35, 0.05, 0.45 }) do
+			wear("UpperTorso", Vector3.new(0.16, 0.16, 0.16), CFrame.new(x, y, -0.52), gold, Enum.Material.Metal, Enum.PartType.Ball)
+		end
+	end
+	local grid = room.state.grid
+	root.CFrame = Body.frame(World3D.standSpot(grid, item.x, item.y), World3D.FACING[item.rot], Body.height(rig, false))
+	rig.Parent = model
+	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	local idle = Instance.new("Animation")
+	idle.AnimationId = "rbxassetid://507766388"
+	pcall(function()
+		local track = animator:LoadAnimation(idle)
+		track.Looped = true
+		track:Play()
+	end)
+end
+
 -- Copies a live room's furniture into its owner's save data.
 local function flushRoom(room: Room)
 	if not room.data then
@@ -309,11 +400,56 @@ local STARTER = {
 	{ "plant", 0, 0, 0 },
 }
 
+local LOBBY_FURNITURE = {
+	{ "desk", 4, 2, 1 },
+	{ "concierge", 5, 1, 1 },
+	{ "board", 1, 0, 1 },
+	{ "fireplace", 8, 0, 1, 1 },
+	{ "plant", 0, 0, 0 },
+	{ "vending", 13, 0, 1 },
+	{ "bookshelf", 0, 10, 0 },
+	{ "fountain", 6, 6, 0 },
+	{ "sofa", 3, 6, 0 },
+	{ "sofa", 9, 5, 1 },
+	{ "lamp", 2, 5, 0, 1 },
+	{ "lamp", 13, 4, 0, 1 },
+	{ "table", 11, 9, 0 },
+	{ "chair", 10, 9, 0 },
+	{ "chair", 12, 9, 2 },
+	{ "table", 7, 10, 0 },
+	{ "chair", 6, 10, 0 },
+	{ "chair", 8, 10, 2 },
+	{ "plant", 13, 11, 0 },
+}
+
 -- Gets a room, building it if nobody is in it yet.
 local function getRoom(id: string): Room?
 	local existing = rooms[id]
 	if existing then
 		return existing
+	end
+	if id == LOBBY_ID then
+		local room = createRoom(LOBBY_ID, Layouts.lobby)
+		for _, s in ipairs(LOBBY_FURNITURE) do
+			local item = addItem(room, s[1] :: any, s[2] :: any, s[3] :: any, s[4] :: any, s[5] :: any)
+			if not item then
+				warn("HABLOX: lobby furniture doesn't fit: " .. tostring(s[1]))
+			elseif item.type == "concierge" then
+				task.spawn(addConcierge, room, item)
+			end
+		end
+		return room
+	end
+	local floor = Hotel.floorOf(id)
+	if floor then
+		if floor < 1 or floor > Hotel.topFloor(PlayerStore.suites) then
+			return nil
+		end
+		local room = createRoom(id, Hotel.hallLayout(floor))
+		for spot = 1, Hotel.DOORS do
+			paintDoor({ floor = floor, spot = spot })
+		end
+		return room
 	end
 	if id == LOUNGE_ID then
 		local room = createRoom(LOUNGE_ID, Layouts.lounge)
@@ -364,9 +500,9 @@ local function getRoom(id: string): Room?
 	return room
 end
 
--- Nobody left in a room: keep its furniture and take it down (the lounge stays).
+-- Nobody left in a room: keep its furniture and take it down (the lobby stays).
 local function maybeUnload(room: Room)
-	if rooms[room.id] ~= room or room.id == LOUNGE_ID or not isEmpty(room) then
+	if rooms[room.id] ~= room or room.id == LOBBY_ID or not isEmpty(room) then
 		return
 	end
 	flushRoom(room)
@@ -378,7 +514,7 @@ end
 
 local function canEdit(player: Player, room: Room): boolean
 	if room.ownerId == nil then
-		return Config.PUBLIC_ROOMS_EDITABLE
+		return Config.PUBLIC_ROOMS_EDITABLE and room.id == LOUNGE_ID
 	end
 	return room.ownerId == player.UserId
 end
@@ -654,12 +790,25 @@ end)
 -- Moving between rooms
 ----------------------------------------------------------------------------
 
+-- What a room of the hotel itself is called (nil for suites).
+local function roomTitle(id: string): any
+	if id == LOBBY_ID then
+		return { key = "room.lobby" }
+	elseif id == LOUNGE_ID then
+		return { key = "room.lounge" }
+	end
+	local floor = Hotel.floorOf(id)
+	return if floor then { key = "room.hall", args = { n = floor } } else nil
+end
+
 local function sendSnapshot(player: Player, room: Room)
 	local profile = room.ownerId and PlayerStore.get(room.ownerId)
 	remote:FireClient(player, "snapshot", {
 		roomId = room.id,
 		ownerId = room.ownerId,
 		ownerName = room.ownerName,
+		title = roomTitle(room.id),
+		address = room.ownerId and homes[room.ownerId] and Hotel.number(homes[room.ownerId]),
 		number = room.data and room.data.id,
 		floor = room.data and room.data.floor,
 		layout = room.layout,
@@ -957,6 +1106,37 @@ function uses.vend(player, room, avatar, item)
 	end)
 end
 
+function uses.talk(player, room, avatar, item)
+	if item.type == "concierge" then
+		-- Guests talk to the concierge across the desk.
+		for _, other in pairs(room.state.items) do
+			if other.type == "desk" then
+				item = other
+			end
+		end
+	end
+	local front = item.y + 1 -- the desk faces +y
+	local x = math.clamp(avatar.x, item.x, item.x + 3)
+	walkThen(room, avatar, x, front, function()
+		face(room, avatar, item)
+		broadcast(room, "talk", { id = item.id })
+		local home = homes[player.UserId]
+		if home then
+			notice(player, "notice.welcome", { n = Hotel.number(home), floor = home.floor })
+		end
+	end)
+end
+
+function uses.read(player, room, avatar, item)
+	local x, y = tileNextTo(room, avatar, item)
+	if x and y then
+		walkThen(room, avatar, x, y, function()
+			face(room, avatar, item)
+			notice(player, "notice.board")
+		end)
+	end
+end
+
 function uses.teleport(player, room, avatar, item)
 	walkThen(room, avatar, item.x, item.y, function()
 		if avatar.x ~= item.x or avatar.y ~= item.y or room.state.items[item.id] ~= item then
@@ -1078,8 +1258,10 @@ end
 -- The only way players get to choose a room. The entrance of a suite is
 -- always room 1; its other rooms are reached through the doors inside.
 local function requestEnter(player: Player, id: string)
-	if id == LOUNGE_ID then
-		enterRoom(player, LOUNGE_ID)
+	if id == LOBBY_ID or id == LOUNGE_ID or Hotel.floorOf(id) then
+		if not enterRoom(player, id) then
+			notice(player, "notice.notOpen")
+		end
 		return
 	end
 	local ownerId = tonumber(string.match(id, "^home:(%-?%d+)"))
@@ -1098,6 +1280,13 @@ local function requestEnter(player: Player, id: string)
 		ringBell(player, owner)
 	else
 		notice(player, "notice.closed")
+	end
+end
+
+-- Puts someone in the hallway, in front of a suite's door.
+local function toHallway(player: Player, home: Hotel.Home?)
+	if not home or not enterRoom(player, Hotel.hallId(home.floor), home.spot) then
+		enterRoom(player, LOBBY_ID)
 	end
 end
 
@@ -1267,6 +1456,59 @@ function actions.addRoom(player: Player, data: any)
 	end
 end
 
+-- The elevator's panel: the lobby, your own floor, the floors of people who
+-- are here now, and any other floor by typing its number.
+local function sendLift(player: Player, room: Room)
+	local here, home = Hotel.floorOf(room.id), homes[player.UserId]
+	local names: { [number]: { string } } = {}
+	for userId, theirs in pairs(homes) do
+		local other = userId ~= player.UserId and Players:GetPlayerByUserId(userId)
+		if other then
+			names[theirs.floor] = names[theirs.floor] or {}
+			table.insert(names[theirs.floor], other.DisplayName)
+		end
+	end
+	local floors = {}
+	for floor, who in pairs(names) do
+		if not home or floor ~= home.floor then
+			table.insert(floors, { floor = floor, names = who })
+		end
+	end
+	table.sort(floors, function(a, b)
+		return a.floor < b.floor
+	end)
+	remote:FireClient(player, "liftPanel", {
+		here = here,
+		top = Hotel.topFloor(PlayerStore.suites),
+		mine = home and home.floor,
+		floors = floors,
+	})
+end
+
+-- Pick a floor: you are there at once, just outside its elevator. Only works
+-- while standing at an elevator.
+function actions.lift(player: Player, data: any)
+	local room = avatarRoom[player.UserId]
+	local avatar = room and room.state.avatars[player.UserId]
+	if not room or not avatar or type(data) ~= "table" or not isInt(data.floor) then
+		return
+	end
+	local near = false
+	for _, door in ipairs(room.state.grid.doors) do
+		if door.kind == "lift" and math.max(math.abs(door.x - avatar.x), math.abs(door.y - avatar.y)) <= 1 then
+			near = true
+		end
+	end
+	if not near or Hotel.floorOf(room.id) == data.floor then
+		return
+	end
+	if data.floor < 0 or data.floor > Hotel.topFloor(PlayerStore.suites) then
+		notice(player, "notice.noFloor", { n = Hotel.topFloor(PlayerStore.suites) })
+		return
+	end
+	enterRoom(player, if data.floor == 0 then LOBBY_ID else Hotel.hallId(data.floor), Hotel.LIFT)
+end
+
 -- Walk to a door and go through it.
 function actions.door(player: Player, data: any)
 	local room = avatarRoom[player.UserId]
@@ -1294,8 +1536,26 @@ function actions.door(player: Player, data: any)
 		if avatarRoom[player.UserId] ~= room or math.max(math.abs(avatar.x - x), math.abs(avatar.y - y)) > 1 then
 			return
 		end
-		if door.to == Suites.OUT then
-			enterRoom(player, LOUNGE_ID) -- (the hallway, once the hotel is built)
+		if door.kind == "lift" then
+			sendLift(player, room)
+		elseif door.kind == "lounge" then
+			enterRoom(player, LOUNGE_ID)
+		elseif door.kind == "lobby" then
+			enterRoom(player, LOBBY_ID, 2)
+		elseif door.kind == "street" then
+			notice(player, "notice.street")
+		elseif door.kind == "suite" then
+			local floor = Hotel.floorOf(room.id)
+			for userId, home in pairs(homes) do
+				if home.floor == floor and home.spot == door.to then
+					requestEnter(player, homeId(userId))
+					return
+				end
+			end
+			local index = Hotel.indexOf({ floor = floor or 1, spot = door.to })
+			notice(player, if index <= PlayerStore.suites then "notice.away" else "notice.empty")
+		elseif door.to == Suites.OUT then
+			toHallway(player, room.ownerId and homes[room.ownerId])
 		elseif room.ownerId and room.data then
 			enterRoom(player, homeId(room.ownerId, door.to), room.data.id)
 		end
@@ -1363,6 +1623,7 @@ function actions.setMode(player: Player, data: any)
 	local _, profile = mySuite(player)
 	if profile and type(data) == "table" and table.find(Access.MODES, data.mode) then
 		profile.data.access.mode = data.mode
+		paintDoorOf(player.UserId)
 		profile.dirty = true
 		actions.suite(player)
 	end
@@ -1412,7 +1673,7 @@ function actions.sendOut(player: Player, data: any)
 		Access.ban(profile.data.access, guest.UserId, BAN_SECONDS[data.ban], os.time())
 		profile.dirty = true
 	end
-	enterRoom(guest, LOUNGE_ID)
+	toHallway(guest, homes[player.UserId])
 	notice(guest, "notice.sentOut")
 end
 
@@ -1497,6 +1758,10 @@ function actions.place(player: Player, data: any)
 		notice(player, "notice.roomFull")
 		return
 	end
+	local wanted = Furniture.defs[data.type]
+	if not wanted or wanted.hotel then
+		return
+	end
 	local item = addItem(room, data.type, data.x, data.y, data.rot)
 	if item then
 		touch(room)
@@ -1574,20 +1839,26 @@ function actions.rooms(player: Player)
 		local function add(id: string, ownerId: number?, ownerName: string?, enter: string)
 			local count = 0
 			for _, room in pairs(rooms) do
-				if room.ownerId == ownerId then
+				if room.id == id or (ownerId and room.ownerId == ownerId) then
 					count += countOf(room.state.avatars)
 				end
 			end
 			table.insert(entries, {
 				id = id,
 				ownerName = ownerName,
+				title = roomTitle(id),
 				mine = ownerId == player.UserId,
 				count = count,
 				enter = enter, -- "in", "ring" or "closed"
-				here = here ~= nil and here.ownerId == ownerId,
+				here = here ~= nil and (here.id == id or (ownerId ~= nil and here.ownerId == ownerId)),
 			})
 		end
+		add(LOBBY_ID, nil, nil, "in")
 		add(LOUNGE_ID, nil, nil, "in")
+		local home = homes[player.UserId]
+		if home then
+			add(Hotel.hallId(home.floor), nil, nil, "in")
+		end
 		add(homeId(player.UserId), player.UserId, player.DisplayName, "in")
 		for _, other in ipairs(Players:GetPlayers()) do
 			if other ~= player and PlayerStore.get(other.UserId) then
@@ -1627,7 +1898,7 @@ local function onCharacterAdded(player: Player, character: Model)
 	root.Anchored = true
 	local room = avatarRoom[player.UserId]
 	if not room then
-		enterRoom(player, LOUNGE_ID)
+		enterRoom(player, LOBBY_ID)
 		return
 	end
 	-- Respawned: back to the door of the same room.
@@ -1655,7 +1926,9 @@ local function onPlayerAdded(player: Player)
 			return player.Parent == Players
 		end)
 		if profile then
+			homes[player.UserId] = profile.data.home
 			sendWallet(player)
+			paintDoorOf(player.UserId)
 			if not profile.canSave then
 				notice(player, "notice.notSaving")
 			end
@@ -1670,7 +1943,7 @@ PlayerStore.onLost = function(userId)
 	end
 end
 
-getRoom(LOUNGE_ID)
+getRoom(LOBBY_ID)
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, p in ipairs(Players:GetPlayers()) do
 	onPlayerAdded(p)
@@ -1696,13 +1969,18 @@ Players.PlayerRemoving:Connect(function(player)
 		broadcast(room, "leave", userId)
 		maybeUnload(room)
 	end
-	-- Their suite closes with them: guests go back to the lounge.
+	-- Their suite closes with them: guests step out into the hallway.
+	local home = homes[userId]
 	for guestId, theirs in pairs(table.clone(avatarRoom)) do
 		local guest = theirs.ownerId == userId and Players:GetPlayerByUserId(guestId)
 		if guest then
-			enterRoom(guest, LOUNGE_ID)
+			toHallway(guest, home)
 			notice(guest, "notice.ownerLeft")
 		end
+	end
+	homes[userId] = nil
+	if home then
+		paintDoor(home)
 	end
 	PlayerStore.close(userId)
 end)
