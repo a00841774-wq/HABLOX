@@ -1564,6 +1564,9 @@ end)
 
 -- The phone: the chats and the social apps. Its button is in the dock.
 Phone.build(gui, {
+	onQuick = function(data)
+		send("phoneQuick", data)
+	end,
 	onBadge = function(n: number)
 		Hud.setPhoneBadge(n)
 	end,

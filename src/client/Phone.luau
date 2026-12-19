@@ -40,6 +40,7 @@ type Conv = {
 	id: number?, -- group id
 	with: number?, -- the other player in a private chat
 	members: { number }?,
+	quick: boolean?, -- ready-made replies only: Roblox doesn't let these people write here
 }
 
 local convs: { [string]: Conv } = {}
@@ -64,6 +65,9 @@ local listAction: TextButton
 local chatTitle: TextLabel
 local chatScroll: ScrollingFrame
 local chatBox: TextBox
+local sendButton: TextButton
+local quickRow: ScrollingFrame
+local noChat = false -- Roblox doesn't let this player write
 local chatAction: TextButton
 local chatLeave: TextButton
 local dockBadges: { [string]: TextLabel } = {}
@@ -386,6 +390,9 @@ end
 
 -- Listens to a conversation's channel. Roblox hands us the filtered words.
 local function listen(conv: Conv, channelName: string)
+	if channelName == "" then
+		return
+	end
 	task.spawn(function()
 		local folder = TextChatService:WaitForChild("TextChannels", 10)
 		local channel = folder and folder:WaitForChild(channelName, 10)
@@ -429,6 +436,17 @@ local function show(name: string)
 	render()
 end
 
+-- The writing box is only there when Roblox lets this player write here;
+-- the ready-made replies are always there.
+local function paintWriting()
+	local conv = openKey and convs[openKey]
+	local words = not noChat and not (conv and conv.quick)
+	chatBox.Visible = words
+	sendButton.Visible = words
+	quickRow.Position = UDim2.new(0, 0, 1, if words then -46 else -6)
+	chatScroll.Size = UDim2.new(1, 0, 1, if words then -124 else -84)
+end
+
 local function openChat(key: string)
 	local conv = convs[key]
 	if not conv then
@@ -438,6 +456,7 @@ local function openChat(key: string)
 	conv.unread = 0
 	paintBadges()
 	show("chat")
+	paintWriting()
 end
 
 -- One line in a list: a face or an icon, a name, a small note, a badge.
@@ -1078,7 +1097,46 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
 			end)
 		end
 	end)
+	-- Ready-made replies: one tap sends one.
+	quickRow = Instance.new("ScrollingFrame")
+	quickRow.Name = "Quick"
+	quickRow.AnchorPoint = Vector2.new(0, 1)
+	quickRow.Size = UDim2.new(1, 0, 0, 28)
+	quickRow.BackgroundTransparency = 1
+	quickRow.BorderSizePixel = 0
+	quickRow.ScrollBarThickness = 0
+	quickRow.ScrollingDirection = Enum.ScrollingDirection.X
+	quickRow.CanvasSize = UDim2.new()
+	quickRow.AutomaticCanvasSize = Enum.AutomaticSize.X
+	quickRow.Parent = chat
+	local quickList = Instance.new("UIListLayout")
+	quickList.FillDirection = Enum.FillDirection.Horizontal
+	quickList.Padding = UDim.new(0, 5)
+	quickList.SortOrder = Enum.SortOrder.LayoutOrder
+	quickList.Parent = quickRow
+	for n = 1, 8 do
+		local b = button(quickRow, GREY)
+		b.Name = "Quick_" .. n
+		b.LayoutOrder = n
+		b.AutomaticSize = Enum.AutomaticSize.X
+		b.Size = UDim2.fromOffset(0, 26)
+		b.FontFace = MEDIUM
+		b.TextSize = 12
+		b.TextColor3 = WHITE
+		b.Text = Text.get("phrase." .. n)
+		corner(b, 13)
+		local quickPad = Instance.new("UIPadding")
+		quickPad.PaddingLeft, quickPad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
+		quickPad.Parent = b
+		b.Activated:Connect(function()
+			local conv = openKey and convs[openKey]
+			if conv then
+				callbacks.onQuick({ to = if conv.kind == "dm" then "dm" elseif conv.kind == "group" then "group" else "hotel", userId = conv.with, id = conv.id, n = n })
+			end
+		end)
+	end
 	local send = button(chat, BLUE)
+	sendButton = send
 	send.Name = "Send"
 	send.AnchorPoint = Vector2.new(1, 1)
 	send.Position = UDim2.new(1, 0, 1, -4)
@@ -1089,6 +1147,14 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
 	send.Text = "↑"
 	corner(send, 18)
 	send.Activated:Connect(sendNow)
+	paintWriting()
+	task.spawn(function()
+		local ok, can = pcall(function()
+			return TextChatService:CanUserChatAsync(me.UserId)
+		end)
+		noChat = ok and can == false
+		paintWriting()
+	end)
 
 	-- The bar at the bottom of the screen: tap it to go to the home screen.
 	local bar = button(glass, WHITE, 0.2)
@@ -1187,9 +1253,15 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
 		if kind ~= "phone" or type(data) ~= "table" then
 			return
 		end
-		if data.kind == "dm" then
+		if data.kind == "quick" then
+			local conv = convs[data.conv]
+			if conv and type(data.n) == "number" then
+				push(conv, { from = data.from, name = nameOf(data.from), text = Text.get("phrase." .. data.n) })
+			end
+		elseif data.kind == "dm" then
 			local conv = conversation("dm:" .. data.with, "dm", nameOf(data.with), data.channel)
 			conv.with = data.with
+			conv.quick = data.quick == true
 			if data.open then
 				openChat(conv.key)
 			end
@@ -1202,6 +1274,7 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
 		elseif data.kind == "group" then
 			local conv = conversation("g:" .. data.id, "group", groupTitle(data.members), data.channel)
 			conv.id, conv.members = data.id, data.members
+			conv.quick = data.quick == true
 			invites[data.id] = nil
 			if data.open then
 				openChat(conv.key)
