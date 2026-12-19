@@ -48,57 +48,124 @@ end
 -- Chat: pixel font, square bubbles with a dark outline, one colour per person
 ----------------------------------------------------------------------------
 
+-- Our own bubbles. Roblox's bubbles show for every channel, and the phone's
+-- chats must not float over people's heads, so only what is said out loud
+-- in the room (the RBXGeneral channel) gets a bubble, drawn here.
+local BUBBLE_SECONDS = 14
+local MAX_BUBBLES = 4
+local bubbleOf: { [string]: TextLabel } = {}
+local bubbleLayer: ScreenGui? = nil
+
+local function showBubble(userId: number, messageId: string, text: string)
+	local known = bubbleOf[messageId]
+	if known then
+		known.Text = text -- the filtered words have arrived
+		return
+	end
+	local speaker = Players:GetPlayerByUserId(userId)
+	local head = speaker and speaker.Character and speaker.Character:FindFirstChild("Head")
+	if not head or text == "" then
+		return
+	end
+	-- The bubbles are drawn on the screen and follow the head each frame.
+	local layer = bubbleLayer
+	if not layer then
+		layer = Instance.new("ScreenGui")
+		layer.Name = "HabloxBubbles"
+		layer.ResetOnSpawn = false
+		layer.IgnoreGuiInset = true
+		layer.DisplayOrder = -1 -- under the HUD
+		layer.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+		bubbleLayer = layer
+		RunService.RenderStepped:Connect(function()
+			local camera = Workspace.CurrentCamera
+			for _, stack in ipairs(layer:GetChildren()) do
+				local owner = Players:GetPlayerByUserId(tonumber(stack.Name) or 0)
+				local part = owner and owner.Character and owner.Character:FindFirstChild("Head")
+				if stack:IsA("Frame") and part and part:IsA("BasePart") and camera then
+					local at, onScreen = camera:WorldToViewportPoint(part.Position + Vector3.new(0, 2.4, 0))
+					stack.Visible = onScreen
+					stack.Position = UDim2.fromOffset(at.X, at.Y)
+				elseif stack:IsA("Frame") then
+					stack.Visible = false
+				end
+			end
+		end)
+	end
+	local board = layer:FindFirstChild(tostring(userId)) :: Frame?
+	if not board then
+		board = Instance.new("Frame")
+		board.Name = tostring(userId)
+		board.BackgroundTransparency = 1
+		board.AnchorPoint = Vector2.new(0.5, 1)
+		board.Size = UDim2.fromOffset(330, 220)
+		local list = Instance.new("UIListLayout")
+		list.VerticalAlignment = Enum.VerticalAlignment.Bottom
+		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		list.Padding = UDim.new(0, 5)
+		list.SortOrder = Enum.SortOrder.LayoutOrder
+		list.Parent = board
+		board.Parent = layer
+	end
+	local shown = {}
+	for _, child in ipairs((board :: Frame):GetChildren()) do
+		if child:IsA("TextLabel") then
+			table.insert(shown, child)
+		end
+	end
+	table.sort(shown, function(x, y)
+		return x.LayoutOrder < y.LayoutOrder
+	end)
+	while #shown >= MAX_BUBBLES do
+		table.remove(shown, 1):Destroy()
+	end
+	local label = Instance.new("TextLabel")
+	label.LayoutOrder = (if #shown > 0 then shown[#shown].LayoutOrder else 0) + 1
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.BackgroundColor3 = BUBBLE_COLORS[(userId % #BUBBLE_COLORS) + 1]
+	label.BorderSizePixel = 0
+	label.FontFace = PIXEL_FONT
+	label.TextSize = 13
+	label.LineHeight = 1.25
+	label.TextColor3 = INK
+	label.TextWrapped = true
+	label.Text = text
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(310, math.huge)
+	limit.Parent = label
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = INK
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = label
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 8), UDim.new(0, 8)
+	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, 6), UDim.new(0, 6)
+	pad.Parent = label
+	label.Parent = board
+	bubbleOf[messageId] = label
+	task.delay(BUBBLE_SECONDS, function()
+		bubbleOf[messageId] = nil
+		label:Destroy()
+	end)
+end
+
 local function styleChat()
 	local bubbles = TextChatService:WaitForChild("BubbleChatConfiguration", 10)
 	if bubbles then
-		set(bubbles, "MaxDistance", 500)
-		set(bubbles, "MinimizeDistance", 500)
-		set(bubbles, "FontFace", PIXEL_FONT)
-		set(bubbles, "TextSize", 13)
-		set(bubbles, "TextColor3", INK)
-		set(bubbles, "LocalPlayerStudsOffset", Vector3.new(0, 0, 9)) -- in front of the wall behind you
-		set(bubbles, "BackgroundColor3", PAPER)
-		set(bubbles, "BackgroundTransparency", 0)
-		set(bubbles, "TailVisible", true)
-		set(bubbles, "BubbleDuration", 14)
-		set(bubbles, "MaxBubbles", 4)
-		set(bubbles, "BubblesSpacing", 4)
-		set(bubbles, "VerticalStudsOffset", 1)
-		-- Square corners (the default bubble already has a rounded UICorner).
-		local corner = bubbles:FindFirstChildOfClass("UICorner") or Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 0)
-		corner.Parent = bubbles
-		if not bubbles:FindFirstChildOfClass("UIStroke") then
-			local stroke = Instance.new("UIStroke")
-			stroke.Thickness = 2
-			stroke.Color = INK
-			stroke.Parent = bubbles
-		end
-		if not bubbles:FindFirstChildOfClass("UIPadding") then
-			local pad = Instance.new("UIPadding")
-			pad.PaddingLeft = UDim.new(0, 8)
-			pad.PaddingRight = UDim.new(0, 8)
-			pad.PaddingTop = UDim.new(0, 6)
-			pad.PaddingBottom = UDim.new(0, 6)
-			pad.Parent = bubbles
+		set(bubbles, "Enabled", false)
+	end
+	local function spoken(message: TextChatMessage)
+		local source, channel = message.TextSource, message.TextChannel
+		if source and channel and channel.Name == "RBXGeneral" then
+			showBubble(source.UserId, message.MessageId, message.Text)
 		end
 	end
-
-	pcall(function()
-		TextChatService.OnBubbleAdded = function(message: TextChatMessage)
-			local source = message.TextSource
-			if not source then
-				return nil
-			end
-			-- Each bubble's own settings win over the shared ones, so the
-			-- font has to be set here too.
-			local props = Instance.new("BubbleChatMessageProperties")
-			props.BackgroundColor3 = BUBBLE_COLORS[(source.UserId % #BUBBLE_COLORS) + 1]
-			props.BackgroundTransparency = 0
-			props.FontFace = PIXEL_FONT
-			props.TextColor3 = INK
-			props.TextSize = 13
-			return props
+	-- Our own words show at once; everyone's show when Roblox delivers them.
+	TextChatService.SendingMessage:Connect(spoken)
+	TextChatService.MessageReceived:Connect(function(message: TextChatMessage)
+		if message.Status == Enum.TextChatMessageStatus.Success then
+			spoken(message)
 		end
 	end)
 

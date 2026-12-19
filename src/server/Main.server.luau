@@ -29,6 +29,7 @@ local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
 local Rarity = require(Shared.Rarity)
+local Phone = require(script.Parent.Phone)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -2294,6 +2295,8 @@ function actions.enter(player: Player, data: any)
 	end
 end
 
+Phone.install(actions :: any, remote, notice)
+
 remote.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 	if type(action) ~= "string" then
 		return
@@ -2338,6 +2341,7 @@ local function onPlayerAdded(player: Player)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
 	end
+	task.spawn(Phone.join, player)
 	task.spawn(function()
 		local profile = PlayerStore.load(player.UserId, function()
 			return player.Parent == Players
@@ -2377,6 +2381,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	local userId = player.UserId
+	Phone.leave(player)
 	local room = avatarRoom[userId]
 	avatarRoom[userId] = nil
 	walkers[userId] = nil

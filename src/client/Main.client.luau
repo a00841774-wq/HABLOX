@@ -29,6 +29,7 @@ local Leak = require(script.Parent.Leak)
 local Suites = require(Shared.Suites)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
+local Phone = require(script.Parent.Phone)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -1316,6 +1317,19 @@ Hud.build(gui, {
 	onMute = function(on: boolean)
 		Feel.play("ui")
 		Music.setMuted(on)
+	end,
+})
+
+-- The phone, bottom right: the chats and a few shortcuts.
+Phone.build(gui, {
+	onShop = function()
+		Hud.showShop(true)
+	end,
+	onHome = function()
+		send("enter", { id = "home:" .. player.UserId .. ":1" })
+	end,
+	onPlaces = function()
+		send("rooms")
 	end,
 })
 

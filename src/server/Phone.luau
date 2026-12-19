@@ -1,0 +1,266 @@
+--!strict
+-- The phone's chats. Every conversation is a Roblox TextChannel, so Roblox
+-- filters the words and applies each player's own chat settings:
+--   HabloxHotel      everyone in this server
+--   HabloxDM_a_b     two players (Roblox's direct chat rules apply)
+--   HabloxGroup_n    a group a player made; others join by invitation
+-- Nothing is saved: a conversation lives as long as its people are here.
+
+local Players = game:GetService("Players")
+local TextChatService = game:GetService("TextChatService")
+
+local Phone = {}
+
+local MAX_GROUPS = 5 -- groups one player can be in
+local MAX_MEMBERS = 12
+
+type Group = {
+	id: number,
+	channel: TextChannel,
+	members: { [number]: boolean },
+	invited: { [number]: number }, -- who was asked, and by whom
+}
+
+local remote: RemoteEvent
+local folder: Instance? = nil
+local hotel: TextChannel? = nil
+local dms: { [string]: TextChannel } = {}
+local groups: { [number]: Group } = {}
+local nextGroup = 0
+
+local function channelsFolder(): Instance?
+	if not folder then
+		folder = TextChatService:WaitForChild("TextChannels", 30)
+	end
+	return folder
+end
+
+local function isUserId(n: any): boolean
+	return type(n) == "number" and n == n and math.floor(n) == n
+end
+
+local function tell(player: Player, data: any)
+	remote:FireClient(player, "phone", data)
+end
+
+local function add(channel: TextChannel, userId: number): boolean
+	local ok, source = pcall(function()
+		return channel:AddUserAsync(userId)
+	end)
+	return ok and source ~= nil
+end
+
+local function drop(channel: TextChannel, userId: number)
+	for _, child in ipairs(channel:GetChildren()) do
+		if child:IsA("TextSource") and child.UserId == userId then
+			child:Destroy()
+		end
+	end
+end
+
+local function memberList(group: Group): { number }
+	local list = {}
+	for userId in pairs(group.members) do
+		table.insert(list, userId)
+	end
+	table.sort(list)
+	return list
+end
+
+local function groupCount(userId: number): number
+	local n = 0
+	for _, group in pairs(groups) do
+		if group.members[userId] then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Tells every member who is in the group now.
+local function announce(group: Group)
+	local list = memberList(group)
+	for _, userId in ipairs(list) do
+		local member = Players:GetPlayerByUserId(userId)
+		if member then
+			tell(member, { kind = "group", id = group.id, channel = group.channel.Name, members = list })
+		end
+	end
+end
+
+local function leaveGroup(group: Group, userId: number)
+	if not group.members[userId] then
+		return
+	end
+	group.members[userId] = nil
+	drop(group.channel, userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		tell(player, { kind = "groupGone", id = group.id })
+	end
+	if next(group.members) == nil then
+		for invitedId in pairs(group.invited) do
+			local invited = Players:GetPlayerByUserId(invitedId)
+			if invited then
+				tell(invited, { kind = "inviteGone", id = group.id })
+			end
+		end
+		group.channel:Destroy()
+		groups[group.id] = nil
+	else
+		announce(group)
+	end
+end
+
+local function dmKey(a: number, b: number): string
+	return math.min(a, b) .. "_" .. math.max(a, b)
+end
+
+function Phone.install(actions: { [string]: (Player, any) -> () }, theRemote: RemoteEvent, notice: (Player, string, { [string]: any }?) -> ())
+	remote = theRemote
+
+	-- Opens (or finds) the private chat with one other player.
+	actions.phoneDm = function(player: Player, data: any)
+		local otherId = type(data) == "table" and data.userId
+		local other = isUserId(otherId) and Players:GetPlayerByUserId(otherId)
+		local parent = channelsFolder()
+		if not other or other == player or not parent then
+			return
+		end
+		local key = dmKey(player.UserId, other.UserId)
+		local channel = dms[key]
+		if not channel then
+			channel = Instance.new("TextChannel")
+			channel.Name = "HabloxDM_" .. key
+			channel.Parent = parent
+			-- Roblox decides whether these two may talk in private.
+			local ok = pcall(function()
+				channel:SetDirectChatRequester(player)
+			end)
+			if not (ok and add(channel, player.UserId) and add(channel, other.UserId)) then
+				channel:Destroy()
+				notice(player, "phone.cantChat", { name = other.DisplayName })
+				return
+			end
+			dms[key] = channel
+			tell(other, { kind = "dm", channel = channel.Name, with = player.UserId })
+		end
+		tell(player, { kind = "dm", channel = channel.Name, with = other.UserId, open = true })
+	end
+
+	-- Starts a group with only its maker in it.
+	actions.phoneGroup = function(player: Player)
+		local parent = channelsFolder()
+		if not parent then
+			return
+		end
+		if groupCount(player.UserId) >= MAX_GROUPS then
+			notice(player, "phone.tooManyGroups")
+			return
+		end
+		nextGroup += 1
+		local channel = Instance.new("TextChannel")
+		channel.Name = "HabloxGroup_" .. nextGroup
+		channel.Parent = parent
+		if not add(channel, player.UserId) then
+			channel:Destroy()
+			notice(player, "phone.chatOff")
+			return
+		end
+		local group: Group = { id = nextGroup, channel = channel, members = { [player.UserId] = true }, invited = {} }
+		groups[group.id] = group
+		tell(player, { kind = "group", id = group.id, channel = channel.Name, members = memberList(group), open = true })
+	end
+
+	-- A member asks somebody to join.
+	actions.phoneInvite = function(player: Player, data: any)
+		local group = type(data) == "table" and isUserId(data.id) and groups[data.id]
+		local other = type(data) == "table" and isUserId(data.userId) and Players:GetPlayerByUserId(data.userId)
+		if not group or not other or not group.members[player.UserId] then
+			return
+		end
+		if group.members[other.UserId] or group.invited[other.UserId] then
+			return
+		end
+		if #memberList(group) >= MAX_MEMBERS then
+			notice(player, "phone.groupFull")
+			return
+		end
+		group.invited[other.UserId] = player.UserId
+		tell(other, { kind = "invite", id = group.id, from = player.UserId, members = memberList(group) })
+		notice(player, "phone.invited", { name = other.DisplayName })
+	end
+
+	-- Yes or no to an invitation.
+	actions.phoneAnswer = function(player: Player, data: any)
+		local group = type(data) == "table" and isUserId(data.id) and groups[data.id]
+		if not group or not group.invited[player.UserId] then
+			return
+		end
+		group.invited[player.UserId] = nil
+		if data.yes ~= true then
+			return
+		end
+		if groupCount(player.UserId) >= MAX_GROUPS then
+			notice(player, "phone.tooManyGroups")
+			return
+		end
+		if #memberList(group) >= MAX_MEMBERS then
+			notice(player, "phone.groupFull")
+			return
+		end
+		if not add(group.channel, player.UserId) then
+			notice(player, "phone.chatOff")
+			return
+		end
+		group.members[player.UserId] = true
+		announce(group)
+	end
+
+	actions.phoneLeave = function(player: Player, data: any)
+		local group = type(data) == "table" and isUserId(data.id) and groups[data.id]
+		if group then
+			leaveGroup(group, player.UserId)
+		end
+	end
+end
+
+-- A player arrived: into the hotel-wide chat.
+function Phone.join(player: Player)
+	local parent = channelsFolder()
+	if not parent then
+		return
+	end
+	if not hotel then
+		local channel = Instance.new("TextChannel")
+		channel.Name = "HabloxHotel"
+		channel.Parent = parent
+		hotel = channel
+	end
+	if hotel and player.Parent == Players then
+		add(hotel, player.UserId)
+	end
+end
+
+-- A player left: out of every conversation.
+function Phone.leave(player: Player)
+	local userId = player.UserId
+	for _, group in pairs(groups) do
+		group.invited[userId] = nil
+		leaveGroup(group, userId)
+	end
+	for key, channel in pairs(dms) do
+		local a, b = string.match(key, "^(%d+)_(%d+)$")
+		if tonumber(a) == userId or tonumber(b) == userId then
+			local otherId = if tonumber(a) == userId then tonumber(b) else tonumber(a)
+			local other = otherId and Players:GetPlayerByUserId(otherId)
+			if other then
+				tell(other, { kind = "dmGone", with = userId })
+			end
+			channel:Destroy()
+			dms[key] = nil
+		end
+	end
+end
+
+return Phone
