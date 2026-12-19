@@ -236,10 +236,12 @@ local function furniturePage(parent: Instance): Frame
 			tile:Destroy()
 		end
 		table.clear(tiles)
-		local counts: { [string]: number } = { door = 1 }
+		local counts: { [string]: number } = { door = 0 }
 		local order = { "door" }
 		for _, code in ipairs(codes) do
-			if Rarity.parse(code) then
+			if code == "door" then
+				counts.door += 1
+			elseif Rarity.parse(code) then
 				if not counts[code] then
 					table.insert(order, code)
 				end
@@ -289,7 +291,22 @@ local function furniturePage(parent: Instance): Frame
 					dot.Parent = b
 				end
 			else
+				-- The door: how many are in the bag (none: it is bought in the shop).
 				b:SetAttribute("Tip", Furniture.defs.door.name)
+				b.BackgroundTransparency = if counts.door > 0 then 0 else 0.6
+				local n = Instance.new("TextLabel")
+				n.BackgroundColor3 = kit.DARK
+				n.BorderSizePixel = 0
+				n.AnchorPoint = Vector2.new(1, 1)
+				n.Position = UDim2.new(1, -2, 1, -2)
+				n.AutomaticSize = Enum.AutomaticSize.X
+				n.Size = UDim2.fromOffset(0, 14)
+				n.Font = Enum.Font.Arcade
+				n.TextSize = 13
+				n.TextColor3 = kit.LIGHT
+				n.Text = " x" .. counts.door .. " "
+				kit.round(n, 4)
+				n.Parent = b
 			end
 			b.MouseEnter:Connect(function()
 				kit.showTip(b, "above")

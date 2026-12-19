@@ -872,10 +872,30 @@ local function roomTitle(id: string): any
 end
 
 -- Everything the player owns that isn't standing in a room.
+-- Doors are bought one by one, each a little dearer than the last: what
+-- the next one costs (nil = owns every door there is), and how many are in
+-- the bag.
+local function doorsOf(profile: PlayerStore.Profile): (number?, number)
+	local inBag = 0
+	for _, code in ipairs(profile.data.stored) do
+		if code == "door" then
+			inBag += 1
+		end
+	end
+	return Pricing.room(Suites.doorCount(profile.data.suite) + inBag + 1), inBag
+end
+
 local function sendBag(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if profile then
-		remote:FireClient(player, "bag", profile.data.stored)
+		local price, inBag = doorsOf(profile)
+		local saved = 0
+		for _, room in ipairs(profile.data.suite.rooms) do
+			if room.closed then
+				saved += 1
+			end
+		end
+		remote:FireClient(player, "bag", profile.data.stored, { price = price, have = inBag, saved = saved })
 	end
 end
 
@@ -897,7 +917,6 @@ local function sendSnapshot(player: Player, room: Room)
 		mine = room.ownerId == player.UserId,
 		-- For the owner: what the next row of tiles and the next room cost.
 		tiles = if room.ownerId == player.UserId and room.data then Suites.count(room.data) else nil,
-		doorPrice = if room.ownerId == player.UserId and profile and #profile.data.suite.rooms < Suites.MAX_ROOMS then Pricing.room(#profile.data.suite.rooms) else nil,
 		saving = profile and profile.canSave,
 		items = list(room.state.items),
 		avatars = list(room.state.avatars),
@@ -1543,16 +1562,17 @@ function actions.tiles(player: Player, data: any)
 	task.spawn(PlayerStore.save, profile)
 end
 
+-- A door from the bag goes on a wall. Behind it is a room: one that was
+-- saved when its door was taken away, or else a new empty one.
 function actions.addRoom(player: Player, data: any)
 	local room, profile = mySuite(player)
-	if not room or not profile or type(data) ~= "table" or type(data.kind) ~= "string" then
+	if not room or not profile or not away[player.UserId] or type(data) ~= "table" or type(data.kind) ~= "string" then
 		return
 	end
 	local suite, roomData = profile.data.suite, room.data :: Suites.RoomData
-	local why = Suites.whyNoRoom(suite, roomData, data.kind)
-	local price = Pricing.room(#suite.rooms)
-	if why or not price then
-		notice(player, why or "notice.maxRooms")
+	local slot = table.find(profile.data.stored, "door")
+	if not slot then
+		notice(player, "notice.noDoor")
 		return
 	end
 	local function blocked(x: number, y: number): boolean
@@ -1565,14 +1585,63 @@ function actions.addRoom(player: Player, data: any)
 		notice(player, whyNot)
 		return
 	end
-	if pay(player, profile, price) then
-		flushRoom(room)
-		Suites.addRoom(suite, roomData, data.kind, wall, x, y)
-		reshape(room, suite, 0, 0)
-		sendWallet(player)
-		notice(player, "notice.newRoom")
-		task.spawn(PlayerStore.save, profile)
+	local waiting = Suites.waiting(suite, roomData, wall)
+	if waiting then
+		-- It may bring rooms of its own back with it.
+		waiting.closed = nil
+		local after = Suites.openCount(suite)
+		waiting.closed = wall
+		if after > Suites.MAX_ROOMS then
+			notice(player, "notice.maxRooms")
+			return
+		end
+	else
+		local why = Suites.whyNoRoom(suite, roomData, data.kind)
+		if why then
+			notice(player, why)
+			return
+		end
 	end
+	table.remove(profile.data.stored, slot)
+	profile.dirty = true
+	flushRoom(room)
+	if waiting then
+		Suites.reopen(roomData, waiting, wall, x, y)
+	else
+		Suites.addRoom(suite, roomData, data.kind, wall, x, y)
+	end
+	reshape(room, suite, 0, 0)
+	notice(player, if waiting then "notice.roomBack" else "notice.newRoom")
+	task.spawn(PlayerStore.save, profile)
+end
+
+-- Takes a door off the wall and back into the bag. The room behind it is
+-- kept as it is, and comes back when a door is put in this room again.
+function actions.removeDoor(player: Player, data: any)
+	local room, profile = mySuite(player)
+	if not room or not profile or not away[player.UserId] or type(data) ~= "table" or not (isInt(data.x) and isInt(data.y)) then
+		return
+	end
+	local suite, roomData = profile.data.suite, room.data :: Suites.RoomData
+	flushRoom(room)
+	if not Suites.closeDoor(suite, roomData, data.x, data.y) then
+		notice(player, "notice.doorStays")
+		return
+	end
+	table.insert(profile.data.stored, "door")
+	profile.dirty = true
+	-- Anybody in the rooms behind it comes out first.
+	for userId, theirs in pairs(table.clone(avatarRoom)) do
+		if theirs ~= room and theirs.ownerId == player.UserId and theirs.data and not Suites.isOpen(suite, theirs.data) then
+			local guest = Players:GetPlayerByUserId(userId)
+			if guest then
+				enterRoom(guest, room.id)
+			end
+		end
+	end
+	reshape(room, suite, 0, 0)
+	notice(player, "notice.doorTaken")
+	task.spawn(PlayerStore.save, profile)
 end
 
 -- The elevator's panel: the lobby, your own floor, the floors of people who
@@ -1728,7 +1797,7 @@ function actions.suite(player: Player)
 			width = w,
 			depth = d,
 			steps = data.steps,
-			rooms = #profile.data.suite.rooms,
+			rooms = Suites.openCount(profile.data.suite),
 			floor = data.floor,
 			mode = profile.data.access.mode,
 			people = people,
@@ -1830,11 +1899,11 @@ end
 function founderPowers.item(player, profile, data)
 	local def = type(data.type) == "string" and Furniture.defs[data.type]
 	local count = if isInt(data.count) then data.count else 1
-	if not def or def.hotel or def.special or count < 1 or count > Founder.MAX_ITEMS then
+	if not def or def.hotel or (def.special and def.id ~= "door") or count < 1 or count > Founder.MAX_ITEMS then
 		return
 	end
 	local finish = if type(data.finish) == "string" and Rarity.FINISH[data.finish] then data.finish else nil
-	local code = Rarity.code(def.id, finish, nil)
+	local code = if def.id == "door" then "door" else Rarity.code(def.id, finish, nil)
 	for _ = 1, count do
 		table.insert(profile.data.stored, code)
 	end
@@ -1846,7 +1915,7 @@ function founderPowers.item(player, profile, data)
 		end
 	end
 	sendBag(player)
-	notice(player, "notice.founderItem", { name = Rarity.title(def.id, finish, nil), n = have })
+	notice(player, "notice.founderItem", { name = if def.id == "door" then def.name else Rarity.title(def.id, finish, nil), n = have })
 end
 
 function actions.founder(player: Player, data: any)
@@ -2104,6 +2173,21 @@ end
 
 function actions.buy(player: Player, data: any)
 	local profile = PlayerStore.get(player.UserId)
+	if profile and type(data) == "table" and data.type == "door" then
+		-- Doors are always for sale, at a price that grows with every one owned.
+		local price = doorsOf(profile)
+		if not price then
+			notice(player, "notice.allDoors")
+		elseif #profile.data.stored >= Config.MAX_BAG then
+			notice(player, "notice.bagFull")
+		elseif pay(player, profile, price) then
+			table.insert(profile.data.stored, "door")
+			sendWallet(player)
+			sendBag(player)
+			notice(player, "notice.bought", { name = Furniture.defs.door.name })
+		end
+		return
+	end
 	local typeId = type(data) == "table" and Rarity.parse(data.type)
 	if not profile or not typeId or typeId ~= data.type or not Rarity.onSale(typeId, os.time()) then
 		return

@@ -481,7 +481,7 @@ end
 -- Stops picking a spot for a new door (filled in further down).
 local stopDoorPick = function() end
 
-local doorPrice: number? = nil -- what a door to a new room costs (nil: not ours, or full)
+local doors = { price = nil :: number?, have = 0, saved = 0 } -- doors in the bag, and what one more costs
 local tileCount = 0 -- floor tiles in our room, for the price of more
 local inSuite = false -- in somebody's suite (the hotel's own furniture has no rarity)
 -- Puts the floor tool down (filled in further down).
@@ -535,7 +535,7 @@ function handlers.snapshot(data)
 	previewGrow(nil)
 	clearGhost()
 	stopDoorPick()
-	doorPrice, tileCount = data.doorPrice, data.tiles or 0
+	tileCount = data.tiles or 0
 	inSuite = data.ownerId ~= nil
 	stopFloorTool()
 	Feel.hover(nil, nil)
@@ -679,7 +679,11 @@ end
 
 -- What we own that isn't in a room. The piece in hand is put down when the
 -- last one of it has been placed.
-function handlers.bag(codes)
+function handlers.bag(codes, doorInfo)
+	if doorInfo then
+		doors = doorInfo
+		Hud.setDoors(doorInfo)
+	end
 	Drawer.setBag(codes)
 	if placing and not table.find(codes, placing.code) then
 		setPlacing(nil)
@@ -730,10 +734,10 @@ function handlers.teleport(data)
 	end
 end
 
-remote.OnClientEvent:Connect(function(kind, data)
+remote.OnClientEvent:Connect(function(kind, data, more)
 	local handler = handlers[kind]
 	if handler then
-		handler(data)
+		handler(data, more)
 	end
 end)
 
@@ -829,6 +833,7 @@ end
 ----------------------------------------------------------------------------
 
 local doorPick: { kind: string, price: number, wall: string?, x: number?, y: number? }? = nil
+local doorTake: { x: number, y: number }? = nil -- the door the owner may take back
 local doorGhost: Model? = nil
 local doorGhostKey = ""
 
@@ -941,10 +946,11 @@ end
 
 local function setDoorPick(kind: string?, price: number?)
 	clearDoorGhost()
+	doorTake = nil
 	if kind and price then
 		doorPick = { kind = kind, price = price }
 		Hud.showSuite(nil)
-		Hud.showDoorPick({ price = price, chosen = false })
+		Hud.showDoorPick({ price = price, chosen = false, saved = doors.saved > 0 })
 		Drawer.setPlacing("door")
 	else
 		if doorPick then
@@ -973,7 +979,7 @@ local function doorPickAt(point: Vector2, choose: boolean)
 		elseif wall then
 			Feel.play("toggle")
 		end
-		Hud.showDoorPick({ price = picking.price, chosen = picking.wall ~= nil, why = if wall then why else nil })
+		Hud.showDoorPick({ price = picking.price, chosen = picking.wall ~= nil, why = if wall then why else nil, saved = doors.saved > 0 })
 	end
 	if wall and (choose or not picking.wall) then
 		showDoorGhost(wall, x, y, why ~= nil)
@@ -1270,6 +1276,10 @@ Hud.build(gui, {
 		if picking and picking.wall then
 			send("addRoom", { kind = picking.kind, wall = picking.wall, x = picking.x, y = picking.y })
 			setDoorPick(nil)
+		elseif doorTake then
+			Feel.play("ui")
+			send("removeDoor", { x = doorTake.x, y = doorTake.y })
+			setDoorPick(nil)
 		elseif floorTool then
 			buyFloor()
 		end
@@ -1354,10 +1364,10 @@ Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
 			setFloorTool(nil)
 			if doorPick then
 				setDoorPick(nil)
-			elseif doorPrice then
-				setDoorPick("room", doorPrice)
+			elseif doors.have > 0 then
+				setDoorPick("room", 0)
 			else
-				Hud.toast(Text.get("notice.maxRooms"))
+				Hud.toast(Text.get("notice.noDoor"))
 			end
 			return
 		end
@@ -1454,6 +1464,19 @@ local function onClick(point: Vector2)
 	end
 	local item = itemId and state.items[itemId]
 	if editing then
+		-- A door we put up ourselves (not the way in): it can go back in the bag.
+		local ours = onDoor and tx and ty and RoomGrid.doorAt(grid, tx, ty)
+		if ours and not (ours.x == grid.door.x and ours.y == grid.door.y) then
+			selectItem(nil)
+			setDoorPick(nil)
+			setFloorTool(nil)
+			doorTake = { x = ours.x, y = ours.y }
+			Feel.play("ui")
+			Hud.showOffer({ title = Text.get("door.take.title"), help = Text.get("door.take.help"), button = Text.get("door.take.button"), ready = true })
+			return
+		elseif doorTake then
+			setDoorPick(nil)
+		end
 		-- Click a piece to choose it; keep holding and move to drag it.
 		selectItem(if item then item.id else nil)
 		if item and tx and ty then

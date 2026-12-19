@@ -59,6 +59,8 @@ local doorHelp: TextLabel
 local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
+local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
+local paintDoorCard = function() end
 local phoneBadge: TextLabel
 local phoneButton: GuiObject
 local shopPanel: Frame
@@ -1013,8 +1015,10 @@ function Hud.build(gui: ScreenGui, cb)
 		hourly = { x = 568, width = 552, cols = 3, w = 176, h = 185, picture = 96 },
 	}
 	local function paintBuy()
-		buyBar.Visible = chosen ~= nil
-		if chosen then
+		buyBar.Visible = chosen ~= nil and (chosen ~= "door" or doorInfo.price ~= nil)
+		if chosen == "door" then
+			buyBar.Text = Text.get("store.buy", { name = Furniture.defs.door.name, n = doorInfo.price or 0 })
+		elseif chosen then
 			buyBar.Text = Text.get("store.buy", { name = Furniture.defs[chosen].name, n = Rarity.of(chosen).price })
 		end
 	end
@@ -1046,7 +1050,7 @@ function Hud.build(gui: ScreenGui, cb)
 				paintBuy()
 			end)
 		end
-		if chosen and not Rarity.onSale(chosen, math.floor(workspace:GetServerTimeNow())) then
+		if chosen and chosen ~= "door" and not Rarity.onSale(chosen, math.floor(workspace:GetServerTimeNow())) then
 			chosen = nil
 			choose(nil)
 			paintBuy()
@@ -1107,9 +1111,53 @@ function Hud.build(gui: ScreenGui, cb)
 	open.Activated:Connect(function()
 		callbacks.onCrate()
 	end)
+	-- Always for sale: a door, which is how a suite gets another room.
+	local doorCard = Instance.new("TextButton")
+	doorCard.Name = "Door"
+	doorCard.Position = UDim2.fromOffset(680, 446)
+	doorCard.Size = UDim2.fromOffset(440, 50)
+	doorCard.BackgroundColor3 = Color3.fromRGB(120, 78, 44)
+	doorCard.BorderSizePixel = 0
+	doorCard.Text = ""
+	doorCard.AutoButtonColor = false
+	round(doorCard, 10)
+	local doorEdge = Instance.new("UIStroke")
+	doorEdge.Name = "Edge"
+	doorEdge.Thickness = 3
+	doorEdge.Color = darker(doorCard.BackgroundColor3, 0.45)
+	doorEdge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	doorEdge.Parent = doorCard
+	doorCard.Parent = items
+	local doorPicture = preview("door", 46)
+	doorPicture.Size = UDim2.fromOffset(50, 50)
+	doorPicture.Parent = doorCard
+	local doorName = text(doorCard, 18, ACCENT, Text.get("store.door"))
+	doorName.Position = UDim2.fromOffset(60, 6)
+	doorName.Size = UDim2.fromOffset(200, 18)
+	doorName.TextXAlignment = Enum.TextXAlignment.Left
+	local doorNote = text(doorCard, 13, LIGHT, Text.get("store.door.help"))
+	doorNote.Position = UDim2.fromOffset(60, 27)
+	doorNote.Size = UDim2.fromOffset(250, 14)
+	doorNote.TextXAlignment = Enum.TextXAlignment.Left
+	local doorCost = text(doorCard, 18, LIGHT, "")
+	doorCost.AnchorPoint = Vector2.new(1, 0)
+	doorCost.Position = UDim2.new(1, -12, 0, 0)
+	doorCost.Size = UDim2.new(0, 120, 1, 0)
+	doorCost.TextXAlignment = Enum.TextXAlignment.Right
+	paintDoorCard = function()
+		doorCost.Text = if doorInfo.price then Text.get("price.monies", { n = doorInfo.price }) else "-"
+		doorNote.Text = if doorInfo.have > 0 then Text.get("store.door.have", { n = doorInfo.have }) else Text.get("store.door.help")
+		paintBuy()
+	end
+	paintDoorCard()
+	doorCard.Activated:Connect(function()
+		chosen = "door"
+		choose(doorCard)
+		paintBuy()
+	end)
 	buyBar.Name = "Buy"
-	buyBar.Size = UDim2.fromOffset(440, 56)
-	buyBar.Position = UDim2.fromOffset(680, 472)
+	buyBar.Size = UDim2.fromOffset(440, 50)
+	buyBar.Position = UDim2.fromOffset(680, 504)
 	buyBar.BackgroundColor3 = ACCENT
 	buyBar.TextSize = 18
 	buyBar.Parent = items
@@ -1119,8 +1167,8 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end)
 	local hint = text(items, 16, LIGHT, Text.get("shop.pick"))
-	hint.Position = UDim2.fromOffset(680, 472)
-	hint.Size = UDim2.fromOffset(440, 56)
+	hint.Position = UDim2.fromOffset(680, 504)
+	hint.Size = UDim2.fromOffset(440, 50)
 	buyBar:GetPropertyChangedSignal("Visible"):Connect(function()
 		hint.Visible = not buyBar.Visible
 	end)
@@ -1841,11 +1889,11 @@ function Hud.showOffer(data: { title: string, help: string, button: string, read
 	doorBuy.BackgroundTransparency = if data.ready then 0 else 0.6
 end
 
-function Hud.showDoorPick(data: { price: number, chosen: boolean, why: string? }?)
+function Hud.showDoorPick(data: { price: number, chosen: boolean, why: string?, saved: boolean? }?)
 	Hud.showOffer(if data then {
 		title = Text.get("door.title"),
-		help = if data.why then Text.get(data.why) elseif data.chosen then Text.get("door.chosen") else Text.get("door.help"),
-		button = Text.get("door.buy", { n = data.price }),
+		help = if data.why then Text.get(data.why) elseif data.chosen then Text.get("door.chosen") elseif data.saved then Text.get("door.saved") else Text.get("door.help"),
+		button = Text.get("door.buy"),
 		ready = data.chosen,
 		bad = data.why ~= nil,
 	} else nil)
@@ -1882,6 +1930,12 @@ function Hud.showItemTip(item: any?, at: Vector2)
 	local inset = game:GetService("GuiService"):GetGuiInset()
 	label.Position = UDim2.fromOffset(at.X + 16, at.Y - inset.Y * (if screen.IgnoreGuiInset then 0 else 1) + 14)
 	label.Visible = true
+end
+
+-- What the next door costs and how many are in the bag (for the store).
+function Hud.setDoors(info: { price: number?, have: number, saved: number })
+	doorInfo = info
+	paintDoorCard()
 end
 
 -- The number on the phone button (0 hides it).

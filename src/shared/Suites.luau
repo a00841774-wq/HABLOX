@@ -45,6 +45,7 @@ export type RoomData = {
 	items: { SavedItem },
 	look: any?, -- walls and floor (shared/Looks); nil = a new room's plain look
 	vibe: any?, -- music, lighting and party effects (shared/Looks)
+	closed: string?, -- its door was taken away: the wall it was on. The room waits, saved.
 }
 export type Suite = { rooms: { RoomData } }
 
@@ -81,6 +82,55 @@ function Suites.room(suite: Suite, id: number): RoomData?
 		end
 	end
 	return nil
+end
+
+-- Can this room be walked to? Not when its door, or the door of a room on
+-- the way to it, was taken away.
+function Suites.isOpen(suite: Suite, room: RoomData): boolean
+	local at: RoomData? = room
+	for _ = 1, 20 do
+		if not at or at.closed then
+			return false
+		elseif at.parent == Suites.OUT then
+			return true
+		end
+		at = Suites.room(suite, at.parent)
+	end
+	return false
+end
+
+function Suites.openCount(suite: Suite): number
+	local n = 0
+	for _, room in ipairs(suite.rooms) do
+		if Suites.isOpen(suite, room) then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- A saved room waiting for a door in `from`: the one that was on this wall
+-- if there is one, else the one put away last.
+function Suites.waiting(suite: Suite, from: RoomData, wall: string?): RoomData?
+	local found: RoomData? = nil
+	for _, room in ipairs(suite.rooms) do
+		if room.closed and room.parent == from.id and (not found or room.closed == wall or found.closed ~= wall) then
+			found = room
+		end
+	end
+	return found
+end
+
+-- How many doors stand in the suite (every room but the first has one,
+-- unless it was taken away).
+function Suites.doorCount(suite: Suite): number
+	local n = 0
+	for _, room in ipairs(suite.rooms) do
+		if room.parent ~= Suites.OUT and not room.closed then
+			n += 1
+		end
+	end
+	return n
 end
 
 function Suites.size(room: RoomData): (number, number)
@@ -443,7 +493,7 @@ end
 function Suites.whyNoRoom(suite: Suite, from: RoomData, kind: string): string?
 	if kind ~= "room" and kind ~= "up" then
 		return "notice.cantDo"
-	elseif #suite.rooms >= Suites.MAX_ROOMS then
+	elseif Suites.openCount(suite) >= Suites.MAX_ROOMS then
 		return "notice.maxRooms"
 	elseif kind == "up" and from.floor + 1 >= Suites.MAX_FLOORS then
 		return "notice.topFloor"
@@ -469,6 +519,29 @@ function Suites.addRoom(suite: Suite, from: RoomData, kind: string, wall: string
 	table.insert(suite.rooms, room)
 	table.insert(from.doors, { wall = wall, at = if wall == "z" or wall == "fz" then x else y, to = id, x = x, y = y })
 	return room
+end
+
+-- Takes the door at this tile away. The room behind it stays saved, with
+-- everything in it. Returns that room, or nil if no such door.
+function Suites.closeDoor(suite: Suite, from: RoomData, x: number, y: number): RoomData?
+	for i, door in ipairs(from.doors) do
+		local dx, dy = Suites.tileOfDoor(from, door)
+		if dx == x and dy == y then
+			table.remove(from.doors, i)
+			local behind = Suites.room(suite, door.to)
+			if behind then
+				behind.closed = door.wall
+			end
+			return behind
+		end
+	end
+	return nil
+end
+
+-- A door goes up again in front of a saved room.
+function Suites.reopen(from: RoomData, room: RoomData, wall: string, x: number, y: number)
+	room.closed = nil
+	table.insert(from.doors, { wall = wall, at = if wall == "z" or wall == "fz" then x else y, to = room.id, x = x, y = y })
 end
 
 return Suites
