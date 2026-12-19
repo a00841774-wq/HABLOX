@@ -132,6 +132,16 @@ local DRAW: { [string]: (Canvas) -> () } = {
 		D(c, 9, 23, 4, "y")
 		D(c, 22, 21, 4, "y")
 	end,
+	mood = function(c) -- a glowing bulb
+		D(c, 16, 12, 8, "y")
+		D(c, 13, 9, 2, "w")
+		R(c, 12, 19, 20, 22, "o")
+		R(c, 13, 23, 19, 25, "k")
+		R(c, 15, 26, 17, 27, "k")
+		R(c, 15, 0, 16, 2, "y")
+		R(c, 3, 11, 5, 12, "y")
+		R(c, 27, 11, 29, 12, "y")
+	end,
 	all = function(c)
 		R(c, 4, 4, 13, 13, "y")
 		R(c, 18, 4, 27, 13, "g")

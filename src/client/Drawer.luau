@@ -410,6 +410,86 @@ local function lookPage(parent: Instance): Frame
 	return p
 end
 
+-- Music has a page of its own: pick a genre, then a song or the whole list.
+local function musicPage(parent: Instance): Frame
+	local p = page(parent)
+	local function send()
+		callbacks.onVibe({ song = vibe.song, mood = vibe.mood, fx = table.clone(vibe.fx) })
+	end
+	local showing = Looks.KINDS[1]
+	local genres = namedStrip(p, 0, Text.get("music.genre"))
+	chip(genres, 0, Text.get("vibe.off"), function()
+		return vibe.song == ""
+	end, function()
+		vibe.song = ""
+		send()
+	end)
+	local songs = namedStrip(p, 1, Text.get("music.songs"))
+	local bySong: { { kind: string, chip: TextButton } } = {}
+	local function showKind()
+		for _, entry in ipairs(bySong) do
+			entry.chip.Visible = entry.kind == showing
+		end
+		songs.CanvasPosition = Vector2.zero
+	end
+	local order = 0
+	for i, kind in ipairs(Looks.KINDS) do
+		chip(genres, i, Text.get("kind." .. kind), function()
+			return showing == kind
+		end, function()
+			showing = kind
+			showKind()
+		end)
+		order += 1
+		table.insert(bySong, { kind = kind, chip = chip(songs, order, Text.get("vibe.mix"), function()
+			return vibe.song == "mix:" .. kind
+		end, function()
+			vibe.song = "mix:" .. kind
+			send()
+		end) })
+		for _, song in ipairs(Looks.songsOf(kind)) do
+			order += 1
+			table.insert(bySong, { kind = kind, chip = chip(songs, order, song.name, function()
+				return vibe.song == song.id
+			end, function()
+				vibe.song = song.id
+				send()
+			end) })
+		end
+	end
+	-- What is playing now, so nobody has to hunt for it.
+	local now = Instance.new("TextLabel")
+	now.LayoutOrder = 2
+	now.BackgroundTransparency = 1
+	now.Size = UDim2.new(1, 0, 0, 18)
+	now.Font = Enum.Font.Arcade
+	now.TextSize = 13
+	now.TextXAlignment = Enum.TextXAlignment.Left
+	now.TextColor3 = kit.LIGHT
+	now.Parent = p
+	-- Open on the genre of the song that is on, whenever the song changes.
+	local shownFor: string? = nil
+	table.insert(refreshers, function()
+		if vibe.song ~= shownFor then
+			shownFor = vibe.song
+			local on = Looks.song(vibe.song)
+			local mix = string.match(vibe.song, "^mix:(%w+)$")
+			if on then
+				showing = on.kind
+			elseif mix and table.find(Looks.KINDS, mix) then
+				showing = mix
+			end
+			now.Text = if on
+				then "  " .. Text.get("music.now", { name = on.name, kind = Text.get("kind." .. on.kind) })
+				elseif mix and table.find(Looks.KINDS, mix) then "  " .. Text.get("music.nowMix", { kind = Text.get("kind." .. mix) })
+				else "  " .. Text.get("music.nowOff")
+			showKind()
+		end
+	end)
+	showKind()
+	return p
+end
+
 local function vibePage(parent: Instance): Frame
 	local p = page(parent)
 	local function send()
@@ -434,65 +514,7 @@ local function vibePage(parent: Instance): Frame
 			send()
 		end)
 	end
-	local songs = namedStrip(p, 1, Text.get("vibe.music"))
-	chip(songs, 0, Text.get("vibe.off"), function()
-		return vibe.song == ""
-	end, function()
-		vibe.song = ""
-		send()
-	end)
-	-- One mood at a time, so the row stays short: the mood chip steps to
-	-- the next mood, then comes its playlist, then its songs.
-	local showing = 1
-	local byMood: { { kind: string, chip: TextButton } } = {}
-	local moodChip: TextButton
-	local function showMood()
-		local kind = Looks.KINDS[showing]
-		moodChip.Text = Text.get("vibe.kind", { name = Text.get("kind." .. kind) })
-		for _, entry in ipairs(byMood) do
-			entry.chip.Visible = entry.kind == kind
-		end
-	end
-	moodChip = chip(songs, 1, "", function()
-		return false
-	end, function()
-		showing = showing % #Looks.KINDS + 1
-		showMood()
-	end)
-	moodChip.TextColor3 = kit.ACCENT
-	local order = 1
-	for _, kind in ipairs(Looks.KINDS) do
-		order += 1
-		table.insert(byMood, { kind = kind, chip = chip(songs, order, Text.get("vibe.mix"), function()
-			return vibe.song == "mix:" .. kind
-		end, function()
-			vibe.song = "mix:" .. kind
-			send()
-		end) })
-		for _, song in ipairs(Looks.songsOf(kind)) do
-			order += 1
-			table.insert(byMood, { kind = kind, chip = chip(songs, order, song.name, function()
-				return vibe.song == song.id
-			end, function()
-				vibe.song = song.id
-				send()
-			end) })
-		end
-	end
-	-- Show the mood of the song that is on, whenever the song changes.
-	local shownFor: string? = nil
-	table.insert(refreshers, function()
-		if vibe.song ~= shownFor then
-			shownFor = vibe.song
-			local on = Looks.song(vibe.song)
-			if on then
-				showing = table.find(Looks.KINDS, on.kind) or showing
-			end
-			showMood()
-		end
-	end)
-	showMood()
-	local moods = namedStrip(p, 2, Text.get("vibe.light"))
+	local moods = namedStrip(p, 1, Text.get("vibe.light"))
 	for i, mood in ipairs(Looks.MOODS) do
 		local dot = Instance.new("Frame")
 		dot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -509,7 +531,7 @@ local function vibePage(parent: Instance): Frame
 			send()
 		end).Size = UDim2.fromOffset(40, 40)
 	end
-	local fx = namedStrip(p, 3, Text.get("vibe.fx"))
+	local fx = namedStrip(p, 2, Text.get("vibe.fx"))
 	for i, name in ipairs(Looks.EFFECTS) do
 		picture(fx, i, name, Text.get("fx." .. name), function()
 			return vibe.fx[name] == true
@@ -586,10 +608,10 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	body.Size = UDim2.new(1, 0, 0, 148)
 	body.Parent = panel
 
-	local pages = { furniture = furniturePage(body), floor = floorPage(body), look = lookPage(body), vibe = vibePage(body) }
+	local pages = { furniture = furniturePage(body), floor = floorPage(body), look = lookPage(body), music = musicPage(body), mood = vibePage(body) }
 	local open = "furniture"
-	for i, name in ipairs({ "furniture", "floor", "look", "vibe" }) do
-		local b = picture(tabs, i, name, Text.get("tab." .. name), function()
+	for i, name in ipairs({ "furniture", "floor", "look", "music", "mood" }) do
+		local b = picture(tabs, i, if name == "music" then "vibe" else name, Text.get("tab." .. name), function()
 			return open == name
 		end, function()
 			open = name
@@ -616,7 +638,7 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 			p.Visible = open == name
 		end
 		-- Only as tall as the open page needs.
-		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, vibe = 198 })[open])
+		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, music = 124, mood = 150 })[open])
 	end)
 	refresh()
 	return panel
