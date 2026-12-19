@@ -60,6 +60,10 @@ local doorHelp: TextLabel
 local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
+local guidePanel: Frame
+local guideText: TextLabel
+local guideDots: TextLabel
+local guideGlow: UIStroke? = nil
 local levelChip: TextButton
 local levelBar: Frame
 local levelPanel: Frame
@@ -530,6 +534,34 @@ function Hud.build(gui: ScreenGui, cb)
 	bodyList.Parent = suiteBody
 	suiteBody.Parent = suitePanel
 
+	-- The first-visit guide: one short line at a time, top centre.
+	guidePanel = makePanel("Guide", gui)
+	guidePanel.AnchorPoint = Vector2.new(0.5, 0)
+	guidePanel.Position = UDim2.new(0.5, 0, 0, 12)
+	guidePanel.ZIndex = 25
+	local guideRow = Instance.new("Frame")
+	guideRow.BackgroundTransparency = 1
+	guideRow.AutomaticSize = Enum.AutomaticSize.XY
+	makeRow(guideRow, 10).VerticalAlignment = Enum.VerticalAlignment.Center
+	guideRow.Parent = guidePanel
+	guideDots = makeTitle(guideRow)
+	guideDots.TextSize = 14
+	guideText = makeTitle(guideRow)
+	guideText.LayoutOrder = 2
+	guideText.TextSize = 15
+	guideText.TextColor3 = LIGHT
+	guideText.AutomaticSize = Enum.AutomaticSize.Y
+	guideText.Size = UDim2.fromOffset(430, 0)
+	guideText.TextWrapped = true
+	local skip = makeButton(Text.get("tour.skip"), 60)
+	skip.Name = "Skip"
+	skip.LayoutOrder = 3
+	skip.BackgroundTransparency = 0.5
+	skip.Parent = guideRow
+	skip.Activated:Connect(function()
+		callbacks.onTourSkip()
+	end)
+
 	-- Someone at the door.
 	bellPanel = makePanel("Bell", gui)
 	bellPanel.AnchorPoint = Vector2.new(0.5, 0)
@@ -654,6 +686,27 @@ function Hud.build(gui: ScreenGui, cb)
 			end
 		end)
 	end
+	-- Try things again: the first-visit guide, and a push up the Hotel Level.
+	local tryRow = Instance.new("Frame")
+	tryRow.Name = "Try"
+	tryRow.BackgroundTransparency = 1
+	tryRow.AutomaticSize = Enum.AutomaticSize.XY
+	tryRow.LayoutOrder = 9
+	makeRow(tryRow, 8)
+	tryRow.Parent = founderPanel
+	local again = makeButton(Text.get("founder.tour"), 176)
+	again.Name = "Tour"
+	again.Parent = tryRow
+	again.Activated:Connect(function()
+		callbacks.onFounder({ power = "tour" })
+	end)
+	local points = makeButton(Text.get("founder.xp"), 176)
+	points.Name = "Xp"
+	points.LayoutOrder = 2
+	points.Parent = tryRow
+	points.Activated:Connect(function()
+		callbacks.onFounder({ power = "xp", amount = 200 })
+	end)
 	local finishRow = Instance.new("Frame")
 	finishRow.BackgroundTransparency = 1
 	finishRow.AutomaticSize = Enum.AutomaticSize.XY
@@ -2057,6 +2110,37 @@ paintLevel = function()
 		end)
 		cell.MouseLeave:Connect(function()
 			hideTip(cell)
+		end)
+	end
+end
+
+-- The guide's line (nil hides it), and the dock button it points at.
+function Hud.showGuide(data: { text: string, step: number, total: number, button: string? }?)
+	if guideGlow then
+		guideGlow:Destroy()
+		guideGlow = nil
+	end
+	guidePanel.Visible = data ~= nil
+	if not data then
+		return
+	end
+	guideText.Text = data.text
+	guideDots.Text = data.step .. "/" .. data.total
+	if data.button == "edit" then
+		local glow = Instance.new("UIStroke")
+		glow.Name = "GuideGlow"
+		glow.Color = ACCENT
+		glow.Thickness = 3
+		glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		glow.Parent = editButton
+		guideGlow = glow
+		task.spawn(function()
+			while glow.Parent do
+				tween(glow, 0.5, { Transparency = 0.7 })
+				task.wait(0.5)
+				tween(glow, 0.5, { Transparency = 0 })
+				task.wait(0.5)
+			end
 		end)
 	end
 end
