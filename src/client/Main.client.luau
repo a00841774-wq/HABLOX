@@ -475,7 +475,7 @@ local function setPlacing(code: string?)
 		placing = nil
 	end
 	clearGhost()
-	Hud.showPlacing(typeId)
+	Hud.showPlacing(typeId, code)
 	Drawer.setPlacing(if typeId then code else nil)
 end
 
@@ -1375,6 +1375,11 @@ Hud.build(gui, {
 	end,
 	onRotatePlacing = function()
 		rotateNow()
+	end,
+	onSell = function(code: string)
+		Feel.play("ui")
+		send("sell", { code = code })
+		setPlacing(nil)
 	end,
 	onCancelPlacing = function()
 		setPlacing(nil)

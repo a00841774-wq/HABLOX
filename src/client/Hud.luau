@@ -62,6 +62,9 @@ local bellPanel: Frame
 local bells: { any } = {} -- visitors waiting at our door, first come first served
 local ownerButtons: { GuiObject } = {} -- in the player menu, only in our own suite
 local placingPanel: Frame
+local sellButton: TextButton
+local sellCode: string? = nil
+local sellAsked = 0
 local doorPanel: Frame
 local doorHelp: TextLabel
 local doorTitle: TextLabel
@@ -986,6 +989,29 @@ function Hud.build(gui: ScreenGui, cb)
 	cancel.Parent = row2
 	cancel.Activated:Connect(function()
 		callbacks.onCancelPlacing()
+	end)
+	-- Selling the piece in hand: a second press within 3 seconds does it.
+	sellButton = makeButton("", 130)
+	sellButton.Name = "Sell"
+	sellButton.Parent = row2
+	sellButton.Activated:Connect(function()
+		local amount = Rarity.sells(sellCode)
+		if not amount then
+			return
+		end
+		if os.clock() - sellAsked < 3 then
+			sellAsked = 0
+			callbacks.onSell(sellCode)
+		else
+			sellAsked = os.clock()
+			sellButton.Text = Text.get("edit.sellSure", { n = amount })
+			local code = sellCode
+			task.delay(3, function()
+				if sellCode == code and os.clock() - sellAsked >= 3 then
+					sellButton.Text = Text.get("edit.sell", { n = amount })
+				end
+			end)
+		end
 	end)
 
 	-- Short messages ("Can't place that there").
@@ -2335,9 +2361,15 @@ function Hud.showLift(data: any?)
 	liftPanel = panel
 end
 
-function Hud.showPlacing(typeId: string?)
+function Hud.showPlacing(typeId: string?, code: string?)
 	if not placingPanel then
 		return
+	end
+	sellCode, sellAsked = code, 0
+	local amount = Rarity.sells(code)
+	sellButton.Visible = amount ~= nil
+	if amount then
+		sellButton.Text = Text.get("edit.sell", { n = amount })
 	end
 	if typeId then
 		placingLabel.Text = Text.get("edit.placing", { name = Furniture.defs[typeId].name })

@@ -122,6 +122,19 @@ function Rarity.value(typeId: string, finish: string?): number
 	return Rarity.of(typeId).price * times
 end
 
+-- What the hotel pays for a piece from the bag: a quarter of its worth.
+-- (A wooden crate gives back about 165 Monies of pieces on average for its
+-- 300, so crates can never be turned into money.) nil = can't be sold:
+-- doors and Hotel Level rewards.
+Rarity.SELL = 0.25
+function Rarity.sells(code: any): number?
+	local typeId, finish = Rarity.parse(code)
+	if not typeId or typeId == "door" or Furniture.defs[typeId].earn then
+		return nil
+	end
+	return math.max(1, math.floor(Rarity.value(typeId, finish) * Rarity.SELL))
+end
+
 -- "Epic Jukebox", "Gold Sofa", "Holographic DJ Deck #12".
 function Rarity.title(typeId: string, finish: string?, serial: number?): string
 	local def = Furniture.defs[typeId]

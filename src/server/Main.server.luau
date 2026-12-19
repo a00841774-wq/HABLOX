@@ -2699,6 +2699,27 @@ local function nextSerial(typeId: string): number?
 	return got
 end
 
+-- Sells one piece from the bag back to the hotel.
+function actions.sell(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	local code = type(data) == "table" and data.code
+	local amount = Rarity.sells(code)
+	if not profile or not amount then
+		return
+	end
+	local at = table.find(profile.data.stored, code)
+	if not at then
+		return
+	end
+	table.remove(profile.data.stored, at)
+	profile.data.coins += amount
+	profile.dirty = true
+	sendWallet(player)
+	sendBag(player)
+	notice(player, "notice.sold", { n = amount })
+	task.spawn(PlayerStore.save, profile)
+end
+
 function actions.buy(player: Player, data: any)
 	local profile = PlayerStore.get(player.UserId)
 	if profile and type(data) == "table" and data.type == "door" then
