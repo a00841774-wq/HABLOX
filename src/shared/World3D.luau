@@ -11,6 +11,7 @@ local Furniture = require(script.Parent.Furniture)
 local Config = require(script.Parent.Config)
 local Meshes = require(script.Parent.Meshes)
 local Assets = require(script.Parent.Assets) :: { [string]: string }
+local Looks = require(script.Parent.Looks)
 
 local World3D = {}
 
@@ -160,7 +161,7 @@ end
 -- Painted boards across one tile of wall, every other one a touch deeper.
 local function wallBoards(parent: Instance, side: string, plane: number, a0: number, y0: number, y1: number, thick: number)
 	if style.plain then
-		wallPiece(parent, side, plane, a0, a0 + World3D.TILE, y0, y1, thick, 0, PLAIN_WALL)
+		wallPiece(parent, side, plane, a0, a0 + World3D.TILE, y0, y1, thick, 0, PLAIN_WALL, nil, "Paint")
 		return
 	end
 	local w = World3D.TILE / 4
@@ -444,6 +445,30 @@ local function wallTile(parent: Instance, side: string, plane: number, a0: numbe
 	end
 end
 
+-- Paints a player's room the way its owner chose (shared/Looks): wall and
+-- floor material and colour, and the colour of the trim. Works on a room
+-- that is already built, so changing a colour doesn't rebuild anything.
+function World3D.paintRoom(model: Instance, given: any)
+	local look = Looks.cleanLook(given)
+	local wall, floor = Looks.wall(look.wall), Looks.floor(look.floor)
+	local wallColor, floorColor, trimColor = Looks.color(look.wallColor), Looks.color(look.floorColor), Looks.color(look.trimColor)
+	local wallMaterial, floorMaterial = materialNamed(wall.material), materialNamed(floor.material)
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			if p.Name == "Paint" then
+				p.Color, p.Material = wallColor, wallMaterial
+			elseif p.Name == "Skirting" or p.Name == "Trim" or p.Name == "Corner" then
+				p.Color = trimColor
+			elseif p.Name == "Tile" then
+				local even = ((p:GetAttribute("TileX") or 0) + (p:GetAttribute("TileY") or 0)) % 2 == 0
+				p.Color, p.Material = if even then floorColor else shade(floorColor, 0.95), floorMaterial
+			elseif p.Name == "Slab" then
+				p.Color = shade(floorColor, 0.62)
+			end
+		end
+	end
+end
+
 -- The floor tiles and the two back walls. Each wall side is its own
 -- folder (WallsX / WallsZ) so the camera can hide the one in front of it.
 function World3D.buildRoom(grid: RoomGrid.Grid): Model
@@ -602,6 +627,10 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		end
 	end
 
+	if style.plain then
+		World3D.paintRoom(model, grid.look)
+	end
+
 	-- A warm overhead glow so the room is cosy at night.
 	local glow = part("RoomLight", Vector3.new(1, 1, 1), O + Vector3.new(grid.width * T / 2, (style.height or World3D.WALL_HEIGHT) + 2, grid.depth * T / 2), Color3.new(1, 1, 1), model)
 	glow.Transparency = 1
@@ -711,11 +740,11 @@ local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, ro
 end
 
 -- Builds a furniture piece at tile (x, y).
-function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number): Model
+function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?): Model
 	local def = Furniture.defs[typeId]
 	local T, P = World3D.TILE, World3D.PIXEL
 	local O = World3D.originOf(grid)
-	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y), O.Z + y * T)
+	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y) + (z or 0) * P, O.Z + y * T)
 	local model = Instance.new("Model")
 	model.Name = def.name
 	local boxes = if buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
@@ -741,7 +770,11 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 		-- Players walk through seats and rugs; other pieces are solid
 		-- (the server's pathfinding keeps people away from them anyway).
 		p.CanCollide = not def.walkable
-		if material == Enum.Material.Neon then
+		if material == Enum.Material.Neon and def.dance then
+			-- Lit squares that change colour with the music (client/Vibe).
+			p:SetAttribute("Phase", math.floor(u0 + 0.5) + 2 * math.floor(v0 + 0.5) + x + y)
+			p:AddTag("HabloxDance")
+		elseif material == Enum.Material.Neon then
 			local light = Instance.new("PointLight")
 			light.Color = p.Color
 			-- The lamp's bulb lights the room; other glowing bits just shimmer.
@@ -790,17 +823,17 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 	return model
 end
 
--- Where someone's feet go on a tile (a little higher on a rug or booth).
-function World3D.standSpot(grid: RoomGrid.Grid, x: number, y: number, typeId: string?): Vector3
-	local lift = if typeId == "teleporter" then 0.4 elseif typeId == "rug" then 0.22 else 0.05
-	return World3D.tileCenter(grid, x, y) + Vector3.new(0, lift, 0)
+-- Where someone's feet go on a tile. lift = art pixels up (RoomRules.liftAt),
+-- for a rug, a dance floor or a booth.
+function World3D.standSpot(grid: RoomGrid.Grid, x: number, y: number, lift: number?): Vector3
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, math.max(0.05, (lift or 0) * World3D.PIXEL), 0)
 end
 
 -- Where someone sits on a seat's tile: on top of the cushion, in front of
 -- the backrest.
-function World3D.seatSpot(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number): Vector3
+function World3D.seatSpot(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, z: number?): Vector3
 	local def = Furniture.defs[typeId]
-	return World3D.tileCenter(grid, x, y) + Vector3.new(0, def.seatHeight * World3D.PIXEL, 0) + FACING[rot] * (def.seatForward or 0)
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, (def.seatHeight + (z or 0)) * World3D.PIXEL, 0) + FACING[rot] * (def.seatForward or 0)
 end
 
 -- Makes a model see-through (for the placing preview).

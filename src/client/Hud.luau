@@ -380,42 +380,12 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end)
 
-	-- Furniture to pick from (edit mode only).
-	local furniture = makeTray("Furniture")
-	local shelf = Instance.new("ScrollingFrame")
-	shelf.Name = "Shelf"
-	shelf.BackgroundTransparency = 1
-	shelf.BorderSizePixel = 0
-	shelf.ScrollBarThickness = 6
-	shelf.ScrollBarImageColor3 = ACCENT
-	shelf.ScrollingDirection = Enum.ScrollingDirection.X
-	shelf.CanvasSize = UDim2.fromOffset(#Furniture.order * 52, 0)
-	shelf.Size = UDim2.fromOffset(math.min(#Furniture.order * 52, math.max(260, gui.AbsoluteSize.X - 80)), 58)
-	makeRow(shelf, 6)
-	shelf.Parent = furniture
-	for i, typeId in ipairs(Furniture.order) do
-		local b = Instance.new("TextButton")
-		b.Name = typeId
-		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(46, 46)
-		b.BackgroundColor3 = TILE
-		b.BorderSizePixel = 0
-		b.Text = ""
-		b.AutoButtonColor = true
-		round(b, 8)
-		springy(b, 1.08)
-		preview(typeId, 46).Parent = b
-		b.Activated:Connect(function()
-			callbacks.onPickFurniture(typeId)
-		end)
-		b.Parent = shelf
-	end
-	table.insert(editOnly, furniture)
-
 	Hud.setEditing(false)
 
 	-- Panel for a selected piece (edit mode).
 	selectionPanel = makePanel("Selection", gui)
+	selectionPanel.AnchorPoint = Vector2.new(1, 0)
+	selectionPanel.Position = UDim2.new(1, -12, 0, 64)
 	selectionTitle = makeTitle(selectionPanel)
 	local buttons = Instance.new("Frame")
 	buttons.BackgroundTransparency = 1
@@ -423,13 +393,13 @@ function Hud.build(gui: ScreenGui, cb)
 	buttons.LayoutOrder = 2
 	makeRow(buttons, 8)
 	buttons.Parent = selectionPanel
-	rotateButton = makeButton("Rotate", 80)
+	rotateButton = makeButton(Text.get("edit.rotate"), 104)
 	rotateButton.LayoutOrder = 2
 	rotateButton.Parent = buttons
 	rotateButton.Activated:Connect(function()
 		callbacks.onRotate()
 	end)
-	local pickup = makeButton("Pick up", 86)
+	local pickup = makeButton(Text.get("edit.putAway"), 150)
 	pickup.LayoutOrder = 3
 	pickup.Parent = buttons
 	pickup.Activated:Connect(function()
@@ -512,6 +482,8 @@ function Hud.build(gui: ScreenGui, cb)
 
 	-- Panel while placing a piece.
 	placingPanel = makePanel("Placing", gui)
+	placingPanel.AnchorPoint = Vector2.new(1, 0)
+	placingPanel.Position = UDim2.new(1, -12, 0, 64)
 	placingLabel = makeTitle(placingPanel)
 	local help = Instance.new("TextLabel")
 	help.BackgroundTransparency = 1
@@ -520,7 +492,7 @@ function Hud.build(gui: ScreenGui, cb)
 	help.TextSize = 14
 	help.TextColor3 = LIGHT
 	help.TextXAlignment = Enum.TextXAlignment.Left
-	help.Text = "Click a tile to place it.  R = rotate,  Esc = cancel"
+	help.Text = Text.get("edit.placeHelp")
 	help.LayoutOrder = 2
 	help.Parent = placingPanel
 	local row2 = Instance.new("Frame")
@@ -529,12 +501,12 @@ function Hud.build(gui: ScreenGui, cb)
 	row2.LayoutOrder = 3
 	makeRow(row2, 8)
 	row2.Parent = placingPanel
-	local rot2 = makeButton("Rotate", 80)
+	local rot2 = makeButton(Text.get("edit.rotate"), 104)
 	rot2.Parent = row2
 	rot2.Activated:Connect(function()
 		callbacks.onRotatePlacing()
 	end)
-	local cancel = makeButton("Cancel", 80)
+	local cancel = makeButton(Text.get("edit.stop"), 80)
 	cancel.Parent = row2
 	cancel.Activated:Connect(function()
 		callbacks.onCancelPlacing()
@@ -700,6 +672,32 @@ function Hud.build(gui: ScreenGui, cb)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
+end
+
+-- The building blocks of this look, for the other on-screen pieces (Drawer).
+Hud.kit = {
+	DARK = DARK,
+	PANEL = PANEL,
+	TILE = TILE,
+	LIGHT = LIGHT,
+	ACCENT = ACCENT,
+	BAR_HEIGHT = BAR_HEIGHT,
+	tween = tween,
+	round = round,
+	outline = outline,
+	pad = pad,
+	springy = springy,
+	makeRow = makeRow,
+	makePanel = makePanel,
+	preview = preview,
+	showTip = showTip,
+	hideTip = hideTip,
+}
+
+-- Something that only shows while editing the room.
+function Hud.addEditOnly(object: GuiObject)
+	table.insert(editOnly, object)
+	object.Visible = editButton:GetAttribute("On") == true
 end
 
 -- Opens the little box for saying something.
@@ -1130,7 +1128,7 @@ function Hud.showPlacing(typeId: string?)
 		return
 	end
 	if typeId then
-		placingLabel.Text = "Placing: " .. Furniture.defs[typeId].name
+		placingLabel.Text = Text.get("edit.placing", { name = Furniture.defs[typeId].name })
 		placingPanel.Visible = true
 		selectionPanel.Visible = false
 		Hud.showSuite(nil)

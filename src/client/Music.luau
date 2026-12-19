@@ -107,6 +107,83 @@ local function update()
 	end
 end
 
+----------------------------------------------------------------------------
+-- A suite's own song, chosen by its owner. Everyone in the room hears the
+-- same part of it, and it starts almost at once: stepping through the door
+-- is stepping into the party.
+----------------------------------------------------------------------------
+
+local roomGroup = Instance.new("SoundGroup")
+roomGroup.Name = "HabloxRoomMusic"
+roomGroup.Volume = 0
+roomGroup.Parent = SoundService
+
+local roomSound: Sound? = nil
+local roomAsset: string? = nil
+
+local function fadeRoom(seconds: number)
+	TweenService:Create(roomGroup, TweenInfo.new(seconds), { Volume = if roomAsset and not muted then 1 else 0 }):Play()
+end
+
+-- song = { asset, volume } or nil for silence; since = when it started, in
+-- server time.
+function Music.setRoom(song: any?, since: number?)
+	local asset = song and song.asset
+	if asset == roomAsset then
+		return
+	end
+	roomAsset = asset
+	local old = roomSound
+	roomSound = nil
+	if old then
+		-- The old song fades away under the new one.
+		local fade = TweenService:Create(old, TweenInfo.new(0.5), { Volume = 0 })
+		fade:Play()
+		task.delay(0.6, function()
+			old:Destroy()
+		end)
+	end
+	if not song then
+		fadeRoom(0.5)
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "RoomSong"
+	sound.SoundId = asset
+	sound.Volume = song.volume
+	sound.Looped = true
+	sound.SoundGroup = roomGroup
+	sound.Parent = roomGroup
+	roomSound = sound
+	fadeRoom(0.35)
+	task.spawn(function()
+		local deadline = os.clock() + LOAD_LIMIT
+		while not sound.IsLoaded and os.clock() < deadline and roomSound == sound do
+			task.wait(0.1)
+		end
+		if roomSound ~= sound then
+			return
+		end
+		if sound.IsLoaded and sound.TimeLength > 0 then
+			if since then
+				sound.TimePosition = math.max(0, workspace:GetServerTimeNow() - since) % sound.TimeLength
+			end
+			sound:Play()
+		else
+			warn("Room music: could not load " .. tostring(asset))
+		end
+	end)
+end
+
+-- How loud the room's song is right now, 0 to 1 (for lights that pulse).
+function Music.loudness(): number
+	local sound = roomSound
+	if sound and sound.IsPlaying then
+		return math.clamp(sound.PlaybackLoudness / 350, 0, 1)
+	end
+	return 0
+end
+
 -- Are we in the lobby?
 function Music.setHere(on: boolean)
 	if here ~= on then
@@ -119,6 +196,7 @@ function Music.setMuted(on: boolean)
 	if muted ~= on then
 		muted = on
 		update()
+		fadeRoom(0.3)
 	end
 end
 

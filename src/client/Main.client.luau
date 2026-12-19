@@ -23,6 +23,8 @@ local Hud = require(script.Parent.Hud)
 local Feel = require(script.Parent.Feel)
 local Walk = require(script.Parent.Walk)
 local Music = require(script.Parent.Music)
+local Vibe = require(script.Parent.Vibe)
+local Drawer = require(script.Parent.Drawer)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -74,6 +76,8 @@ void.Parent = Workspace
 
 local zoomLevel = 2
 local turn = 0 -- quarter turns around the room (0-3)
+local editShift = 0
+local EDIT_SHIFT_SPAN = 2 * math.tan(math.rad(CAMERA_FOV / 2)) -- screen height, per stud of distance
 local editing = false -- edit mode: move furniture, our avatar is out of the room
 local camAngle = 0 -- current (smoothed) angle in radians
 local camDistance = ZOOM_DISTANCES[zoomLevel]
@@ -276,7 +280,10 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	local direction = Vector3.new(dir.X, CAMERA_PITCH / math.sqrt(2), dir.Z).Unit
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = CAMERA_FOV
-	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus)
+	-- While editing, the drawer sits over the bottom of the screen: slide the
+	-- view down a little so the whole room stays above it.
+	editShift += ((if editing then 0.16 else 0) - editShift) * blend
+	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus) * CFrame.new(0, -camDistance * EDIT_SHIFT_SPAN * editShift, 0)
 	-- From far away Roblox stops drawing lamp light, and the hotel's dark wood
 	-- needs a little more of it: make up for both.
 	local lift = if grid.style == "hall" then 0.6 elseif grid.style == "lobby" then 0.3 else 0
@@ -390,7 +397,69 @@ local function clearGhost()
 	end
 end
 
+-- A see-through copy of a piece where it would go: its own colours when it
+-- fits there, red when it doesn't. Returns whether it fits.
+-- movingId = the piece being moved (it doesn't get in its own way).
+local function showGhost(typeId: string, rot: number, tx: number?, ty: number?, movingId: number?): boolean
+	if not state or tx == nil or ty == nil then
+		clearGhost()
+		return false
+	end
+	local def = Furniture.defs[typeId]
+	local ok, _, z = RoomRules.canPlace(state, def, tx, ty, rot, movingId)
+	if not ok and RoomGrid.exists(grid, tx, ty) then
+		z = RoomRules.liftAt(state, tx, ty) -- on top of whatever is in the way
+	end
+	local key = string.format("%s:%d:%d:%d:%s:%s", typeId, rot, tx, ty, tostring(ok), tostring(z))
+	if key == ghostKey then
+		return ok
+	end
+	clearGhost()
+	local model = World3D.buildItem(grid, typeId, tx, ty, rot, 0, z)
+	World3D.ghostify(model, not ok)
+	model.Parent = Workspace
+	ghost, ghostKey = model, key
+	return ok
+end
+
+-- Hides a piece on this screen only (while its ghost is being dragged).
+local hiddenId: number? = nil
+local function setHidden(id: number?)
+	if hiddenId and hiddenId ~= id then
+		local model = itemModel(hiddenId)
+		if model then
+			for _, p in ipairs(model:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.LocalTransparencyModifier = 0
+				end
+			end
+		end
+	end
+	hiddenId = id
+	local model = id and itemModel(id)
+	if model then
+		for _, p in ipairs(model:GetDescendants()) do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = 1
+			end
+		end
+	end
+end
+
+-- Dragging a piece to another tile: where the pointer grabbed it, where its
+-- ghost is now, and whether it fits there.
+local drag: { id: number, rot: number, dx: number, dy: number, sx: number, sy: number, moved: boolean, x: number, y: number, ok: boolean }? = nil
+
+local function cancelDrag()
+	if drag then
+		drag = nil
+		clearGhost()
+		setHidden(nil)
+	end
+end
+
 local function setPlacing(typeId: string?)
+	cancelDrag()
 	if typeId then
 		placing = { typeId = typeId, rot = Furniture.defs[typeId].rotations[1] }
 		selectItem(nil)
@@ -399,11 +468,13 @@ local function setPlacing(typeId: string?)
 	end
 	clearGhost()
 	Hud.showPlacing(typeId)
+	Drawer.setPlacing(typeId)
 end
 
 -- Switches between playing (walk, sit, use things) and editing the room.
 local function setEditing(on: boolean)
 	editing = on
+	Vibe.setEditing(on)
 	stopEmote()
 	setPlacing(nil)
 	selectItem(nil)
@@ -449,6 +520,8 @@ function handlers.snapshot(data)
 	Feel.hover(nil, nil)
 	Feel.init(grid)
 	Hud.setRoom(data)
+	Vibe.set(roomId, grid, data.vibe)
+	Drawer.setRoom(data.layout.look or {}, data.vibe or {})
 	Music.setHere(data.title ~= nil and data.title.key == "room.lobby")
 end
 
@@ -457,6 +530,18 @@ function handlers.editing(on)
 	if on then
 		Hud.toast(Text.get("notice.editHint"))
 	end
+end
+
+-- The owner repainted the walls or the floor.
+function handlers.look(look)
+	grid.look = look
+	Drawer.setRoom(look, nil)
+end
+
+-- The owner changed the music, the lighting or the party effects.
+function handlers.vibe(vibe)
+	Vibe.set(roomId, grid, vibe)
+	Drawer.setRoom(nil, vibe)
 end
 
 function handlers.roomList(entries)
@@ -499,6 +584,7 @@ function handlers.itemAdd(item)
 	if state then
 		state.items[item.id] = item
 		Feel.play("place", itemSpot(item))
+		ghostKey = nil -- what fits here has changed
 	end
 end
 
@@ -509,8 +595,14 @@ function handlers.itemUpdate(item)
 	local before = state.items[item.id]
 	if before and before.state ~= item.state then
 		Feel.play("toggle", itemSpot(item))
+	elseif before and (before.x ~= item.x or before.y ~= item.y or before.rot ~= item.rot) then
+		Feel.play("place", itemSpot(item))
 	end
 	state.items[item.id] = item
+	ghostKey = nil
+	if hiddenId == item.id then
+		setHidden(nil) -- the moved piece is back (or never left)
+	end
 	if selectedId == item.id then
 		Hud.showSelection(item)
 		-- The new model arrives from the server shortly; re-attach the outline.
@@ -531,6 +623,7 @@ function handlers.itemRemove(id)
 		Feel.play("pickup", itemSpot(before))
 	end
 	state.items[id] = nil
+	ghostKey = nil
 	if selectedId == id then
 		selectItem(nil)
 	end
@@ -626,6 +719,10 @@ local function pick(point: Vector2): (number?, number?, number?, boolean?)
 	if ghost then
 		table.insert(exclude, ghost)
 	end
+	local dragged = drag and itemModel(drag.id)
+	if dragged then
+		table.insert(exclude, dragged)
+	end
 	local roomFolder = currentRoom()
 	local room = roomFolder and roomFolder:FindFirstChild("Room")
 	for side, hidden in pairs(hiddenSides) do
@@ -657,22 +754,29 @@ local function pick(point: Vector2): (number?, number?, number?, boolean?)
 	return tx, ty, itemId
 end
 
-local function showGhost(tx: number?, ty: number?)
-	if not placing or not state or tx == nil or ty == nil then
-		clearGhost()
-		return
+-- The ghost of the piece being placed, under the pointer.
+local function placingGhost(point: Vector2?)
+	if placing then
+		local tx, ty = pick(point or screenPoint(nil))
+		showGhost(placing.typeId, placing.rot, tx, ty)
 	end
-	local def = Furniture.defs[placing.typeId]
-	local ok = RoomRules.canPlace(state, def, tx, ty, placing.rot)
-	local key = string.format("%s:%d:%d:%d:%s", placing.typeId, placing.rot, tx, ty, tostring(ok))
-	if key == ghostKey then
-		return
+end
+
+-- R: turns the piece being placed, the one being dragged, or the chosen one.
+local function rotateNow()
+	if placing then
+		placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
+		ghostKey = nil
+		placingGhost()
+	elseif drag and drag.moved and state then
+		local item = state.items[drag.id]
+		if item then
+			drag.rot = Furniture.nextRotation(Furniture.defs[item.type], drag.rot)
+			drag.ok = showGhost(item.type, drag.rot, drag.x, drag.y, drag.id)
+		end
+	elseif selectedId then
+		send("rotate", { id = selectedId })
 	end
-	clearGhost()
-	local model = World3D.buildItem(grid, placing.typeId, tx, ty, placing.rot, 0)
-	World3D.ghostify(model, not ok)
-	model.Parent = Workspace
-	ghost, ghostKey = model, key
 end
 
 ----------------------------------------------------------------------------
@@ -695,20 +799,8 @@ Hud.build(gui, {
 		Feel.play("ui")
 		send("enter", { id = "home:" .. player.UserId .. ":1" })
 	end,
-	onPickFurniture = function(typeId: string)
-		Feel.play("ui")
-		if placing and placing.typeId == typeId then
-			setPlacing(nil)
-		else
-			setPlacing(typeId)
-		end
-	end,
 	onRotatePlacing = function()
-		if placing then
-			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
-			ghostKey = nil
-			showGhost(pick(screenPoint(nil)))
-		end
+		rotateNow()
 	end,
 	onCancelPlacing = function()
 		setPlacing(nil)
@@ -718,9 +810,7 @@ Hud.build(gui, {
 		send("edit", { on = not editing })
 	end,
 	onRotate = function()
-		if selectedId then
-			send("rotate", { id = selectedId })
-		end
+		rotateNow()
 	end,
 	onPickUp = function()
 		if selectedId then
@@ -808,6 +898,28 @@ Hud.build(gui, {
 	end,
 })
 
+Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
+	onPickFurniture = function(typeId: string)
+		Feel.play("ui")
+		if placing and placing.typeId == typeId then
+			setPlacing(nil)
+		else
+			setPlacing(typeId)
+		end
+	end,
+	onLeaveFurniture = function()
+		setPlacing(nil)
+	end,
+	onLook = function(look)
+		Feel.play("ui")
+		send("look", look)
+	end,
+	onVibe = function(vibe)
+		Feel.play("ui")
+		send("vibe", vibe)
+	end,
+}))
+
 -- Another player under the pointer?
 local function pickPlayer(point: Vector2): Player?
 	local camera = Workspace.CurrentCamera :: Camera
@@ -850,19 +962,21 @@ local function onClick(point: Vector2)
 			local def = Furniture.defs[placing.typeId]
 			local ok, why = RoomRules.canPlace(state, def, tx, ty, placing.rot)
 			if ok then
+				-- Stays in hand: click more tiles to place more of them.
 				send("place", { type = placing.typeId, x = tx, y = ty, rot = placing.rot })
-				setPlacing(nil)
 			else
-				Hud.toast("Can't place it there (" .. tostring(why) .. ")")
+				Hud.toast(Text.get("notice.cantPlaceWhy", { why = Text.get("why." .. tostring(why)) }))
 			end
 		end
 		return
 	end
 	local item = itemId and state.items[itemId]
 	if editing then
+		-- Click a piece to choose it; keep holding and move to drag it.
 		selectItem(if item then item.id else nil)
-		if item then
+		if item and tx and ty then
 			Feel.play("ui")
+			drag = { id = item.id, rot = item.rot, dx = tx - item.x, dy = ty - item.y, sx = tx, sy = ty, moved = false, x = item.x, y = item.y, ok = true }
 		end
 		return
 	end
@@ -901,10 +1015,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
 		onClick(screenPoint(input))
 	elseif t == Enum.UserInputType.Keyboard then
-		if input.KeyCode == Enum.KeyCode.R and placing then
-			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
-			ghostKey = nil
-			showGhost(pick(screenPoint(nil)))
+		if input.KeyCode == Enum.KeyCode.R and editing then
+			rotateNow()
+		elseif (input.KeyCode == Enum.KeyCode.Delete or input.KeyCode == Enum.KeyCode.Backspace) and editing and selectedId then
+			cancelDrag()
+			send("pickup", { id = selectedId })
 		elseif input.KeyCode == Enum.KeyCode.Slash then
 			Hud.focusChat()
 		elseif input.KeyCode == Enum.KeyCode.Q then
@@ -916,6 +1031,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		elseif input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
 			zoom(-1)
 		elseif input.KeyCode == Enum.KeyCode.Escape then
+			cancelDrag()
 			setPlacing(nil)
 			selectItem(nil)
 			Hud.showPlayer(nil)
@@ -923,21 +1039,85 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
+-- The pointer moved while a piece is held: its ghost follows.
+local function dragTo(point: Vector2)
+	local item = drag and state and state.items[drag.id]
+	if not drag or not item then
+		cancelDrag()
+		return
+	end
+	local tx, ty = pick(point)
+	if not tx or not ty or (not drag.moved and tx == drag.sx and ty == drag.sy) then
+		return
+	end
+	if not drag.moved then
+		drag.moved = true
+		setHidden(drag.id)
+		highlight.Parent = nil
+	end
+	drag.x, drag.y = tx - drag.dx, ty - drag.dy
+	drag.ok = showGhost(item.type, drag.rot, drag.x, drag.y, drag.id)
+end
+
+-- Let go: the piece moves there if it fits, or stays where it was.
+local function drop()
+	local held = drag
+	drag = nil
+	if not held or not held.moved then
+		return
+	end
+	clearGhost()
+	local item = state and state.items[held.id]
+	if item and held.ok and (held.x ~= item.x or held.y ~= item.y or held.rot ~= item.rot) then
+		send("move", { id = held.id, x = held.x, y = held.y, rot = held.rot })
+		-- The server answers with the piece in its new place; if nothing comes,
+		-- show it again where it was.
+		task.delay(1.5, function()
+			if hiddenId == held.id and not drag then
+				setHidden(nil)
+			end
+		end)
+	else
+		setHidden(nil)
+		if item and not held.ok then
+			Feel.play("toggle")
+		end
+	end
+	if selectedId == held.id then
+		highlight.Parent = Workspace
+	end
+end
+
 UserInputService.InputChanged:Connect(function(input, processed)
 	if input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
 		zoom(if input.Position.Z > 0 then 1 else -1)
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseMovement then
-		local tx, ty = pick(screenPoint(nil))
+	if input.UserInputType == Enum.UserInputType.Touch and drag then
+		dragTo(screenPoint(input))
+	elseif input.UserInputType == Enum.UserInputType.MouseMovement then
+		if drag then
+			dragTo(screenPoint(nil))
+			return
+		end
 		if placing then
 			Feel.hover(nil, nil)
-			showGhost(tx, ty)
-		elseif not editing and state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
+			placingGhost()
+			return
+		end
+		local tx, ty = pick(screenPoint(nil))
+		if not editing and state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
 			Feel.hover(tx, ty)
 		else
 			Feel.hover(nil, nil)
 		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	local t = input.UserInputType
+	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+		drop()
 	end
 end)
 

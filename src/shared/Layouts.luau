@@ -23,6 +23,7 @@ export type Layout = {
 	doors: { Door }?,
 	rugs: { Rug }?,
 	style: string?, -- how floor and walls look: "lobby", "hall", "plain", or nil for a cosy room
+	look: any?, -- a player's room: the walls and floor its owner chose (shared/Looks)
 }
 
 local Layouts: { [string]: Layout } = {}

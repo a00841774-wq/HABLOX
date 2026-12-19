@@ -12,6 +12,7 @@ export type Grid = {
 	name: string,
 	rugs: { Layouts.Rug },
 	style: string?,
+	look: any?, -- a player's room: its walls and floor (shared/Looks)
 	origin: Vector3?, -- 3D only: where tile (0, 0) starts in the world (each room has its own spot)
 }
 
@@ -42,6 +43,7 @@ function RoomGrid.fromLayout(layout: Layouts.Layout): Grid
 		name = layout.name,
 		rugs = layout.rugs or {},
 		style = layout.style,
+		look = layout.look,
 	}
 end
 

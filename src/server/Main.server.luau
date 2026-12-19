@@ -28,6 +28,7 @@ local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
+local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
 
 Players.CharacterAutoLoads = true
@@ -114,7 +115,6 @@ end
 -- Bright enough to see the whole room by itself: seen from far away, or on
 -- slow devices, Roblox skips the lamps' light, and the room must look the same.
 local NIGHT_AMBIENT = Color3.fromRGB(202, 186, 178)
-local DAY_AMBIENT = Color3.fromRGB(198, 190, 184)
 local NIGHT_HAZE = Color3.fromRGB(40, 36, 80)
 local DUSK_HAZE = Color3.fromRGB(255, 150, 110)
 local DAY_HAZE = Color3.fromRGB(190, 215, 240)
@@ -123,14 +123,17 @@ local function applyTimeOfDay(clock: number)
 	-- day = 1 at noon, 0 at night; dusk = 1 around sunrise and sunset
 	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
 	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
-	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
-	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(202, 186, 178), Color3.fromRGB(198, 190, 184), day)
+	-- (Each screen sets its own Ambient, in client/Vibe: a room's owner may
+	-- have chosen other lighting, and only the people in that room see it.)
 	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
 	haze = lerpColor(haze, DUSK_HAZE, dusk)
 	atmosphere.Color = haze
 	atmosphere.Decay = lerpColor(Color3.fromRGB(30, 24, 60), Color3.fromRGB(120, 110, 140), day)
 	grade.TintColor = lerpColor(Color3.fromRGB(255, 238, 226), Color3.fromRGB(255, 246, 234), day)
 end
+
+Lighting.Ambient = NIGHT_AMBIENT
+Lighting.OutdoorAmbient = NIGHT_AMBIENT
 
 task.spawn(function()
 	while true do
@@ -149,6 +152,7 @@ type Room = {
 	ownerId: number?, -- nil for public rooms
 	ownerName: string?,
 	data: Suites.RoomData?, -- the saved room this was built from
+	vibe: Looks.Vibe?, -- a suite's music, lighting and party effects
 	layout: Layouts.Layout,
 	slot: number, -- where in the world it's built
 	state: RoomRules.State,
@@ -214,7 +218,7 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	if old then
 		old:Destroy()
 	end
-	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state)
+	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state, item.z)
 	model:SetAttribute("ItemId", item.id)
 	model.Parent = room.itemsFolder
 	room.models[item.id] = model
@@ -222,7 +226,11 @@ end
 
 local function addItem(room: Room, typeId: string, x: number, y: number, rot: number, itemState: number?): RoomRules.Item?
 	local def = Furniture.defs[typeId]
-	if not def or not RoomRules.canPlace(room.state, def, x, y, rot) then
+	if not def then
+		return nil
+	end
+	local ok, _, z = RoomRules.canPlace(room.state, def, x, y, rot)
+	if not ok then
 		return nil
 	end
 	-- Dice start showing a 1; everything else starts "off".
@@ -233,6 +241,7 @@ local function addItem(room: Room, typeId: string, x: number, y: number, rot: nu
 		y = y,
 		rot = rot,
 		state = itemState or (if typeId == "dice" then 1 else 0),
+		z = z or 0,
 	}
 	room.nextItemId += 1
 	room.state.items[item.id] = item
@@ -366,7 +375,7 @@ local function flushRoom(room: Room)
 		return a.id < b.id
 	end)
 	for _, item in ipairs(sorted) do
-		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state })
+		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil })
 	end
 	room.data.items = items
 end
@@ -490,7 +499,14 @@ local function getRoom(id: string): Room?
 		return nil
 	end
 	local room = createRoom(id, Suites.layout(profile.data.suite, data), owner, data)
-	for _, s in ipairs(data.items) do
+	room.vibe = Looks.cleanVibe(data.vibe)
+	room.vibe.since = Workspace:GetServerTimeNow()
+	-- What stands on the floor first, then what stands on top of it.
+	local saved = table.clone(data.items)
+	table.sort(saved, function(a, b)
+		return (a.z or 0) < (b.z or 0)
+	end)
+	for _, s in ipairs(saved) do
 		if not addItem(room, s.type, s.x, s.y, s.rot, s.state) then
 			table.insert(profile.data.stored, s.type) -- no longer fits: keep it for the bag
 		end
@@ -635,10 +651,9 @@ local function spotAt(room: Room, avatar: any, x: number, y: number): (string, V
 	local grid = room.state.grid
 	local seat = RoomRules.seatAt(room.state, x, y)
 	if seat then
-		return "sit", World3D.seatSpot(grid, seat.type, x, y, seat.rot), World3D.FACING[seat.rot]
+		return "sit", World3D.seatSpot(grid, seat.type, x, y, seat.rot, seat.z), World3D.FACING[seat.rot]
 	end
-	local item = RoomRules.itemAt(room.state, x, y)
-	return "walk", World3D.standSpot(grid, x, y, item and item.type), avatar.look or World3D.FACING[avatar.dir]
+	return "walk", World3D.standSpot(grid, x, y, RoomRules.liftAt(room.state, x, y)), avatar.look or World3D.FACING[avatar.dir]
 end
 
 -- Standing still: sit down if there's a seat here, stand up if there isn't.
@@ -648,7 +663,7 @@ local function settle(room: Room, avatar: any)
 		pose(room, avatar, mode, spot, look, if mode == "sit" then 0 else 0.35)
 	end
 	local seat, def = RoomRules.seatAt(room.state, avatar.x, avatar.y)
-	avatar.seatZ = if seat and def then def.seatHeight else 0
+	avatar.seatZ = if seat and def then def.seatHeight + (seat.z or 0) else 0
 	if seat then
 		avatar.dir = seat.rot
 	end
@@ -809,6 +824,7 @@ local function sendSnapshot(player: Player, room: Room)
 		number = room.data and room.data.id,
 		floor = room.data and room.data.floor,
 		layout = room.layout,
+		vibe = room.vibe,
 		origin = room.state.grid.origin,
 		canEdit = canEdit(player, room),
 		mine = room.ownerId == player.UserId,
@@ -1050,7 +1066,8 @@ type UseHandler = (player: Player, room: Room, avatar: RoomRules.Avatar, item: R
 local uses: { [string]: UseHandler } = {}
 
 function uses.toggle(_player, room, _avatar, item)
-	setState(room, item, 1 - item.state)
+	local states = Furniture.defs[item.type].states or 2
+	setState(room, item, (item.state + 1) % states)
 	touch(room)
 end
 
@@ -1774,6 +1791,39 @@ local function itemFrom(room: Room, data: any): RoomRules.Item?
 	return nil
 end
 
+-- A piece changed: rebuild it and tell the room. Whatever stood on a piece
+-- that moved away drops down, and people sit or stand as fits the new room.
+local function itemChanged(room: Room, item: RoomRules.Item?)
+	local changed = RoomRules.settle(room.state)
+	if item and not table.find(changed, item) then
+		table.insert(changed, item)
+	end
+	for _, other in ipairs(changed) do
+		buildItemModel(room, other)
+		broadcast(room, "itemUpdate", other)
+	end
+	touch(room)
+	refreshSeated(room)
+end
+
+-- Puts a piece somewhere else in the room (and maybe turns it).
+function actions.move(player: Player, data: any)
+	local room = editableRoom(player)
+	local item = room and itemFrom(room, data)
+	if not room or not item or not (isInt(data.x) and isInt(data.y) and isInt(data.rot)) then
+		return
+	end
+	local def = Furniture.defs[item.type]
+	local ok, _, z = RoomRules.canPlace(room.state, def, data.x, data.y, data.rot, item.id)
+	if not ok then
+		notice(player, "notice.cantPlace")
+		broadcast(room, "itemUpdate", item) -- so the piece shows where it still is
+		return
+	end
+	item.x, item.y, item.rot, item.z = data.x, data.y, data.rot, z or 0
+	itemChanged(room, item)
+end
+
 function actions.rotate(player: Player, data: any)
 	local room = editableRoom(player)
 	local item = room and itemFrom(room, data)
@@ -1784,12 +1834,13 @@ function actions.rotate(player: Player, data: any)
 	local rot = item.rot
 	for _ = 1, #def.rotations do
 		rot = Furniture.nextRotation(def, rot)
-		if rot ~= item.rot and RoomRules.canPlace(room.state, def, item.x, item.y, rot, item.id) then
-			item.rot = rot
-			touch(room)
-			buildItemModel(room, item)
-			broadcast(room, "itemUpdate", item)
-			refreshSeated(room)
+		if rot == item.rot then
+			return
+		end
+		local ok, _, z = RoomRules.canPlace(room.state, def, item.x, item.y, rot, item.id)
+		if ok then
+			item.rot, item.z = rot, z or 0
+			itemChanged(room, item)
 			return
 		end
 	end
@@ -1802,13 +1853,46 @@ function actions.pickup(player: Player, data: any)
 		return
 	end
 	room.state.items[item.id] = nil
-	touch(room)
 	if room.models[item.id] then
 		room.models[item.id]:Destroy()
 		room.models[item.id] = nil
 	end
 	broadcast(room, "itemRemove", item.id)
-	refreshSeated(room)
+	itemChanged(room, nil)
+end
+
+-- Walls and floor: material and colour (shared/Looks).
+function actions.look(player: Player, data: any)
+	local room = editableRoom(player)
+	if not room or not room.data then
+		return
+	end
+	local look = Looks.cleanLook(data)
+	room.data.look = look
+	room.layout.look = look
+	room.state.grid.look = look
+	local model = room.folder:FindFirstChild("Room")
+	if model then
+		World3D.paintRoom(model, look)
+	end
+	touch(room)
+	broadcast(room, "look", look)
+end
+
+-- Music, lighting and party effects (shared/Looks). Everyone in the room
+-- sees and hears them; each screen draws them itself (client/Vibe).
+function actions.vibe(player: Player, data: any)
+	local room = editableRoom(player)
+	if not room or not room.data then
+		return
+	end
+	local vibe = Looks.cleanVibe(data)
+	local before = room.vibe
+	vibe.since = if before and before.song == vibe.song and before.since then before.since else Workspace:GetServerTimeNow()
+	room.vibe = vibe
+	room.data.vibe = { song = vibe.song, mood = vibe.mood, fx = vibe.fx }
+	touch(room)
+	broadcast(room, "vibe", vibe)
 end
 
 function actions.use(player: Player, data: any)

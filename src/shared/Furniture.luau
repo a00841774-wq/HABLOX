@@ -26,6 +26,11 @@ export type Def = {
 	scale: Vector3?, -- stretches that model
 	texture: string?, -- paints it with another picture (a name in Assets)
 	hotel: boolean?, -- part of the hotel: players can't place it
+	category: string?, -- which shelf of the edit drawer it is on
+	top: number?, -- art pixels up to a flat top that other pieces can stand on (tables, rugs)
+	step: number?, -- art pixels someone standing on it is lifted
+	states: number?, -- how many looks "Use" steps through (2 when it only switches on and off)
+	dance: boolean?, -- its glowing blocks change colour with the music
 	useLabel: string?, -- text on the Use button
 	boxes: (state: number) -> { Box },
 }
@@ -85,6 +90,7 @@ end
 
 add({
 	id = "chair",
+	category = "seats",
 	name = "Red Chair",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0, 1, 2, 3 },
@@ -108,6 +114,7 @@ add({
 
 add({
 	id = "sofa",
+	category = "seats",
 	name = "Teal Sofa",
 	footprint = { w = 1, d = 2 },
 	rotations = { 0, 1, 2, 3 },
@@ -134,6 +141,8 @@ add({
 
 add({
 	id = "table",
+	category = "tables",
+	top = 18,
 	name = "Wood Table",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -144,14 +153,13 @@ add({
 	boxes = function()
 		return concat(legs(0.14, 0.14, 0.86, 0.86, 15, 0.09, WOOD_DARK, "Wood"), {
 			{ 0.06, 0.06, 15, 0.94, 0.94, 18, WOOD, "WoodPlanks" },
-			{ 0.42, 0.42, 18, 0.58, 0.58, 24, 0x6fa8dc, "Glass", "cyl" },
-			{ 0.38, 0.38, 24, 0.62, 0.62, 29, PINK, "Fabric", "ball" },
 		})
 	end,
 })
 
 add({
 	id = "lamp",
+	category = "lights",
 	name = "Floor Lamp",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -173,6 +181,7 @@ add({
 
 add({
 	id = "plant",
+	category = "decor",
 	name = "Potted Plant",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -195,6 +204,8 @@ add({
 
 add({
 	id = "rug",
+	category = "decor",
+	top = 1.3,
 	name = "Round Rug",
 	footprint = { w = 2, d = 2 },
 	rotations = { 0 },
@@ -213,6 +224,7 @@ add({
 
 add({
 	id = "dice",
+	category = "fun",
 	name = "Lucky Dice",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -248,6 +260,8 @@ add({
 
 add({
 	id = "teleporter",
+	category = "fun",
+	step = 2,
 	name = "Teleport Booth",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -274,6 +288,7 @@ add({
 
 add({
 	id = "jukebox",
+	category = "party",
 	name = "Jukebox",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0, 1, 2, 3 },
@@ -294,6 +309,7 @@ add({
 
 add({
 	id = "vending",
+	category = "fun",
 	name = "Drink Machine",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0, 1, 2, 3 },
@@ -317,6 +333,7 @@ add({
 -- icons in the furniture bar (and a stand-in if the models are missing).
 add({
 	id = "fireplace",
+	category = "lights",
 	name = "Stone Fireplace",
 	footprint = { w = 1, d = 2 },
 	rotations = { 0, 1, 2, 3 },
@@ -342,6 +359,7 @@ add({
 
 add({
 	id = "bookshelf",
+	category = "decor",
 	name = "Bookshelf",
 	footprint = { w = 1, d = 2 },
 	rotations = { 0, 1, 2, 3 },
@@ -371,6 +389,7 @@ add({
 
 add({
 	id = "logbasket",
+	category = "decor",
 	name = "Log Basket",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -387,6 +406,309 @@ add({
 		}
 	end,
 })
+
+-- More pieces for players' rooms, all from simple chunky blocks.
+local NAVY = 0x2c3350
+local BLACK = 0x17151c
+local GREY = 0x8a8f98
+
+add({
+	id = "bed",
+	name = "Cosy Bed",
+	category = "seats",
+	footprint = { w = 2, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = true,
+	seat = true,
+	seatHeight = 10,
+	seatForward = 0,
+	toggle = false,
+	use = "sit",
+	boxes = function()
+		return {
+			{ 0.04, 0.06, 0, 1.96, 0.94, 5, WOOD_DARK, "Wood" },
+			{ 0.04, 0.04, 0, 0.16, 0.96, 22, WOOD, "Wood" },
+			{ 0.16, 0.08, 5, 1.94, 0.92, 9.5, WHITE, "Fabric" },
+			{ 0.2, 0.2, 9.5, 0.55, 0.8, 12, CREAM, "Fabric" },
+			{ 0.7, 0.07, 9.5, 1.95, 0.93, 11, TEAL, "Fabric" },
+			{ 0.7, 0.07, 9.5, 0.82, 0.93, 11.4, TEAL_DARK, "Fabric" },
+		}
+	end,
+})
+
+add({
+	id = "beanbag",
+	name = "Beanbag",
+	category = "seats",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = true,
+	seat = true,
+	seatHeight = 6,
+	seatForward = 0.2,
+	toggle = false,
+	use = "sit",
+	boxes = function()
+		return {
+			{ 0.12, 0.12, 0, 0.88, 0.88, 6, 0xf28c38, "Fabric", "cyl" },
+			{ 0.1, 0.16, 4, 0.5, 0.84, 15, 0xe07a2c, "Fabric", "ball" },
+		}
+	end,
+})
+
+add({
+	id = "stool",
+	name = "Bar Stool",
+	category = "seats",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = true,
+	seat = true,
+	seatHeight = 15,
+	seatForward = 0,
+	toggle = false,
+	use = "sit",
+	boxes = function()
+		return {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 1.5, METAL, "Metal", "cyl" },
+			{ 0.45, 0.45, 1.5, 0.55, 0.55, 12, METAL, "Metal", "cyl" },
+			{ 0.26, 0.26, 12, 0.74, 0.74, 15, RED, "Fabric", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "bar",
+	name = "Bar Counter",
+	category = "tables",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	top = 21,
+	boxes = function()
+		return {
+			{ 0.2, 0.02, 0, 0.8, 1.98, 19, NAVY, "Wood" },
+			{ 0.78, 0.1, 3, 0.83, 1.9, 5, PINK, "Neon" },
+			{ 0.12, 0, 19, 0.9, 2, 21, WOOD, "WoodPlanks" },
+		}
+	end,
+})
+
+add({
+	id = "sidetable",
+	name = "Side Table",
+	category = "tables",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	top = 12,
+	boxes = function()
+		return {
+			{ 0.44, 0.44, 0, 0.56, 0.56, 10.5, WOOD_DARK, "Wood", "cyl" },
+			{ 0.3, 0.3, 0, 0.7, 0.7, 1, WOOD_DARK, "Wood", "cyl" },
+			{ 0.2, 0.2, 10.5, 0.8, 0.8, 12, WOOD, "Wood", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "flowers",
+	name = "Flower Vase",
+	category = "decor",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.4, 0.4, 0, 0.6, 0.6, 6, 0x6fa8dc, "Glass", "cyl" },
+			{ 0.36, 0.36, 6, 0.6, 0.6, 11, PINK, "Fabric", "ball" },
+			{ 0.48, 0.44, 7, 0.68, 0.64, 11.5, YELLOW, "Fabric", "ball" },
+			{ 0.4, 0.5, 8, 0.58, 0.68, 12.5, RED, "Fabric", "ball" },
+		}
+	end,
+})
+
+add({
+	id = "tv",
+	name = "Big TV",
+	category = "fun",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	boxes = function(state: number)
+		return {
+			{ 0.2, 0.2, 0, 0.75, 1.8, 8, WOOD_DARK, "Wood" },
+			{ 0.4, 0.9, 8, 0.5, 1.1, 10, BLACK, "Metal" },
+			{ 0.38, 0.12, 10, 0.5, 1.88, 30, BLACK, "SmoothPlastic" },
+			{ 0.5, 0.18, 11.5, 0.53, 1.82, 28.5, if state == 1 then 0x6ec6ff else 0x23262e, if state == 1 then "Neon" else "Glass" },
+		}
+	end,
+})
+
+add({
+	id = "glowtube",
+	name = "Glow Tube",
+	category = "lights",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	states = 6, -- off, then five colours
+	useLabel = "Colour",
+	boxes = function(state: number)
+		local colors = { PINK, CYAN, YELLOW, 0x9b6bff, 0x6dff8a }
+		return {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 2, BLACK, "Metal", "cyl" },
+			{ 0.42, 0.42, 2, 0.58, 0.58, 40, if state == 0 then GREY else colors[state], if state == 0 then "Glass" else "Neon", "cyl" },
+			{ 0.38, 0.38, 40, 0.62, 0.62, 42, BLACK, "Metal", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "dancefloor",
+	name = "Dance Floor",
+	category = "party",
+	footprint = { w = 2, d = 2 },
+	rotations = { 0 },
+	walkable = true,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	top = 1.5,
+	dance = true,
+	boxes = function()
+		return {
+			{ 0, 0, 0, 2, 2, 0.7, BLACK, "Metal" },
+			{ 0.05, 0.05, 0.7, 0.97, 0.97, 1.5, PINK, "Neon" },
+			{ 1.03, 0.05, 0.7, 1.95, 0.97, 1.5, CYAN, "Neon" },
+			{ 0.05, 1.03, 0.7, 0.97, 1.95, 1.5, YELLOW, "Neon" },
+			{ 1.03, 1.03, 0.7, 1.95, 1.95, 1.5, 0x9b6bff, "Neon" },
+		}
+	end,
+})
+
+add({
+	id = "speaker",
+	name = "Speaker",
+	category = "party",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	top = 26,
+	boxes = function()
+		return {
+			{ 0.14, 0.14, 0, 0.84, 0.86, 26, BLACK, "Wood" },
+			{ 0.84, 0.28, 3, 0.88, 0.72, 13, 0x3c3f46, "Fabric", "cyl" },
+			{ 0.84, 0.36, 15.5, 0.88, 0.64, 22.5, 0x3c3f46, "Fabric", "cyl" },
+			{ 0.84, 0.44, 6.5, 0.9, 0.56, 9.5, GREY, "Metal", "cyl" },
+		}
+	end,
+})
+
+add({
+	id = "djdeck",
+	name = "DJ Deck",
+	category = "party",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	boxes = function(state: number)
+		local on = state == 1
+		return {
+			{ 0.2, 0.04, 0, 0.82, 1.96, 17, NAVY, "Wood" },
+			{ 0.8, 0.1, 2, 0.85, 1.9, 15, if on then 0x9b6bff else 0x3c3f46, if on then "Neon" else "SmoothPlastic" },
+			{ 0.14, 0, 17, 0.88, 2, 19, BLACK, "Metal" },
+			{ 0.26, 0.14, 19, 0.74, 0.62, 19.8, 0x23262e, "SmoothPlastic", "cyl" },
+			{ 0.26, 1.38, 19, 0.74, 1.86, 19.8, 0x23262e, "SmoothPlastic", "cyl" },
+			{ 0.44, 0.32, 19.8, 0.56, 0.44, 20.2, if on then CYAN else GREY, if on then "Neon" else "Metal", "cyl" },
+			{ 0.44, 1.56, 19.8, 0.56, 1.68, 20.2, if on then PINK else GREY, if on then "Neon" else "Metal", "cyl" },
+			{ 0.36, 0.8, 19, 0.7, 1.2, 20.5, GREY, "Metal" },
+		}
+	end,
+})
+
+add({
+	id = "balloons",
+	name = "Balloons",
+	category = "party",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.42, 0.42, 0, 0.58, 0.58, 2.5, METAL, "Metal", "cyl" },
+			{ 0.49, 0.49, 2.5, 0.51, 0.51, 24, WHITE, "SmoothPlastic" },
+			{ 0.3, 0.3, 24, 0.62, 0.62, 36, RED, "SmoothPlastic", "ball" },
+			{ 0.48, 0.24, 30, 0.8, 0.56, 42, YELLOW, "SmoothPlastic", "ball" },
+			{ 0.2, 0.46, 32, 0.52, 0.78, 44, 0x6ec6ff, "SmoothPlastic", "ball" },
+		}
+	end,
+})
+
+add({
+	id = "punch",
+	name = "Punch Bowl",
+	category = "party",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.4, 0.4, 0, 0.6, 0.6, 1.5, 0xbfe6ff, "Glass", "cyl" },
+			{ 0.26, 0.26, 1.5, 0.74, 0.74, 7, 0xbfe6ff, "Glass", "cyl" },
+			{ 0.3, 0.3, 5.5, 0.7, 0.7, 7.2, 0xff5f7a, "SmoothPlastic", "cyl" },
+			{ 0.72, 0.6, 0, 0.84, 0.72, 3.5, RED, "SmoothPlastic", "cyl" },
+			{ 0.66, 0.2, 0, 0.78, 0.32, 3.5, RED, "SmoothPlastic", "cyl" },
+		}
+	end,
+})
+
+-- The shelves of the edit drawer, in order.
+Furniture.CATEGORIES = { "seats", "tables", "decor", "lights", "party", "fun" }
+
+-- How tall a piece is, in art pixels (to keep stacks under the ceiling).
+local heights: { [string]: number } = {}
+function Furniture.height(def: Def): number
+	local h = heights[def.id]
+	if not h then
+		h = 0
+		for _, b in ipairs(def.boxes(0)) do
+			h = math.max(h, b[6])
+		end
+		heights[def.id] = h
+	end
+	return h
+end
 
 -- Width and depth (in tiles) of a piece at a rotation.
 function Furniture.footprint(def: Def, rot: number): (number, number)
@@ -513,6 +835,7 @@ variant("hearth", "fireplace", "Grand Fireplace", { footprint = { w = 2, d = 3 }
 
 addHotel({
 	id = "coffee",
+	top = 10,
 	name = "Coffee Table",
 	footprint = { w = 1, d = 2 },
 	rotations = { 0, 1 },
