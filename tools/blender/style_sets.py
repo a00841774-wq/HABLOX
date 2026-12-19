@@ -321,7 +321,6 @@ def _(p):
         for _ in range(2):
             a = k * 2.4  # the golden angle keeps the leaves apart
             size = 1.0 - 0.06 * (k // 2)
-            p.bigleaf_like = None
             p.leaf((2.0, 2.0, z), a, 1.75 * size, 1.05 * size, 0.9, 0.75, C)
             k += 1
     p.leaf((2.0, 2.0, 7.3), 0.6, 1.3, 0.8, 1.5, 0.3, C)
@@ -382,6 +381,258 @@ def _(p):
     p._take(b, C)
 
 
+# ============================================================= SCANDINAVIAN
+# Style sheet (from reading about the real style; the designs are our own):
+#   light birch wood, white and pale grey, wool and sheepskin; round tapered
+#   legs that splay outwards; spindle backs; soft round shapes; one plant and
+#   a woven basket; nothing shiny. Lighter and airier than Modern.
+
+def round_legs(p, cx, cy, r, top, n=4, splay=0.35, thick=0.1, turn=pi / 4):
+    for k in range(n):
+        a = turn + 2 * pi * k / n
+        p.tube([(cx + r * cos(a), cy + r * sin(a), top), (cx + (r + splay) * cos(a), cy + (r + splay) * sin(a), 0.0)], thick, C, n=8)
+        p.tube([(cx + r * cos(a), cy + r * sin(a), top), (cx + (r + splay * 0.5) * cos(a), cy + (r + splay * 0.5) * sin(a), top * 0.5)], thick * 1.25, C, n=8)
+
+
+# ---- sofa (two tiles long): a wooden frame you can see, loose cushions
+
+@piece("scandi", "scandiSofaWood")
+def _(p):
+    p.box(0.5, 0.45, 1.25, 3.45, 7.55, 1.55, C, bevel=0.08)
+    for x, y in ((0.75, 0.7), (3.2, 0.7), (0.75, 7.3), (3.2, 7.3)):
+        dx = -0.18 if x < 2 else 0.18
+        p.tube([(x, y, 1.3), (x + dx, y, 0.0)], 0.11, C, n=8)
+    for y in (0.45, 7.4):  # arm frames with three slats
+        y1 = y + 0.15
+        p.box(0.5, y, 1.5, 0.68, y1, 3.5, C, bevel=0.04)
+        p.box(3.27, y, 1.5, 3.45, y1, 3.5, C, bevel=0.04)
+        p.box(0.4, y - 0.05, 3.45, 3.55, y1 + 0.05, 3.68, C, bevel=0.06)
+        for x in (1.25, 1.95, 2.65):
+            p.box(x, y + 0.03, 1.5, x + 0.14, y1 - 0.03, 3.5, C, bevel=0.03)
+    for y in (0.7, 2.35, 4.0, 5.65, 7.3):  # the back rail
+        p.tube([(0.62, y, 1.5), (0.3, y, 4.6)], 0.07, C, n=6)
+    p.tube([(0.28, 0.5, 4.65), (0.28, 7.5, 4.65)], 0.11, C, n=8)
+
+
+@piece("scandi", "scandiSofaFabric")
+def _(p):
+    for y0 in (0.72, 4.02):
+        cushion(p, 0.95, y0, 1.5, 3.6, y0 + 3.26, 2.75)
+        cushion(p, 0.5, y0, 2.1, 1.5, y0 + 3.26, 4.95, soft=0.5, rot=("Y", -8))
+
+
+@piece("scandi", "scandiSofaThrow")
+def _(p):
+    # a folded wool blanket over one arm and a round pillow
+    p.box(0.9, 7.2, 2.6, 2.9, 7.75, 3.8, C, bevel=0.12, seg=3)
+    p.box(0.9, 7.3, 3.7, 2.9, 7.2 + 0.2, 3.82, C, bevel=0.05)
+    p.puff(1.2, 1.0, 2.7, 1.85, 2.4, 4.1, C, e=1.0, rot=("Y", -15), nu=16, nv=8)
+
+
+# ---- spindle chair
+
+def chair_arc(r, z, lean, a0=-62, a1=62, n=9):
+    pts = []
+    for i in range(n):
+        a = math.radians(a0 + (a1 - a0) * i / (n - 1))
+        pts.append((2.05 - r * cos(a) - lean, 2.0 + r * sin(a), z))
+    return pts
+
+
+@piece("scandi", "scandiChairWood")
+def _(p):
+    p.lathe(2.05, 2.0, [(0, 2.25), (1.05, 2.25), (1.16, 2.33), (1.16, 2.45), (1.05, 2.52), (0, 2.52)], C, n=24)
+    round_legs(p, 2.05, 2.0, 0.72, 2.3, splay=0.45, thick=0.085)
+    low, high = chair_arc(0.98, 2.5, 0.0, n=7), chair_arc(1.12, 5.3, 0.3, n=7)
+    for a, b in zip(low, high):
+        p.tube([a, b], 0.055, C, n=6)
+    p.tube(chair_arc(1.12, 5.3, 0.3, a0=-70, a1=70, n=13), 0.12, C, n=8)
+
+
+@piece("scandi", "scandiChairPad")
+def _(p):
+    p.lathe(2.1, 2.0, [(0, 2.5), (0.92, 2.5), (1.0, 2.6), (0.9, 2.72), (0, 2.76)], C, n=20)
+
+
+# ---- round dining table
+
+@piece("scandi", "scandiTableTop")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 4.0), (1.72, 4.0), (1.82, 4.08), (1.82, 4.22), (1.74, 4.3), (0, 4.3)], C, n=32)
+
+
+@piece("scandi", "scandiTableLegs")
+def _(p):
+    round_legs(p, 2.0, 2.0, 1.05, 4.02, splay=0.5, thick=0.1)
+    p.lathe(2.0, 2.0, [(0, 3.82), (1.25, 3.82), (1.25, 4.0), (0, 4.0)], C, n=20)
+
+
+@piece("scandi", "scandiTableDecor")
+def _(p):
+    # a little vase with a twig, and a cup
+    p.lathe(1.75, 2.2, [(0, 4.3), (0.2, 4.3), (0.3, 4.6), (0.24, 5.0), (0.1, 5.2), (0.12, 5.3), (0, 5.3)], C, n=12)
+    p.lathe(2.5, 1.6, [(0, 4.3), (0.17, 4.3), (0.2, 4.62), (0.15, 4.62), (0.13, 4.36), (0, 4.36)], C, n=10)
+
+
+@piece("scandi", "scandiTableLeaf")
+def _(p):
+    p.tube([(1.75, 2.2, 5.25), (1.7, 2.25, 6.0), (1.82, 2.1, 6.6)], 0.03, C, n=5)
+    for i, z in enumerate((5.7, 6.05, 6.4, 6.65)):
+        p.leaf((1.74 + 0.03 * i, 2.2 - 0.03 * i, z), i * 2.4, 0.5, 0.26, 0.5, 0.1, C)
+
+
+# ---- tripod floor lamp
+
+@piece("scandi", "scandiLampLegs")
+def _(p):
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.3
+        p.tube([(2.0 + 0.12 * cos(a), 2.0 + 0.12 * sin(a), 6.3), (2.0 + 1.25 * cos(a), 2.0 + 1.25 * sin(a), 0.0)], 0.09, C, n=8)
+    p.lathe(2.0, 2.0, [(0, 6.1), (0.24, 6.1), (0.26, 6.3), (0.16, 6.45), (0.1, 7.2), (0, 7.2)], C, n=12)
+    p.lathe(2.0, 2.0, [(0.45, 3.0), (0.52, 3.0), (0.52, 3.1), (0.45, 3.1), (0.45, 3.0)], C, n=14)
+
+
+@piece("scandi", "scandiLampShade")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.1, 9.0), (0.95, 9.0), (1.2, 6.9), (1.12, 6.9), (0.9, 8.86), (0.1, 8.9)], C, n=28)
+    ball(p, 2.0, 2.0, 7.7, 0.45)
+
+
+# ---- leaning ladder shelf
+
+@piece("scandi", "scandiShelfWood")
+def _(p):
+    for y in (0.75, 3.25):
+        p.tube([(2.25, y, 0.0), (0.45, y, 9.2)], 0.1, C, n=8)
+    for i, z in enumerate((1.3, 3.5, 5.6, 7.6)):
+        deep = 1.75 - 0.34 * i
+        back = 2.25 - z * (1.8 / 9.2)
+        p.box(back - 0.25, 0.75, z, back + deep, 3.25, z + 0.16, C, bevel=0.05)
+        p.box(back - 0.25, 0.75, z, back - 0.12, 3.25, z + 0.5, C, bevel=0.04)
+
+
+def shelf_back(z):
+    return 2.25 - z * (1.8 / 9.2)
+
+
+@piece("scandi", "scandiShelfDecor")
+def _(p):
+    x = shelf_back(1.3) + 0.2
+    p.box(x, 1.0, 1.46, x + 1.1, 2.3, 2.5, C, bevel=0.1)  # a storage box
+    x = shelf_back(3.5) + 0.25
+    books(p, 0.95, 3.46, [1.45, 1.7, 1.3, 1.55])
+    x = shelf_back(5.6) + 0.45
+    p.lathe(x + 0.2, 1.4, [(0, 5.76), (0.3, 5.76), (0.42, 6.1), (0.3, 6.6), (0.16, 6.75), (0, 6.75)], C, n=12)
+    p.box(x - 0.05, 2.0, 5.76, x + 0.12, 3.0, 7.0, C, bevel=0.03, rot=("Y", -8))  # a picture frame
+    x = shelf_back(7.6) + 0.3
+    p.lathe(x + 0.1, 2.0, [(0, 7.76), (0.36, 7.76), (0.44, 8.05), (0.44, 8.4), (0, 8.4)], C, n=14)
+
+
+@piece("scandi", "scandiShelfLeaf")
+def _(p):
+    x = shelf_back(7.6) + 0.4
+    for k in range(7):
+        p.leaf((x, 2.0, 8.35), 2 * pi * k / 7, 1.0 + 0.3 * (k % 2), 0.36, 1.0, 1.2, C)
+
+
+# ---- round rug (two by two tiles)
+
+@piece("scandi", "scandiRugBase")
+def _(p):
+    p.lathe(4.0, 4.0, [(0, 0), (3.55, 0), (3.65, 0.06), (3.6, 0.15), (0, 0.15)], C, n=48)
+
+
+@piece("scandi", "scandiRugRing")
+def _(p):
+    for r0, r1 in ((3.0, 3.25), (1.9, 2.1), (0.0, 0.8)):
+        p.lathe(4.0, 4.0, [(r0, 0.05), (r1, 0.05), (r1, 0.19), (r0, 0.19), (r0, 0.05)], C, n=48)
+
+
+# ---- three-leg stool
+
+@piece("scandi", "scandiStoolWood")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 2.3), (0.95, 2.3), (1.05, 2.4), (1.05, 2.52), (0.95, 2.6), (0, 2.6)], C, n=24)
+    round_legs(p, 2.0, 2.0, 0.6, 2.35, n=3, splay=0.5, thick=0.09, turn=0.5)
+
+
+@piece("scandi", "scandiStoolFleece")
+def _(p):
+    # a sheepskin thrown over the seat
+    p.puff(1.0, 0.95, 2.5, 3.0, 3.05, 2.95, C, e=1.0, nu=18, nv=8)
+    p.puff(2.3, 1.3, 1.9, 3.2, 2.7, 2.8, C, e=0.8, nu=14, nv=8)
+
+
+# ---- bench with a basket (two tiles long)
+
+@piece("scandi", "scandiBenchWood")
+def _(p):
+    p.box(0.7, 0.4, 2.1, 3.3, 7.6, 2.4, C, bevel=0.1, seg=2)
+    for x, y in ((1.0, 0.9), (3.0, 0.9), (1.0, 7.1), (3.0, 7.1)):
+        dx = -0.2 if x < 2 else 0.2
+        dy = -0.2 if y < 4 else 0.2
+        p.tube([(x, y, 2.15), (x + dx, y + dy, 0.0)], 0.11, C, n=8)
+    p.tube([(2.0, 0.8, 0.9), (2.0, 7.2, 0.9)], 0.07, C, n=6)
+    for y in (0.8, 7.2):
+        p.tube([(0.9, y, 0.9), (3.1, y, 0.9)], 0.07, C, n=6)
+
+
+@piece("scandi", "scandiBenchPad")
+def _(p):
+    cushion(p, 0.8, 0.55, 2.35, 3.2, 5.0, 2.85, soft=0.5)
+    p.puff(0.9, 5.4, 2.35, 3.1, 7.4, 3.35, C, e=1.0, nu=16, nv=8)  # a round pillow
+
+
+@piece("scandi", "scandiBenchBasket")
+def _(p):
+    p.lathe(2.0, 2.4, [(0, 0.0), (0.85, 0.0), (1.0, 0.25), (1.05, 1.5), (0.95, 1.5), (0.9, 0.3), (0, 0.2)], C, n=20)
+    for z in (0.5, 0.85, 1.2):
+        p.lathe(2.0, 2.4, [(1.02, z), (1.09, z + 0.07), (1.02, z + 0.14), (1.02, z)], C, n=20)
+
+
+# ---- plant in a woven basket
+
+@piece("scandi", "scandiPlantBasket")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.85, 0.0), (1.05, 0.3), (1.1, 2.0), (1.0, 2.15), (0.92, 2.0), (0, 1.9)], C, n=22)
+    for z in (0.45, 0.85, 1.25, 1.65):
+        p.lathe(2.0, 2.0, [(1.06, z), (1.14, z + 0.08), (1.06, z + 0.16), (1.06, z)], C, n=22)
+
+
+@piece("scandi", "scandiPlantLeaf")
+def _(p):
+    for k in range(11):
+        a = k * 2.4
+        long = 2.6 + 0.9 * (k % 3)
+        p.leaf((2.0, 2.0, 1.9), a, long * 0.62, 0.5, long, 0.9 + 0.5 * (k % 2), C)
+
+
+# ---- chest of drawers (two tiles long)
+
+@piece("scandi", "scandiDresserBody")
+def _(p):
+    p.box(0.4, 0.4, 1.3, 2.3, 7.6, 4.4, C, bevel=0.14, seg=3)
+    for i in range(2):
+        for j in range(3):
+            y0 = 0.62 + j * 2.3
+            z0 = 1.55 + i * 1.4
+            p.box(2.26, y0, z0, 2.4, y0 + 2.16, z0 + 1.25, C, bevel=0.05)
+
+
+@piece("scandi", "scandiDresserWood")
+def _(p):
+    for x, y in ((0.8, 0.9), (1.95, 0.9), (0.8, 7.1), (1.95, 7.1)):
+        dy = -0.22 if y < 4 else 0.22
+        p.tube([(x, y, 1.35), (x, y + dy, 0.0)], 0.11, C, n=8)
+    for i in range(2):
+        for j in range(3):
+            ball(p, 2.46, 1.7 + j * 2.3, 2.18 + i * 1.4, 0.13, nu=10, nv=6)
+    p.box(0.35, 0.35, 4.36, 2.38, 7.65, 4.52, C, bevel=0.06)  # the wooden top
+    # a candle holder and a bowl on top
+    p.lathe(1.3, 6.2, [(0, 4.52), (0.5, 4.52), (0.62, 4.75), (0.55, 4.78), (0.45, 4.6), (0, 4.6)], C, n=16)
+    p.lathe(1.3, 1.8, [(0, 4.52), (0.28, 4.52), (0.1, 4.62), (0.08, 5.3), (0.16, 5.36), (0, 5.36)], C, n=12)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -420,3 +671,4 @@ def run(style):
 
 if __name__ == "__main__":
     run("modern")
+    run("scandi")

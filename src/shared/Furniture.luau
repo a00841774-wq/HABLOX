@@ -2224,6 +2224,42 @@ styled("modernmirror", "Arch Mirror", "decor", 1, 1, 36, {
 	{ "modernMirrorFrame", BRASS, "Metal" }, { "modernMirrorGlass", 0xbfe3ee, "Glass" },
 })
 
+-- Scandinavian -------------------------------------------------------------
+-- Light birch, white and pale grey, splayed round legs, spindle backs.
+
+local BIRCH, FOG, WOOL, DUSTY, BASKET = 0xd9b88a, 0xb9bec4, 0xefe6d6, 0x8fb3c4, 0xc9a36a
+
+styled("scandisofa", "Nordic Sofa", "seats", 1, 2, 25, {
+	{ "scandiSofaWood", BIRCH, "Wood" }, { "scandiSofaFabric", FOG, "Fabric" }, { "scandiSofaThrow", WOOL, "Fabric" },
+}, sofaSeat(13, 0.6))
+styled("scandichair", "Spindle Chair", "seats", 1, 1, 28, {
+	{ "scandiChairWood", BIRCH, "Wood" }, { "scandiChairPad", WOOL, "Fabric" },
+}, sofaSeat(13, 0.3))
+styled("scandistool", "Fleece Stool", "seats", 1, 1, 15, {
+	{ "scandiStoolWood", BIRCH, "Wood" }, { "scandiStoolFleece", CHALK, "Fabric" },
+}, sofaSeat(14, 0))
+styled("scandibench", "Hallway Bench", "seats", 1, 2, 17, {
+	{ "scandiBenchWood", BIRCH, "Wood" }, { "scandiBenchPad", FOG, "Fabric" }, { "scandiBenchBasket", BASKET, "Fabric" },
+}, sofaSeat(14, 0.1))
+styled("scanditable", "Round Dining Table", "tables", 1, 1, 22, {
+	{ "scandiTableTop", CHALK, "SmoothPlastic" }, { "scandiTableLegs", BIRCH, "Wood" }, { "scandiTableDecor", DUSTY, "SmoothPlastic" }, { "scandiTableLeaf", LEAF, "SmoothPlastic" },
+})
+styled("scandilamp", "Tripod Lamp", "lights", 1, 1, 46, {
+	{ "scandiLampLegs", BIRCH, "Wood" }, { "scandiLampShade", 0xf3e6c4, "Neon" },
+})
+styled("scandishelf", "Ladder Shelf", "decor", 1, 1, 48, {
+	{ "scandiShelfWood", BIRCH, "Wood" }, { "scandiShelfDecor", CHALK, "SmoothPlastic" }, { "scandiShelfLeaf", LEAF, "SmoothPlastic" },
+})
+styled("scandirug", "Round Wool Rug", "decor", 2, 2, 1, {
+	{ "scandiRugBase", WOOL, "Fabric" }, { "scandiRugRing", DUSTY, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("scandiplant", "Basket Plant", "decor", 1, 1, 26, {
+	{ "scandiPlantBasket", BASKET, "Fabric" }, { "scandiPlantLeaf", LEAF, "SmoothPlastic" },
+})
+styled("scandidresser", "Nordic Dresser", "tables", 1, 2, 23, {
+	{ "scandiDresserBody", CHALK, "SmoothPlastic" }, { "scandiDresserWood", BIRCH, "Wood" },
+}, { top = 23 })
+
 -- All tiles a piece covers when its corner is at (x, y).
 function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }
 	local w, d = Furniture.footprint(def, rot)
