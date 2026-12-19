@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local Rarity = require(Shared.Rarity)
 local Levels = require(Shared.Levels)
+local Config = require(Shared.Config)
 
 local Gifting = {}
 
@@ -121,6 +122,10 @@ function Gifting.install(actions: any, remote: RemoteEvent, notice: any, hooks: 
 			end
 			if g.pieces + 1 > Gifting.PIECES_A_DAY then
 				notice(player, "give.capPieces", { n = Gifting.PIECES_A_DAY })
+				return
+			end
+			if #theirs.data.stored >= Config.MAX_BAG then
+				notice(player, "give.full")
 				return
 			end
 			table.remove(mine.data.stored, at)

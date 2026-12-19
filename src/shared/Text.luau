@@ -265,6 +265,7 @@ local EN: { [string]: string } = {
 	["give.lockedHint"] = "Reach Hotel Level {n} to give gifts",
 	["give.locked"] = "Reach Hotel Level {n} to give gifts",
 	["give.gone"] = "They are not in this room any more",
+	["give.full"] = "Their bag is full",
 	["give.poor"] = "You do not have that many Monies",
 	["give.capMonies"] = "You can give {n} Monies a day. More tomorrow!",
 	["give.capPieces"] = "You can give {n} pieces a day. More tomorrow!",
