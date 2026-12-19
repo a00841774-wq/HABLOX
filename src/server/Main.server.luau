@@ -3189,6 +3189,7 @@ function actions.pet(player: Player)
 			remote:FireClient(other, "catPet")
 		end
 	end
+	Daily.count(player, "pet")
 	local data = profile.data :: any
 	local day = os.time() // 86400
 	if data.petDay ~= day then

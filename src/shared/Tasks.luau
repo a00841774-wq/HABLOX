@@ -19,6 +19,7 @@ local ALONE: { Task } = {
 	{ id = "time", need = 3 }, -- 15 minutes in the hotel
 	{ id = "crate", need = 1 }, -- open a crate from the store
 	{ id = "game", need = 1 }, -- finish a game at a game table
+	{ id = "pet", need = 1 }, -- pet the hotel cat in the lobby
 }
 -- Things that need somebody else. Only one of these a day.
 local TOGETHER: { Task } = {

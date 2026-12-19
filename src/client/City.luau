@@ -541,6 +541,7 @@ local function snow()
 		return
 	end
 	local far = WALK + ROAD + 60
+	local clouds: { BasePart } = {}
 	local function cloud(u0: number, u1: number, v0: number, v1: number)
 		if u1 - u0 < 4 or v1 - v0 < 4 then
 			return
@@ -562,6 +563,7 @@ local function snow()
 		flakes.RotSpeed = NumberRange.new(-30, 30)
 		flakes.Rate = math.clamp((u1 - u0) * (v1 - v0) / 900, 2, 120)
 		flakes.Parent = c
+		table.insert(clouds, c)
 	end
 	if outdoors and not gallery then
 		cloud(-far, W + far, -far, D + far) -- a balcony is out in it
@@ -576,6 +578,26 @@ local function snow()
 	cloud(u1 + 6, W + far, -far, D + far)
 	cloud(u0 - 6, u1 + 6, -far, v0 - 6)
 	cloud(u0 - 6, u1 + 6, v1 + 6, D + far)
+	-- Only behind the room, as the camera sees it: flakes between the camera
+	-- and the room would look like snow indoors.
+	local middle = at((u0 + u1) / 2, height, (v0 + v1) / 2)
+	local mine = folder
+	task.spawn(function()
+		while mine and folder == mine do
+			local camera = workspace.CurrentCamera
+			if camera then
+				local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+				for _, c in ipairs(clouds) do
+					local flakes = c:FindFirstChildOfClass("ParticleEmitter")
+					if flakes then
+						local side = (c.Position - middle) * Vector3.new(1, 0, 1)
+						flakes.Enabled = side.Unit:Dot(look.Unit) > 0.35
+					end
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
 end
 
 -- A food cart with a striped umbrella, and somebody selling.

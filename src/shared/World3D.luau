@@ -1157,6 +1157,14 @@ function World3D.dress(model: Model, tier: any, finish: any?)
 	end
 end
 
+-- Pieces with something moving on top: z = art pixels up, wide = studs.
+local LIFE: { [string]: { kind: string, z: number, wide: number, rate: number } } = {
+	fountain = { kind = "water", z = 33, wide = 0.6, rate = 60 },
+	birdbath = { kind = "water", z = 20, wide = 0.3, rate = 3 },
+	cocoa = { kind = "steam", z = 22, wide = 0.8, rate = 3 },
+	coffee = { kind = "steam", z = 12, wide = 0.3, rate = 1.5 },
+}
+
 local SWAYS = { monstera = true, fernstand = true, planterbench = true, terrarium = true, cactus = true }
 
 function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?): Model
@@ -1196,6 +1204,12 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 		elseif material == Enum.Material.Neon and def.id == "pinetree" then
 			p:SetAttribute("Phase", #model:GetChildren())
 			p:AddTag("HabloxTwinkle")
+		elseif def.id == "balloons" and z0 >= 24 then
+			p:SetAttribute("Phase", #model:GetChildren() * 1.9 + x + y)
+			p:AddTag("HabloxBob")
+		elseif material == Enum.Material.Neon and (def.id == "tv" or def.id == "arcade") then
+			p:SetAttribute("Phase", x * 3 + y * 5)
+			p:AddTag("HabloxScreen") -- the picture changes (client/Alive)
 		end
 		if material == Enum.Material.Neon and def.dance then
 			-- Lit squares that change colour with the music (client/Vibe).
@@ -1211,6 +1225,49 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 			light.Shadows = big
 			light.Parent = p
 		end
+	end
+	-- A little life: water that splashes, drinks that steam.
+	local life = LIFE[def.id]
+	if life then
+		local w, d = Furniture.footprint(def, rot)
+		local spot = Instance.new("Part")
+		spot.Name = "Life"
+		spot.Anchored = true
+		spot.CanCollide = false
+		spot.CanQuery = false
+		spot.CanTouch = false
+		spot.Transparency = 1
+		spot.Size = Vector3.new(life.wide, 0.2, life.wide)
+		spot.Position = base + Vector3.new(w * T / 2, life.z * P, d * T / 2)
+		spot.Parent = model
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Rotation = NumberRange.new(0, 360)
+		if life.kind == "water" then
+			e.Color = ColorSequence.new(Color3.fromRGB(190, 240, 255))
+			e.LightEmission = 0.8
+			local big = life.wide >= 0.5 -- the fountain: a proper jet
+			e.Size = NumberSequence.new(if big then 0.6 else 0.3, if big then 0.25 else 0.12)
+			e.Transparency = NumberSequence.new(0, 0.6)
+			e.Lifetime = if big then NumberRange.new(1.0, 1.3) else NumberRange.new(0.7, 1.0)
+			e.Speed = if big then NumberRange.new(9, 11) else NumberRange.new(5, 6.5)
+			e.SpreadAngle = if big then Vector2.new(14, 14) else Vector2.new(22, 22)
+			e.Acceleration = Vector3.new(0, if big then -20 else -16, 0)
+			e.Rate = life.rate
+		else
+			-- steam
+			e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			e.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+			e.Size = NumberSequence.new(0.35, 0.9)
+			e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.7), NumberSequenceKeypoint.new(1, 1) })
+			e.Lifetime = NumberRange.new(1.6, 2.4)
+			e.Speed = NumberRange.new(0.6, 1)
+			e.SpreadAngle = Vector2.new(10, 10)
+			e.RotSpeed = NumberRange.new(-20, 20)
+			e.Rate = life.rate
+		end
+		e.Parent = spot
 	end
 	if def.id == "jukebox" and state == 1 then
 		-- Music notes floating up, and the music itself (if one is set).

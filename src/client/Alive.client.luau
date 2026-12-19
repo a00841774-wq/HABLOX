@@ -1,13 +1,43 @@
 --!strict
 -- Small movements that make a room feel lived in (only on this screen):
--- leaves sway a little and the pine's bulbs twinkle.
+-- leaves sway, balloons bob, screens change and the pine's bulbs twinkle.
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
--- Where each leaf sits in its piece, so the piece can still be moved.
-local rest: { [BasePart]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+-- Where each moving part sits, measured from a part of its piece that
+-- stays still (so nothing drifts, and the piece can still be moved).
+type Rest = { still: BasePart, at: CFrame }
+local rest: { [BasePart]: Rest } = setmetatable({}, { __mode = "k" }) :: any
 local lit: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
+
+local function restOf(part: BasePart): Rest?
+	local r = rest[part]
+	if r and r.still.Parent then
+		return r
+	end
+	local model = part.Parent
+	if not model then
+		return nil
+	end
+	for _, other in ipairs(model:GetChildren()) do
+		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") then
+			r = { still = other, at = other.CFrame:ToObjectSpace(part.CFrame) }
+			rest[part] = r
+			return r
+		end
+	end
+	return nil
+end
+
+local SCREEN = {
+	Color3.fromRGB(110, 198, 255),
+	Color3.fromRGB(255, 170, 120),
+	Color3.fromRGB(150, 235, 170),
+	Color3.fromRGB(255, 240, 200),
+	Color3.fromRGB(190, 150, 255),
+	Color3.fromRGB(90, 130, 220),
+}
 
 local wait = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -18,19 +48,42 @@ RunService.Heartbeat:Connect(function(dt)
 	wait = 0
 	local t = os.clock()
 	for _, leaf in ipairs(CollectionService:GetTagged("HabloxSway")) do
-		local model = leaf.Parent
-		if leaf:IsA("BasePart") and model and model:IsA("Model") and leaf:IsDescendantOf(workspace) then
-			local pivot = model:GetPivot()
-			local home = rest[leaf]
-			if not home then
-				home = pivot:ToObjectSpace(leaf.CFrame)
-				rest[leaf] = home
+		if leaf:IsA("BasePart") and leaf:IsDescendantOf(workspace) then
+			local home = restOf(leaf)
+			if home then
+				local phase = (leaf:GetAttribute("Phase") or 0) :: number
+				local a = math.sin(t * 1.3 + phase) * 0.035
+				local b = math.sin(t * 0.9 + phase * 1.7) * 0.03
+				local half = leaf.Size.Y / 2
+				leaf.CFrame = home.still.CFrame * home.at * CFrame.new(0, -half, 0) * CFrame.Angles(a, 0, b) * CFrame.new(0, half, 0)
 			end
-			local phase = (leaf:GetAttribute("Phase") or 0) :: number
-			local a = math.sin(t * 1.3 + phase) * 0.035
-			local b = math.sin(t * 0.9 + phase * 1.7) * 0.03
-			local half = leaf.Size.Y / 2
-			leaf.CFrame = pivot * home * CFrame.new(0, -half, 0) * CFrame.Angles(a, 0, b) * CFrame.new(0, half, 0)
+		end
+	end
+	-- Balloons tug at their strings.
+	for _, ball in ipairs(CollectionService:GetTagged("HabloxBob")) do
+		if ball:IsA("BasePart") and ball:IsDescendantOf(workspace) then
+			local home = restOf(ball)
+			if home then
+				local phase = (ball:GetAttribute("Phase") or 0) :: number
+				ball.CFrame = home.still.CFrame * home.at * CFrame.new(math.sin(t * 0.8 + phase) * 0.07, math.sin(t * 1.4 + phase) * 0.09, math.cos(t * 0.7 + phase) * 0.07)
+			end
+		end
+	end
+	-- A TV or arcade that is on: the picture keeps changing.
+	for _, screen in ipairs(CollectionService:GetTagged("HabloxScreen")) do
+		if screen:IsA("BasePart") then
+			local phase = (screen:GetAttribute("Phase") or 0) :: number
+			local at = t * 0.45 + phase
+			local i = math.floor(at) % #SCREEN + 1
+			local f = at % 1
+			-- Holds a scene, then cuts quickly to the next.
+			local cut = math.clamp((f - 0.85) / 0.15, 0, 1)
+			local color = SCREEN[i]:Lerp(SCREEN[i % #SCREEN + 1], cut)
+			screen.Color = color:Lerp(Color3.new(1, 1, 1), 0.08 * math.noise(t * 6, phase))
+			local light = screen:FindFirstChildOfClass("PointLight")
+			if light then
+				light.Color = color
+			end
 		end
 	end
 	for _, bulb in ipairs(CollectionService:GetTagged("HabloxTwinkle")) do
