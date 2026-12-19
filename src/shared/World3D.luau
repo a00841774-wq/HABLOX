@@ -32,6 +32,23 @@ local PANEL = Color3.fromRGB(120, 72, 44) -- lower wooden panels
 local TRIM = Color3.fromRGB(150, 98, 60) -- wooden rails and the cap on top
 local FRAME = Color3.fromRGB(250, 246, 236)
 local DOOR_COLOR = Color3.fromRGB(26, 20, 36)
+local BRASS = Color3.fromRGB(206, 160, 76)
+
+-- The hotel's own rooms have other wallpaper, no garland, and their own floor.
+type Style = { paperA: Color3, paperB: Color3, garland: boolean, floor: string, walls: ((side: string, i: number) -> string?)? }
+local COSY: Style = { paperA = PAPER_A, paperB = PAPER_B, garland = true, floor = "wood" }
+local STYLES: { [string]: Style } = {
+	lobby = { paperA = Color3.fromRGB(206, 178, 134), paperB = Color3.fromRGB(196, 167, 124), garland = false, floor = "marble", walls = function(side, i)
+		if side == "x" then
+			return if i == 6 then "window" elseif i == 1 or i == 10 then "sconce" else nil
+		end
+		return if i == 0 or i == 3 or i == 10 or i == 12 then "sconce" else nil
+	end },
+	hall = { paperA = Color3.fromRGB(70, 108, 112), paperB = Color3.fromRGB(62, 99, 104), garland = false, floor = "carpet", walls = function(_side, i)
+		return if i >= 4 and i % 4 == 0 then "sconce" else nil
+	end },
+}
+local style = COSY -- of the room being built right now
 
 local function hexColor(c: number): Color3
 	return Color3.fromRGB((c // 65536) % 256, (c // 256) % 256, c % 256)
@@ -99,10 +116,16 @@ function World3D.tileAt(grid: RoomGrid.Grid, pos: Vector3): (number, number)
 	return math.floor((pos.X - O.X) / T), math.floor((pos.Z - O.Z) / T)
 end
 
--- Middle of the whole room, for the camera.
+-- Middle of all the tiles, for the camera.
 function World3D.roomCenter(grid: RoomGrid.Grid): Vector3
 	local T = World3D.TILE
-	return World3D.originOf(grid) + Vector3.new(grid.width * T / 2, 2, grid.depth * T / 2)
+	local sx, sy, n = 0, 0, 0
+	RoomGrid.forEachTile(grid, function(x, y)
+		sx += x + 0.5
+		sy += y + 0.5
+		n += 1
+	end)
+	return World3D.originOf(grid) + Vector3.new(sx / n * T, 2, sy / n * T)
 end
 
 -- Where windows and wall lamps go, by wall side and tile along the wall.
@@ -130,7 +153,7 @@ local function wallBoards(parent: Instance, side: string, plane: number, a0: num
 	local w = World3D.TILE / 4
 	for i = 0, 3 do
 		local even = i % 2 == 0
-		wallPiece(parent, side, plane, a0 + i * w, a0 + (i + 1) * w, y0, y1, thick, if even then 0 else -0.06, if even then PAPER_A else PAPER_B, Enum.Material.Wood)
+		wallPiece(parent, side, plane, a0 + i * w, a0 + (i + 1) * w, y0, y1, thick, if even then 0 else -0.06, if even then style.paperA else style.paperB, Enum.Material.Wood)
 	end
 end
 
@@ -140,6 +163,22 @@ local function wallFrame(side: string, plane: number, a0: number, y: number): CF
 		return CFrame.new(plane, y, a0)
 	end
 	return CFrame.new(a0 + World3D.TILE, y, plane) * CFrame.Angles(0, -math.pi / 2, 0)
+end
+
+-- An elevator: a brass frame around two closed doors, and a lit dial.
+local function liftTile(parent: Instance, side: string, plane: number, a0: number, y0: number, wallTop: number)
+	local a1 = a0 + World3D.TILE
+	local top = y0 + 8
+	wallPiece(parent, side, plane - 0.5, a0, a1, y0, top, 0.3, 0, Color3.fromRGB(60, 44, 40), nil, "Cabin")
+	local mid = (a0 + a1) / 2
+	for name, span in pairs({ LiftL = { a0 + 0.35, mid - 0.03 }, LiftR = { mid + 0.03, a1 - 0.35 } }) do
+		wallPiece(parent, side, plane - 0.3, span[1], span[2], y0, top - 0.6, 0.25, 0, Color3.fromRGB(196, 168, 120), Enum.Material.Metal, name)
+	end
+	wallPiece(parent, side, plane, a0, a0 + 0.4, y0, top, 0.8, 0.25, BRASS, Enum.Material.Metal, "Trim")
+	wallPiece(parent, side, plane, a1 - 0.4, a1, y0, top, 0.8, 0.25, BRASS, Enum.Material.Metal, "Trim")
+	wallPiece(parent, side, plane, a0, a1, top - 0.6, top, 0.8, 0.25, BRASS, Enum.Material.Metal, "Trim")
+	wallPiece(parent, side, plane, mid - 0.7, mid + 0.7, top + 0.15, top + 0.65, 0.8, 0.2, Color3.fromRGB(255, 190, 92), Enum.Material.Neon, "Dial")
+	wallBoards(parent, side, plane, a0, top, wallTop, 0.8)
 end
 
 -- One tile-wide stretch of wall: wooden panels, a rail, painted boards, a
@@ -152,7 +191,10 @@ local function wallTile(parent: Instance, side: string, plane: number, a0: numbe
 	local panelTop = floorTop + 3.4
 	local frame = wallFrame(side, plane, a0, floorTop)
 	-- Under the floor and the doorway.
-	if kind == "door" then
+	if kind == "lift" then
+		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
+		liftTile(parent, side, plane, a0, floorTop, wallTop)
+	elseif kind == "door" then
 		local doorTop = floorTop + 7.5
 		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
 		if not Meshes.place(parent, "door", frame) then
@@ -211,6 +253,9 @@ local function wallTile(parent: Instance, side: string, plane: number, a0: numbe
 		end
 	end
 	wallPiece(parent, side, plane, a0, a1, wallTop - 0.4, wallTop + 0.4, thick, 0.45, TRIM, Enum.Material.Wood, "Trim")
+	if not style.garland then
+		return
+	end
 	-- A leafy string of little bulbs just under the cap.
 	local lights = wallFrame(side, plane, a0, wallTop - 14)
 	Meshes.place(parent, "garland", lights)
@@ -223,6 +268,7 @@ end
 -- The floor tiles and the two back walls. Each wall side is its own
 -- folder (WallsX / WallsZ) so the camera can hide the one in front of it.
 function World3D.buildRoom(grid: RoomGrid.Grid): Model
+	style = STYLES[grid.style or ""] or COSY
 	local T = World3D.TILE
 	local O = World3D.originOf(grid)
 	local model = Instance.new("Model")
@@ -240,19 +286,25 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 
 	RoomGrid.forEachTile(grid, function(x, y, h)
 		local top = World3D.tileTop(grid, x, y)
-		local style = FLOOR_STYLE[h] or FLOOR_STYLE[0]
-		local color = if (x + y) % 2 == 0 then style.color else style.alt
+		local level = FLOOR_STYLE[h] or FLOOR_STYLE[0]
+		local color = if (x + y) % 2 == 0 then level.color else level.alt
 		local cx, cz = O.X + (x + 0.5) * T, O.Z + (y + 0.5) * T
 		-- A darker slab with a slightly smaller top plate makes the tile grid.
 		local slab = part("Slab", Vector3.new(T, top - bottom, T), Vector3.new(cx, (top + bottom) / 2, cz), shade(color, 0.62), floor)
 		-- Real planks downstairs, patterned carpet on the raised parts.
 		local turned = (x * 7 + y * 3) % 4 < 2
 		local corner = CFrame.new(cx, top - 0.15, cz) * CFrame.Angles(0, if turned then math.pi else 0, 0) * CFrame.new(-T / 2, 0, -T / 2)
-		local plate: BasePart? = Meshes.place(floor, if h > 0 then "carpetTile" elseif (x + y) % 2 == 0 then "floorA" else "floorB", corner)
+		local plate: BasePart?
+		if style.floor == "marble" then
+			local pale = (x + y) % 2 == 0
+			plate = part("Tile", Vector3.new(T - 0.08, 0.2, T - 0.08), Vector3.new(cx, top - 0.05, cz), if pale then Color3.fromRGB(226, 208, 178) else Color3.fromRGB(158, 98, 74), floor, Enum.Material.Marble)
+		else
+			plate = Meshes.place(floor, if h > 0 or style.floor == "carpet" then "carpetTile" elseif (x + y) % 2 == 0 then "floorA" else "floorB", corner)
+		end
 		if plate then
 			plate.Name = "Tile"
 		else
-			plate = part("Tile", Vector3.new(T - 0.18, 0.2, T - 0.18), Vector3.new(cx, top - 0.05, cz), color, floor, style.material)
+			plate = part("Tile", Vector3.new(T - 0.18, 0.2, T - 0.18), Vector3.new(cx, top - 0.05, cz), color, floor, level.material)
 		end
 		for _, p in ipairs({ slab, plate :: BasePart }) do
 			p:SetAttribute("TileX", x)
@@ -300,6 +352,14 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		sign.CanQuery = false
 		sign:SetAttribute("Kind", door.kind)
 		sign:SetAttribute("To", door.to)
+		if door.kind == "suite" then
+			-- A little lamp over the door shows if you can walk in.
+			local at2 = if door.wall == "x"
+				then Vector3.new(O.X + 0.1, top + 8.3, O.Z + (door.y + 0.5) * T)
+				else Vector3.new(O.X + (door.x + 0.5) * T, top + 8.3, O.Z + 0.1)
+			local lamp = part("DoorLamp", Vector3.new(0.7, 0.7, 0.7), at2, Color3.fromRGB(70, 64, 70), folder)
+			lamp.Shape = Enum.PartType.Ball
+		end
 		return folder
 	end
 
@@ -310,12 +370,13 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 				local i = y % PATTERN
 				local door = doorIn("x", x, y)
 				local kind = if door or (x == grid.door.x and y == grid.door.y)
-					then "door"
+					then (if door and door.kind == "lift" then "lift" else "door")
+					elseif style.walls then style.walls("x", y)
 					elseif WINDOWS.x[i] then "window"
 					elseif SCONCES.x[i] then "sconce"
 					else nil
 				local top = World3D.tileTop(grid, x, y)
-				wallTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, if doorIn("x", x, y - 1) or doorIn("x", x, y + 1) then nil else PICTURES.x[i])
+				wallTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, if style.walls or doorIn("x", x, y - 1) or doorIn("x", x, y + 1) then nil else PICTURES.x[i])
 				break
 			end
 		end
@@ -325,9 +386,9 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 			if RoomGrid.exists(grid, x, y) then
 				local i = x % PATTERN
 				local door = doorIn("z", x, y)
-				local kind = if door then "door" elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
+				local kind = if door then "door" elseif style.walls then style.walls("z", x) elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
 				local top = World3D.tileTop(grid, x, y)
-				wallTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, if doorIn("z", x - 1, y) or doorIn("z", x + 1, y) then nil else PICTURES.z[i])
+				wallTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, if style.walls or doorIn("z", x - 1, y) or doorIn("z", x + 1, y) then nil else PICTURES.z[i])
 				break
 			end
 		end
@@ -351,7 +412,58 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	light.Range = 44
 	light.Brightness = 0.2
 	light.Parent = glow
+	if not style.garland then
+		-- No strings of lights here: soft ceiling lamps instead.
+		RoomGrid.forEachTile(grid, function(x, y)
+			if x % 5 == 1 and y % 5 == 1 then
+				local spot = Instance.new("Attachment")
+				spot.Parent = glow
+				spot.WorldPosition = World3D.tileCenter(grid, x, y) + Vector3.new(T / 2, 9, T / 2)
+				local lamp = Instance.new("PointLight")
+				lamp.Color = Color3.fromRGB(255, 214, 166)
+				lamp.Range = 24
+				lamp.Brightness = 0.45
+				lamp.Parent = spot
+			end
+		end)
+	end
+	if grid.style == "lobby" then
+		-- The hotel's name in brass letters above reception.
+		local board = part("HotelSign", Vector3.new(15, 3, 0.3), O + Vector3.new(6 * T, 11, 0.2), Color3.fromRGB(74, 42, 34), wallsZ, Enum.Material.Wood)
+		part("HotelSign", Vector3.new(15.6, 0.3, 0.45), O + Vector3.new(6 * T, 12.6, 0.2), BRASS, wallsZ, Enum.Material.Metal)
+		part("HotelSign", Vector3.new(15.6, 0.3, 0.45), O + Vector3.new(6 * T, 9.4, 0.2), BRASS, wallsZ, Enum.Material.Metal)
+		local face = Instance.new("SurfaceGui")
+		face.Face = Enum.NormalId.Back
+		face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		face.PixelsPerStud = 40
+		face.LightInfluence = 0.15
+		face.Parent = board
+		local letters = Instance.new("TextLabel")
+		letters.BackgroundTransparency = 1
+		letters.Size = UDim2.fromScale(1, 1)
+		letters.Font = Enum.Font.Arcade
+		letters.Text = "HABLOX"
+		letters.TextSize = 100
+		letters.TextColor3 = Color3.fromRGB(255, 208, 104)
+		letters.Parent = face
+	end
 	return model
+end
+
+-- Writes a hallway door's name plate and lights its lamp.
+-- access: "in", "ring", "closed", or nil when nobody lives there.
+local LAMPS = { ["in"] = Color3.fromRGB(104, 222, 130), ring = Color3.fromRGB(255, 190, 80), closed = Color3.fromRGB(232, 84, 76) }
+function World3D.setSuiteDoor(room: Instance, spot: number, label: string, access: string?)
+	for _, folder in ipairs(room:GetDescendants()) do
+		local sign = folder.Name == "Door" and folder:FindFirstChild("DoorSign")
+		if sign and sign:GetAttribute("Kind") == "suite" and sign:GetAttribute("To") == spot then
+			sign:SetAttribute("Label", label)
+			local lamp = folder:FindFirstChild("DoorLamp") :: BasePart
+			lamp.Material = if access then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			lamp.Color = if access then LAMPS[access] else Color3.fromRGB(70, 64, 70)
+			return
+		end
+	end
 end
 
 -- Direction a rotation faces, as a world vector (same as the 2D directions).

@@ -14,11 +14,13 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Suites = require(Shared:WaitForChild("Suites"))
 local Access = require(Shared:WaitForChild("Access"))
+local Hotel = require(Shared:WaitForChild("Hotel"))
 
 local PlayerStore = {}
 
-local VERSION = 2 -- raise this when the shape of Data changes, and add a step to upgrade()
+local VERSION = 3 -- raise this when the shape of Data changes, and add a step to upgrade()
 local STORE_NAME = "HabloxPlayers"
+local HOTEL_STORE_NAME = "HabloxHotel" -- how many suites were ever made
 local OLD_STORE_NAME = "HabloxRooms_v1" -- one room per player, before suites
 local LOCK_TTL = 150 -- seconds before a lock without news counts as abandoned
 local START_COINS = 500
@@ -31,6 +33,7 @@ export type Data = {
 	access: Access.Rules,
 	stored: { string }, -- furniture that no longer fits anywhere (goes to the bag)
 	receipts: { [string]: boolean }, -- Robux purchases already handed out
+	home: Hotel.Home?, -- their permanent floor and door (nil only if Roblox couldn't give one)
 	furnished: boolean, -- has room 1 had its starter furniture?
 }
 export type Profile = {
@@ -68,7 +71,8 @@ end
 
 -- Brings an older save up to date, one version at a time.
 local function upgrade(data: any): Data
-	-- (Version 2 is the first one in this store. Later: if data.version == 2 ...)
+	-- (Version 2 is the first one in this store. Version 3 added `home`, which
+	-- load() fills in.)
 	local fresh = newData() :: any
 	for field, value in pairs(fresh) do
 		if data[field] == nil then
@@ -87,6 +91,37 @@ local function oldRoomItems(userId: number): { any }?
 	end
 	return nil
 end
+
+-- Counts one more suite in the whole hotel and returns its address. The
+-- counter never goes back, so two players can't get the same room number.
+PlayerStore.suites = 0 -- how many there are, as far as this server knows
+local function newHome(): Hotel.Home?
+	for attempt = 1, 4 do
+		local ok, n = pcall(function()
+			return DataStoreService:GetDataStore(HOTEL_STORE_NAME):IncrementAsync("suites", 1)
+		end)
+		if ok and type(n) == "number" then
+			PlayerStore.suites = math.max(PlayerStore.suites, n)
+			return Hotel.homeAt(n)
+		end
+		warn("[HABLOX] No room number yet: " .. tostring(n))
+		task.wait(attempt)
+	end
+	return nil
+end
+
+-- Other servers add suites too: look now and then.
+task.spawn(function()
+	while true do
+		local ok, n = pcall(function()
+			return DataStoreService:GetDataStore(HOTEL_STORE_NAME):GetAsync("suites")
+		end)
+		if ok and type(n) == "number" then
+			PlayerStore.suites = math.max(PlayerStore.suites, n)
+		end
+		task.wait(120)
+	end
+end)
 
 local function noAccess(message: string): boolean
 	return string.find(message, "403") ~= nil or string.find(message, "API Services") ~= nil or string.find(message, "StudioAccess") ~= nil
@@ -163,6 +198,10 @@ function PlayerStore.load(userId: number, stillHere: () -> boolean): Profile?
 			end
 			task.wait(errors * 2)
 		end
+	end
+	if profile.canSave and not profile.data.home and stillHere() then
+		profile.data.home = newHome()
+		profile.dirty = true
 	end
 	if not stillHere() then
 		if profile.canSave then

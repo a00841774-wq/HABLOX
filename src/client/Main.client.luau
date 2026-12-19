@@ -43,9 +43,9 @@ local ZOOM_DISTANCES = { 200, 150, 110 } -- far, normal, close
 local CAMERA_PITCH = 1.15 -- how steeply the camera looks down
 
 -- The room we're in (replaced when we move to another room).
-local grid = RoomGrid.fromLayout(Layouts.lounge)
+local grid = RoomGrid.fromLayout(Layouts.lobby)
 local roomCenter = World3D.roomCenter(grid)
-local roomId = "lounge"
+local roomId = "lobby"
 Feel.init(grid) -- pixel chat bubbles, tile highlight, dust, sounds
 
 -- The folder with our room's parts (Room, Items, City).
@@ -125,8 +125,8 @@ local function dressRoom()
 		if d.Name == "DoorSign" and d:IsA("BasePart") then
 			local sign = Instance.new("BillboardGui")
 			sign.Adornee = d
-			sign.Size = UDim2.fromOffset(150, 22)
-			sign.StudsOffset = Vector3.new(0, 0, 4) -- in front of the wall
+			sign.Size = UDim2.fromOffset(220, 22)
+			sign.StudsOffset = Vector3.new(0, 0, 7) -- in front of the wall
 			sign.MaxDistance = 1000
 			local label = Instance.new("TextLabel")
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -138,7 +138,15 @@ local function dressRoom()
 			label.Font = Enum.Font.Arcade
 			label.TextSize = 14
 			label.TextColor3 = Color3.fromRGB(255, 232, 190)
-			label.Text = " " .. Text.get("door." .. tostring(d:GetAttribute("Kind")), { n = d:GetAttribute("To") }) .. " "
+			local function write()
+				local words = d:GetAttribute("Label") or Text.get("door." .. tostring(d:GetAttribute("Kind")), { n = d:GetAttribute("To") })
+				label.Text = " " .. words .. " "
+			end
+			write()
+			if d:GetAttribute("Kind") == "suite" then -- people move in and out
+				sign:SetAttribute("Suite", true)
+				d:GetAttributeChangedSignal("Label"):Connect(write)
+			end
 			label.Parent = sign
 			sign.Parent = signs
 		end
@@ -392,6 +400,7 @@ function handlers.snapshot(data)
 	local newGrid = RoomGrid.fromLayout(data.layout)
 	newGrid.origin = data.origin
 	local changed = data.roomId ~= roomId or state == nil
+	Hud.showLift(nil)
 	grid = newGrid
 	roomId = data.roomId
 	roomCenter = World3D.roomCenter(grid)
@@ -505,6 +514,19 @@ end
 
 function handlers.notice(data)
 	Hud.toast(Text.get(data.key, data.args))
+end
+
+-- The elevator's buttons.
+function handlers.liftPanel(data)
+	Feel.play("ui")
+	Hud.showLift(data)
+end
+
+function handlers.talk(data)
+	local item = state and state.items[data.id]
+	if item then
+		Feel.play("ui", itemSpot(item)) -- the bell on the desk
+	end
 end
 
 function handlers.wallet(data)
@@ -684,7 +706,7 @@ Hud.build(gui, {
 				stopEmote()
 				send("walk", { x = avatar.x, y = avatar.y })
 			end
-		elseif action == "out" or action == "hour" or action == "forever" then
+		elseif action == "out" or action == "hour" or action == "day" or action == "forever" then
 			send("sendOut", { userId = other.UserId, ban = if action == "out" then nil else action })
 			Hud.showPlayer(nil)
 		elseif action == "friend" then
@@ -701,6 +723,11 @@ Hud.build(gui, {
 		Feel.play("ui")
 		Hud.showRooms(nil)
 		send("enter", { id = id })
+	end,
+	onLift = function(floor: number)
+		Feel.play("ui")
+		Hud.showLift(nil)
+		send("lift", { floor = floor })
 	end,
 	sideLabel = sideLabel,
 	onOpenSuite = function()
@@ -774,6 +801,7 @@ local function onClick(point: Vector2)
 		end
 	end
 	Hud.showPlayer(nil)
+	Hud.showLift(nil)
 	local tx, ty, itemId, onDoor = pick(point)
 	if placing then
 		if tx and ty then
