@@ -6,6 +6,7 @@ local PlayerStore = require(script.Parent.PlayerStore)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local Rarity = require(Shared.Rarity)
+local Sets = require(Shared.Sets)
 
 local Collection = {}
 
@@ -60,6 +61,20 @@ function Collection.scan(player: Player): number
 			if hooks then
 				hooks.giveCoins(player, step[2])
 				notice(player, "book.reward", { n = step[1], m = step[2] })
+			end
+		end
+	end
+	-- Sets finished since last time.
+	if type(data.setsPaid) ~= "table" then
+		data.setsPaid = {}
+	end
+	for _, set in ipairs(Sets.LIST) do
+		if not data.setsPaid[set.id] and Sets.have(set, found) == #set.pieces then
+			data.setsPaid[set.id] = true
+			profile.dirty = true
+			if hooks then
+				hooks.giveCoins(player, Sets.REWARD)
+				notice(player, "set.done", { name = set.name, m = Sets.REWARD })
 			end
 		end
 	end

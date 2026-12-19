@@ -9,6 +9,7 @@ local PixelSprite = require(script.Parent.PixelSprite)
 local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
+local Sets = require(Shared.Sets)
 local Glyphs = require(script.Parent.Glyphs)
 local Tasks = require(Shared.Tasks)
 local Levels = require(Shared.Levels)
@@ -2805,6 +2806,41 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	hint.TextSize = 13
 	hint.TextColor3 = LIGHT
 	hint.Text = if nextStep then Text.get("col.next", { n = nextStep[1], m = nextStep[2] }) else Text.get("col.done")
+	-- The sets: gold once every piece of one has been found.
+	local setsHint = makeTitle(collectionPanel)
+	setsHint.LayoutOrder = 2
+	setsHint.TextSize = 13
+	setsHint.TextColor3 = LIGHT
+	setsHint.TextTransparency = 0.25
+	setsHint.Text = Text.get("set.hint", { m = Sets.REWARD })
+	local setsRow = Instance.new("Frame")
+	setsRow.Name = "Sets"
+	setsRow.BackgroundTransparency = 1
+	setsRow.LayoutOrder = 2
+	setsRow.Size = UDim2.fromOffset(4 * 134, 22)
+	local setCells = Instance.new("UIGridLayout")
+	setCells.CellSize = UDim2.fromOffset((4 * 134 - (#Sets.LIST - 1) * 4) // #Sets.LIST, 22)
+	setCells.CellPadding = UDim2.fromOffset(4, 0)
+	setCells.SortOrder = Enum.SortOrder.LayoutOrder
+	setCells.Parent = setsRow
+	for i, set in ipairs(Sets.LIST) do
+		local have = Sets.have(set, found)
+		local done = have == #set.pieces
+		local l = Instance.new("TextLabel")
+		l.Name = set.id
+		l.LayoutOrder = i
+		l.BackgroundColor3 = if done then ACCENT else TILE
+		l.BackgroundTransparency = if done then 0 else 0.2
+		l.BorderSizePixel = 0
+		l.Font = Enum.Font.Arcade
+		l.TextSize = 11
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		l.TextColor3 = if done then DARK else LIGHT
+		l.Text = Text.get("set.cell", { name = set.name, n = have, all = #set.pieces })
+		round(l, 5)
+		l.Parent = setsRow
+	end
+	setsRow.Parent = collectionPanel
 	local grid = Instance.new("Frame")
 	grid.BackgroundTransparency = 1
 	grid.LayoutOrder = 3
