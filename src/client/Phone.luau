@@ -1105,6 +1105,7 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
 	quickRow.BackgroundTransparency = 1
 	quickRow.BorderSizePixel = 0
 	quickRow.ScrollBarThickness = 0
+	quickRow.ScrollBarImageTransparency = 1
 	quickRow.ScrollingDirection = Enum.ScrollingDirection.X
 	quickRow.CanvasSize = UDim2.new()
 	quickRow.AutomaticCanvasSize = Enum.AutomaticSize.X
