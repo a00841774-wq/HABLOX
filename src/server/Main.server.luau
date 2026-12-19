@@ -229,7 +229,7 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state, item.z)
 	model:SetAttribute("ItemId", item.id)
 	if room.ownerId then
-		World3D.dress(model, Rarity.of(item.type), item.finish and Rarity.FINISH[item.finish])
+		World3D.dress(model, Rarity.of(item.type), item.finish and Rarity.FINISH[item.finish], item.type)
 	end
 	model.Parent = room.itemsFolder
 	room.models[item.id] = model

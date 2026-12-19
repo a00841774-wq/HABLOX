@@ -1161,7 +1161,15 @@ end
 -- Makes a piece look as special as it is. Finishes repaint it; from Epic up
 -- it gives off light, and the rarer it is the more it shows.
 -- tier, finish = entries of shared/Rarity (not required here: it needs us).
-function World3D.dress(model: Model, tier: any, finish: any?)
+-- The effect each top piece has. It fits what the piece is; pieces not
+-- listed get a quiet golden glint.
+local EFFECT: { [string]: string } = {
+	harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
+	arcade = "pixels", aquarium = "bubbles", crystaltree = "snow", fountain = "mist",
+	skyballoon = "flame", galaxyorb = "galaxy", throne = "royal",
+}
+
+function World3D.dress(model: Model, tier: any, finish: any?, typeId: string?)
 	model:SetAttribute("Tier", tier.id)
 	model:SetAttribute("Finish", finish and finish.id)
 	local biggest: BasePart? = nil
@@ -1203,7 +1211,7 @@ function World3D.dress(model: Model, tier: any, finish: any?)
 	light.Range = 7 + (rank or 1) * 2
 	light.Brightness = 0.5 + (rank or 1) * 0.3
 	light.Parent = biggest
-	if (rank or 0) >= 2 or finish then
+	if finish then
 		local sparks = Instance.new("ParticleEmitter")
 		sparks.Name = "RaritySparks"
 		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
@@ -1219,146 +1227,187 @@ function World3D.dress(model: Model, tier: any, finish: any?)
 	if not rank or rank < 2 then
 		return
 	end
-	-- Legendary, Exotic and Mythic each have their own signature, so you can
-	-- tell them apart from across the room. The floating pieces are made in
-	-- Blender (tools/blender/aura_pieces.py) and moved by client/Alive.
-	--   Legendary: a golden ring of runes on the floor and a star above.
-	--   Exotic:    the ring, an outline, and three crystals circling.
-	--   Mythic:    two rings turning against each other, a tilted crown of
-	--              five crystals, embers, a star and a pillar of light.
+	-- Legendary, Exotic and Mythic pieces each have an effect of their own
+	-- that comes from what the piece is (EFFECT above): notes rise from the
+	-- harp, bubbles from the fish tank, stars turn around the galaxy orb.
+	-- The rarer the piece, the richer its effect. client/Alive moves them.
 	local tierColor: Color3 = tier.color
 	model:SetAttribute("AuraColor", tierColor)
 	model:SetAttribute("AuraRank", rank)
+	local rich = rank - 1 -- 1 Legendary, 2 Exotic, 3 Mythic
 	local pale = tierColor:Lerp(Color3.new(1, 1, 1), 0.45)
 	local boxAt, boxSize = model:GetBoundingBox()
 	local wide = math.max(boxSize.X, boxSize.Z)
-	local floor = boxAt.Position - Vector3.new(0, boxSize.Y / 2, 0)
-	local core = Instance.new("Part")
-	core.Name = "RarityCore"
-	core.Anchored, core.CanCollide, core.CanQuery, core.CanTouch = true, false, false, false
-	core.Transparency = 1
-	core.Size = Vector3.new(0.2, 0.2, 0.2)
-	core.CFrame = CFrame.new(floor)
-	core.Parent = model
-	local function aura(name: string, size: Vector3, c: Color3): BasePart
+	local tall = boxSize.Y
+	local floor = boxAt.Position - Vector3.new(0, tall / 2, 0)
+	local function hidden(name: string, at: Vector3, size: Vector3): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.Transparency = 1
+		p.Size = size
+		p.CFrame = CFrame.new(at)
+		p.Parent = model
+		return p
+	end
+	local core = hidden("RarityCore", floor, Vector3.new(0.2, 0.2, 0.2))
+	core:AddTag("HabloxAura")
+	-- Particles that come out of a hidden box `high` studs above the floor.
+	local function emit(high: number, size: Vector3, set: { [string]: any }): ParticleEmitter
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "RarityEffect"
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.LightEmission = 1
+		e.EmissionDirection = Enum.NormalId.Top
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		for key, value in pairs(set) do
+			(e :: any)[key] = value
+		end
+		e.Parent = hidden("RarityBed", floor + Vector3.new(0, high, 0), size)
+		return e
+	end
+	local function fade(from: number): NumberSequence
+		return NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, from), NumberSequenceKeypoint.new(0.7, from), NumberSequenceKeypoint.new(1, 1) })
+	end
+	-- A small Blender star or crystal that circles a point above the piece.
+	local function circling(name: string, across: number, c: Color3, radius: number, high: number, speed: number, phase: number, tilt: number): BasePart?
 		local folder = ReplicatedStorage:FindFirstChild("FurnitureModels")
 		local source = folder and folder:FindFirstChild(name)
-		local p: BasePart
-		if source and source:IsA("MeshPart") then
-			p = source:Clone()
-			p.PivotOffset = CFrame.new()
-		else
-			local plain = Instance.new("Part") -- (the Blender pieces are missing)
-			plain.Shape = if name == "auraRing" then Enum.PartType.Cylinder else Enum.PartType.Ball
-			p = plain
-			if name == "auraRing" then
-				size = Vector3.new(0.05, size.X, size.Z)
-			end
+		if not (source and source:IsA("MeshPart")) then
+			return nil
 		end
+		local p = source:Clone()
+		p.PivotOffset = CFrame.new()
 		p.Name = "RarityAura"
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 		p.CastShadow = false
 		p.Material = Enum.Material.Neon
 		p.Color = c
-		p.Size = size
+		p.Size = Vector3.one * across
 		p.CFrame = core.CFrame
-		p.Parent = model
-		return p
-	end
-	local function ring(across: number, speed: number, c: Color3)
-		local r = aura("auraRing", Vector3.new(across, 0.06, across), c)
-		r.Transparency = 0.15
-		r:SetAttribute("Speed", speed)
-		r:SetAttribute("Height", 0.12)
-		r:AddTag("HabloxSpin")
-	end
-	local function circling(name: string, size: Vector3, c: Color3, radius: number, high: number, speed: number, phase: number, tilt: number)
-		local p = aura(name, size, c)
 		p:SetAttribute("Radius", radius)
 		p:SetAttribute("Height", high)
 		p:SetAttribute("Speed", speed)
 		p:SetAttribute("Phase", phase)
 		p:SetAttribute("Tilt", tilt)
+		p:SetAttribute("Bob", 0.12)
 		p:AddTag("HabloxOrbit")
+		p.Parent = model
 		return p
 	end
-	local function trail(p: BasePart, c: Color3)
-		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a0.Position, a1.Position = Vector3.new(0, p.Size.Y * 0.4, 0), Vector3.new(0, -p.Size.Y * 0.4, 0)
-		a0.Parent, a1.Parent = p, p
-		local t = Instance.new("Trail")
-		t.Attachment0, t.Attachment1 = a0, a1
-		t.Lifetime = 0.45
-		t.LightEmission = 1
-		t.FaceCamera = true
-		t.Color = ColorSequence.new(c)
-		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
-		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
-		t.Parent = p
-	end
-	local around = wide / 2 + 0.9
-	ring(wide + 1.6, if rank == 2 then 0.35 else 0.6, tierColor)
-	-- A star that hovers over the piece.
-	local star = circling("auraStar", Vector3.one * (if rank == 4 then 1.1 else 0.8), pale, 0, boxSize.Y + 1.3, 1.2, 0, 0)
-	star:SetAttribute("Bob", 0.18)
-	if rank >= 3 then
-		local line = Instance.new("Highlight")
-		line.Name = "RarityLine"
-		line.FillTransparency = 1
-		line.OutlineColor = tierColor
-		line.OutlineTransparency = if rank == 4 then 0 else 0.35
-		line.DepthMode = Enum.HighlightDepthMode.Occluded
-		line.Parent = model
-	end
-	if rank == 3 then
+	local GOLDEN = Color3.fromRGB(255, 214, 110)
+	local effect = EFFECT[typeId or ""] or "glint"
+	if effect == "notes" then
+		-- Music notes drift up from the strings.
+		for i = 1, 3 + rich do
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "RarityNote"
+			gui.Size = UDim2.fromScale(1.9, 1.9)
+			gui.LightInfluence = 0
+			gui.Adornee = core
+			gui:SetAttribute("Phase", i * 0.37)
+			gui:SetAttribute("From", tall * 0.55)
+			gui:SetAttribute("Rise", 3.2)
+			gui:SetAttribute("Side", (i % 3 - 1) * 0.7)
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Font = Enum.Font.GothamBold
+			label.TextScaled = true
+			label.Text = if i % 2 == 0 then "\u{266A}" else "\u{266B}"
+			label.TextColor3 = if i % 2 == 0 then GOLDEN else Color3.fromRGB(190, 250, 255)
+			label.Parent = gui
+			gui:AddTag("HabloxRise")
+			gui.Parent = core
+		end
+		emit(tall * 0.5, Vector3.new(wide * 0.5, tall * 0.5, wide * 0.5), { Color = ColorSequence.new(GOLDEN), Rate = 2, Lifetime = NumberRange.new(1.5, 2.2), Speed = NumberRange.new(0.3, 0.7) })
+	elseif effect == "pulse" then
+		-- Coloured sparks jump off the decks like sound.
+		emit(tall, Vector3.new(wide * 0.6, 0.2, wide * 0.6), {
+			Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 200)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 220, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 230, 90)) }),
+			Rate = 7, Lifetime = NumberRange.new(0.7, 1.2), Speed = NumberRange.new(2.5, 4.5), SpreadAngle = Vector2.new(18, 18),
+		})
+	elseif effect == "stars" then
+		-- A little patch of night sky to look at.
+		for i = 1, 4 + rich do
+			circling("auraStar", 0.28 + 0.12 * (i % 3), if i % 2 == 0 then pale else Color3.new(1, 1, 1), 0.7 + 0.45 * (i % 3), tall + 0.9 + 0.5 * (i % 4), 0.12, i * 1.9, 0.25)
+		end
+	elseif effect == "shimmer" then
+		-- Light glitters down off the crystals.
+		emit(tall * 0.9, Vector3.new(wide * 0.6, 0.3, wide * 0.6), { Color = ColorSequence.new(Color3.fromRGB(200, 240, 255), tierColor), Rate = 5, Lifetime = NumberRange.new(1.4, 2), Speed = NumberRange.new(0.5, 0.9), EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(30, 30) })
+	elseif effect == "pixels" then
+		-- Bright bits pop out of the screen.
+		emit(tall * 0.75, Vector3.new(wide * 0.5, 0.3, wide * 0.5), {
+			Color = ColorSequence.new(Color3.fromRGB(90, 255, 220), Color3.fromRGB(255, 90, 200)), Rate = 6, Lifetime = NumberRange.new(0.8, 1.3), Speed = NumberRange.new(1.5, 3),
+			SpreadAngle = Vector2.new(40, 40), Size = NumberSequence.new(0.22), Transparency = fade(0),
+		})
+	elseif effect == "bubbles" then
+		-- Bubbles rise out of the water, and water light plays on the floor.
+		emit(tall * 0.9, Vector3.new(wide * 0.6, 0.2, wide * 0.3), {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(215, 245, 255)), LightEmission = 0.6, Rate = 4,
+			Lifetime = NumberRange.new(1.6, 2.4), Speed = NumberRange.new(0.8, 1.4), SpreadAngle = Vector2.new(12, 12), Size = NumberSequence.new(0.16, 0.3), Transparency = fade(0.35),
+		})
+		local water = hidden("RarityWater", floor + Vector3.new(0, 0.6, 0), Vector3.new(0.2, 0.2, 0.2))
+		water.Color = Color3.fromRGB(90, 220, 255)
+		local wl = Instance.new("PointLight")
+		wl.Color = Color3.fromRGB(90, 220, 255)
+		wl.Range = wide + 7
+		wl.Parent = water
+		water:SetAttribute("Phase", 1)
+		water:AddTag("HabloxTwinkle")
+	elseif effect == "snow" then
+		-- Glitter falls slowly from the crown of the tree.
+		emit(tall, Vector3.new(wide * 0.9, 0.3, wide * 0.9), { Color = ColorSequence.new(Color3.new(1, 1, 1), pale), Rate = 6, Lifetime = NumberRange.new(2.5, 3.5), Speed = NumberRange.new(0.5, 0.9), EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(20, 20), Size = NumberSequence.new(0.22, 0.1) })
+	elseif effect == "mist" then
+		-- Cool mist rolls off the water.
+		emit(0.6, Vector3.new(wide * 0.8, 0.3, wide * 0.8), {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(215, 245, 255)), LightEmission = 0.3, Rate = 3,
+			Lifetime = NumberRange.new(2.5, 3.5), Speed = NumberRange.new(0.2, 0.5), SpreadAngle = Vector2.new(80, 80), Size = NumberSequence.new(1.2, 2.2), Transparency = fade(0.82),
+		})
+		emit(tall * 0.8, Vector3.new(wide * 0.3, 0.3, wide * 0.3), { Color = ColorSequence.new(Color3.fromRGB(200, 245, 255)), Rate = 4, Lifetime = NumberRange.new(0.8, 1.2), Speed = NumberRange.new(1, 2), SpreadAngle = Vector2.new(35, 35), Acceleration = Vector3.new(0, -6, 0), Size = NumberSequence.new(0.18, 0.05) })
+	elseif effect == "flame" then
+		-- The burner roars under the balloon and little clouds drift by.
+		emit(tall * 0.36, Vector3.new(0.4, 0.2, 0.4), {
+			Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 220, 120), Color3.fromRGB(255, 110, 60)), Rate = 14,
+			Lifetime = NumberRange.new(0.4, 0.7), Speed = NumberRange.new(2, 3.2), SpreadAngle = Vector2.new(8, 8), Size = NumberSequence.new(0.7, 0.15), Transparency = fade(0.2),
+		})
+		emit(tall * 0.75, Vector3.new(wide + 3, 0.5, wide + 3), {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.new(1, 1, 1)), LightEmission = 0.2, Rate = 0.8,
+			Lifetime = NumberRange.new(5, 7), Speed = NumberRange.new(0.3, 0.6), EmissionDirection = Enum.NormalId.Right, SpreadAngle = Vector2.new(10, 10), Size = NumberSequence.new(1.6, 2.4), Transparency = fade(0.7),
+		})
+	elseif effect == "galaxy" then
+		-- Stars turn slowly around the orb on two tilted paths, in star dust.
+		local mid = tall * 0.55
+		for i = 0, 3 do
+			circling("auraStar", 0.42, if i % 2 == 0 then pale else Color3.new(1, 1, 1), wide * 0.5 + 0.8, mid, 0.5, i * math.pi / 2, 0.45)
+		end
 		for i = 0, 2 do
-			local shard = circling("auraShard", Vector3.new(0.36, 1.1, 0.36), pale, around, math.max(1.6, boxSize.Y * 0.55), 1.1, i * 2 * math.pi / 3, 0)
-			shard:SetAttribute("Bob", 0.25)
-			trail(shard, tierColor)
+			circling("auraStar", 0.3, Color3.fromRGB(200, 170, 255), wide * 0.5 + 1.5, mid, -0.3, i * 2 * math.pi / 3, -0.6)
 		end
-	elseif rank == 4 then
-		ring(wide + 3, -0.4, pale)
+		emit(mid, Vector3.new(wide + 2, tall * 0.5, wide + 2), { Color = ColorSequence.new(Color3.fromRGB(200, 170, 255), Color3.fromRGB(255, 150, 220)), Rate = 8, Lifetime = NumberRange.new(2, 3), Speed = NumberRange.new(0.1, 0.3), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.16, 0) })
+	elseif effect == "royal" then
+		-- Light falls on the throne from above, gold dust rises, and a
+		-- crown of small stars turns over it.
 		for i = 0, 4 do
-			local shard = circling("auraShard", Vector3.new(0.42, 1.3, 0.42), if i % 2 == 0 then pale else tierColor, around + 0.3, math.max(2, boxSize.Y * 0.6), 0.8, i * 2 * math.pi / 5, 0.28)
-			trail(shard, tierColor)
+			circling("auraStar", 0.36, GOLDEN, 0.95, tall + 0.9, 0.5, i * 2 * math.pi / 5, 0)
 		end
-		local embers = Instance.new("ParticleEmitter")
-		embers.Name = "RarityEmbers"
-		embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		embers.Color = ColorSequence.new(pale, tierColor)
-		embers.LightEmission = 1
-		embers.Rate = 9
-		embers.Lifetime = NumberRange.new(1.6, 2.6)
-		embers.Speed = NumberRange.new(1.2, 2.2)
-		embers.SpreadAngle = Vector2.new(25, 25)
-		embers.EmissionDirection = Enum.NormalId.Top
-		embers.Shape = Enum.ParticleEmitterShape.Cylinder
-		embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
-		local bed = Instance.new("Part")
-		bed.Name = "RarityBed"
-		bed.Anchored, bed.CanCollide, bed.CanQuery, bed.CanTouch = true, false, false, false
-		bed.Transparency = 1
-		bed.Size = Vector3.new(wide + 1, 0.2, wide + 1)
-		bed.CFrame = core.CFrame
-		bed.Parent = model
-		embers.Parent = bed
-		-- A slow pillar of light.
-		local base = Instance.new("Attachment")
-		base.Parent = core
-		local top = Instance.new("Attachment")
-		top.Position = Vector3.new(0, boxSize.Y + 14, 0)
-		top.Parent = core
+		emit(0.3, Vector3.new(wide * 0.8, 0.2, wide * 0.8), { Color = ColorSequence.new(GOLDEN, tierColor), Rate = 6, Lifetime = NumberRange.new(2, 3), Speed = NumberRange.new(0.8, 1.5), SpreadAngle = Vector2.new(12, 12), Size = NumberSequence.new(0.24, 0) })
+		local base, top = Instance.new("Attachment"), Instance.new("Attachment")
+		top.Position = Vector3.new(0, tall + 12, 0)
+		base.Parent, top.Parent = core, core
 		local beam = Instance.new("Beam")
 		beam.Name = "RarityBeam"
 		beam.Attachment0, beam.Attachment1 = base, top
-		beam.Color = ColorSequence.new(tierColor)
+		beam.Color = ColorSequence.new(GOLDEN)
 		beam.LightEmission = 1
 		beam.FaceCamera = true
-		beam.Width0, beam.Width1 = wide * 0.7, 0.4
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		beam.Width0, beam.Width1 = wide * 0.8, wide * 0.35
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 1) })
 		beam.Parent = core
-		light:SetAttribute("Breath", light.Brightness)
-		light:AddTag("HabloxBreath")
+	else
+		-- A slow, rich glint of gold.
+		emit(tall * 0.6, Vector3.new(wide * 0.7, tall * 0.6, wide * 0.7), { Color = ColorSequence.new(GOLDEN, pale), Rate = 2 + rich * 2, Lifetime = NumberRange.new(1.2, 2), Speed = NumberRange.new(0.1, 0.4), SpreadAngle = Vector2.new(180, 180), Size = NumberSequence.new(0.4, 0) })
 	end
 end
 

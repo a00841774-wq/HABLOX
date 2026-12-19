@@ -22,6 +22,8 @@ local function showAura(model: Instance, on: boolean)
 			if string.sub(thing.Name, 1, 6) == "Rarity" or thing:IsA("Trail") then
 				thing.Enabled = on
 			end
+		elseif thing:IsA("BillboardGui") and thing.Name == "RarityNote" then
+			thing.Enabled = on
 		elseif thing:IsA("BasePart") and thing.Name == "RarityAura" then
 			thing.LocalTransparencyModifier = if on then 0 else 1
 		end
@@ -93,23 +95,26 @@ RunService.Heartbeat:Connect(function(dt)
 			flame.Transparency = if frame == now then 0 else 1
 		end
 	end
-	-- The auras of Legendary, Exotic and Mythic pieces (shared/World3D.dress):
-	-- rune rings turn on the floor, crystals and stars circle and bob.
+	-- The effects of Legendary, Exotic and Mythic pieces (shared/World3D.dress).
 	local calm = Players.LocalPlayer:GetAttribute("CalmEffects") == true
-	local seen: { [Instance]: boolean } = {}
 	local count = 0
-	for _, ring in ipairs(CollectionService:GetTagged("HabloxSpin")) do
-		local core = ring.Parent and ring.Parent:FindFirstChild("RarityCore")
-		if ring.Parent and not seen[ring.Parent] and ring:IsDescendantOf(workspace) then
-			seen[ring.Parent] = true
+	for _, core in ipairs(CollectionService:GetTagged("HabloxAura")) do
+		if core.Parent and core:IsDescendantOf(workspace) then
 			count += 1
-			showAura(ring.Parent, not calm and count <= AURA_CAP)
+			showAura(core.Parent, not calm and count <= AURA_CAP)
 		end
-		if ring:IsA("BasePart") and core and core:IsA("BasePart") then
-			local speed = (ring:GetAttribute("Speed") or 0.4) :: number
-			local high = (ring:GetAttribute("Height") or 0.1) :: number
-			ring.CFrame = core.CFrame * CFrame.new(0, high, 0) * CFrame.Angles(0, t * speed, 0)
-			ring.Transparency = 0.2 + 0.15 * math.sin(t * 1.6)
+	end
+	-- Music notes drift up and fade.
+	for _, note in ipairs(CollectionService:GetTagged("HabloxRise")) do
+		if note:IsA("BillboardGui") then
+			local phase = (note:GetAttribute("Phase") or 0) :: number
+			local k = (t * 0.28 + phase) % 1
+			local side = (note:GetAttribute("Side") or 0) :: number
+			note.StudsOffset = Vector3.new(side + math.sin(k * 6 + phase * 9) * 0.35, (note:GetAttribute("From") or 2) :: number + k * ((note:GetAttribute("Rise") or 3) :: number), 0)
+			local label = note:FindFirstChildOfClass("TextLabel")
+			if label then
+				label.TextTransparency = if k < 0.15 then 1 - k / 0.15 elseif k > 0.6 then (k - 0.6) / 0.4 else 0
+			end
 		end
 	end
 	for _, piece in ipairs(CollectionService:GetTagged("HabloxOrbit")) do
