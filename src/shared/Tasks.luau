@@ -27,15 +27,21 @@ local TOGETHER: { Task } = {
 	{ id = "like", need = 1 }, -- like somebody's suite
 }
 
+-- What the third task becomes for somebody with nobody else in the hotel,
+-- so a quiet day can still be finished.
+Tasks.SOLO = { id = "wish", need = 1 } :: Task -- make a wish at the lobby fountain
+
 -- The three tasks of `userId` on `day` (days since 1970).
-function Tasks.today(userId: number, day: number): { Task }
+-- solo = they have nobody to do the third one with.
+function Tasks.today(userId: number, day: number, solo: boolean?): { Task }
 	local random = Random.new(userId % 1000003 + day * 7919)
 	local alone = table.clone(ALONE)
 	for i = #alone, 2, -1 do
 		local j = random:NextInteger(1, i)
 		alone[i], alone[j] = alone[j], alone[i]
 	end
-	return { alone[1], alone[2], TOGETHER[random:NextInteger(1, #TOGETHER)] }
+	local together = TOGETHER[random:NextInteger(1, #TOGETHER)]
+	return { alone[1], alone[2], if solo then Tasks.SOLO else together }
 end
 
 return Tasks

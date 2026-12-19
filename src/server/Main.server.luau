@@ -1890,6 +1890,7 @@ function uses.wish(player, room, avatar, item)
 			profile.dirty = true
 			giveXp(player, Levels.XP.wish)
 		end
+		Daily.count(player, "wish")
 		-- One fortune per player per day, so it feels like theirs.
 		local fortune = Random.new(player.UserId + day * 7919):NextInteger(1, WISHES)
 		for userId in pairs(room.state.avatars) do

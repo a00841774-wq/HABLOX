@@ -42,6 +42,17 @@ local function state(profile: any): any
 	return tasks
 end
 
+-- Today's three tasks of a player. The third needs somebody else; if they
+-- are alone in the hotel and have not done it, it turns into one they can do
+-- alone, and stays that way for the day (so it never flips back and forth).
+local function todays(player: Player, tasks: any): { Tasks.Task }
+	if not tasks.solo and not tasks.got[3] and #Players:GetPlayers() <= 1 then
+		tasks.solo = true
+		tasks.n[3] = 0
+	end
+	return Tasks.today(player.UserId, tasks.day, tasks.solo == true)
+end
+
 function Daily.send(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile then
@@ -49,7 +60,7 @@ function Daily.send(player: Player)
 	end
 	local tasks = state(profile)
 	local list = {}
-	for i, task in ipairs(Tasks.today(player.UserId, tasks.day)) do
+	for i, task in ipairs(todays(player, tasks)) do
 		list[i] = { id = task.id, need = task.need, n = math.min(tasks.n[i] or 0, task.need), got = tasks.got[i] == true }
 	end
 	local streak = if profile.data.day == today() then profile.data.streak or 1 else 0
@@ -64,7 +75,7 @@ function Daily.count(player: Player, what: string)
 	end
 	local tasks = state(profile)
 	local changed = false
-	for i, task in ipairs(Tasks.today(player.UserId, tasks.day)) do
+	for i, task in ipairs(todays(player, tasks)) do
 		if task.id == what and not tasks.got[i] then
 			tasks.n[i] = (tasks.n[i] or 0) + 1
 			changed = true

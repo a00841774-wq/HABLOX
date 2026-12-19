@@ -184,6 +184,7 @@ local EN: { [string]: string } = {
 	["task.crate"] = "Open a crate from the Shop",
 	["task.game"] = "Finish a game at a Game Table",
 	["task.pet"] = "Pet Biscuit, the cat in the lobby",
+	["task.wish"] = "Make a wish at the lobby fountain",
 	["task.visit"] = "Visit somebody's lounge",
 	["task.like"] = "Like somebody's lounge",
 	["daily.next"] = "Day {d} in a row. Tomorrow: +{m} Monies",
