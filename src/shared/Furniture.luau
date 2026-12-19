@@ -2505,6 +2505,47 @@ do
 	})
 end
 
+-- Contemporary ---------------------------------------------------------------
+-- Soft rounded masses near the floor; boucle beside travertine, oak and brass.
+
+do
+	local BOUCLE, GREIGE, SATINOAK, TRAVERTINE, BRUSHBRASS, BRUSHSTEEL, SOFTBLACK, TERRACOTTA, SOFTSAGE = 0xeee9e1, 0xbfb6a8, 0xb48a60, 0xd9c7a8, 0xc4a868, 0x9da2a6, 0x262626, 0xc2603f, 0x9aaa8f
+
+	styled("contempsofa", "Pebble Curve Sofa", "seats", 1, 2, 17, 1, {
+		{ "contempSofaFabric", BOUCLE, "Fabric" }, { "contempSofaPlinth", SOFTBLACK, "SmoothPlastic" }, { "contempSofaPillow", TERRACOTTA, "Fabric" },
+	}, sofaSeat(9, 0.4))
+	styled("contemptub", "Ribbed Tub Chair", "seats", 1, 1, 19, 2, {
+		{ "contempTubFabric", GREIGE, "Fabric" }, { "contempTubRibs", TERRACOTTA, "Fabric" }, { "contempTubMetal", BRUSHBRASS, "SmoothPlastic" },
+	}, sofaSeat(10, 0.3))
+	styled("contempchair", "Shell Chair", "seats", 1, 1, 24, 1, {
+		{ "contempChairFabric", SOFTSAGE, "Fabric" }, { "contempChairMetal", BRUSHSTEEL, "Metal" },
+	}, sofaSeat(14, 0.3))
+	styled("contemptable", "Oval Stone Table", "tables", 1, 2, 20, 2, {
+		{ "contempTableStone", TRAVERTINE, "Sandstone" }, { "contempTableWood", SATINOAK, "Wood" }, { "contempTableAccent", SOFTBLACK, "SmoothPlastic" },
+	}, { top = 20 })
+	styled("contempcoffee", "Nesting Rounds", "tables", 1, 1, 9, 1, {
+		{ "contempCoffeeStone", TRAVERTINE, "Sandstone" }, { "contempCoffeeMetal", BRUSHBRASS, "SmoothPlastic" },
+	})
+	styled("contempside", "Slab and Sphere Table", "tables", 1, 1, 12, 2, {
+		{ "contempSideStone", TRAVERTINE, "Sandstone" }, { "contempSideMetal", BRUSHBRASS, "SmoothPlastic" }, { "contempSideAccent", TERRACOTTA, "SmoothPlastic" },
+	})
+	styled("contemplamp", "Globe Sculpture Lamp", "lights", 1, 1, 35, 0, {
+		{ "contempLampStone", TRAVERTINE, "Sandstone" }, { "contempLampMetal", BRUSHBRASS, "SmoothPlastic" }, { "contempLampGlow", 0xfff3d6, "Neon" },
+	})
+	styled("contempshelf", "Arch Shelf", "decor", 1, 1, 40, 1, {
+		{ "contempShelfFrame", GREIGE, "SmoothPlastic" }, { "contempShelfWood", SATINOAK, "Wood" }, { "contempShelfStone", TRAVERTINE, "Sandstone" }, { "contempShelfAccent", TERRACOTTA, "SmoothPlastic" },
+	})
+	styled("contemprug", "Pebble Rug", "decor", 2, 2, 1, 1, {
+		{ "contempRugBase", BOUCLE, "Fabric" }, { "contempRugTone", GREIGE, "Fabric" }, { "contempRugAccent", TERRACOTTA, "Fabric" },
+	}, { walkable = true, top = 1 })
+	styled("contempplant", "Paddle Leaf Plant", "decor", 1, 1, 27, 1, {
+		{ "contempPlantPot", SOFTBLACK, "SmoothPlastic" }, { "contempPlantLeaf", 0x4a8a4e, "SmoothPlastic" },
+	})
+	styled("contempboard", "Fluted Sideboard", "tables", 1, 2, 18, 1, {
+		{ "contempBoardWood", SATINOAK, "Wood" }, { "contempBoardMetal", BRUSHBRASS, "SmoothPlastic" }, { "contempBoardStone", TRAVERTINE, "Sandstone" }, { "contempBoardAccent", TERRACOTTA, "SmoothPlastic" },
+	}, { top = 18 })
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

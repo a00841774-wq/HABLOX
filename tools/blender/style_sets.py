@@ -2512,6 +2512,260 @@ def _(p):
         p.lathe(1.7, y, [(0, 7.6), (0.1, 7.6), (0.14, 7.8), (0.04, 8.0), (0, 8.1)], C, n=8)
 
 
+# ============================================================= CONTEMPORARY
+# From the style sheet: soft rounded masses close to the floor, curved plans,
+# one soft material next to one hard one (boucle with travertine, oak with
+# brushed brass), big ribs, a single terracotta accent.
+
+def bow(y):
+    """How far the pebble sofa curves back at this point along its length."""
+    return 0.75 * sin(pi * (y - 0.4) / 7.2)
+
+
+def blob(cx, cy, r, a3=0.1, a2=0.07, ph=0.5, n=40):
+    return [(cx + r * (1 + a3 * sin(3 * t + ph) + a2 * cos(2 * t)) * cos(t), cy + r * (1 + a3 * sin(3 * t + ph) + a2 * cos(2 * t)) * sin(t))
+            for t in (2 * pi * i / n for i in range(n))]
+
+
+def drum(p, x, y, r, z0, z1, e=0.1, n=28):
+    p.lathe(x, y, [(0, z0), (r - e, z0), (r, z0 + e), (r, z1 - e), (r - e, z1), (0, z1)], C, n=n)
+
+
+# ---- pebble curve sofa (two tiles long)
+
+@piece("contemp", "contempSofaFabric")
+def _(p):
+    for i in range(6):
+        y = 1.0 + i * 1.2
+        b = bow(y)
+        p.puff(1.35 - b, y - 0.85, 0.4, 3.75 - b, y + 0.85, 1.75, C, e=0.5, nu=18, nv=8)
+    for i in range(7):
+        y = 0.9 + i * 1.033
+        b = bow(y)
+        top = 3.3 - 0.55 * abs(i - 3) / 3
+        p.puff(0.9 - b, y - 0.72, 1.0, 1.85 - b, y + 0.72, top, C, e=0.5, nu=16, nv=8)
+    for y in (0.75, 7.25):  # the back flows round into low arms
+        b = bow(y)
+        p.puff(1.2 - b, y - 0.45, 1.0, 3.3 - b, y + 0.45, 2.5, C, e=0.5, nu=16, nv=8)
+
+
+@piece("contemp", "contempSofaPlinth")
+def _(p):
+    ys = [0.9 + 6.2 * i / 8 for i in range(9)]
+    for y0, y1 in zip(ys, ys[1:]):
+        b0, b1 = bow(y0), bow(y1)
+        plate(p, [(1.6 - b0, y0), (3.45 - b0, y0), (3.45 - b1, y1), (1.6 - b1, y1)], 0.0, 0.5)
+
+
+@piece("contemp", "contempSofaPillow")
+def _(p):
+    p.puff(1.2, 2.0, 1.7, 1.8, 3.2, 2.9, C, e=0.55, rot=("Y", -14), nu=14, nv=8)
+    ball(p, 1.75, 5.4, 2.15, 0.55, nu=12, nv=8)
+
+
+# ---- ribbed tub chair on a metal ring
+
+@piece("contemp", "contempTubFabric")
+def _(p):
+    p.lathe(2.1, 2.0, [(0, 0.2), (1.3, 0.2), (1.5, 0.5), (1.5, 1.3), (1.35, 1.6), (0, 1.6)], C, n=24)
+    p.lathe(2.3, 2.0, [(0, 1.55), (0.95, 1.55), (1.08, 1.8), (0.95, 2.02), (0, 2.08)], C, n=22)
+
+
+@piece("contemp", "contempTubRibs")
+def _(p):
+    for deg, top in ((75, 2.9), (110, 3.5), (145, 3.75), (180, 3.85), (215, 3.75), (250, 3.5), (285, 2.9)):
+        a = math.radians(deg)
+        flute(p, 2.1 + 1.12 * cos(a), 2.0 + 1.12 * sin(a), 1.3, top, r=0.43)
+
+
+@piece("contemp", "contempTubMetal")
+def _(p):
+    p.lathe(2.1, 2.0, [(1.12, 0.0), (1.3, 0.0), (1.3, 0.22), (1.12, 0.22), (1.12, 0.0)], C, n=24)
+
+
+# ---- shell chair on a sled base
+
+@piece("contemp", "contempChairFabric")
+def _(p):
+    p.puff(1.0, 1.0, 2.1, 3.1, 3.0, 2.8, C, e=0.5, nu=18, nv=8)
+    p.puff(0.75, 1.25, 2.5, 1.3, 2.75, 4.9, C, e=0.5, rot=("Y", -6), nu=16, nv=8)
+    p.puff(0.85, 0.8, 2.5, 1.4, 1.65, 4.5, C, e=0.5, rot=("Z", -28), nu=14, nv=8)
+    p.puff(0.85, 2.35, 2.5, 1.4, 3.2, 4.5, C, e=0.5, rot=("Z", 28), nu=14, nv=8)
+
+
+@piece("contemp", "contempChairMetal")
+def _(p):
+    for y in (1.15, 2.85):
+        bent(p, [(1.2, y, 2.25), (1.2, y, 0.1), (2.9, y, 0.1), (2.9, y, 2.25)], 0.08, rad=0.3)
+    p.tube([(2.9, 1.15, 2.2), (2.9, 2.85, 2.2)], 0.07, C, n=6)
+    p.tube([(1.2, 1.15, 2.2), (1.2, 2.85, 2.2)], 0.07, C, n=6)
+
+
+# ---- oval stone dining table (two tiles long) on two wooden pedestals
+
+@piece("contemp", "contempTableStone")
+def _(p):
+    plate(p, [(2 + 1.6 * cos(2 * pi * i / 36), 4 + 3.75 * sin(2 * pi * i / 36)) for i in range(36)], 3.75, 4.0)
+    plate(p, [(2 + 1.5 * cos(2 * pi * i / 36), 4 + 3.65 * sin(2 * pi * i / 36)) for i in range(36)], 3.62, 3.75)
+
+
+@piece("contemp", "contempTableWood")
+def _(p):
+    for y in (2.4, 5.6):
+        p.lathe(2.0, y, [(0, 0.0), (0.95, 0.0), (0.95, 0.15), (0.4, 1.5), (0.4, 2.1), (0.85, 3.62), (0, 3.62)], C, n=22)
+
+
+@piece("contemp", "contempTableAccent")
+def _(p):
+    p.lathe(2.0, 4.0, [(0, 4.0), (0.3, 4.0), (0.55, 4.35), (0.5, 4.8), (0.22, 5.1), (0.28, 5.25), (0, 5.25)], C, n=16)
+    p.lathe(2.0, 5.3, [(0, 4.0), (0.4, 4.0), (0.6, 4.15), (0.62, 4.28), (0.54, 4.28), (0, 4.1)], C, n=16)
+
+
+# ---- nesting round coffee tables
+
+@piece("contemp", "contempCoffeeStone")
+def _(p):
+    drum(p, 1.7, 1.7, 1.25, 0.0, 1.3, e=0.14)
+    drum(p, 2.95, 2.95, 0.8, 1.55, 1.85, e=0.07)
+
+
+@piece("contemp", "contempCoffeeMetal")
+def _(p):
+    ball(p, 2.95, 2.95, 0.55, 0.55)
+    p.lathe(2.95, 2.95, [(0, 1.0), (0.22, 1.0), (0.14, 1.55), (0, 1.55)], C, n=12)
+
+
+# ---- slab and sphere side table
+
+@piece("contemp", "contempSideStone")
+def _(p):
+    drum(p, 2.0, 2.0, 1.2, 1.95, 2.45, e=0.12)
+    drum(p, 2.0, 2.0, 0.8, 0.0, 0.25, e=0.07)
+
+
+@piece("contemp", "contempSideMetal")
+def _(p):
+    ball(p, 2.0, 2.0, 1.1, 0.88, nu=20, nv=12)
+
+
+@piece("contemp", "contempSideAccent")
+def _(p):
+    p.lathe(2.3, 1.7, [(0, 2.45), (0.22, 2.45), (0.38, 2.7), (0.3, 3.0), (0.14, 3.15), (0.18, 3.25), (0, 3.25)], C, n=14)
+    p.box(1.3, 1.9, 2.45, 2.0, 2.8, 2.6, C, bevel=0.03, rot=("Z", 14))
+
+
+# ---- sculpture lamp: a stone foot, a brass disc and a glowing globe
+
+@piece("contemp", "contempLampStone")
+def _(p):
+    drum(p, 2.0, 2.0, 0.9, 0.0, 0.55, e=0.12)
+
+
+@piece("contemp", "contempLampMetal")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.55), (0.1, 0.55), (0.1, 5.1), (0.35, 5.2), (0, 5.2)], C, n=10)
+    drum(p, 2.3, 2.0, 0.7, 2.2, 2.42, e=0.05)
+    drum(p, 1.8, 2.1, 0.45, 3.5, 3.68, e=0.05)
+
+
+@piece("contemp", "contempLampGlow")
+def _(p):
+    ball(p, 2.0, 2.0, 6.0, 0.9, nu=20, nv=12)
+
+
+# ---- arch shelf: an arched top, open niches, fluted doors below
+
+@piece("contemp", "contempShelfFrame")
+def _(p):
+    for y0, y1 in ((0.4, 0.7), (3.3, 3.6)):
+        p.box(0.4, y0, 0.0, 2.2, y1, 6.9, C, bevel=0.1, seg=2)
+    for z in (0.1, 2.7, 4.6):
+        p.box(0.45, 0.5, z, 2.15, 3.5, z + 0.22, C, bevel=0.04)
+    wall(p, arch(0.4, 3.6, 6.6, 6.95, 0.95), 0.4, 2.2)
+    p.box(2.02, 0.7, 0.3, 2.14, 3.3, 2.7, C, bevel=0.02)
+
+
+@piece("contemp", "contempShelfWood")
+def _(p):
+    p.box(0.4, 0.6, 0.2, 0.56, 3.4, 6.8, C, bevel=0.01)
+    for i in range(9):
+        y = 0.86 + i * 0.285
+        p.lathe(2.14, y, [(0, 0.34), (0.13, 0.34), (0.13, 2.62), (0, 2.66)], C, n=6)
+
+
+@piece("contemp", "contempShelfStone")
+def _(p):
+    p.lathe(1.25, 1.4, [(0, 2.92), (0.3, 2.92), (0.5, 3.3), (0.42, 3.8), (0.2, 4.05), (0.26, 4.15), (0, 4.15)], C, n=16)
+    ball(p, 1.25, 2.6, 5.2, 0.38)
+    ball(p, 1.25, 2.6, 5.75, 0.24)
+    p.lathe(1.25, 2.5, [(0, 2.92), (0.45, 2.92), (0.6, 3.05), (0.62, 3.16), (0.54, 3.16), (0, 3.0)], C, n=16)
+
+
+@piece("contemp", "contempShelfAccent")
+def _(p):
+    books(p, 0.85, 4.62, [1.2, 1.35, 1.1])
+    p.lathe(1.3, 1.4, [(0, 0.0 + 4.82), (0.3, 4.82), (0.5, 5.2), (0.42, 5.75), (0.2, 6.0), (0.26, 6.1), (0, 6.1)], C, n=14)
+
+
+# ---- blob rug (two by two tiles), two tones
+
+@piece("contemp", "contempRugBase")
+def _(p):
+    plate(p, blob(4.0, 4.0, 3.2), 0.0, 0.14)
+
+
+@piece("contemp", "contempRugTone")
+def _(p):
+    plate(p, blob(4.5, 3.6, 1.9, a3=0.08, a2=0.14, ph=1.0), 0.05, 0.19)
+
+
+@piece("contemp", "contempRugAccent")
+def _(p):
+    plate(p, blob(2.3, 5.5, 0.75, a3=0.06, a2=0.1, ph=2.0, n=24), 0.05, 0.19)
+
+
+# ---- paddle-leaf plant in a matte ball pot
+
+@piece("contemp", "contempPlantPot")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.5, 0.0), (0.95, 0.45), (1.08, 1.0), (0.92, 1.55), (0.7, 1.78), (0.6, 1.78), (0.6, 1.6), (0, 1.6)], C, n=24)
+
+
+@piece("contemp", "contempPlantLeaf")
+def _(p):
+    for k in range(7):
+        a = k * 2.4 + 0.3
+        p.leaf((2.0 + 0.15 * cos(a), 2.0 + 0.15 * sin(a), 1.6), a, 0.9 + 0.15 * (k % 2), 1.15, 3.0 + 0.55 * (k % 3), 0.55, C)
+
+
+# ---- fluted sideboard (two tiles long) on a metal plinth
+
+@piece("contemp", "contempBoardWood")
+def _(p):
+    p.box(0.45, 0.35, 0.5, 2.3, 7.65, 3.4, C, bevel=0.2, seg=3)
+    for i in range(27):
+        y = 0.72 + i * 0.252
+        p.lathe(2.3, y, [(0, 0.7), (0.115, 0.7), (0.115, 3.18), (0, 3.22)], C, n=6)
+
+
+@piece("contemp", "contempBoardMetal")
+def _(p):
+    p.box(0.75, 0.7, 0.0, 2.05, 7.3, 0.52, C, bevel=0.03)
+
+
+@piece("contemp", "contempBoardStone")
+def _(p):
+    plate(p, roundrect(0.35, 0.25, 2.45, 7.75, 0.35), 3.4, 3.62)
+    ball(p, 1.4, 6.3, 4.05, 0.43)
+    ball(p, 1.4, 6.3, 4.68, 0.27)
+
+
+@piece("contemp", "contempBoardAccent")
+def _(p):
+    p.lathe(1.4, 1.8, [(0, 3.62), (0.3, 3.62), (0.55, 4.0), (0.5, 4.6), (0.24, 4.95), (0.3, 5.1), (0, 5.1)], C, n=16)
+    p.box(0.9, 3.2, 3.62, 1.9, 4.6, 3.8, C, bevel=0.03)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -2557,3 +2811,4 @@ if __name__ == "__main__":
     run("bau")
     run("deco")
     run("trad")
+    run("contemp")
