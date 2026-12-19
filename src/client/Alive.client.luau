@@ -4,7 +4,29 @@
 -- bulbs twinkle.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+
+-- The auras of rare pieces can be calmed down: by the player (the Effects
+-- button) and by itself in a room with very many of them, so nothing
+-- flashes all over the screen.
+local AURA_CAP = 8
+local auraShown: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function showAura(model: Instance, on: boolean)
+	if auraShown[model] == on then
+		return
+	end
+	auraShown[model] = on
+	for _, thing in ipairs(model:GetDescendants()) do
+		if thing:IsA("ParticleEmitter") or thing:IsA("Beam") or thing:IsA("Trail") then
+			if string.sub(thing.Name, 1, 6) == "Rarity" or thing:IsA("Trail") then
+				thing.Enabled = on
+			end
+		elseif thing:IsA("BasePart") and thing.Name == "RarityAura" then
+			thing.LocalTransparencyModifier = if on then 0 else 1
+		end
+	end
+end
 
 -- Where each moving part sits, measured from a part of its piece that
 -- stays still (so nothing drifts, and the piece can still be moved).
@@ -73,8 +95,16 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	-- The auras of Legendary, Exotic and Mythic pieces (shared/World3D.dress):
 	-- rune rings turn on the floor, crystals and stars circle and bob.
+	local calm = Players.LocalPlayer:GetAttribute("CalmEffects") == true
+	local seen: { [Instance]: boolean } = {}
+	local count = 0
 	for _, ring in ipairs(CollectionService:GetTagged("HabloxSpin")) do
 		local core = ring.Parent and ring.Parent:FindFirstChild("RarityCore")
+		if ring.Parent and not seen[ring.Parent] and ring:IsDescendantOf(workspace) then
+			seen[ring.Parent] = true
+			count += 1
+			showAura(ring.Parent, not calm and count <= AURA_CAP)
+		end
 		if ring:IsA("BasePart") and core and core:IsA("BasePart") then
 			local speed = (ring:GetAttribute("Speed") or 0.4) :: number
 			local high = (ring:GetAttribute("Height") or 0.1) :: number

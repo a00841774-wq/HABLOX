@@ -708,6 +708,12 @@ function handlers.itemAdd(item)
 				local auraColor, auraRank = model:GetAttribute("AuraColor"), model:GetAttribute("AuraRank")
 				if typeof(auraColor) == "Color3" and type(auraRank) == "number" then
 					local spot = itemSpot(item)
+					-- A rising chime: two notes for Legendary, up to four for Mythic.
+					for note = 1, auraRank do
+						task.delay(0.1 * note, function()
+							Feel.play("rare", nil, 0.7 + 0.18 * note)
+						end)
+					end
 					local wave = Instance.new("Part")
 					wave.Anchored, wave.CanCollide, wave.CanQuery, wave.CanTouch = true, false, false, false
 					wave.Shape = Enum.PartType.Cylinder
@@ -1006,6 +1012,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 function handlers.tour(data)
+	Hud.setHints(data.hints)
 	tour = data
 	paintTour()
 end
@@ -1630,6 +1637,9 @@ Hud.build(gui, {
 	end,
 	onRotatePlacing = function()
 		rotateNow()
+	end,
+	onHint = function(id: string)
+		send("hint", { id = id })
 	end,
 	onCollection = function()
 		Feel.play("ui")

@@ -19,6 +19,7 @@ local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Assets = require(Shared.Assets)
 local IconSheet = require(Shared.IconSheet)
+local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local UserInputService = game:GetService("UserInputService")
@@ -41,6 +42,7 @@ local emoteTray: Frame
 local sayTray: Frame
 local sayBox: TextBox
 local inMySuite = false
+local homeButton: GuiButton? = nil
 local editOnly: { GuiObject } = {} -- shown while editing the room
 local playOnly: { GuiObject } = {} -- hidden while editing the room
 local rotateButton: TextButton
@@ -81,7 +83,10 @@ local gamePanel: Frame? = nil
 local guideText: TextLabel
 local guideDots: TextLabel
 local guideGlow: UIStroke? = nil
-local levelChip: TextButton
+local levelChip: TextLabel
+local taskBadge: TextLabel
+local levelMode = "level" -- which half of the level panel shows: "tasks" or "level"
+local firstHint: (id: string) -> ()
 local levelBar: Frame
 local levelPanel: Frame
 local todayNow: any = nil -- today's tasks, the row of days, my likes
@@ -1308,12 +1313,19 @@ function Hud.build(gui: ScreenGui, cb)
 		b.Parent = strip
 		labelled(b, Text.get(label), 76)
 		hotkey(b, ({ Enum.KeyCode.M, Enum.KeyCode.H, Enum.KeyCode.B })[order])
+		if order < 3 then
+			table.insert(playOnly, b) -- going places waits until you are done editing
+		end
+		if order == 2 then
+			homeButton = b
+		end
 	end
 	stripButton(1, "elevator", "tip.places", "dock.places", function()
 		if roomsPanel.Visible then
 			Hud.showRooms(nil)
 		else
 			callbacks.onOpenRooms()
+			firstHint("places")
 		end
 	end)
 	stripButton(2, "key", "tip.home", "dock.home", function()
@@ -1321,6 +1333,7 @@ function Hud.build(gui: ScreenGui, cb)
 			Hud.showSuite(nil)
 		elseif inMySuite then
 			callbacks.onOpenSuite()
+			firstHint("lounge")
 		else
 			callbacks.onGoHome()
 		end
@@ -1328,6 +1341,9 @@ function Hud.build(gui: ScreenGui, cb)
 
 	stripButton(3, "bag", "tip.shop", "dock.shop", function()
 		Hud.showShop(not shopPanel.Visible)
+		if shopPanel.Visible then
+			firstHint("shop")
+		end
 	end)
 
 	-- The store fills the screen: tabs on top, the room blurred and dimmed
@@ -2138,7 +2154,9 @@ function Hud.build(gui: ScreenGui, cb)
 	pad(wallet, 10, 4)
 	makeRow(wallet, 6)
 	for i, kind in ipairs({ "monies", "habloxs" }) do
-		local icon = iconButton(kind, Text.get("tip." .. kind), "below", 36, function() end)
+		local icon = iconButton(kind, Text.get("tip." .. kind), "below", 36, function()
+			Hud.showShop(not shopPanel.Visible)
+		end)
 		icon.LayoutOrder = i * 2
 		icon.Parent = wallet
 		local amount = makeTitle(wallet)
@@ -2155,76 +2173,107 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 		purses[kind] = { shown = shown, scale = icon:FindFirstChild("Icon"):FindFirstChildOfClass("UIScale"), first = true }
 	end
-	-- Hotel Level: a small chip with a bar; click it for the rewards.
-	local chip = Instance.new("TextButton")
-	chip.Name = "Level"
-	chip.LayoutOrder = 1
-	chip.Size = UDim2.fromOffset(58, 30)
-	chip.BackgroundColor3 = TILE
-	chip.BorderSizePixel = 0
-	chip.Font = Enum.Font.Arcade
-	chip.TextSize = 15
-	chip.TextColor3 = ACCENT
-	chip.Text = ""
-	chip.TextYAlignment = Enum.TextYAlignment.Top
-	pad(chip, 0, 4)
-	round(chip, 8)
-	chip.Parent = wallet
+	-- The goals row, under the wallet: one button for each thing to aim for,
+	-- each with a picture, a plain word, and a line of help under the mouse.
+	local goals = glass("Goals", gui)
+	goals.AnchorPoint = Vector2.new(1, 0)
+	goals.Position = UDim2.new(1, -8, 0, 58)
+	pad(goals, 4, 2)
+	makeRow(goals, 2)
+	local function goalButton(order: number, icon: string, tip: string, label: string, onClick: () -> ()): any
+		local b = iconButton(icon, Text.get(tip), "below", 40, onClick)
+		b.Name = "Goal_" .. label
+		b.LayoutOrder = order
+		b.Parent = goals
+		labelled(b, Text.get(label), 62)
+		return b
+	end
+	collectionPanel = makePanel("Collection", gui)
+	collectionPanel.AnchorPoint = Vector2.new(1, 0)
+	collectionPanel.Position = UDim2.new(1, -12, 0, 124)
+	collectionPanel.ZIndex = 30
+	levelPanel = makePanel("LevelRoad", gui)
+	levelPanel.AnchorPoint = Vector2.new(1, 0)
+	levelPanel.Position = UDim2.new(1, -12, 0, 124)
+	levelPanel.ZIndex = 30
+	local function openLevel(mode: string)
+		collectionPanel.Visible = false
+		if levelPanel.Visible and levelMode == mode then
+			levelPanel.Visible = false
+			return
+		end
+		levelMode = mode
+		levelPanel.Visible = true
+		paintLevel()
+		firstHint(mode)
+	end
+	-- Today's tasks, with how many are done on a small badge.
+	local tasksButton = goalButton(1, "calendar", "tip.goalTasks", "goal.tasks", function()
+		openLevel("tasks")
+	end)
+	taskBadge = Instance.new("TextLabel")
+	taskBadge.Name = "Badge"
+	taskBadge.AnchorPoint = Vector2.new(1, 0)
+	taskBadge.Position = UDim2.new(1, -4, 0, 1)
+	taskBadge.Size = UDim2.fromOffset(26, 15)
+	taskBadge.BackgroundColor3 = ACCENT
+	taskBadge.BorderSizePixel = 0
+	taskBadge.Font = Enum.Font.Arcade
+	taskBadge.TextSize = 12
+	taskBadge.TextColor3 = DARK
+	taskBadge.Text = ""
+	taskBadge.Visible = false
+	taskBadge.ZIndex = 5
+	round(taskBadge, 4)
+	local badgeScale = Instance.new("UIScale")
+	badgeScale.Parent = taskBadge
+	taskBadge.Parent = tasksButton
+	-- Hotel Level: the word under the picture is the level itself, and a
+	-- thin bar shows how far along it is.
+	local levelButton = goalButton(2, "trophy", "tip.goalLevel", "goal.level", function()
+		openLevel("level")
+	end)
+	levelButton.Name = "Level"
+	levelChip = levelButton:FindFirstChild("Label") :: TextLabel
+	levelChip.TextColor3 = ACCENT
 	local track = Instance.new("Frame")
-	track.AnchorPoint = Vector2.new(0.5, 1)
-	track.Position = UDim2.new(0.5, 0, 1, 0)
-	track.Size = UDim2.new(1, -12, 0, 4)
+	track.Name = "Track"
+	track.AnchorPoint = Vector2.new(0.5, 0)
+	track.Position = UDim2.new(0.5, 0, 0, 2)
+	track.Size = UDim2.new(1, -14, 0, 4)
 	track.BackgroundColor3 = DARK
 	track.BorderSizePixel = 0
 	round(track, 2)
-	track.Parent = chip
+	track.Parent = levelButton
 	levelBar = Instance.new("Frame")
 	levelBar.Size = UDim2.fromScale(0, 1)
 	levelBar.BackgroundColor3 = ACCENT
 	levelBar.BorderSizePixel = 0
 	round(levelBar, 2)
 	levelBar.Parent = track
-	levelChip = chip
-	-- The collection book, next to the wallet.
-	local bookChip = Instance.new("TextButton")
-	bookChip.Name = "Book"
-	bookChip.LayoutOrder = 6
-	bookChip.Size = UDim2.fromOffset(52, 30)
-	bookChip.BackgroundColor3 = TILE
-	bookChip.BorderSizePixel = 0
-	bookChip.Font = Enum.Font.Arcade
-	bookChip.TextSize = 14
-	bookChip.TextColor3 = LIGHT
-	bookChip.Text = Text.get("col.chip")
-	bookChip:SetAttribute("Tip", Text.get("col.tip"))
-	round(bookChip, 8)
-	bookChip.Parent = wallet
-	collectionPanel = makePanel("Collection", gui)
-	collectionPanel.AnchorPoint = Vector2.new(1, 0)
-	collectionPanel.Position = UDim2.new(1, -12, 0, 64)
-	collectionPanel.ZIndex = 30
-	bookChip.Activated:Connect(function()
+	-- The collection book.
+	local bookChip = goalButton(3, "scroll", "tip.goalBook", "goal.book", function()
+		levelPanel.Visible = false
 		if collectionPanel.Visible then
 			collectionPanel.Visible = false
 		else
 			callbacks.onCollection()
+			firstHint("book")
 		end
 	end)
-	levelPanel = makePanel("LevelRoad", gui)
-	levelPanel.AnchorPoint = Vector2.new(1, 0)
-	levelPanel.Position = UDim2.new(1, -12, 0, 64)
-	levelPanel.ZIndex = 30
-	chip.Activated:Connect(function()
-		levelPanel.Visible = not levelPanel.Visible
-		if levelPanel.Visible then
-			paintLevel()
-		end
-	end)
+	bookChip.Name = "Book"
+	-- The most liked lounges.
+	goalButton(4, "star", "tip.goalTop", "goal.top", function()
+		levelPanel.Visible = false
+		collectionPanel.Visible = false
+		callbacks.onTop()
+		firstHint("top")
+	end).Name = "Top"
 
 	-- Music on and off; a red cross over the speaker means off.
 	local muted = false
 	local speaker
-	speaker = iconButton("speaker", Text.get("tip.mute"), "below", 36, function()
+	speaker = goalButton(5, "speaker", "tip.mute", "goal.music", function()
 		muted = not muted
 		local icon = speaker:FindFirstChild("Icon") :: ImageLabel
 		icon.ImageTransparency = if muted then 0.5 else 0
@@ -2233,15 +2282,25 @@ function Hud.build(gui: ScreenGui, cb)
 		hideTip(speaker)
 		callbacks.onMute(muted)
 	end)
-	speaker.LayoutOrder = 9
-	speaker.Parent = wallet
 	local off = makeIcon("cross", 18)
 	off.Name = "Off"
-	off.AnchorPoint = Vector2.new(1, 1)
-	off.Position = UDim2.fromScale(1, 1)
+	off.AnchorPoint = Vector2.new(1, 0)
+	off.Position = UDim2.new(1, -8, 0, 4)
 	off.Visible = false
 	off.ZIndex = 2
 	off.Parent = speaker
+	-- Effects: the auras of rare pieces, full or calm (only on this screen).
+	local calm = false
+	local sparkle
+	sparkle = goalButton(6, "gem_legendary", "tip.effects", "goal.effects", function()
+		calm = not calm
+		Players.LocalPlayer:SetAttribute("CalmEffects", calm);
+		(sparkle:FindFirstChild("Icon") :: ImageLabel).ImageTransparency = if calm then 0.55 else 0
+		sparkle:SetAttribute("Tip", Text.get(if calm then "tip.effectsOff" else "tip.effects"))
+		hideTip(sparkle)
+		Hud.toast(Text.get(if calm then "goal.effectsCalm" else "goal.effectsFull"))
+	end)
+	table.insert(playOnly, goals) -- while editing, only the editing tools show
 
 	testButton = iconButton("gift", Text.get("tip.founder"), "below", 32, function()
 		founderPanel.Visible = not founderPanel.Visible
@@ -2259,7 +2318,7 @@ function Hud.build(gui: ScreenGui, cb)
 	-- Smaller on small screens.
 	local function fit()
 		local size = math.clamp(math.min(gui.AbsoluteSize.X / 900, gui.AbsoluteSize.Y / 560), 0.7, 1)
-		for _, piece in ipairs({ dock, strip, card, wallet, views }) do
+		for _, piece in ipairs({ dock, strip, card, wallet, views, goals }) do
 			local scale = piece:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 			scale.Scale = size
 			scale.Parent = piece
@@ -2367,6 +2426,11 @@ function Hud.setEditing(on: boolean)
 	emoteTray.Visible = false
 	sayTray.Visible = false
 	editButton:SetAttribute("On", on)
+	if on then
+		levelPanel.Visible = false
+		collectionPanel.Visible = false
+		firstHint("edit")
+	end
 	editButton.BackgroundTransparency = if on then 0.2 else 1
 	local icon = editButton:FindFirstChild("Icon") :: ImageLabel
 	icon.ImageRectOffset = IconSheet[if on then "tick" else "hammer"]
@@ -2382,6 +2446,16 @@ end
 function Hud.setRoom(data)
 	editButton.Visible = data.canEdit
 	inMySuite = data.mine
+	-- The key button takes you home; once you are home it opens your
+	-- lounge's settings, and says so.
+	if homeButton then
+		local label = homeButton:FindFirstChild("Label")
+		if label and label:IsA("TextLabel") then
+			label.Text = Text.get(if data.mine then "dock.homeIn" else "dock.home")
+		end
+		hideTip(homeButton)
+		homeButton:SetAttribute("Tip", Text.get(if data.mine then "tip.homeIn" else "tip.home") .. "  [H]")
+	end
 	for _, b in ipairs(ownerButtons) do
 		b.Visible = data.mine
 	end
@@ -2626,54 +2700,24 @@ end
 -- Fills the room browser with the server's entries
 -- (or hides it with nil).
 -- Today's tasks changed (or the day's reward was paid).
-local taskChip: TextButton? = nil
 local taskCount = -1
 function Hud.setTasks(data: any)
 	todayNow = data
-	-- A small chip under the wallet keeps today's goal in sight.
-	if type(data) == "table" and type(data.list) == "table" and #data.list > 0 then
-		local chip = taskChip
-		if not chip then
-			local b = Instance.new("TextButton")
-			b.Name = "TaskChip"
-			b.AnchorPoint = Vector2.new(1, 0)
-			b.Position = UDim2.new(1, -8, 0, 64)
-			b.AutomaticSize = Enum.AutomaticSize.XY
-			b.BackgroundColor3 = PANEL
-			b.BackgroundTransparency = GLASS
-			b.BorderSizePixel = 0
-			b.Font = Enum.Font.Arcade
-			b.TextSize = 14
-			b.TextColor3 = LIGHT
-			b.ZIndex = 19
-			pad(b, 10, 5)
-			round(b, 10)
-			outline(b, Color3.fromRGB(255, 226, 180), 1, 0.8)
-			local scale = Instance.new("UIScale")
-			scale.Parent = b
-			b.Parent = screen
-			b.Activated:Connect(function()
-				levelPanel.Visible = not levelPanel.Visible
-				if levelPanel.Visible then
-					paintLevel()
-				end
-			end)
-			taskChip = b
-			chip = b
-		end
+	-- A small badge on the Tasks button keeps today's goal in sight.
+	if type(data) == "table" and type(data.list) == "table" and #data.list > 0 and taskBadge then
 		local done = 0
 		for _, task in ipairs(data.list) do
 			if task.got then
 				done += 1
 			end
 		end
-		chip.Text = Text.get(if done >= #data.list then "task.chipDone" else "task.chip", { a = done, b = #data.list })
-		chip.TextColor3 = if done >= #data.list then Color3.fromRGB(130, 220, 160) else LIGHT
-		chip.TextTransparency = if done >= #data.list then 0.3 else 0
+		taskBadge.Visible = true
+		taskBadge.Text = if done >= #data.list then Text.get("goal.done") else done .. "/" .. #data.list
+		taskBadge.BackgroundColor3 = if done >= #data.list then Color3.fromRGB(130, 220, 160) else ACCENT
 		if taskCount >= 0 and done > taskCount then
-			-- One more done: the chip jumps.
-			local scale = chip:FindFirstChildOfClass("UIScale") :: UIScale
-			scale.Scale = 1.35
+			-- One more done: the badge jumps.
+			local scale = taskBadge:FindFirstChildOfClass("UIScale") :: UIScale
+			scale.Scale = 1.8
 			tween(scale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
 		end
 		taskCount = done
@@ -3337,7 +3381,7 @@ paintLevel = function()
 		end
 	end
 	local title = makeTitle(levelPanel)
-	title.Text = Text.get("level.title", { n = levelNow.level })
+	title.Text = if levelMode == "tasks" then Text.get("goal.tasksTitle") else Text.get("level.title", { n = levelNow.level })
 	local function note(order: number, value: string, color: Color3?): TextLabel
 		local t = makeTitle(levelPanel)
 		t.TextSize = 14
@@ -3484,7 +3528,71 @@ paintLevel = function()
 			hideTip(cell)
 		end)
 	end
+	-- One purpose at a time: the Tasks button shows today's tasks, the Level
+	-- button shows the level and its rewards.
+	for _, child in ipairs(levelPanel:GetChildren()) do
+		if child:IsA("GuiObject") and child ~= title then
+			local aboutTasks = child.LayoutOrder >= 4 and child.LayoutOrder <= 9
+			child.Visible = (levelMode == "tasks") == aboutTasks
+		end
+	end
 end
+
+-- The first time a panel is opened, one line says what it is for. It sits
+-- at the top middle for a few seconds and never comes back for that panel.
+local hinted: { [string]: boolean } = {}
+local hintLabel: TextLabel? = nil
+local hintRun = 0
+function Hud.setHints(seen: { [string]: boolean }?)
+	for id, yes in pairs(seen or {}) do
+		hinted[id] = yes == true
+	end
+end
+firstHint = function(id: string)
+	if hinted[id] then
+		return
+	end
+	hinted[id] = true
+	if callbacks and callbacks.onHint then
+		callbacks.onHint(id)
+	end
+	local label = hintLabel
+	if not label then
+		label = Instance.new("TextLabel")
+		label.Name = "Hint"
+		label.AnchorPoint = Vector2.new(0.5, 0)
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.BackgroundColor3 = DARK
+		label.BackgroundTransparency = 0.08
+		label.BorderSizePixel = 0
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 16
+		label.TextColor3 = LIGHT
+		label.ZIndex = 58
+		pad(label, 14, 9)
+		round(label, 10)
+		outline(label, ACCENT, 2, 0.1)
+		label.Parent = screen
+		hintLabel = label
+	end
+	hintRun += 1
+	local mine = hintRun
+	label.Text = Text.get("hint." .. id)
+	label.Visible = true
+	label.TextTransparency, label.BackgroundTransparency = 1, 1
+	label.Position = UDim2.new(0.5, 0, 0, 40)
+	tween(label, 0.3, { TextTransparency = 0, BackgroundTransparency = 0.08, Position = UDim2.new(0.5, 0, 0, 58) }, Enum.EasingStyle.Back)
+	task.delay(7, function()
+		if hintRun == mine and label.Parent then
+			tween(label, 0.4, { TextTransparency = 1, BackgroundTransparency = 1 })
+			task.wait(0.45)
+			if hintRun == mine then
+				label.Visible = false
+			end
+		end
+	end)
+end
+Hud.firstHint = firstHint
 
 -- The game table's board, for the two who are playing (nil hides it).
 -- data = { id, board, seats, names, turn, result? }; me = our userId.
@@ -3822,7 +3930,7 @@ function Hud.setGiftClock(wait: number, out: boolean)
 	local chip = Instance.new("TextLabel")
 	chip.Name = "GiftChip"
 	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Position = UDim2.new(1, -8, 0, 96)
+	chip.Position = UDim2.new(1, -8, 0, 124)
 	chip.AutomaticSize = Enum.AutomaticSize.XY
 	chip.BackgroundColor3 = PANEL
 	chip.BackgroundTransparency = GLASS

@@ -35,6 +35,7 @@ local SOUNDS = {
 	pickup = { id = "rbxasset://sounds/swoosh.wav", volume = 0.5 },
 	toggle = { id = "rbxasset://sounds/switch.wav", volume = 0.5 },
 	ui = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.25 },
+	rare = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.4 },
 }
 
 local function set(obj: Instance, prop: string, value: any)
@@ -194,7 +195,7 @@ function Feel.bubble(userId: number, text: string)
 	showBubble(userId, "phrase" .. bubbleCount, text)
 end
 
-function Feel.play(name: string, at: Vector3?)
+function Feel.play(name: string, at: Vector3?, pitch: number?)
 	local info = SOUNDS[name]
 	if not info then
 		return
@@ -202,7 +203,7 @@ function Feel.play(name: string, at: Vector3?)
 	local sound = Instance.new("Sound")
 	sound.SoundId = info.id
 	sound.Volume = info.volume
-	sound.PlaybackSpeed = 0.95 + math.random() * 0.1
+	sound.PlaybackSpeed = pitch or (0.95 + math.random() * 0.1)
 	if at then
 		-- Played from a spot in the room (so it's quieter for far-away people).
 		local holder = Instance.new("Attachment")
