@@ -878,43 +878,124 @@ local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart
 	return m, head, beam, tail, nil
 end
 
+-- The people in the street are Roblox characters: a round head with the
+-- classic smile, a block of a body, arms and legs that swing. No two need
+-- look alike: each gets clothes from the lists below.
+local PANTS = { rgb(44, 52, 78), rgb(60, 86, 130), rgb(60, 56, 52), rgb(34, 34, 40), rgb(150, 128, 92), rgb(84, 96, 70), rgb(110, 44, 52), rgb(120, 122, 130) }
+local SHOES = { rgb(30, 30, 34), rgb(240, 240, 236), rgb(110, 70, 44), rgb(200, 60, 60) }
 local function personModel(): (Model, { Limb }?)
 	local m = Instance.new("Model")
 	local tall = random:NextNumber(0.9, 1.08)
-	local legs = if random:NextNumber() < 0.6 then rgb(44, 52, 78) else rgb(60, 56, 52)
-	local shirt, skin, hair = SHIRTS[random:NextInteger(1, #SHIRTS)], SKINS[random:NextInteger(1, #SKINS)], HAIRS[random:NextInteger(1, #HAIRS)]
-	local coat = random:NextNumber() < 0.3
-	if piece(if coat then "pCoat" else "pTorso", m, FACE, shirt, tall) then
-		piece("pHead", m, FACE, skin, tall)
-		local look = random:NextNumber()
-		piece(if look < 0.45 then "pHairB" else "pHairA", m, FACE, hair, tall)
-		if look > 0.85 then
-			piece("pHat", m, FACE, HATS[random:NextInteger(1, #HATS)], tall)
-		end
-		-- Arms and legs hang from their joints, so they can swing.
-		local limbs: { Limb } = {}
-		for _, side in ipairs({ -1, 1 }) do
-			local hip = FACE * CFrame.new(0, 2.3 * tall, side * 0.45 * tall)
-			local leg = piece("pLeg", m, hip, legs, tall)
-			if leg then
-				table.insert(limbs, { part = leg, joint = hip, swing = side })
-			end
-			local shoulder = FACE * CFrame.new(0, 4.3 * tall, side * (if coat then 1.22 else 1.14) * tall)
-			local arm, hand = piece("pArm", m, shoulder, shirt, tall), piece("pHand", m, shoulder, skin, tall)
-			if arm and hand then
-				table.insert(limbs, { part = arm, joint = shoulder, swing = -side })
-				table.insert(limbs, { part = hand, joint = shoulder, swing = -side })
-			end
-		end
-		m.WorldPivot = CFrame.new()
-		return m, limbs
+	local s = (4.4 * tall + 0.65) / 4.5 -- one Roblox stud of this person
+	local skin, hair = SKINS[random:NextInteger(1, #SKINS)], HAIRS[random:NextInteger(1, #HAIRS)]
+	local shirt, pants = SHIRTS[random:NextInteger(1, #SHIRTS)], PANTS[random:NextInteger(1, #PANTS)]
+	local second = SHIRTS[random:NextInteger(1, #SHIRTS)]
+	local shoes = SHOES[random:NextInteger(1, #SHOES)]
+	-- Now and then, the plain yellow, blue and green of the oldest avatars.
+	local classic = random:NextNumber() < 0.07
+	if classic then
+		skin, shirt, pants, shoes = rgb(245, 205, 48), rgb(13, 105, 172), rgb(75, 151, 75), rgb(75, 151, 75)
 	end
-	P(m, Vector3.new(1.7, 2.3 * tall, 0.9), Vector3.new(0, 1.15 * tall, 0), legs)
-	P(m, Vector3.new(2.1, 2.1 * tall, 1.1), Vector3.new(0, 3.35 * tall, 0), SHIRTS[random:NextInteger(1, #SHIRTS)])
-	P(m, Vector3.new(1.3, 1.3, 1.3), Vector3.new(0, 4.4 * tall + 0.65, 0), SKINS[random:NextInteger(1, #SKINS)])
-	P(m, Vector3.new(1.45, 0.5, 1.45), Vector3.new(0, 4.4 * tall + 1.4, 0.05), HAIRS[random:NextInteger(1, #HAIRS)])
+	local PLASTIC = Enum.Material.Plastic
+	local function still(size: Vector3, pos: Vector3, color: Color3): Part
+		return P(m, size * s, pos * s, color, PLASTIC)
+	end
+	-- Body and head.
+	still(Vector3.new(2, 2, 1), Vector3.new(0, 3, 0), shirt)
+	local head = still(Vector3.new(2, 1, 1), Vector3.new(0, 4.5, 0), skin)
+	local round = Instance.new("SpecialMesh")
+	round.MeshType = Enum.MeshType.Head
+	round.Scale = Vector3.new(1.25, 1.25, 1.25)
+	round.Parent = head
+	local face = Instance.new("Decal")
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Parent = head
+	-- Arms and legs hang from their joints, so they can swing. `drop` is
+	-- how far below the joint the middle of the part is.
+	local limbs: { Limb } = {}
+	local function hang(size: Vector3, drop: number, color: Color3, joint: CFrame, swing: number)
+		local p = P(m, size * s, Vector3.zero, color, PLASTIC)
+		p.PivotOffset = CFrame.new(0, drop * s, 0) * FACE
+		p:PivotTo(joint)
+		table.insert(limbs, { part = p, joint = joint, swing = swing })
+	end
+	local outfit = if classic then 0 else random:NextInteger(1, 8)
+	local shortSleeves = not classic and random:NextNumber() < 0.45
+	local shorts = not classic and outfit ~= 4 and random:NextNumber() < 0.25
+	for _, side in ipairs({ -1, 1 }) do
+		local hip = FACE * CFrame.new(0, 2 * s, side * 0.5 * s)
+		if outfit == 4 then
+			-- A dress or skirt: bare legs under it.
+			hang(Vector3.new(0.9, 2, 0.9), 1, skin, hip, side)
+		elseif shorts then
+			hang(Vector3.new(0.96, 2, 0.96), 1, skin, hip, side)
+			hang(Vector3.new(1, 0.9, 1), 0.45, pants, hip, side)
+		else
+			hang(Vector3.new(1, 2, 1), 1, pants, hip, side)
+		end
+		if not classic then
+			hang(Vector3.new(1.04, 0.36, 1.12), 1.84, shoes, hip * CFrame.new(0.06 * s, 0, 0), side)
+		end
+		local shoulder = FACE * CFrame.new(0, 4 * s, side * 1.5 * s)
+		if shortSleeves then
+			hang(Vector3.new(0.96, 2, 0.96), 1, skin, shoulder, -side)
+			hang(Vector3.new(1, 0.75, 1), 0.375, shirt, shoulder, -side)
+		else
+			hang(Vector3.new(1, 2, 1), 1, if outfit == 2 then second else shirt, shoulder, -side)
+			if not classic then
+				hang(Vector3.new(0.96, 0.4, 0.96), 1.81, skin, shoulder, -side) -- hands
+			end
+		end
+	end
+	-- What makes each one different. (The front of the body is at -Z.)
+	if outfit == 1 then
+		-- An open jacket over another colour.
+		still(Vector3.new(0.7, 2.02, 0.1), Vector3.new(0, 3, -0.5), second)
+	elseif outfit == 2 then
+		-- A vest: the sleeves are another colour (see the arms above).
+		still(Vector3.new(0.12, 1.6, 0.06), Vector3.new(0, 3.1, -0.52), rgb(240, 240, 236))
+	elseif outfit == 3 then
+		-- Stripes.
+		for _, y in ipairs({ 2.5, 3.1, 3.7 }) do
+			still(Vector3.new(2.03, 0.26, 1.03), Vector3.new(0, y, 0), second)
+		end
+	elseif outfit == 4 then
+		-- A dress: the skirt flares over the legs.
+		still(Vector3.new(2.3, 1.2, 1.3), Vector3.new(0, 1.7, 0), shirt)
+		still(Vector3.new(2.04, 0.22, 1.04), Vector3.new(0, 2.25, 0), second)
+	elseif outfit == 5 then
+		-- Shirt and tie, with a belt.
+		still(Vector3.new(0.3, 1.3, 0.06), Vector3.new(0, 3.25, -0.52), rgb(170, 40, 44))
+		still(Vector3.new(2.03, 0.2, 1.03), Vector3.new(0, 2.1, 0), rgb(30, 30, 34))
+	elseif outfit == 6 then
+		-- A backpack.
+		still(Vector3.new(1.4, 1.5, 0.6), Vector3.new(0, 3.1, 0.8), second)
+		still(Vector3.new(0.22, 2.04, 1.04), Vector3.new(-0.7, 3, 0), second)
+		still(Vector3.new(0.22, 2.04, 1.04), Vector3.new(0.7, 3, 0), second)
+	elseif outfit == 7 then
+		-- A scarf.
+		still(Vector3.new(2.1, 0.4, 1.15), Vector3.new(0, 3.85, 0), second)
+		still(Vector3.new(0.45, 1.1, 0.1), Vector3.new(0.5, 3.3, -0.55), second)
+	elseif outfit == 8 then
+		-- A hoodie: a pocket in front, the hood down behind.
+		still(Vector3.new(1.2, 0.5, 0.08), Vector3.new(0, 2.5, -0.52), second)
+		still(Vector3.new(1.5, 0.6, 0.5), Vector3.new(0, 3.9, 0.7), shirt)
+	end
+	-- Hair or a hat (Blender pieces made for a head this size).
+	if not classic then
+		local k = tall * 1.1
+		local lift = FACE * CFrame.new(0, (4.4 * tall + 0.65) - 5.05 * k, 0)
+		local look = random:NextNumber()
+		if not piece(if look < 0.45 then "pHairB" else "pHairA", m, lift, hair, k) then
+			still(Vector3.new(1.34, 0.5, 1.34), Vector3.new(0, 5.05, 0.04), hair)
+		end
+		if look > 0.8 then
+			piece("pHat", m, lift, HATS[random:NextInteger(1, #HATS)], k)
+		end
+	end
 	m.WorldPivot = CFrame.new()
-	return m, nil
+	return m, limbs
 end
 
 -- A straight lane along one axis, at `fixed` on the other, going up or down.
