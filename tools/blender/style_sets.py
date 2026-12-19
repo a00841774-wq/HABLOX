@@ -4180,6 +4180,468 @@ def _(p):
     jig(p, 4.0, 4.0, 7.7, 7.7, [(5.88, 4.04), (3.96, 5.88)])
 
 
+# ---- library nook
+
+@piece("libmusic", "readingchairLegs")
+def _(p):
+    for x in (0.95, 3.05):
+        for y in (0.9, 3.1):
+            p.lathe(x, y, [(0, 0.0), (0.1, 0.0), (0.17, 0.5), (0.2, 0.85), (0, 0.85)], C, n=8)
+
+
+@piece("libmusic", "readingchairBody")
+def _(p):
+    p.puff(0.56, 0.48, 0.8, 3.44, 3.52, 2.15, C, e=0.3, nu=18, nv=8)
+    p.puff(0.42, 0.5, 1.9, 1.35, 3.5, 6.9, C, e=0.4, rot=("Y", -6), nu=16, nv=10)
+    for y0, y1 in ((0.36, 1.0), (3.0, 3.64)):
+        p.puff(1.0, y0, 1.9, 3.35, y1, 3.9, C, e=0.5, nu=14, nv=8)
+        p.puff(0.75, y0 + 0.02, 3.9, 1.85, y1 - 0.1, 6.75, C, e=0.5, nu=12, nv=8)
+
+
+@piece("libmusic", "readingchairCushion")
+def _(p):
+    p.puff(1.2, 0.98, 1.95, 3.42, 3.02, 2.56, C, e=0.4, nu=16, nv=8)
+
+
+@piece("libmusic", "readingchairStuds")
+def _(p):
+    for z in (3.7, 5.3):
+        for y in (1.5, 2.5):
+            ball(p, 1.33 - (z - 4.4) * 0.1, y, z, 0.08, nu=6, nv=4)
+    for y in (0.68, 3.32):
+        for x in (1.5, 2.2, 2.9):
+            ball(p, x, y + (0.33 if y > 2 else -0.33), 3.0, 0.06, nu=6, nv=4)
+
+
+@piece("libmusic", "globeStand")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.85, 0.0), (0.88, 0.12), (0.6, 0.3), (0.2, 0.42), (0.13, 0.8), (0.2, 1.4), (0.12, 2.0), (0.16, 2.6), (0.3, 2.8), (0, 2.8)], C, n=16)
+
+
+@piece("libmusic", "globeBrass")
+def _(p):
+    tilt = math.radians(20)
+    pts = []
+    for k in range(13):
+        a = -pi / 2 + pi * k / 12
+        y, z = 1.62 * cos(a), 1.62 * sin(a)
+        pts.append((2.0, 2.0 + y * cos(tilt) - z * sin(tilt), 4.55 + y * sin(tilt) + z * cos(tilt)))
+    p.tube(pts, 0.06, C, n=6)
+    for q in (pts[0], pts[-1]):
+        ball(p, q[0], q[1], q[2], 0.1, nu=6, nv=4)
+    p.lathe(2.0, 2.0, [(0.16, 2.75), (0.4, 2.8), (0.4, 2.95), (0.16, 2.95), (0.16, 2.75)], C, n=12)
+    p.tube([(2.0, 2.0, 2.9), pts[0]], 0.06, C, n=6)
+
+
+@piece("libmusic", "globeSea")
+def _(p):
+    ball(p, 2.0, 2.0, 4.55, 1.5, nu=20, nv=14)
+
+
+@piece("libmusic", "globeLand")
+def _(p):
+    for la, lo, r in ((0.5, 0.2, 0.62), (0.2, 0.6, 0.5), (-0.3, 0.9, 0.45), (0.6, 2.2, 0.7), (0.1, 2.6, 0.5), (-0.4, 3.9, 0.6), (0.4, 4.6, 0.55), (0.9, 5.4, 0.4), (-0.7, 2.0, 0.4)):
+        x, y, z = 1.36 * cos(la) * cos(lo), 1.36 * cos(la) * sin(lo), 1.36 * sin(la)
+        ball(p, 2.0 + x, 2.0 + y, 4.55 + z, r * 0.5, nu=8, nv=6)
+
+
+@piece("libmusic", "bankerlampBrass")
+def _(p):
+    p.box(1.3, 1.1, 0.0, 2.7, 2.9, 0.26, C, bevel=0.09)
+    p.tube([(1.75, 2.0, 0.2), (1.7, 2.0, 1.2), (1.8, 2.0, 1.9), (2.0, 2.0, 2.2)], 0.08, C, n=6)
+    for y in (0.95, 3.05):
+        ball(p, 2.0, y, 2.2, 0.12, nu=6, nv=4)
+    p.tube([(2.35, 2.6, 1.85), (2.35, 2.6, 1.2)], 0.02, C, n=4)
+    ball(p, 2.35, 2.6, 1.15, 0.06, nu=6, nv=4)
+
+
+@piece("libmusic", "bankerlampShade")
+def _(p):
+    p.box(1.45, 0.95, 1.85, 2.55, 3.05, 2.6, C, bevel=0.34, seg=3)
+
+
+@piece("libmusic", "bankerlampGlow")
+def _(p):
+    p.box(1.62, 1.15, 1.76, 2.38, 2.85, 1.9, C, bevel=0.05)
+
+
+@piece("libmusic", "writingdeskDark")
+def _(p):
+    for x in (0.8, 3.2):
+        for y in (0.65, 7.35):
+            p.lathe(x, y, [(0, 0.0), (0.08, 0.0), (0.1, 0.3), (0.17, 1.9), (0.2, 2.25), (0, 2.25)], C, n=8)
+    p.box(0.48, 0.32, 2.2, 3.52, 7.68, 2.82, C, bevel=0.06)
+
+
+@piece("libmusic", "writingdeskTop")
+def _(p):
+    p.box(0.4, 0.24, 2.8, 3.6, 7.76, 3.1, C, bevel=0.08)
+    for y in (0.8, 4.4):
+        p.box(3.48, y, 2.3, 3.56, y + 2.8, 2.72, C, bevel=0.03)
+
+
+@piece("libmusic", "writingdeskBlotter")
+def _(p):
+    p.box(1.0, 1.4, 3.08, 3.2, 6.6, 3.16, C, bevel=0.02)
+
+
+@piece("libmusic", "writingdeskBrass")
+def _(p):
+    for y in (2.2, 5.8):
+        ball(p, 3.6, y, 2.5, 0.09, nu=6, nv=4)
+    p.lathe(1.4, 6.0, [(0.12, 3.5), (0.17, 3.52), (0.17, 3.58), (0.12, 3.6), (0.12, 3.5)], C, n=8)
+    for x, y in ((1.02, 1.42), (3.18, 1.42), (1.02, 6.58), (3.18, 6.58)):
+        ball(p, x, y, 3.16, 0.045, nu=5, nv=3)
+
+
+@piece("libmusic", "writingdeskPaper")
+def _(p):
+    p.box(1.6, 3.0, 3.16, 2.9, 4.7, 3.19, C, bevel=0.0, rot=("Z", 8))
+    p.box(1.3, 4.3, 3.16, 2.3, 5.4, 3.18, C, bevel=0.0, rot=("Z", -14))
+    p.tube([(1.4, 6.0, 3.5), (1.25, 6.15, 4.6)], 0.02, C, n=4)
+    p.leaf((1.36, 6.04, 3.75), 2.36, 0.95, 0.3, 0.9, 0.05, C)
+
+
+@piece("libmusic", "writingdeskInk")
+def _(p):
+    p.lathe(1.4, 6.0, [(0, 3.16), (0.22, 3.16), (0.25, 3.22), (0.25, 3.42), (0.14, 3.5), (0, 3.5)], C, n=10)
+    for k in range(3):
+        p.box(1.75, 3.35 + 0.3 * k, 3.19, 2.7, 3.39 + 0.3 * k, 3.2, C, bevel=0.0, rot=("Z", 8))
+
+
+STACK = [(0.96, 0.8, 0.0, 3.04, 3.2, 0.6, 0), (1.12, 1.04, 0.6, 2.96, 3.04, 0.52, 1), (0.88, 1.2, 1.12, 2.8, 3.36, 0.56, 2), (1.28, 1.36, 1.68, 2.72, 2.96, 0.44, 3)]
+
+
+def stack(p, colour):
+    for x0, y0, z0, x1, y1, h, c in STACK:
+        if c == colour:
+            p.box(x0, y0, z0, x1, y1, z0 + 0.08, C, bevel=0.02)
+            p.box(x0, y0, z0 + h - 0.08, x1, y1, z0 + h, C, bevel=0.02)
+            p.box(x0, y0, z0, x0 + 0.1, y1, z0 + h, C, bevel=0.03)
+        elif colour == 9:
+            p.box(x0 + 0.1, y0 + 0.06, z0 + 0.08, x1 - 0.06, y1 - 0.06, z0 + h - 0.08, C, bevel=0.0)
+
+
+for _i, _n in enumerate(("Red", "Navy", "Green", "Yellow")):
+    piece("libmusic", "bookstack" + _n)(lambda p, _i=_i: stack(p, _i))
+piece("libmusic", "bookstackPages")(lambda p: stack(p, 9))
+
+
+@piece("libmusic", "bookstackCup")
+def _(p):
+    p.lathe(2.0, 2.15, [(0, 2.12), (0.42, 2.12), (0.46, 2.17), (0, 2.17)], C, n=12)
+    cup(p, 2.0, 2.15, 2.17, r=0.3, h=0.46)
+
+
+@piece("libmusic", "bookstackTea")
+def _(p):
+    p.lathe(2.0, 2.15, [(0, 2.54), (0.25, 2.54), (0.25, 2.58), (0, 2.58)], C, n=10)
+    p.box(2.3, 1.2, 0.3, 3.1, 1.32, 0.34, C, bevel=0.0)
+
+
+LADDER = [(0.4, 2.45), (2.4, 2.05), (4.4, 1.65), (6.4, 1.25)]
+
+
+@piece("libmusic", "ladderFrame")
+def _(p):
+    for y in (0.6, 3.4):
+        p.tube([(0.5, y, 0.0), (0.5, y, 8.0)], 0.1, C, n=6)
+        p.tube([(2.55, y, 0.0), (0.55, y, 7.9)], 0.1, C, n=6)
+    p.tube([(0.5, 0.6, 7.9), (0.5, 3.4, 7.9)], 0.08, C, n=6)
+
+
+@piece("libmusic", "ladderShelves")
+def _(p):
+    for z, x1 in LADDER:
+        p.box(0.4, 0.55, z, x1, 3.45, z + 0.24, C, bevel=0.05)
+        p.box(0.4, 0.55, z + 0.24, 0.5, 3.45, z + 0.6, C, bevel=0.03)
+
+
+def ladder_books(p, colour):
+    for i, (z, x1) in enumerate(LADDER):
+        y = 0.8
+        for b in range(4 - i):
+            h = 1.0 + ((i * 3 + b * 5) % 3) * 0.18
+            if (i * 2 + b) % 3 == colour:
+                p.box(0.6, y, z + 0.24, min(x1 - 0.15, 1.9), y + 0.36, z + 0.24 + h, C, bevel=0.04)
+            y += 0.42
+
+
+for _i, _n in enumerate(("Red", "Navy", "Green")):
+    piece("libmusic", "ladderBooks" + _n)(lambda p, _i=_i: ladder_books(p, _i))
+
+
+@piece("libmusic", "ladderPot")
+def _(p):
+    p.lathe(0.9, 2.9, [(0, 6.64), (0.2, 6.64), (0.3, 7.3), (0.34, 7.36), (0.24, 7.36), (0, 7.3)], C, n=10)
+    p.lathe(1.2, 2.7, [(0, 2.64), (0.32, 2.64), (0.4, 3.1), (0.3, 3.3), (0.14, 3.45), (0.16, 3.6), (0, 3.6)], C, n=10)
+
+
+@piece("libmusic", "ladderLeaf")
+def _(p):
+    for k in range(7):
+        p.leaf((0.9, 2.9, 7.3), k * 0.9, 0.55, 0.3, 0.6, 0.5, C)
+
+
+# ---- music room
+
+@piece("libmusic", "pianoBody")
+def _(p):
+    p.box(0.48, 0.24, 0.0, 2.0, 7.76, 6.0, C, bevel=0.1)
+    p.box(0.4, 0.16, 6.0, 2.08, 7.84, 6.3, C, bevel=0.1)
+    p.box(2.0, 0.24, 2.4, 3.2, 7.76, 3.0, C, bevel=0.08)
+    for y in (0.24, 7.36):
+        p.box(2.0, y, 3.0, 3.2, y + 0.4, 3.4, C, bevel=0.08)
+        p.lathe(2.95, y + 0.2, [(0, 0.0), (0.14, 0.0), (0.12, 0.3), (0.2, 1.4), (0.14, 2.2), (0.2, 2.4), (0, 2.4)], C, n=8)
+    p.box(1.98, 2.3, 3.95, 2.1, 5.7, 5.3, C, bevel=0.03, rot=("Y", -8))
+    p.box(2.0, 2.2, 3.8, 2.3, 5.8, 3.9, C, bevel=0.03)
+    p.box(0.44, 0.2, 0.0, 2.04, 7.8, 0.35, C, bevel=0.05)
+
+
+@piece("libmusic", "pianoWhite")
+def _(p):
+    w = 6.88 / 24
+    for k in range(24):
+        p.box(2.08, 0.56 + k * w + 0.012, 3.0, 3.16, 0.56 + (k + 1) * w - 0.012, 3.16, C, bevel=0.02)
+
+
+@piece("libmusic", "pianoBlack")
+def _(p):
+    w = 6.88 / 24
+    for k in range(23):
+        if k % 7 not in (2, 6):
+            y = 0.56 + (k + 1) * w
+            p.box(2.08, y - 0.09, 3.16, 2.75, y + 0.09, 3.3, C, bevel=0.03)
+
+
+@piece("libmusic", "pianoSheet")
+def _(p):
+    p.box(2.1, 2.7, 4.0, 2.14, 3.95, 5.2, C, bevel=0.0, rot=("Y", -8))
+    p.box(2.1, 4.05, 4.0, 2.14, 5.3, 5.2, C, bevel=0.0, rot=("Y", -8))
+
+
+@piece("libmusic", "pianoBrass")
+def _(p):
+    for y in (3.5, 4.0, 4.5):
+        p.box(2.0, y - 0.11, 0.1, 2.55, y + 0.11, 0.2, C, bevel=0.04)
+    p.box(1.98, 3.3, 5.55, 2.03, 4.7, 5.72, C, bevel=0.02)
+    for y in (1.2, 6.8):
+        p.tube([(2.0, y, 5.2), (2.2, y, 5.1), (2.25, y, 5.3)], 0.04, C, n=5)
+
+
+@piece("libmusic", "pianostoolFrame")
+def _(p):
+    for x in (1.15, 2.85):
+        for y in (1.0, 3.0):
+            p.lathe(x, y, [(0, 0.0), (0.09, 0.0), (0.08, 0.3), (0.15, 1.2), (0.1, 1.6), (0.15, 1.85), (0, 1.85)], C, n=8)
+    p.box(0.9, 0.75, 1.8, 3.1, 3.25, 2.12, C, bevel=0.06)
+
+
+@piece("libmusic", "pianostoolCushion")
+def _(p):
+    p.puff(0.92, 0.77, 2.05, 3.08, 3.23, 2.55, C, e=0.35, nu=16, nv=6)
+    for x, y in ((1.5, 1.4), (2.5, 1.4), (1.5, 2.6), (2.5, 2.6), (2.0, 2.0)):
+        ball(p, x, y, 2.5, 0.06, nu=5, nv=3)
+
+
+def side_drum(p, x, y, z, r, half, prof=None):
+    m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    p.lathe(0, 0, prof or [(0, -half), (r, -half), (r, half), (0, half)], C, n=22, matrix=m)
+
+
+TOMS = [(2.6, 1.6, 0.85, 2.2, 2.9), (2.6, 6.3, 1.05, 0.5, 2.4), (4.6, 3.05, 0.72, 3.25, 4.1), (4.6, 4.95, 0.72, 3.25, 4.1)]
+CYMS = [(5.5, 1.0, 4.8, 0.95), (5.5, 7.0, 5.3, 1.0), (1.4, 1.2, 3.4, 0.65)]
+
+
+@piece("libmusic", "drumkitRug")
+def _(p):
+    drum(p, 4.0, 4.0, 3.3, 0.0, 0.1, e=0.04, n=32)
+
+
+@piece("libmusic", "drumkitShells")
+def _(p):
+    side_drum(p, 4.5, 4.0, 1.6, 1.45, 0.9)
+    for x, y, r, z0, z1 in TOMS:
+        p.lathe(x, y, [(0, z0), (r, z0), (r, z1), (0, z1)], C, n=18)
+
+
+@piece("libmusic", "drumkitHeads")
+def _(p):
+    side_drum(p, 4.5, 4.0, 1.6, 1.3, 0.93)
+    for x, y, r, z0, z1 in TOMS:
+        p.lathe(x, y, [(0, z1 - 0.02), (r * 0.93, z1 - 0.02), (r * 0.93, z1 + 0.04), (0, z1 + 0.04)], C, n=18)
+    p.tube([(2.3, 1.3, 2.98), (3.2, 1.75, 2.98)], 0.035, C, n=4)
+    p.tube([(2.25, 1.75, 2.98), (3.15, 1.4, 3.0)], 0.035, C, n=4)
+
+
+@piece("libmusic", "drumkitMetal")
+def _(p):
+    for h in (-0.9, 0.9):
+        side_drum(p, 4.5 + h, 4.0, 1.6, 0, 0, prof=[(1.4, -0.07), (1.52, -0.07), (1.52, 0.07), (1.4, 0.07), (1.4, -0.07)])
+    for x, y, r, z0, z1 in TOMS:
+        for z in (z0, z1):
+            p.lathe(x, y, [(r - 0.03, z - 0.06), (r + 0.06, z - 0.06), (r + 0.06, z + 0.06), (r - 0.03, z + 0.06), (r - 0.03, z - 0.06)], C, n=18)
+    p.tube([(2.6, 1.6, 2.2), (2.6, 1.6, 0.9)], 0.06, C, n=6)
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.5
+        p.tube([(2.6, 1.6, 0.9), (2.6 + 0.8 * cos(a), 1.6 + 0.8 * sin(a), 0.1)], 0.045, C, n=5)
+        p.tube([(2.6 + 1.08 * cos(a), 6.3 + 1.08 * sin(a), 1.6), (2.6 + 1.2 * cos(a), 6.3 + 1.2 * sin(a), 0.1)], 0.045, C, n=5)
+    for y in (3.05, 4.95):
+        p.tube([(4.6, y, 3.25), (4.55, 4.0 + (y - 4.0) * 0.4, 2.9)], 0.05, C, n=5)
+    for x, y, h, r in CYMS:
+        p.tube([(x, y, 0.1), (x, y, h + 0.12)], 0.05, C, n=6)
+        for k in range(3):
+            a = 2 * pi * k / 3 + 0.2
+            p.tube([(x, y, 1.0), (x + 0.7 * cos(a), y + 0.7 * sin(a), 0.1)], 0.04, C, n=5)
+    p.tube([(1.3, 4.0, 0.1), (1.3, 4.0, 1.9)], 0.07, C, n=6)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(1.3, 4.0, 0.9), (1.3 + 0.65 * cos(a), 4.0 + 0.65 * sin(a), 0.1)], 0.045, C, n=5)
+
+
+@piece("libmusic", "drumkitCymbals")
+def _(p):
+    for x, y, h, r in CYMS:
+        p.lathe(x, y, [(0, h + 0.1), (0.15, h + 0.08), (0.22, h), (r, h - 0.1), (r, h - 0.07), (0.22, h + 0.04), (0, h + 0.14)], C, n=20)
+    x, y, h, r = CYMS[2]
+    p.lathe(x, y, [(0, h - 0.2), (r, h - 0.14), (r, h - 0.11), (0, h - 0.16)], C, n=20)
+
+
+@piece("libmusic", "drumkitStool")
+def _(p):
+    p.lathe(1.3, 4.0, [(0, 1.85), (0.65, 1.85), (0.74, 1.95), (0.74, 2.15), (0.6, 2.28), (0, 2.3)], C, n=16)
+
+
+def guitar_outline(n=40):
+    pts = []
+    for k in range(n):
+        a = 2 * pi * k / n
+        dy, dz = cos(a), sin(a)
+        best = 0.0
+        for cy, cz, r in ((2.0, 1.7, 1.05), (2.0, 3.05, 0.8), (2.0, 2.4, 0.72)):
+            oy, oz = 2.0 - cy, 2.35 - cz
+            b = oy * dy + oz * dz
+            disc = b * b - (oy * oy + oz * oz - r * r)
+            if disc >= 0:
+                best = max(best, -b + math.sqrt(disc))
+        pts.append((2.0 + best * dy, 2.35 + best * dz))
+    return pts
+
+
+@piece("libmusic", "guitarstandFrame")
+def _(p):
+    p.tube([(1.2, 2.0, 0.0), (1.45, 2.0, 3.3)], 0.07, C, n=6)
+    for y in (1.2, 2.8):
+        p.tube([(2.9, y, 0.0), (1.75, y * 0.4 + 1.2, 0.55), (1.45, 2.0, 2.0)], 0.07, C, n=6)
+        p.tube([(1.9, y * 0.5 + 1.0, 0.5), (2.35, y * 0.5 + 1.0, 0.5), (2.35, y * 0.5 + 1.0, 0.8)], 0.06, C, n=5)
+    p.tube([(1.45, 1.7, 3.3), (1.45, 2.3, 3.3)], 0.06, C, n=5)
+    m = Matrix.Translation((2.06, 2.0, 2.75)) @ Matrix.Rotation(math.radians(90), 4, "Y")
+    p.lathe(0, 0, [(0, 0.0), (0.34, 0.0), (0.34, 0.02), (0, 0.02)], C, n=14, matrix=m)
+
+
+@piece("libmusic", "guitarstandBody")
+def _(p):
+    wall(p, guitar_outline(), 1.62, 2.06)
+
+
+@piece("libmusic", "guitarstandNeck")
+def _(p):
+    p.box(1.82, 1.83, 3.6, 2.02, 2.17, 6.55, C, bevel=0.05)
+    p.box(1.78, 1.74, 6.5, 2.0, 2.26, 7.35, C, bevel=0.07)
+    p.box(2.05, 1.6, 1.25, 2.14, 2.4, 1.45, C, bevel=0.03)
+    for z in (4.2, 4.8, 5.4, 6.0):
+        p.box(2.02, 1.84, z, 2.04, 2.16, z + 0.04, C, bevel=0.0)
+
+
+@piece("libmusic", "guitarstandStrings")
+def _(p):
+    for y in (1.9, 1.95, 2.0, 2.05, 2.1):
+        p.box(2.085, y - 0.008, 1.35, 2.1, y + 0.008, 6.6, C, bevel=0.0)
+    for z in (6.7, 6.95, 7.2):
+        for y in (1.7, 2.3):
+            ball(p, 1.89, y, z, 0.06, nu=5, nv=3)
+
+
+@piece("libmusic", "recordplayerLegs")
+def _(p):
+    for x in (1.0, 3.0):
+        for y in (1.0, 3.0):
+            p.tube([(x, y, 2.05), (x + (x - 2) * 0.25, y + (y - 2) * 0.25, 0.0)], 0.09, C, n=6)
+    p.box(1.0, 1.0, 0.9, 3.0, 3.0, 1.0, C, bevel=0.03)
+
+
+@piece("libmusic", "recordplayerCase")
+def _(p):
+    p.box(0.64, 0.64, 2.0, 3.36, 3.36, 3.0, C, bevel=0.14, seg=2)
+
+
+@piece("libmusic", "recordplayerCloth")
+def _(p):
+    p.box(3.32, 0.95, 2.2, 3.42, 3.05, 2.8, C, bevel=0.04)
+
+
+@piece("libmusic", "recordplayerDisc")
+def _(p):
+    p.lathe(1.85, 1.85, [(0, 3.0), (0.98, 3.0), (0.98, 3.1), (0, 3.1)], C, n=22)
+    for r in (0.5, 0.7, 0.86):
+        p.lathe(1.85, 1.85, [(r, 3.1), (r + 0.04, 3.112), (r + 0.08, 3.1), (r, 3.1)], C, n=22)
+
+
+@piece("libmusic", "recordplayerLabel")
+def _(p):
+    p.lathe(1.85, 1.85, [(0.04, 3.1), (0.34, 3.1), (0.34, 3.125), (0.04, 3.125), (0.04, 3.1)], C, n=14)
+
+
+@piece("libmusic", "recordplayerArm")
+def _(p):
+    p.lathe(3.0, 2.85, [(0, 3.0), (0.16, 3.0), (0.16, 3.38), (0, 3.38)], C, n=10)
+    p.tube([(3.0, 2.85, 3.32), (2.75, 2.2, 3.3), (2.45, 1.95, 3.22)], 0.04, C, n=5)
+    p.box(2.3, 1.82, 3.12, 2.55, 2.02, 3.26, C, bevel=0.03, rot=("Z", 35))
+    p.lathe(1.85, 1.85, [(0, 3.1), (0.04, 3.1), (0.04, 3.2), (0, 3.22)], C, n=6)
+    for y in (0.95, 1.3):
+        p.lathe(3.0, y, [(0, 3.0), (0.1, 3.0), (0.1, 3.1), (0, 3.1)], C, n=8)
+
+
+@piece("libmusic", "recordplayerLight")
+def _(p):
+    ball(p, 3.0, 1.7, 3.03, 0.08, nu=6, nv=4)
+
+
+def sleeves(p, odd):
+    for k in range(5):
+        if k % 2 == odd:
+            p.box(1.25 + 0.3 * k, 1.1, 1.0, 1.33 + 0.3 * k, 2.9, 2.0, C, bevel=0.01, rot=("Y", 6))
+
+
+piece("libmusic", "recordplayerSleevesA")(lambda p: sleeves(p, 0))
+piece("libmusic", "recordplayerSleevesB")(lambda p: sleeves(p, 1))
+
+
+def stand_x(z, deg=-12, zc=5.1, x=2.12):
+    return x + (z - zc) * math.tan(math.radians(deg))
+
+
+@piece("libmusic", "musicstandFrame")
+def _(p):
+    for k in range(3):
+        a = 2 * pi * k / 3 + pi
+        p.tube([(2.0, 2.0, 1.2), (2.0 + 1.1 * cos(a), 2.0 + 1.1 * sin(a), 0.0)], 0.05, C, n=5)
+    p.tube([(2.0, 2.0, 0.6), (2.0, 2.0, 4.7)], 0.06, C, n=6)
+    p.lathe(2.0, 2.0, [(0.05, 2.6), (0.12, 2.65), (0.12, 2.85), (0.05, 2.9), (0.05, 2.6)], C, n=8)
+    p.box(2.0, 0.75, 4.2, 2.08, 3.25, 6.0, C, bevel=0.03, rot=("Y", -12))
+    p.box(2.2, 0.75, 4.18, 2.55, 3.25, 4.26, C, bevel=0.03)
+    for y0 in (0.98, 2.16):
+        for z in (4.9, 5.2, 5.5):
+            x = stand_x(z, x=2.16)
+            p.box(x, y0 + 0.12, z, x + 0.02, y0 + 0.74, z + 0.035, C, bevel=0.0, rot=("Y", -12))
+
+
+@piece("libmusic", "musicstandSheets")
+def _(p):
+    for y0 in (0.98, 2.16):
+        p.box(2.11, y0, 4.4, 2.14, y0 + 0.86, 5.8, C, bevel=0.0, rot=("Y", -12))
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -4230,3 +4692,4 @@ if __name__ == "__main__":
     run("green")
     run("neonsnow")
     run("cafegames")
+    run("libmusic")

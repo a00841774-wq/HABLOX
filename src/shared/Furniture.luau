@@ -2714,6 +2714,50 @@ do
 	})
 end
 
+do
+	local STEELY, BRASSY, WHITEY, INK, BOOKGREEN, TAN, TAN_DARK = 0xb0b6c2, 0xd8b04c, 0xffffff, 0x2a3a6a, 0x2f8a55, 0x8a4a2a, 0x6a3820
+
+	remodel("readingchair", 2, {
+		{ "readingchairLegs", WOOD_DARK, "Wood" }, { "readingchairBody", TAN, "Fabric" }, { "readingchairCushion", TAN_DARK, "Fabric" }, { "readingchairStuds", BRASSY, "SmoothPlastic" },
+	})
+	remodel("globe", 3, {
+		{ "globeStand", WOOD_DARK, "Wood" }, { "globeBrass", BRASSY, "SmoothPlastic" }, { "globeSea", 0x4a8fc0, "SmoothPlastic" }, { "globeLand", 0x6aa84f, "SmoothPlastic" },
+	})
+	remodel("bankerlamp", 2, {
+		{ "bankerlampBrass", BRASSY, "SmoothPlastic" }, { "bankerlampShade", BOOKGREEN, "Glass" }, { "bankerlampGlow", 0xfff0b8, "Neon", "on" },
+	})
+	remodel("writingdesk", 2, {
+		{ "writingdeskDark", WOOD_DARK, "Wood" }, { "writingdeskTop", WOOD, "Wood" }, { "writingdeskBlotter", 0x2f6a4a, "Fabric" },
+		{ "writingdeskBrass", BRASSY, "SmoothPlastic" }, { "writingdeskPaper", CREAM, "SmoothPlastic" }, { "writingdeskInk", INK, "SmoothPlastic" },
+	})
+	remodel("bookstack", 1, {
+		{ "bookstackRed", RED, "SmoothPlastic" }, { "bookstackNavy", INK, "SmoothPlastic" }, { "bookstackGreen", BOOKGREEN, "SmoothPlastic" }, { "bookstackYellow", YELLOW, "SmoothPlastic" },
+		{ "bookstackPages", CREAM, "SmoothPlastic" }, { "bookstackCup", WHITEY, "SmoothPlastic" }, { "bookstackTea", 0xa8683a, "SmoothPlastic" },
+	})
+	remodel("ladder", 2, {
+		{ "ladderFrame", WOOD_DARK, "Wood" }, { "ladderShelves", WOOD, "Wood" }, { "ladderBooksRed", RED, "SmoothPlastic" }, { "ladderBooksNavy", INK, "SmoothPlastic" },
+		{ "ladderBooksGreen", BOOKGREEN, "SmoothPlastic" }, { "ladderPot", 0xc9744a, "SmoothPlastic" }, { "ladderLeaf", 0x3f9a4f, "SmoothPlastic", "sway" },
+	})
+	remodel("piano", 1, {
+		{ "pianoBody", BLACK, "SmoothPlastic" }, { "pianoWhite", WHITEY, "SmoothPlastic" }, { "pianoBlack", 0x101014, "SmoothPlastic" },
+		{ "pianoSheet", CREAM, "SmoothPlastic" }, { "pianoBrass", BRASSY, "SmoothPlastic" },
+	})
+	remodel("pianostool", 2, { { "pianostoolFrame", BLACK, "SmoothPlastic" }, { "pianostoolCushion", RED_DARK, "Fabric" } })
+	remodel("drumkit", 2, {
+		{ "drumkitRug", RED_DARK, "Fabric" }, { "drumkitShells", RED, "SmoothPlastic" }, { "drumkitHeads", CREAM, "SmoothPlastic" },
+		{ "drumkitMetal", STEELY, "Metal" }, { "drumkitCymbals", BRASSY, "SmoothPlastic" }, { "drumkitStool", BLACK, "Fabric" },
+	})
+	remodel("guitarstand", 2, {
+		{ "guitarstandFrame", BLACK, "Metal" }, { "guitarstandBody", 0xd9883a, "Wood" }, { "guitarstandNeck", WOOD_DARK, "Wood" }, { "guitarstandStrings", CREAM, "SmoothPlastic" },
+	})
+	remodel("recordplayer", 2, {
+		{ "recordplayerLegs", WOOD_DARK, "Wood" }, { "recordplayerCase", 0x3fa8a0, "SmoothPlastic" }, { "recordplayerCloth", 0xd9c7a0, "Fabric" },
+		{ "recordplayerDisc", BLACK, "SmoothPlastic" }, { "recordplayerLabel", YELLOW, "SmoothPlastic" }, { "recordplayerArm", STEELY, "Metal" },
+		{ "recordplayerLight", 0x7cf08a, "Neon", "on" }, { "recordplayerSleevesA", RED, "SmoothPlastic" }, { "recordplayerSleevesB", YELLOW, "SmoothPlastic" },
+	})
+	remodel("musicstand", 0, { { "musicstandFrame", BLACK, "Metal" }, { "musicstandSheets", CREAM, "SmoothPlastic" } })
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }
