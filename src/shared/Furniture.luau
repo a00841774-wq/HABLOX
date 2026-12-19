@@ -1151,6 +1151,301 @@ addHotel({
 	end,
 })
 
+----------------------------------------------------------------------------
+-- Three lines added for the beta: Greenhouse, Neon Night and Snow Days.
+-- `thing` fills in what most pieces share.
+----------------------------------------------------------------------------
+
+local function thing(id: string, name: string, category: string, w: number, d: number, boxes: (state: number) -> { Box }, more: { [string]: any }?)
+	local def: any = {
+		id = id,
+		name = name,
+		category = category,
+		footprint = { w = w, d = d },
+		rotations = { 0, 1, 2, 3 },
+		walkable = false,
+		seat = false,
+		seatHeight = 0,
+		toggle = false,
+		boxes = boxes,
+	}
+	for key, value in pairs(more or {}) do
+		def[key] = value
+	end
+	add(def)
+end
+local SEAT = { walkable = true, seat = true, use = "sit", seatForward = 0.2 }
+local function seat(height: number): { [string]: any }
+	local out = table.clone(SEAT)
+	out.seatHeight = height
+	return out
+end
+local function glow(states: number, label: string?): { [string]: any }
+	return { toggle = true, use = "toggle", states = states, useLabel = label, rotations = { 0, 1 } }
+end
+
+local TERRA, TERRA_DARK = 0xc9744a, 0xa3562f
+local LEAF, LEAF_LIGHT, LEAF_DARK = 0x3f9a4f, 0x7ccf6a, 0x2a6e3a
+local WICKER, WICKER_DARK = 0xd9b77e, 0xb08d52
+local SNOW, ICE = 0xf4f8fb, 0xa8dcf0
+local PINE, PINE_DARK = 0x2f7a4a, 0x1f5a36
+
+-- Greenhouse ---------------------------------------------------------------
+
+thing("cactus", "Happy Cactus", "decor", 1, 1, function()
+	return {
+		{ 0.28, 0.28, 0, 0.72, 0.72, 7, TERRA, nil, "cyl" },
+		{ 0.25, 0.25, 7, 0.75, 0.75, 9, TERRA_DARK, nil, "cyl" },
+		{ 0.38, 0.38, 9, 0.62, 0.62, 30, LEAF, nil, "cyl" },
+		{ 0.38, 0.38, 28, 0.62, 0.62, 33, LEAF, nil, "ball" },
+		{ 0.62, 0.44, 16, 0.8, 0.56, 19, LEAF, nil },
+		{ 0.72, 0.44, 16, 0.82, 0.56, 25, LEAF, nil, "cyl" },
+		{ 0.2, 0.44, 20, 0.38, 0.56, 23, LEAF, nil },
+		{ 0.18, 0.44, 20, 0.28, 0.56, 28, LEAF, nil, "cyl" },
+		{ 0.45, 0.45, 33, 0.55, 0.55, 35.5, PINK, nil, "ball" },
+	}
+end)
+
+thing("monstera", "Big Leaf Plant", "decor", 1, 1, function()
+	local out: { Box } = {
+		{ 0.25, 0.25, 0, 0.75, 0.75, 10, WICKER, "Fabric", "cyl" },
+		{ 0.22, 0.22, 10, 0.78, 0.78, 12, WICKER_DARK, "Fabric", "cyl" },
+		{ 0.46, 0.46, 12, 0.54, 0.54, 34, LEAF_DARK, nil, "cyl" },
+	}
+	for i, leaf in ipairs({ { 0.1, 0.3, 26 }, { 0.5, 0.05, 30 }, { 0.55, 0.5, 34 }, { 0.15, 0.6, 38 }, { 0.32, 0.25, 42 } }) do
+		table.insert(out, { leaf[1], leaf[2], leaf[3], leaf[1] + 0.4, leaf[2] + 0.38, leaf[3] + 1.6, if i % 2 == 0 then LEAF else LEAF_LIGHT, "Grass" })
+	end
+	return out
+end)
+
+thing("fernstand", "Fern on a Stand", "decor", 1, 1, function()
+	return concat(legs(0.3, 0.3, 0.7, 0.7, 20, 0.06, WOOD_DARK, "Wood"), {
+		{ 0.27, 0.27, 20, 0.73, 0.73, 22, WOOD, "Wood" },
+		{ 0.34, 0.34, 22, 0.66, 0.66, 28, CREAM, nil, "cyl" },
+		{ 0.16, 0.16, 27, 0.84, 0.84, 36, LEAF, "Grass", "ball" },
+		{ 0.3, 0.3, 33, 0.7, 0.7, 41, LEAF_LIGHT, "Grass", "ball" },
+	})
+end)
+
+thing("terrarium", "Terrarium Table", "tables", 1, 1, function()
+	return concat(legs(0.14, 0.14, 0.86, 0.86, 11, 0.07, BLACK, "Metal"), {
+		{ 0.12, 0.12, 11, 0.88, 0.88, 12.5, BLACK, "Metal" },
+		{ 0.18, 0.18, 12.5, 0.82, 0.82, 14.5, SOIL, nil },
+		{ 0.3, 0.3, 14.5, 0.5, 0.5, 18, LEAF, "Grass", "ball" },
+		{ 0.52, 0.45, 14.5, 0.72, 0.65, 19.5, LEAF_LIGHT, "Grass", "ball" },
+		{ 0.4, 0.58, 14.5, 0.5, 0.68, 16, 0xc8c2b8, nil, "ball" },
+		{ 0.12, 0.12, 22, 0.88, 0.16, 23, BLACK, "Metal" },
+		{ 0.12, 0.84, 22, 0.88, 0.88, 23, BLACK, "Metal" },
+		{ 0.12, 0.12, 22, 0.16, 0.88, 23, BLACK, "Metal" },
+		{ 0.84, 0.12, 22, 0.88, 0.88, 23, BLACK, "Metal" },
+	}, legs(0.12, 0.12, 0.88, 0.88, 22, 0.04, BLACK, "Metal"))
+end, { top = 23 })
+
+thing("wicker", "Wicker Armchair", "seats", 1, 1, function()
+	return {
+		{ 0.2, 0.2, 0, 0.8, 0.8, 9, WICKER_DARK, "Fabric", "cyl" },
+		{ 0.14, 0.14, 9, 0.86, 0.86, 11, WICKER, "Fabric", "cyl" },
+		{ 0.24, 0.22, 11, 0.8, 0.78, 13.5, 0x9fd6b0, "Fabric" },
+		{ 0.12, 0.12, 11, 0.28, 0.88, 32, WICKER, "Fabric" },
+		{ 0.12, 0.12, 11, 0.8, 0.24, 21, WICKER, "Fabric" },
+		{ 0.12, 0.76, 11, 0.8, 0.88, 21, WICKER, "Fabric" },
+		{ 0.1, 0.1, 32, 0.3, 0.9, 33.5, WICKER_DARK, "Fabric" },
+	}
+end, seat(13.5))
+
+thing("planterbench", "Planter Bench", "seats", 1, 2, function()
+	return {
+		{ 0.15, 0.05, 0, 0.85, 0.5, 12, WOOD_DARK, "Wood" },
+		{ 0.2, 0.1, 12, 0.8, 0.45, 13, SOIL, nil },
+		{ 0.25, 0.1, 13, 0.6, 0.45, 22, LEAF, "Grass", "ball" },
+		{ 0.45, 0.14, 15, 0.75, 0.44, 26, LEAF_LIGHT, "Grass", "ball" },
+		{ 0.35, 0.2, 22, 0.47, 0.32, 24.5, YELLOW, nil, "ball" },
+		{ 0.15, 0.5, 0, 0.25, 1.95, 9, WOOD_DARK, "Wood" },
+		{ 0.75, 0.5, 0, 0.85, 1.95, 9, WOOD_DARK, "Wood" },
+		{ 0.12, 0.5, 9, 0.88, 1.95, 11, WOOD, "Wood" },
+	}
+end, { walkable = true, seat = true, use = "sit", seatHeight = 11, seatForward = 0 })
+
+thing("birdbath", "Bird Bath", "decor", 1, 1, function()
+	return {
+		{ 0.3, 0.3, 0, 0.7, 0.7, 2, 0xcfc8ba, "Concrete", "cyl" },
+		{ 0.42, 0.42, 2, 0.58, 0.58, 16, 0xdcd6ca, "Concrete", "cyl" },
+		{ 0.15, 0.15, 16, 0.85, 0.85, 19, 0xcfc8ba, "Concrete", "cyl" },
+		{ 0.2, 0.2, 18.4, 0.8, 0.8, 19.2, 0x6ec6e6, "Glass", "cyl" },
+		{ 0.6, 0.3, 19, 0.74, 0.42, 21.5, 0x4a90d9, nil, "ball" },
+		{ 0.69, 0.33, 20.6, 0.79, 0.41, 22.6, 0x4a90d9, nil, "ball" },
+		{ 0.78, 0.35, 21.4, 0.83, 0.39, 21.9, YELLOW, nil },
+	}
+end, { rotations = { 0, 1, 2, 3 } })
+
+-- Neon Night -------------------------------------------------------------
+
+local NEONS = { PINK, CYAN, YELLOW, 0x9b6bff, 0x6dff8a }
+
+thing("neonheart", "Neon Heart", "lights", 1, 1, function(state: number)
+	local c, m = if state == 0 then 0x6a6470 else NEONS[state], if state == 0 then "Glass" else "Neon"
+	return {
+		{ 0.4, 0.3, 0, 0.6, 0.7, 1.5, BLACK, "Metal" },
+		{ 0.47, 0.47, 1.5, 0.53, 0.53, 14, BLACK, "Metal", "cyl" },
+		{ 0.44, 0.2, 22, 0.56, 0.5, 30, c, m, "ball" },
+		{ 0.44, 0.5, 22, 0.56, 0.8, 30, c, m, "ball" },
+		{ 0.44, 0.26, 17, 0.56, 0.74, 25, c, m },
+		{ 0.44, 0.38, 13.5, 0.56, 0.62, 18, c, m },
+	}
+end, glow(6, "Colour"))
+
+thing("lavalamp", "Lava Lamp", "lights", 1, 1, function(state: number)
+	local c = if state == 0 then 0x8a7f96 else NEONS[state]
+	return {
+		{ 0.32, 0.32, 0, 0.68, 0.68, 7, 0xc9ccd4, "Metal", "cyl" },
+		{ 0.36, 0.36, 7, 0.64, 0.64, 26, c, if state == 0 then "Glass" else "Neon", "cyl" },
+		{ 0.4, 0.4, 26, 0.6, 0.6, 31, 0xc9ccd4, "Metal", "cyl" },
+		{ 0.44, 0.44, 31, 0.56, 0.56, 33, 0xc9ccd4, "Metal", "ball" },
+	}
+end, { toggle = true, use = "toggle", states = 6, useLabel = "Colour", rotations = { 0 } })
+
+thing("glowcube", "Glow Cube Seat", "seats", 1, 1, function()
+	local c = CYAN
+	return {
+		{ 0.16, 0.16, 0, 0.84, 0.84, 1, BLACK, "Metal" },
+		{ 0.18, 0.18, 1, 0.82, 0.82, 12, c, "Neon" },
+		{ 0.16, 0.16, 12, 0.84, 0.84, 13, WHITE, "Glass" },
+	}
+end, { walkable = true, seat = true, use = "sit", seatHeight = 13, seatForward = 0, rotations = { 0 } })
+
+thing("neonpalm", "Neon Palm", "lights", 1, 1, function(state: number)
+	local on = state == 1
+	local trunk, leaf = if on then 0xffb347 else 0x7a6a58, if on then 0x6dff8a else 0x5f7a64
+	local m = if on then "Neon" else "Glass"
+	local out: { Box } = {
+		{ 0.3, 0.3, 0, 0.7, 0.7, 2, BLACK, "Metal", "cyl" },
+		{ 0.45, 0.45, 2, 0.55, 0.55, 34, trunk, m, "cyl" },
+	}
+	for _, f in ipairs({ { 0.05, 0.44, 0.5, 0.56 }, { 0.5, 0.44, 0.95, 0.56 }, { 0.44, 0.05, 0.56, 0.5 }, { 0.44, 0.5, 0.56, 0.95 } }) do
+		table.insert(out, { f[1], f[2], 33, f[3], f[4], 35.5, leaf, m })
+	end
+	for _, f in ipairs({ { 0.02, 0.44, 0.14, 0.56 }, { 0.86, 0.44, 0.98, 0.56 }, { 0.44, 0.02, 0.56, 0.14 }, { 0.44, 0.86, 0.56, 0.98 } }) do
+		table.insert(out, { f[1], f[2], 28, f[3], f[4], 34, leaf, m })
+	end
+	return out
+end, { toggle = true, use = "toggle", rotations = { 0 } })
+
+thing("neonsign", "OPEN Sign", "lights", 1, 2, function(state: number)
+	local c, m = if state == 0 then 0x6a6470 else NEONS[state], if state == 0 then "Glass" else "Neon"
+	local out: { Box } = {
+		{ 0.35, 0.1, 0, 0.65, 0.3, 1.5, BLACK, "Metal" },
+		{ 0.35, 1.7, 0, 0.65, 1.9, 1.5, BLACK, "Metal" },
+		{ 0.47, 0.17, 1.5, 0.53, 0.23, 30, BLACK, "Metal", "cyl" },
+		{ 0.47, 1.77, 1.5, 0.53, 1.83, 30, BLACK, "Metal", "cyl" },
+		{ 0.46, 0.12, 18, 0.54, 1.88, 32, DARK, nil },
+		{ 0.44, 0.1, 17, 0.56, 1.9, 18, c, m },
+		{ 0.44, 0.1, 32, 0.56, 1.9, 33, c, m },
+	}
+	-- Four chunky letters made of little bars: O P E N.
+	local function bar(v0: number, v1: number, z0: number, z1: number)
+		table.insert(out, { 0.54, 2 - v1, z0, 0.58, 2 - v0, z1, c, m }) -- (read from the front)
+	end
+	bar(0.22, 0.52, 20, 21.5) bar(0.22, 0.52, 28.5, 30) bar(0.22, 0.28, 20, 30) bar(0.46, 0.52, 20, 30) -- O
+	bar(0.62, 0.68, 20, 30) bar(0.62, 0.9, 28.5, 30) bar(0.62, 0.9, 24.5, 26) bar(0.84, 0.9, 24.5, 30) -- P
+	bar(1.0, 1.06, 20, 30) bar(1.0, 1.28, 20, 21.5) bar(1.0, 1.24, 24.3, 25.8) bar(1.0, 1.28, 28.5, 30) -- E
+	bar(1.38, 1.44, 20, 30) bar(1.62, 1.68, 20, 30) bar(1.44, 1.52, 25.5, 28.5) bar(1.52, 1.62, 21.5, 25.5) -- N
+	return out
+end, glow(6, "Colour"))
+
+-- Snow Days ---------------------------------------------------------------
+
+thing("snowman", "Snowman", "decor", 1, 1, function()
+	return {
+		{ 0.18, 0.18, 0, 0.82, 0.82, 13, SNOW, nil, "ball" },
+		{ 0.26, 0.26, 10, 0.74, 0.74, 20, SNOW, nil, "ball" },
+		{ 0.33, 0.33, 18, 0.67, 0.67, 25.5, SNOW, nil, "ball" },
+		{ 0.26, 0.26, 17.5, 0.74, 0.74, 19.5, RED, "Fabric", "cyl" },
+		{ 0.6, 0.6, 12, 0.72, 0.72, 19, RED, "Fabric" },
+		{ 0.3, 0.3, 25, 0.7, 0.7, 26, BLACK, nil, "cyl" },
+		{ 0.38, 0.38, 26, 0.62, 0.62, 31, BLACK, nil, "cyl" },
+		{ 0.64, 0.46, 21, 0.82, 0.54, 22.4, 0xf08a3c, nil },
+		{ 0.64, 0.4, 22.8, 0.69, 0.45, 23.8, BLACK, nil },
+		{ 0.64, 0.55, 22.8, 0.69, 0.6, 23.8, BLACK, nil },
+		{ 0.72, 0.47, 14, 0.77, 0.53, 15, BLACK, nil },
+		{ 0.78, 0.47, 9, 0.83, 0.53, 10, BLACK, nil },
+	}
+end)
+
+thing("pinetree", "Twinkle Pine", "lights", 1, 1, function(state: number)
+	local out: { Box } = {
+		{ 0.34, 0.34, 0, 0.66, 0.66, 5, RED_DARK, nil, "cyl" },
+		{ 0.45, 0.45, 5, 0.55, 0.55, 10, WOOD_DARK, "Wood", "cyl" },
+	}
+	for i, tier in ipairs({ { 0.08, 9, 19 }, { 0.16, 17, 27 }, { 0.24, 25, 34 }, { 0.32, 32, 40 } }) do
+		table.insert(out, { tier[1], tier[1], tier[2], 1 - tier[1], 1 - tier[1], tier[3], if i % 2 == 0 then PINE else PINE_DARK, "Grass", "cyl" })
+	end
+	table.insert(out, { 0.43, 0.43, 39.5, 0.57, 0.57, 43.5, YELLOW, if state == 1 then "Neon" else nil, "ball" })
+	local bulbs = { RED, YELLOW, CYAN, PINK, 0x6dff8a }
+	for i, b in ipairs({ { 0.06, 0.4, 14 }, { 0.5, 0.05, 12 }, { 0.86, 0.55, 15 }, { 0.3, 0.88, 13 }, { 0.14, 0.2, 22 }, { 0.76, 0.2, 21 }, { 0.78, 0.74, 23 }, { 0.2, 0.74, 24 }, { 0.24, 0.5, 30 }, { 0.66, 0.34, 29 }, { 0.6, 0.68, 31 } }) do
+		table.insert(out, { b[1], b[2], b[3], b[1] + 0.08, b[2] + 0.08, b[3] + 1.6, bulbs[i % 5 + 1], if state == 1 then "Neon" else nil, "ball" })
+	end
+	return out
+end, { toggle = true, use = "toggle", rotations = { 0 } })
+
+thing("giftpile", "Pile of Gifts", "decor", 1, 1, function()
+	return {
+		{ 0.1, 0.12, 0, 0.6, 0.62, 9, RED, nil },
+		{ 0.31, 0.11, 0, 0.39, 0.63, 9.2, GOLD, nil },
+		{ 0.09, 0.33, 0, 0.61, 0.41, 9.2, GOLD, nil },
+		{ 0.5, 0.5, 0, 0.9, 0.9, 7, TEAL, nil },
+		{ 0.66, 0.49, 0, 0.74, 0.91, 7.2, WHITE, nil },
+		{ 0.2, 0.25, 9, 0.5, 0.55, 15, PURPLE, nil },
+		{ 0.32, 0.24, 9, 0.38, 0.56, 15.2, YELLOW, nil },
+		{ 0.29, 0.34, 15, 0.41, 0.46, 17, YELLOW, nil, "ball" },
+	}
+end)
+
+thing("sled", "Wooden Sled", "seats", 1, 2, function()
+	return {
+		{ 0.22, 0.1, 0, 0.28, 1.9, 1.2, 0xb0b6c2, "Metal" },
+		{ 0.72, 0.1, 0, 0.78, 1.9, 1.2, 0xb0b6c2, "Metal" },
+		{ 0.22, 0.3, 1.2, 0.28, 0.36, 6, RED_DARK, "Wood" },
+		{ 0.72, 0.3, 1.2, 0.78, 0.36, 6, RED_DARK, "Wood" },
+		{ 0.22, 1.5, 1.2, 0.28, 1.56, 6, RED_DARK, "Wood" },
+		{ 0.72, 1.5, 1.2, 0.78, 1.56, 6, RED_DARK, "Wood" },
+		{ 0.18, 0.2, 6, 0.38, 1.7, 7.5, WOOD, "Wood" },
+		{ 0.4, 0.2, 6, 0.6, 1.7, 7.5, RED, "Wood" },
+		{ 0.62, 0.2, 6, 0.82, 1.7, 7.5, WOOD, "Wood" },
+		{ 0.18, 1.7, 6, 0.82, 1.82, 12, WOOD_DARK, "Wood" },
+	}
+end, { walkable = true, seat = true, use = "sit", seatHeight = 7.5, seatForward = 0, rotations = { 0, 1, 2, 3 } })
+
+thing("cocoa", "Hot Cocoa Cart", "tables", 1, 2, function()
+	return {
+		{ 0.2, 0.1, 0, 0.8, 1.9, 2, WOOD_DARK, "Wood" },
+		{ 0.15, 0.05, 2, 0.85, 1.95, 16, RED, "Wood" },
+		{ 0.12, 0.02, 16, 0.88, 1.98, 17.5, CREAM, "Wood" },
+		{ 0.2, 0.1, 17.5, 0.26, 0.16, 36, WOOD_DARK, "Wood" },
+		{ 0.2, 1.84, 17.5, 0.26, 1.9, 36, WOOD_DARK, "Wood" },
+		{ 0.74, 0.1, 17.5, 0.8, 0.16, 36, WOOD_DARK, "Wood" },
+		{ 0.74, 1.84, 17.5, 0.8, 1.9, 36, WOOD_DARK, "Wood" },
+		{ 0.08, 0, 36, 0.92, 0.5, 38, RED, "Fabric" },
+		{ 0.08, 0.5, 36, 0.92, 1.0, 38, WHITE, "Fabric" },
+		{ 0.08, 1.0, 36, 0.92, 1.5, 38, RED, "Fabric" },
+		{ 0.08, 1.5, 36, 0.92, 2.0, 38, WHITE, "Fabric" },
+		{ 0.35, 0.3, 17.5, 0.65, 0.6, 25, 0xb0b6c2, "Metal", "cyl" },
+		{ 0.42, 0.37, 25, 0.58, 0.53, 26.5, BLACK, nil, "ball" },
+		{ 0.3, 0.95, 17.5, 0.44, 1.09, 20.5, WHITE, nil, "cyl" },
+		{ 0.5, 1.2, 17.5, 0.64, 1.34, 20.5, WHITE, nil, "cyl" },
+		{ 0.32, 1.5, 17.5, 0.46, 1.64, 20.5, WHITE, nil, "cyl" },
+		{ 0.32, 0.97, 20.3, 0.42, 1.07, 20.8, 0x6b3f22, nil, "cyl" },
+		{ 0.52, 1.22, 20.3, 0.62, 1.32, 20.8, 0x6b3f22, nil, "cyl" },
+	}
+end)
+
+thing("icelantern", "Ice Lantern", "lights", 1, 1, function(state: number)
+	return {
+		{ 0.25, 0.25, 0, 0.75, 0.75, 10, ICE, "Glass" },
+		{ 0.38, 0.38, 2, 0.62, 0.62, 8, if state == 1 then 0xffd58a else 0xd8e6ee, if state == 1 then "Neon" else "Glass", "ball" },
+		{ 0.22, 0.22, 10, 0.78, 0.78, 11.5, SNOW, nil },
+	}
+end, { toggle = true, use = "toggle", rotations = { 0 } })
+
 -- All tiles a piece covers when its corner is at (x, y).
 function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }
 	local w, d = Furniture.footprint(def, rot)

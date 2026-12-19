@@ -38,6 +38,10 @@ local OF: { [string]: string } = {
 	djdeck = "legendary",
 	arcade = "exotic",
 	throne = "mythic",
+	-- Greenhouse, Neon Night and Snow Days (cactus, giftpile and icelantern are Common).
+	monstera = "uncommon", fernstand = "uncommon", wicker = "uncommon", lavalamp = "uncommon", snowman = "uncommon", sled = "uncommon",
+	terrarium = "rare", planterbench = "rare", birdbath = "rare", glowcube = "rare", neonheart = "rare", pinetree = "rare",
+	neonpalm = "epic", cocoa = "epic", neonsign = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",
