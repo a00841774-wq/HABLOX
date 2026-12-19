@@ -1340,6 +1340,10 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 			p.Size = Vector3.new(dia, dia, dia)
 			p.Position = center
 		end
+		if def.clear and material == Enum.Material.Glass then
+			p.Transparency = 0.55
+			p.CastShadow = false
+		end
 		-- Players walk through seats and rugs; other pieces are solid
 		-- (the server's pathfinding keeps people away from them anyway).
 		p.CanCollide = not def.walkable
@@ -1350,9 +1354,12 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 		elseif material == Enum.Material.Neon and def.id == "pinetree" then
 			p:SetAttribute("Phase", #model:GetChildren())
 			p:AddTag("HabloxTwinkle")
-		elseif def.id == "balloons" and z0 >= 24 then
+		elseif (def.id == "balloons" and z0 >= 24) or (def.bob and z0 >= def.bob and (not def.clear or material == Enum.Material.Neon)) then
 			p:SetAttribute("Phase", #model:GetChildren() * 1.9 + x + y)
 			p:AddTag("HabloxBob")
+		elseif material == Enum.Material.Neon and def.twinkle then
+			p:SetAttribute("Phase", #model:GetChildren())
+			p:AddTag("HabloxTwinkle")
 		elseif material == Enum.Material.Neon and (def.id == "tv" or def.id == "arcade" or (def.id == "pinball" and z1 >= 30)) then
 			p:SetAttribute("Phase", x * 3 + y * 5)
 			p:AddTag("HabloxScreen") -- the picture changes (client/Alive)

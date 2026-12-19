@@ -35,9 +35,9 @@ local OF: { [string]: string } = {
 	balloons = "uncommon", punch = "uncommon", glowtube = "uncommon",
 	gametable = "rare", bar = "rare", tv = "rare", vending = "rare", speaker = "rare", fireplace = "rare",
 	jukebox = "epic", dancefloor = "epic", teleporter = "epic",
-	djdeck = "legendary",
-	arcade = "exotic",
-	throne = "mythic",
+	djdeck = "legendary", harp = "legendary", telescope = "legendary", crystallamp = "legendary",
+	arcade = "exotic", aquarium = "exotic", crystaltree = "exotic",
+	throne = "mythic", skyballoon = "mythic", galaxyorb = "mythic",
 	-- Greenhouse, Neon Night and Snow Days (cactus, giftpile and icelantern are Common).
 	monstera = "uncommon", fernstand = "uncommon", wicker = "uncommon", lavalamp = "uncommon", snowman = "uncommon", sled = "uncommon",
 	terrarium = "rare", planterbench = "rare", birdbath = "rare", glowcube = "rare", neonheart = "rare", pinetree = "rare",

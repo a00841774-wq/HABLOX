@@ -33,6 +33,9 @@ export type Def = {
 	step: number?, -- art pixels someone standing on it is lifted
 	states: number?, -- how many looks "Use" steps through (2 when it only switches on and off)
 	dance: boolean?, -- its glowing blocks change colour with the music
+	bob: number?, -- blocks that start this many art pixels up (or higher) float and bob
+	twinkle: boolean?, -- its glowing blocks twinkle
+	clear: boolean?, -- its glass is see-through
 	useLabel: string?, -- text on the Use button
 	boxes: (state: number) -> { Box },
 }
@@ -962,6 +965,194 @@ add({
 			{ 0.64, 0.64, 19, 1.36, 1.36, 20, 0x7fd8e6, "Glass", "cyl" },
 			{ 0.9, 0.9, 19, 1.1, 1.1, 27, 0xd9cfc0, "Marble", "cyl" },
 			{ 0.88, 0.88, 27, 1.12, 1.12, 31, GOLD, "Metal", "ball" },
+		}
+	end,
+})
+
+
+----------------------------------------------------------------------------
+-- The top of the catalogue: Legendary, Exotic and Mythic pieces. Each one
+-- moves a little by itself, and World3D.dress gives it an aura on top.
+----------------------------------------------------------------------------
+
+local function showpiece(def: any)
+	def.category = def.category or "decor"
+	def.rotations = def.rotations or { 0, 1, 2, 3 }
+	def.walkable = false
+	def.seat = false
+	def.seatHeight = 0
+	def.toggle = false
+	add(def)
+end
+
+-- Legendary: a golden harp whose strings shimmer.
+showpiece({
+	id = "harp",
+	name = "Golden Harp",
+	footprint = { w = 1, d = 1 },
+	twinkle = true,
+	boxes = function()
+		local list: { Box } = {
+			{ 0.2, 0.3, 0, 0.84, 0.7, 3, GOLD, "Metal" },
+			{ 0.72, 0.43, 3, 0.84, 0.57, 48, GOLD, "Metal", "cyl" },
+			{ 0.2, 0.4, 3, 0.36, 0.6, 16, GOLD, "Metal" },
+			{ 0.24, 0.42, 16, 0.38, 0.58, 28, GOLD, "Metal" },
+			{ 0.28, 0.44, 28, 0.4, 0.56, 40, GOLD, "Metal" },
+			{ 0.28, 0.44, 40, 0.84, 0.56, 45, GOLD, "Metal" },
+			{ 0.7, 0.41, 48, 0.86, 0.59, 54, CYAN, "Neon", "ball" },
+			{ 0.2, 0.42, 16, 0.26, 0.58, 20, 0x8e1c2c, "Fabric" },
+		}
+		for i = 0, 4 do
+			local u = 0.42 + i * 0.06
+			table.insert(list, { u, 0.49, 3, u + 0.012, 0.51, 40, 0xfff3c4, "Neon" })
+		end
+		return list
+	end,
+})
+
+-- Legendary: a brass telescope pointed at a small star.
+showpiece({
+	id = "telescope",
+	name = "Stargazer Telescope",
+	footprint = { w = 1, d = 1 },
+	bob = 44,
+	boxes = function()
+		return {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 2, BLACK, "Metal", "cyl" },
+			{ 0.46, 0.46, 2, 0.54, 0.54, 28, GOLD, "Metal", "cyl" },
+			{ 0.42, 0.42, 28, 0.58, 0.58, 31, BLACK, "Metal" },
+			{ 0.12, 0.42, 31, 0.5, 0.58, 39, NAVY, "Metal" },
+			{ 0.5, 0.4, 30, 0.86, 0.6, 40, NAVY, "Metal" },
+			{ 0.46, 0.39, 29.5, 0.52, 0.61, 40.5, GOLD, "Metal" },
+			{ 0.82, 0.39, 29.5, 0.88, 0.61, 40.5, GOLD, "Metal" },
+			{ 0.88, 0.42, 31.5, 0.9, 0.58, 38.5, CYAN, "Neon" },
+			{ 0.08, 0.45, 33, 0.12, 0.55, 37, GOLD, "Metal" },
+			{ 0.8, 0.44, 48, 0.92, 0.56, 54, 0xfff3c4, "Neon", "ball" },
+		}
+	end,
+})
+
+-- Legendary: a standing lamp hung with crystals.
+showpiece({
+	id = "crystallamp",
+	name = "Crystal Lamp",
+	category = "lights",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	twinkle = true,
+	boxes = function()
+		local list: { Box } = {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 3, GOLD, "Metal", "cyl" },
+			{ 0.46, 0.46, 3, 0.54, 0.54, 46, GOLD, "Metal", "cyl" },
+			{ 0.2, 0.2, 46, 0.8, 0.8, 49, GOLD, "Metal", "cyl" },
+			{ 0.4, 0.4, 49, 0.6, 0.6, 55, 0xfff3c4, "Neon", "ball" },
+		}
+		for i = 0, 5 do
+			local a = i * math.pi / 3
+			local u, v = 0.5 + math.cos(a) * 0.25, 0.5 + math.sin(a) * 0.25
+			local drop = if i % 2 == 0 then 34 else 38
+			table.insert(list, { u - 0.045, v - 0.045, drop, u + 0.045, v + 0.045, 46, if i % 2 == 0 then CYAN else 0xd9c8ff, "Neon" })
+		end
+		return list
+	end,
+})
+
+-- Exotic: a long fish tank; the fish drift about.
+showpiece({
+	id = "aquarium",
+	name = "Grand Aquarium",
+	footprint = { w = 1, d = 2 },
+	clear = true,
+	bob = 17,
+	boxes = function()
+		return {
+			{ 0.16, 0.06, 0, 0.84, 1.94, 11, NAVY, "Wood" },
+			{ 0.14, 0.04, 11, 0.86, 1.96, 12.5, GOLD, "Metal" },
+			{ 0.22, 0.12, 12.5, 0.78, 1.88, 14, 0xf1e3c4, "Sand" },
+			{ 0.3, 0.3, 14, 0.42, 0.42, 15.5, 0x8a8f98, "Slate" },
+			{ 0.56, 1.4, 14, 0.7, 1.56, 16, 0x8a8f98, "Slate" },
+			{ 0.2, 0.1, 12.5, 0.8, 1.9, 36, 0x7fd8f0, "Glass" },
+			{ 0.14, 0.04, 36, 0.86, 1.96, 39, NAVY, "Wood" },
+			{ 0.4, 0.34, 20, 0.5, 0.52, 24, 0xff8a3c, "Neon" },
+			{ 0.52, 0.9, 26, 0.62, 1.06, 30, PINK, "Neon" },
+			{ 0.36, 1.34, 18, 0.46, 1.52, 22, YELLOW, "Neon" },
+			{ 0.56, 1.6, 28, 0.64, 1.72, 31, CYAN, "Neon" },
+			{ 0.46, 0.66, 17, 0.52, 0.76, 19, 0xff8a3c, "Neon" },
+		}
+	end,
+})
+
+-- Exotic: a tree grown from crystal.
+showpiece({
+	id = "crystaltree",
+	name = "Crystal Tree",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	twinkle = true,
+	boxes = function()
+		local list: { Box } = {
+			{ 0.26, 0.26, 0, 0.74, 0.74, 4, 0xe8dcc6, "Marble", "cyl" },
+			{ 0.43, 0.43, 4, 0.57, 0.57, 30, 0xcfd6ea, "Metal", "cyl" },
+			{ 0.3, 0.46, 22, 0.7, 0.54, 25, 0xcfd6ea, "Metal" },
+			{ 0.46, 0.3, 28, 0.54, 0.7, 31, 0xcfd6ea, "Metal" },
+		}
+		local colors = { CYAN, 0xd9c8ff, PINK, 0x9be8c8 }
+		for i = 0, 7 do
+			local a = i * math.pi / 4
+			local r = if i % 2 == 0 then 0.28 else 0.18
+			local u, v = 0.5 + math.cos(a) * r, 0.5 + math.sin(a) * r
+			local low = if i % 2 == 0 then 26 else 34
+			table.insert(list, { u - 0.07, v - 0.07, low, u + 0.07, v + 0.07, low + 12, colors[i % 4 + 1], "Neon" })
+		end
+		table.insert(list, { 0.4, 0.4, 40, 0.6, 0.6, 56, 0xffffff, "Neon" })
+		return list
+	end,
+})
+
+-- Mythic: a small hot-air balloon that tugs at its rope.
+showpiece({
+	id = "skyballoon",
+	name = "Sky Balloon",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	bob = 26,
+	boxes = function()
+		return {
+			{ 0.3, 0.3, 0, 0.7, 0.7, 2, GOLD, "Metal", "cyl" },
+			{ 0.485, 0.485, 2, 0.515, 0.515, 26, CREAM, "Fabric" },
+			{ 0.36, 0.36, 26, 0.64, 0.64, 33, WOOD, "Wood" },
+			{ 0.34, 0.34, 33, 0.66, 0.66, 34.5, GOLD, "Metal" },
+			{ 0.44, 0.44, 35, 0.56, 0.56, 39, 0xffb347, "Neon", "ball" },
+			{ 0.38, 0.38, 34.5, 0.4, 0.4, 42, CREAM, "Fabric" },
+			{ 0.6, 0.6, 34.5, 0.62, 0.62, 42, CREAM, "Fabric" },
+			{ 0.38, 0.6, 34.5, 0.4, 0.62, 42, CREAM, "Fabric" },
+			{ 0.6, 0.38, 34.5, 0.62, 0.4, 42, CREAM, "Fabric" },
+			{ 0.14, 0.14, 40, 0.86, 0.86, 64, RED, "Fabric", "ball" },
+			{ 0.12, 0.12, 50, 0.88, 0.88, 54, GOLD, "Metal", "cyl" },
+			{ 0.42, 0.42, 63, 0.58, 0.58, 67, GOLD, "Metal", "ball" },
+		}
+	end,
+})
+
+-- Mythic: a little galaxy held above a marble stand.
+showpiece({
+	id = "galaxyorb",
+	name = "Galaxy Orb",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	bob = 22,
+	twinkle = true,
+	boxes = function()
+		return {
+			{ 0.24, 0.24, 0, 0.76, 0.76, 4, 0xe8dcc6, "Marble", "cyl" },
+			{ 0.34, 0.34, 4, 0.66, 0.66, 14, 0xe8dcc6, "Marble", "cyl" },
+			{ 0.28, 0.28, 14, 0.72, 0.72, 17, GOLD, "Metal", "cyl" },
+			{ 0.3, 0.3, 24, 0.7, 0.7, 38, 0x3a2a78, "Neon", "ball" },
+			{ 0.4, 0.4, 27.5, 0.6, 0.6, 34.5, 0xff8fd8, "Neon", "ball" },
+			{ 0.14, 0.14, 30, 0.86, 0.86, 31.2, CYAN, "Neon", "cyl" },
+			{ 0.2, 0.74, 36, 0.27, 0.81, 38.5, 0xfff3c4, "Neon", "ball" },
+			{ 0.76, 0.22, 25, 0.82, 0.28, 27, 0xfff3c4, "Neon", "ball" },
+			{ 0.7, 0.72, 40, 0.75, 0.77, 42, 0xfff3c4, "Neon", "ball" },
 		}
 	end,
 })
