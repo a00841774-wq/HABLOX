@@ -33,7 +33,7 @@ end
 local OF: { [string]: string } = {
 	sofa = "uncommon", beanbag = "uncommon", bookshelf = "uncommon", dice = "uncommon",
 	balloons = "uncommon", punch = "uncommon", glowtube = "uncommon",
-	bed = "rare", bar = "rare", tv = "rare", vending = "rare", speaker = "rare", fireplace = "rare",
+	gametable = "rare", bed = "rare", bar = "rare", tv = "rare", vending = "rare", speaker = "rare", fireplace = "rare",
 	jukebox = "epic", dancefloor = "epic", teleporter = "epic",
 	djdeck = "legendary",
 	arcade = "exotic",
