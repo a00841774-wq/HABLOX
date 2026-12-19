@@ -56,6 +56,8 @@ Layouts.lobby = {
 		{ x = 0.4, y = 9.5, w = 11.3, d = 3, kind = "runner" }, -- from the doors
 		{ x = 3.5, y = 0.6, w = 3, d = 8.6, kind = "runner" }, -- to the elevators
 		{ x = 12.5, y = 3.3, w = 3, d = 5.5, kind = "runner" }, -- to reception
+		{ x = 12.5, y = 13.2, w = 3, d = 10.4, kind = "runner" }, -- between the sofas
+		{ x = 16.3, y = 9.5, w = 11.3, d = 3, kind = "runner" }, -- past the cafe
 		{ x = 12, y = 9, w = 4, d = 4, kind = "rugChecker" }, -- the fountain
 		{ x = 2.6, y = 15, w = 7.8, d = 7, kind = "rugRed" }, -- the fireplace
 		{ x = 16.5, y = 14.8, w = 5, d = 6.4, kind = "rugBlue" },
