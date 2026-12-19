@@ -1446,6 +1446,276 @@ thing("icelantern", "Ice Lantern", "lights", 1, 1, function(state: number)
 	}
 end, { toggle = true, use = "toggle", rotations = { 0 } })
 
+-- Cafe Corner ---------------------------------------------------------------
+
+local STEEL, CHALK, COFFEE = 0xb0b6c2, 0x2c3430, 0x6b3f22
+
+thing("espresso", "Espresso Bar", "tables", 1, 1, function()
+	return {
+		{ 0.12, 0.1, 0, 0.88, 0.9, 16, WOOD_DARK, "Wood" },
+		{ 0.08, 0.06, 16, 0.92, 0.94, 17.5, CREAM, "Marble" },
+		-- the machine, facing the front
+		{ 0.2, 0.25, 17.5, 0.62, 0.75, 27, STEEL, "Metal" },
+		{ 0.18, 0.23, 27, 0.64, 0.77, 28.5, RED, nil },
+		{ 0.62, 0.32, 23.5, 0.72, 0.68, 26, BLACK, "Metal" },
+		{ 0.64, 0.38, 21.5, 0.7, 0.44, 23.5, STEEL, "Metal", "cyl" },
+		{ 0.64, 0.56, 21.5, 0.7, 0.62, 23.5, STEEL, "Metal", "cyl" },
+		{ 0.62, 0.3, 17.5, 0.8, 0.7, 18.3, BLACK, "Metal" },
+		{ 0.62, 0.36, 18.3, 0.72, 0.46, 20.3, WHITE, nil, "cyl" },
+		{ 0.62, 0.54, 18.3, 0.72, 0.64, 20.3, WHITE, nil, "cyl" },
+		-- cups warming on top
+		{ 0.26, 0.32, 28.5, 0.36, 0.42, 30.5, WHITE, nil, "cyl" },
+		{ 0.4, 0.34, 28.5, 0.5, 0.44, 30.5, WHITE, nil, "cyl" },
+		{ 0.3, 0.52, 28.5, 0.4, 0.62, 30.5, WHITE, nil, "cyl" },
+		{ 0.21, 0.66, 24, 0.23, 0.72, 25.5, 0xffd58a, "Neon" },
+	}
+end)
+
+thing("pastry", "Pastry Case", "tables", 1, 2, function()
+	return {
+		{ 0.15, 0.08, 0, 0.85, 1.92, 14, 0xe8d7b8, "Wood" },
+		{ 0.12, 0.05, 14, 0.88, 1.95, 15.5, WOOD_DARK, "Wood" },
+		{ 0.17, 0.1, 15.5, 0.83, 1.9, 15.9, CREAM, nil },
+		-- brass posts and a rail round the top; open above, so the cakes show
+		{ 0.13, 0.06, 15.5, 0.18, 0.11, 25, GOLD, "Metal" },
+		{ 0.13, 1.89, 15.5, 0.18, 1.94, 25, GOLD, "Metal" },
+		{ 0.82, 0.06, 15.5, 0.87, 0.11, 25, GOLD, "Metal" },
+		{ 0.82, 1.89, 15.5, 0.87, 1.94, 25, GOLD, "Metal" },
+		{ 0.13, 0.06, 25, 0.87, 0.1, 26, GOLD, "Metal" },
+		{ 0.13, 1.9, 25, 0.87, 1.94, 26, GOLD, "Metal" },
+		{ 0.13, 0.06, 25, 0.17, 1.94, 26, GOLD, "Metal" },
+		{ 0.83, 0.06, 25, 0.87, 1.94, 26, GOLD, "Metal" },
+		-- back row: doughnuts, a cherry pie, a loaf
+		{ 0.24, 0.2, 15.9, 0.46, 0.42, 17.9, PINK, nil, "cyl" },
+		{ 0.24, 0.5, 15.9, 0.46, 0.72, 17.9, COFFEE, nil, "cyl" },
+		{ 0.2, 0.86, 15.9, 0.5, 1.16, 17.5, 0xe0a45a, nil, "cyl" },
+		{ 0.25, 0.91, 17.5, 0.45, 1.11, 18.1, RED, nil, "cyl" },
+		{ 0.22, 1.32, 15.9, 0.48, 1.76, 19, 0xc98a4a, nil },
+		-- front row: cupcakes
+		{ 0.56, 0.26, 15.9, 0.74, 0.44, 17.9, WHITE, nil, "cyl" },
+		{ 0.57, 0.27, 17.7, 0.73, 0.43, 19.8, PINK, nil, "ball" },
+		{ 0.56, 0.66, 15.9, 0.74, 0.84, 17.9, WHITE, nil, "cyl" },
+		{ 0.57, 0.67, 17.7, 0.73, 0.83, 19.8, 0x9fd6f0, nil, "ball" },
+		{ 0.56, 1.06, 15.9, 0.74, 1.24, 17.9, WHITE, nil, "cyl" },
+		{ 0.57, 1.07, 17.7, 0.73, 1.23, 19.8, YELLOW, nil, "ball" },
+		{ 0.56, 1.46, 15.9, 0.74, 1.64, 17.9, WHITE, nil, "cyl" },
+		{ 0.57, 1.47, 17.7, 0.73, 1.63, 19.8, 0xb98cf0, nil, "ball" },
+	}
+end, { rotations = { 0, 1, 2, 3 } })
+
+thing("bistrotable", "Bistro Table", "tables", 1, 1, function()
+	return {
+		{ 0.3, 0.3, 0, 0.7, 0.7, 1.2, BLACK, "Metal", "cyl" },
+		{ 0.46, 0.46, 1.2, 0.54, 0.54, 15, BLACK, "Metal", "cyl" },
+		{ 0.12, 0.12, 15, 0.88, 0.88, 16.5, 0xfaf4e8, nil, "cyl" },
+		{ 0.1, 0.1, 14.4, 0.9, 0.9, 15, GOLD, "Metal", "cyl" },
+	}
+end, { top = 16.5, rotations = { 0 } })
+
+thing("bistrochair", "Bistro Chair", "seats", 1, 1, function()
+	return {
+		{ 0.26, 0.26, 0, 0.31, 0.31, 9.5, BLACK, "Metal" },
+		{ 0.26, 0.69, 0, 0.31, 0.74, 9.5, BLACK, "Metal" },
+		{ 0.69, 0.26, 0, 0.74, 0.31, 9.5, BLACK, "Metal" },
+		{ 0.69, 0.69, 0, 0.74, 0.74, 9.5, BLACK, "Metal" },
+		{ 0.22, 0.22, 9.5, 0.78, 0.78, 11, RED, "Fabric", "cyl" },
+		{ 0.22, 0.27, 11, 0.27, 0.32, 24, BLACK, "Metal" },
+		{ 0.22, 0.68, 11, 0.27, 0.73, 24, BLACK, "Metal" },
+		{ 0.21, 0.24, 24, 0.28, 0.76, 26.5, BLACK, "Metal" },
+		{ 0.22, 0.44, 15, 0.27, 0.56, 24, GOLD, "Metal" },
+	}
+end, seat(11))
+
+thing("menuboard", "Menu Board", "decor", 1, 1, function()
+	return {
+		{ 0.36, 0.14, 0, 0.42, 0.2, 30, WOOD, "Wood" },
+		{ 0.36, 0.8, 0, 0.42, 0.86, 30, WOOD, "Wood" },
+		{ 0.58, 0.14, 0, 0.64, 0.2, 27, WOOD, "Wood" },
+		{ 0.58, 0.8, 0, 0.64, 0.86, 27, WOOD, "Wood" },
+		{ 0.36, 0.14, 30, 0.5, 0.86, 31.5, WOOD_DARK, "Wood" },
+		{ 0.42, 0.2, 6, 0.46, 0.8, 30, CHALK, nil },
+		-- chalk: a heading, three lines, a little cup
+		{ 0.46, 0.34, 25.5, 0.47, 0.66, 27.5, 0xffe9a8, nil },
+		{ 0.46, 0.28, 21.5, 0.47, 0.62, 22.5, WHITE, nil },
+		{ 0.46, 0.28, 18.5, 0.47, 0.7, 19.5, WHITE, nil },
+		{ 0.46, 0.28, 15.5, 0.47, 0.56, 16.5, WHITE, nil },
+		{ 0.46, 0.5, 9, 0.47, 0.66, 12.5, PINK, nil },
+		{ 0.46, 0.66, 10, 0.47, 0.71, 11.5, PINK, nil },
+	}
+end)
+
+thing("teatrolley", "Tea Trolley", "tables", 1, 1, function()
+	return {
+		{ 0.2, 0.18, 0, 0.3, 0.28, 3, BLACK, nil, "cyl" },
+		{ 0.2, 0.72, 0, 0.3, 0.82, 3, BLACK, nil, "cyl" },
+		{ 0.7, 0.18, 0, 0.8, 0.28, 3, BLACK, nil, "cyl" },
+		{ 0.7, 0.72, 0, 0.8, 0.82, 3, BLACK, nil, "cyl" },
+		{ 0.22, 0.2, 3, 0.27, 0.25, 22, GOLD, "Metal" },
+		{ 0.22, 0.75, 3, 0.27, 0.8, 22, GOLD, "Metal" },
+		{ 0.73, 0.2, 3, 0.78, 0.25, 22, GOLD, "Metal" },
+		{ 0.73, 0.75, 3, 0.78, 0.8, 22, GOLD, "Metal" },
+		{ 0.18, 0.16, 6, 0.82, 0.84, 7.5, WOOD, "Wood" },
+		{ 0.18, 0.16, 17, 0.82, 0.84, 18.5, WOOD, "Wood" },
+		{ 0.16, 0.14, 22, 0.24, 0.86, 23, GOLD, "Metal" },
+		-- a teapot, two cups, and biscuits below
+		{ 0.34, 0.3, 18.5, 0.58, 0.54, 23.5, 0x7fc8c0, nil, "ball" },
+		{ 0.42, 0.38, 23.3, 0.5, 0.46, 24.5, GOLD, "Metal", "ball" },
+		{ 0.56, 0.39, 20.5, 0.66, 0.45, 21.7, 0x7fc8c0, nil },
+		{ 0.6, 0.58, 18.5, 0.72, 0.7, 20.5, WHITE, nil, "cyl" },
+		{ 0.38, 0.62, 18.5, 0.5, 0.74, 20.5, WHITE, nil, "cyl" },
+		{ 0.34, 0.3, 7.5, 0.66, 0.62, 8.3, WHITE, nil, "cyl" },
+		{ 0.4, 0.36, 8.3, 0.52, 0.48, 9.3, 0xd9a45a, nil, "cyl" },
+		{ 0.5, 0.46, 8.3, 0.62, 0.58, 9.3, 0xd9a45a, nil, "cyl" },
+	}
+end)
+
+-- Game Night ----------------------------------------------------------------
+
+local FELT, FELT_DARK = 0x3f9a5a, 0x2f7a46
+
+thing("foosball", "Foosball Table", "fun", 1, 2, function()
+	local boxes: { Box } = {
+		{ 0.18, 0.12, 0, 0.26, 0.2, 13, WOOD_DARK, "Wood" },
+		{ 0.18, 1.8, 0, 0.26, 1.88, 13, WOOD_DARK, "Wood" },
+		{ 0.74, 0.12, 0, 0.82, 0.2, 13, WOOD_DARK, "Wood" },
+		{ 0.74, 1.8, 0, 0.82, 1.88, 13, WOOD_DARK, "Wood" },
+		{ 0.14, 0.08, 13, 0.86, 1.92, 19, WOOD, "Wood" },
+		{ 0.2, 0.14, 19, 0.8, 1.86, 19.4, FELT, nil },
+		{ 0.14, 0.08, 19, 0.2, 1.92, 21.5, WOOD_DARK, "Wood" },
+		{ 0.8, 0.08, 19, 0.86, 1.92, 21.5, WOOD_DARK, "Wood" },
+		{ 0.14, 0.08, 19, 0.86, 0.14, 21.5, WOOD_DARK, "Wood" },
+		{ 0.14, 1.86, 19, 0.86, 1.92, 21.5, WOOD_DARK, "Wood" },
+		{ 0.47, 0.96, 19.4, 0.53, 1.04, 20.2, WHITE, nil, "ball" },
+	}
+	-- four rods across the table, red and blue players in turn
+	for i, v in ipairs({ 0.36, 0.78, 1.22, 1.64 }) do
+		local color = if i % 2 == 1 then RED else 0x4a90d9
+		table.insert(boxes, { 0.04, v - 0.015, 21.7, 0.96, v + 0.015, 22.3, STEEL, "Metal" })
+		table.insert(boxes, { 0.0, v - 0.04, 21.2, 0.06, v + 0.04, 22.8, BLACK, nil })
+		table.insert(boxes, { 0.94, v - 0.04, 21.2, 1.0, v + 0.04, 22.8, BLACK, nil })
+		for _, u in ipairs({ 0.3, 0.5, 0.7 }) do
+			table.insert(boxes, { u - 0.035, v - 0.03, 19.6, u + 0.035, v + 0.03, 23.2, color, nil })
+		end
+	end
+	return boxes
+end, { rotations = { 0, 1 } })
+
+thing("popcorn", "Popcorn Machine", "party", 1, 1, function(state: number)
+	return {
+		{ 0.24, 0.16, 0, 0.36, 0.28, 4, BLACK, nil, "cyl" },
+		{ 0.24, 0.72, 0, 0.36, 0.84, 4, BLACK, nil, "cyl" },
+		{ 0.66, 0.44, 0, 0.72, 0.56, 4, WOOD_DARK, "Wood" },
+		{ 0.16, 0.14, 4, 0.84, 0.86, 16, RED, nil },
+		{ 0.84, 0.3, 8, 0.86, 0.7, 13, 0xffe9a8, nil },
+		{ 0.14, 0.12, 16, 0.86, 0.88, 17.5, GOLD, "Metal" },
+		-- the glass box: corner posts, popcorn heaped inside
+		{ 0.16, 0.14, 17.5, 0.2, 0.18, 31, GOLD, "Metal" },
+		{ 0.16, 0.82, 17.5, 0.2, 0.86, 31, GOLD, "Metal" },
+		{ 0.8, 0.14, 17.5, 0.84, 0.18, 31, GOLD, "Metal" },
+		{ 0.8, 0.82, 17.5, 0.84, 0.86, 31, GOLD, "Metal" },
+		{ 0.22, 0.2, 17.5, 0.78, 0.8, 21, 0xfff0b8, nil },
+		{ 0.28, 0.26, 20, 0.6, 0.58, 24.5, 0xfff6d2, nil, "ball" },
+		{ 0.44, 0.42, 20, 0.74, 0.72, 24, 0xffe9a8, nil, "ball" },
+		{ 0.3, 0.5, 20, 0.54, 0.74, 23.5, 0xfff0b8, nil, "ball" },
+		{ 0.42, 0.42, 27, 0.58, 0.58, 30, STEEL, "Metal", "cyl" },
+		{ 0.46, 0.46, 25.6, 0.54, 0.54, 27, if state == 1 then 0xffd58a else 0x8a8470, if state == 1 then "Neon" else nil, "ball" },
+		{ 0.12, 0.1, 31, 0.88, 0.9, 33, RED, nil },
+		{ 0.2, 0.18, 33, 0.8, 0.82, 34.5, WHITE, nil },
+		{ 0.3, 0.28, 34.5, 0.7, 0.72, 36, RED, nil },
+	}
+end, { toggle = true, use = "toggle", useLabel = "Pop" })
+
+thing("pinball", "Pinball Table", "fun", 1, 2, function(state: number)
+	local on = state == 1
+	return {
+		{ 0.18, 0.1, 0, 0.26, 0.18, 12, STEEL, "Metal" },
+		{ 0.74, 0.1, 0, 0.82, 0.18, 12, STEEL, "Metal" },
+		{ 0.18, 1.78, 0, 0.26, 1.86, 15, STEEL, "Metal" },
+		{ 0.74, 1.78, 0, 0.82, 1.86, 15, STEEL, "Metal" },
+		-- the cabinet rises towards the back, in three steps
+		{ 0.14, 0.06, 12, 0.86, 0.66, 17, NAVY, nil },
+		{ 0.14, 0.66, 12, 0.86, 1.2, 18.5, NAVY, nil },
+		{ 0.14, 1.2, 12, 0.86, 1.62, 20, NAVY, nil },
+		{ 0.2, 0.12, 17, 0.8, 0.66, 17.4, 0x38c8b8, nil },
+		{ 0.2, 0.66, 18.5, 0.8, 1.2, 18.9, 0x38c8b8, nil },
+		{ 0.2, 1.2, 20, 0.8, 1.58, 20.4, 0x38c8b8, nil },
+		-- bumpers and flippers
+		{ 0.3, 0.84, 18.9, 0.42, 0.96, 20.6, if on then PINK else 0xb06a8a, if on then "Neon" else nil, "cyl" },
+		{ 0.58, 0.9, 18.9, 0.7, 1.02, 20.6, if on then YELLOW else 0xb0a06a, if on then "Neon" else nil, "cyl" },
+		{ 0.44, 1.28, 20.4, 0.56, 1.4, 22.1, if on then CYAN else 0x6a9aa8, if on then "Neon" else nil, "cyl" },
+		{ 0.3, 0.24, 17.4, 0.46, 0.3, 18.2, RED, nil },
+		{ 0.54, 0.24, 17.4, 0.7, 0.3, 18.2, RED, nil },
+		{ 0.47, 0.46, 17.4, 0.53, 0.52, 18.4, STEEL, "Metal", "ball" },
+		-- the lit back box
+		{ 0.12, 1.62, 12, 0.88, 1.92, 38, PURPLE_DARK, nil },
+		{ 0.18, 1.6, 23, 0.82, 1.62, 36, if on then PINK else 0x3a2c4a, if on then "Neon" else "Glass" },
+		{ 0.1, 1.6, 38, 0.9, 1.94, 39.5, GOLD, "Metal" },
+	}
+end, { toggle = true, use = "toggle", useLabel = "Play" })
+
+thing("gameshelf", "Board Game Shelf", "decor", 1, 1, function()
+	local boxes: { Box } = {
+		{ 0.1, 0.12, 0, 0.5, 0.17, 36, WOOD_DARK, "Wood" },
+		{ 0.1, 0.83, 0, 0.5, 0.88, 36, WOOD_DARK, "Wood" },
+		{ 0.1, 0.12, 0, 0.14, 0.88, 36, WOOD_DARK, "Wood" },
+		{ 0.1, 0.12, 36, 0.52, 0.88, 37.5, WOOD, "Wood" },
+	}
+	-- three shelves of game boxes, each a different colour and size
+	local colors = { RED, 0x4a90d9, YELLOW, 0x3f9a5a, PURPLE, 0xf08a3c, TEAL, PINK, CREAM }
+	local n = 0
+	for shelf = 0, 2 do
+		local z = shelf * 12
+		table.insert(boxes, { 0.12, 0.15, z, 0.5, 0.85, z + 1.5, WOOD, "Wood" })
+		local top = z + 1.5
+		for stack = 1, 3 do
+			n += 1
+			local h = 2 + (n * 7) % 3 * 0.6
+			local inset = (n * 5) % 3 * 0.03
+			table.insert(boxes, { 0.16, 0.2 + inset, top, 0.48, 0.8 - inset, top + h, colors[(n - 1) % #colors + 1], nil })
+			top += h
+		end
+	end
+	-- a trophy cup and a die on top
+	table.insert(boxes, { 0.24, 0.26, 37.5, 0.36, 0.38, 41, GOLD, "Metal", "cyl" })
+	table.insert(boxes, { 0.26, 0.56, 37.5, 0.4, 0.7, 40.3, WHITE, nil })
+	return boxes
+end)
+
+thing("snacktable", "Snack Table", "tables", 1, 2, function()
+	return concat(legs(0.16, 0.12, 0.84, 1.88, 13, 0.1, WOOD_DARK, "Wood"), {
+		{ 0.1, 0.06, 13, 0.9, 1.94, 14.5, WOOD, "Wood" },
+		{ 0.1, 0.06, 14.5, 0.9, 1.94, 14.9, 0xd94a4a, "Fabric" },
+		{ 0.1, 0.5, 14.9, 0.9, 0.66, 15, WHITE, "Fabric" },
+		{ 0.1, 1.34, 14.9, 0.9, 1.5, 15, WHITE, "Fabric" },
+		-- a bowl of crisps, a pizza, cups, a bowl of sweets
+		{ 0.3, 0.14, 14.9, 0.7, 0.46, 17.2, 0x4a90d9, nil, "cyl" },
+		{ 0.34, 0.16, 17, 0.66, 0.44, 18.6, 0xffd86a, nil, "ball" },
+		{ 0.22, 0.72, 14.9, 0.78, 1.28, 15.7, 0xe0b070, nil, "cyl" },
+		{ 0.27, 0.77, 15.7, 0.73, 1.23, 16.1, 0xf2c84a, nil, "cyl" },
+		{ 0.36, 0.86, 16.1, 0.46, 0.96, 16.4, RED, nil, "cyl" },
+		{ 0.54, 1.0, 16.1, 0.64, 1.1, 16.4, RED, nil, "cyl" },
+		{ 0.4, 1.08, 16.1, 0.5, 1.18, 16.4, RED, nil, "cyl" },
+		{ 0.24, 1.56, 14.9, 0.36, 1.68, 18.4, RED, nil, "cyl" },
+		{ 0.42, 1.62, 14.9, 0.54, 1.74, 18.4, RED, nil, "cyl" },
+		{ 0.6, 1.54, 14.9, 0.84, 1.78, 16.4, PINK, nil, "cyl" },
+		{ 0.64, 1.58, 16.2, 0.8, 1.74, 17.4, 0xb98cf0, nil, "ball" },
+	})
+end, { rotations = { 0, 1 } })
+
+thing("puzzlerug", "Puzzle Rug", "decor", 2, 2, function()
+	return {
+		{ 0.08, 0.08, 0, 1.0, 1.0, 0.8, RED, "Fabric" },
+		{ 1.0, 0.08, 0, 1.92, 1.0, 0.8, 0x4a90d9, "Fabric" },
+		{ 0.08, 1.0, 0, 1.0, 1.92, 0.8, YELLOW, "Fabric" },
+		{ 1.0, 1.0, 0, 1.92, 1.92, 0.8, 0x3f9a5a, "Fabric" },
+		-- the knobs that lock the pieces together
+		{ 0.9, 0.44, 0, 1.12, 0.66, 0.85, RED, "Fabric", "cyl" },
+		{ 1.36, 0.9, 0, 1.58, 1.12, 0.85, 0x3f9a5a, "Fabric", "cyl" },
+		{ 0.88, 1.36, 0, 1.1, 1.58, 0.85, 0x3f9a5a, "Fabric", "cyl" },
+		{ 0.44, 0.88, 0, 0.66, 1.1, 0.85, RED, "Fabric", "cyl" },
+	}
+end, { walkable = true, top = 0.85, rotations = { 0 } })
+
 -- All tiles a piece covers when its corner is at (x, y).
 function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }
 	local w, d = Furniture.footprint(def, rot)

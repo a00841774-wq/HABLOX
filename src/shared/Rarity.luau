@@ -42,6 +42,10 @@ local OF: { [string]: string } = {
 	monstera = "uncommon", fernstand = "uncommon", wicker = "uncommon", lavalamp = "uncommon", snowman = "uncommon", sled = "uncommon",
 	terrarium = "rare", planterbench = "rare", birdbath = "rare", glowcube = "rare", neonheart = "rare", pinetree = "rare",
 	neonpalm = "epic", cocoa = "epic", neonsign = "epic",
+	-- Cafe Corner and Game Night (bistrotable, bistrochair and menuboard are Common).
+	teatrolley = "uncommon", gameshelf = "uncommon", snacktable = "uncommon", puzzlerug = "uncommon",
+	espresso = "rare", pastry = "rare", popcorn = "rare",
+	foosball = "epic", pinball = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

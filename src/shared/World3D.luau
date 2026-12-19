@@ -1162,6 +1162,8 @@ local LIFE: { [string]: { kind: string, z: number, wide: number, rate: number } 
 	fountain = { kind = "water", z = 33, wide = 0.6, rate = 60 },
 	birdbath = { kind = "water", z = 20, wide = 0.3, rate = 3 },
 	cocoa = { kind = "steam", z = 22, wide = 0.8, rate = 3 },
+	espresso = { kind = "steam", z = 30, wide = 0.5, rate = 2.5 },
+	teatrolley = { kind = "steam", z = 24, wide = 0.3, rate = 2 },
 	coffee = { kind = "steam", z = 12, wide = 0.3, rate = 1.5 },
 }
 
@@ -1207,7 +1209,7 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 		elseif def.id == "balloons" and z0 >= 24 then
 			p:SetAttribute("Phase", #model:GetChildren() * 1.9 + x + y)
 			p:AddTag("HabloxBob")
-		elseif material == Enum.Material.Neon and (def.id == "tv" or def.id == "arcade") then
+		elseif material == Enum.Material.Neon and (def.id == "tv" or def.id == "arcade" or (def.id == "pinball" and z1 >= 30)) then
 			p:SetAttribute("Phase", x * 3 + y * 5)
 			p:AddTag("HabloxScreen") -- the picture changes (client/Alive)
 		end
