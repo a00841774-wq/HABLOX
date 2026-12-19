@@ -5495,6 +5495,178 @@ def _(p):
         p.tube([(x, y + 0.22, 2.34), (x, y + 0.36, 2.3), (x, y + 0.34, 2.18), (x, y + 0.2, 2.16)], 0.025, C, n=4)
 
 
+# ---- three more top pieces: Starlight Clock, Pocket Rain Cloud, Ember Egg
+
+@piece("tops2", "sclockCase")
+def _(p):
+    p.box(0.85, 0.95, 0.0, 3.15, 3.05, 0.55, C, bevel=0.08)
+    p.box(1.15, 1.2, 0.55, 1.5, 2.8, 5.5, C, bevel=0.03)
+    p.box(1.15, 1.2, 0.55, 2.85, 1.48, 5.5, C, bevel=0.05)
+    p.box(1.15, 2.52, 0.55, 2.85, 2.8, 5.5, C, bevel=0.05)
+    p.box(1.15, 1.2, 0.55, 2.85, 2.8, 1.25, C, bevel=0.05)
+    p.box(1.15, 1.2, 4.95, 2.85, 2.8, 5.5, C, bevel=0.05)
+    p.box(0.9, 0.95, 5.5, 3.1, 3.05, 8.0, C, bevel=0.08)
+    p.puff(1.0, 1.05, 7.55, 3.0, 2.95, 8.8, C, e=0.9, nu=16, nv=8)
+
+
+@piece("tops2", "sclockGold")
+def _(p):
+    p.box(0.8, 0.9, 0.5, 3.2, 3.1, 0.66, C, bevel=0.04)
+    p.box(0.84, 0.9, 5.4, 3.16, 3.1, 5.58, C, bevel=0.04)
+    p.lathe(2.0, 2.0, [(0, 8.7), (0.2, 8.7), (0.08, 8.9), (0.08, 9.0), (0, 9.0)], C, n=10)
+    ball(p, 2.0, 2.0, 9.15, 0.2, nu=10, nv=6)
+    R, r = 0.86, 0.075
+    prof = [(R + r * cos(2 * pi * k / 8), r * sin(2 * pi * k / 8)) for k in range(8)]
+    face_disc(p, 3.12, 2.0, 6.75, prof + prof[:1], n=24)
+    for z in (1.25, 4.95):
+        p.box(2.82, 1.46, z - 0.04, 2.9, 2.54, z + 0.04, C, bevel=0.02)
+
+
+@piece("tops2", "sclockFace")
+def _(p):
+    face_disc(p, 3.1, 2.0, 6.75, [(0, 0.0), (0.82, 0.0), (0.82, 0.05), (0, 0.05)], n=24)
+
+
+@piece("tops2", "sclockHands")
+def _(p):
+    p.box(3.16, 1.955, 6.72, 3.2, 2.045, 7.22, C, bevel=0.015)
+    p.box(3.16, 1.97, 6.7, 3.2, 2.58, 6.79, C, bevel=0.015)
+    ball(p, 3.19, 2.0, 6.75, 0.07, nu=8, nv=5)
+    for k in range(12):
+        a = 2 * pi * k / 12
+        y, z = 2.0 + 0.68 * sin(a), 6.75 + 0.68 * cos(a)
+        s_ = 0.05 if k % 3 else 0.075
+        p.box(3.15, y - s_, z - s_, 3.18, y + s_, z + s_, C, bevel=0.01)
+
+
+@piece("tops2", "sclockGlass")
+def _(p):
+    p.box(2.8, 1.48, 1.25, 2.84, 2.52, 4.95, C, bevel=0.01)
+
+
+@piece("tops2", "sclockPendulum")
+def _(p):
+    p.tube([(2.2, 2.0, 4.9), (2.2, 2.0, 2.45)], 0.04, C, n=6)
+    face_disc(p, 2.14, 2.0, 2.15, [(0, 0.0), (0.34, 0.0), (0.38, 0.06), (0.34, 0.12), (0, 0.12)], n=18)
+
+
+@piece("tops2", "sclockStars")
+def _(p):
+    ball(p, 3.12, 2.0, 7.78, 0.12, nu=10, nv=6)
+    for y, z in ((1.2, 7.75), (2.8, 7.75), (1.2, 5.82), (2.8, 5.82)):
+        ball(p, 3.1, y, z, 0.07, nu=8, nv=5)
+    for y, z in ((1.33, 3.1), (2.67, 3.9), (1.33, 4.5), (2.67, 2.2)):
+        ball(p, 2.86, y, z, 0.05, nu=6, nv=4)
+
+
+@piece("tops2", "rcloudPot")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (1.3, 0.0), (1.52, 0.16), (1.58, 0.82), (1.44, 0.98), (1.28, 0.98), (1.22, 0.72), (0, 0.72)], C, n=24)
+
+
+@piece("tops2", "rcloudGrass")
+def _(p):
+    p.puff(0.86, 0.86, 0.5, 3.14, 3.14, 1.08, C, e=0.9, nu=18, nv=8)
+    for k in range(11):
+        a = 2 * pi * k / 11
+        rr = 0.95 if k % 2 else 0.5
+        x, y = 2.0 + rr * cos(a), 2.0 + rr * sin(a)
+        p.lathe(x, y, [(0, 0.9), (0.1, 0.9), (0.06, 1.3), (0, 1.62 if k % 3 else 1.45)], C, n=5)
+
+
+@piece("tops2", "rcloudFlowers")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5 + 0.4
+        x, y = 2.0 + 0.72 * cos(a), 2.0 + 0.72 * sin(a)
+        for j in range(5):
+            b = 2 * pi * j / 5
+            ball(p, x + 0.1 * cos(b), y + 0.1 * sin(b), 1.2, 0.075, squash=0.6, nu=6, nv=4)
+
+
+@piece("tops2", "rcloudCentres")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5 + 0.4
+        ball(p, 2.0 + 0.72 * cos(a), 2.0 + 0.72 * sin(a), 1.23, 0.06, nu=6, nv=4)
+
+
+def _arc(p, R, r):
+    pts = [(2.0, 2.0 - R * cos(pi * k / 14), 0.95 + R * sin(pi * k / 14)) for k in range(15)]
+    p.tube(pts, r, C, n=6)
+
+
+piece("tops2", "rcloudBowA")(lambda p: _arc(p, 1.5, 0.085))
+piece("tops2", "rcloudBowB")(lambda p: _arc(p, 1.33, 0.085))
+piece("tops2", "rcloudBowC")(lambda p: _arc(p, 1.16, 0.085))
+
+
+@piece("tops2", "rcloudCloud")
+def _(p):
+    ball(p, 2.0, 2.0, 5.55, 0.98, squash=0.85, nu=16, nv=10)
+    ball(p, 2.05, 1.15, 5.3, 0.72, squash=0.85, nu=14, nv=8)
+    ball(p, 1.95, 2.9, 5.3, 0.76, squash=0.85, nu=14, nv=8)
+    ball(p, 1.3, 2.1, 5.25, 0.62, squash=0.85, nu=12, nv=8)
+    ball(p, 2.75, 1.9, 5.25, 0.66, squash=0.85, nu=12, nv=8)
+    ball(p, 2.1, 1.55, 5.95, 0.58, nu=12, nv=8)
+    ball(p, 1.9, 2.5, 5.9, 0.55, nu=12, nv=8)
+    p.puff(1.0, 0.7, 4.7, 3.0, 3.35, 5.25, C, e=0.8, nu=18, nv=8)
+
+
+def _egg_r(t):
+    return 1.22 * (sin(pi * t) ** 0.75) * (1.0 - 0.22 * t)
+
+
+def _egg_z(t):
+    return 0.7 + 3.4 * t
+
+
+@piece("tops2", "deggNest")
+def _(p):
+    ring(p, 2.0, 2.0, 0.36, 1.3, 0.36, n=18, m=8)
+    for k in range(9):
+        a = 2 * pi * k / 9
+        rr = 0.3 if k % 2 else 0.24
+        ball(p, 2.0 + 1.52 * cos(a), 2.0 + 1.52 * sin(a), 0.22, rr, squash=0.75, nu=8, nv=5)
+
+
+@piece("tops2", "deggCoals")
+def _(p):
+    p.puff(1.1, 1.1, 0.18, 2.9, 2.9, 0.82, C, e=0.9, nu=16, nv=6)
+    for k in range(6):
+        a = 2 * pi * k / 6 + 0.3
+        ball(p, 2.0 + 0.78 * cos(a), 2.0 + 0.78 * sin(a), 0.7, 0.17, squash=0.8, nu=6, nv=4)
+
+
+@piece("tops2", "deggShell")
+def _(p):
+    prof = [(0, _egg_z(0))] + [(_egg_r(k / 16), _egg_z(k / 16)) for k in range(1, 16)] + [(0, _egg_z(1))]
+    p.lathe(2.0, 2.0, prof, C, n=24)
+
+
+@piece("tops2", "deggScales")
+def _(p):
+    for row, t in enumerate((0.2, 0.36, 0.52, 0.68, 0.82)):
+        n = (9, 9, 8, 7, 5)[row]
+        for k in range(n):
+            a = 2 * pi * (k + 0.5 * (row % 2)) / n
+            rr = _egg_r(t) * 0.86
+            ball(p, 2.0 + rr * cos(a), 2.0 + rr * sin(a), _egg_z(t) - 0.05, 0.3 - 0.025 * row, squash=1.15, nu=8, nv=6)
+
+
+@piece("tops2", "deggCracks")
+def _(p):
+    for a0 in (0.0, 2.2, 4.3):
+        pts = []
+        for k, (da, t) in enumerate(((0.0, 0.28), (0.22, 0.38), (-0.1, 0.47), (0.2, 0.56), (0.0, 0.66), (0.26, 0.74))):
+            rr = _egg_r(t) * 1.03
+            pts.append((2.0 + rr * cos(a0 + da), 2.0 + rr * sin(a0 + da), _egg_z(t)))
+        p.tube(pts, 0.045, C, n=5)
+        rr = _egg_r(0.47) * 1.03
+        rr2 = _egg_r(0.5) * 1.03
+        p.tube([(2.0 + rr * cos(a0 - 0.1), 2.0 + rr * sin(a0 - 0.1), _egg_z(0.47)), (2.0 + rr2 * cos(a0 - 0.42), 2.0 + rr2 * sin(a0 - 0.42), _egg_z(0.5))], 0.04, C, n=5)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -5548,3 +5720,4 @@ if __name__ == "__main__":
     run("libmusic")
     run("partybase")
     run("hotelfix")
+    run("tops2")

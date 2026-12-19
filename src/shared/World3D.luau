@@ -1142,7 +1142,9 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		p.Material = material
 		p.Color = colour
 		p.CanCollide = false
-		if has("sway") then
+		if has("swing") then
+			p:AddTag("HabloxSwing") -- a pendulum: hangs from its top (client/Alive)
+		elseif has("sway") then
 			p:SetAttribute("Phase", (i * 3 + #model:GetChildren()) % 10)
 			p:AddTag("HabloxSway")
 		elseif has("screen") and lit then
@@ -1214,6 +1216,7 @@ local EFFECT: { [string]: string } = {
 	harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
 	arcade = "pixels", aquarium = "bubbles", crystaltree = "snow", fountain = "mist",
 	skyballoon = "flame", galaxyorb = "galaxy", throne = "royal",
+	starclock = "dust", raincloud = "rain", emberegg = "embers",
 }
 
 function World3D.dress(model: Model, tier: any, finish: any?, typeId: string?)
@@ -1423,6 +1426,47 @@ function World3D.dress(model: Model, tier: any, finish: any?, typeId: string?)
 			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.new(1, 1, 1)), LightEmission = 0.2, Rate = 0.8,
 			Lifetime = NumberRange.new(5, 7), Speed = NumberRange.new(0.3, 0.6), EmissionDirection = Enum.NormalId.Right, SpreadAngle = Vector2.new(10, 10), Size = NumberSequence.new(1.6, 2.4), Transparency = fade(0.7),
 		})
+	elseif effect == "dust" then
+		-- Slow golden dust falls past the clock, as if time were settling.
+		emit(tall + 0.6, Vector3.new(wide + 0.8, 0.2, wide + 0.8), {
+			Color = ColorSequence.new(GOLDEN, Color3.fromRGB(190, 210, 255)), Rate = 3, Lifetime = NumberRange.new(3.5, 5), Speed = NumberRange.new(0.5, 0.9),
+			EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(6, 6), Size = NumberSequence.new(0.2, 0.05), Transparency = fade(0.1),
+		})
+		for i = 0, 1 do
+			circling("auraStar", 0.3, GOLDEN, 0.75, tall + 0.7, 0.35, i * math.pi, 0.2)
+		end
+	elseif effect == "rain" then
+		-- Rain falls from the cloud onto the garden, and a little mist
+		-- lifts off the grass.
+		emit(tall * 0.72, Vector3.new(wide * 0.5, 0.2, wide * 0.5), {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.fromRGB(150, 205, 255)), LightEmission = 0.5, Rate = 16,
+			Lifetime = NumberRange.new(0.55, 0.7), Speed = NumberRange.new(5.5, 6.5), EmissionDirection = Enum.NormalId.Bottom, SpreadAngle = Vector2.new(1, 1),
+			Size = NumberSequence.new(0.09), Squash = NumberSequence.new(2.2), Transparency = fade(0.15),
+		})
+		emit(0.9, Vector3.new(wide * 0.5, 0.1, wide * 0.5), {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(Color3.new(1, 1, 1)), LightEmission = 0.3, Rate = 1.2,
+			Lifetime = NumberRange.new(1.5, 2.2), Speed = NumberRange.new(0.2, 0.4), Size = NumberSequence.new(0.5, 0.9), Transparency = fade(0.8),
+		})
+	elseif effect == "embers" then
+		-- Embers climb out of the coals, the nest glows, and three sparks
+		-- keep watch around the egg.
+		emit(0.6, Vector3.new(wide * 0.6, 0.2, wide * 0.6), {
+			Color = ColorSequence.new(Color3.fromRGB(255, 200, 90), Color3.fromRGB(255, 80, 40)), Rate = 9, Lifetime = NumberRange.new(1.6, 2.6), Speed = NumberRange.new(1, 2),
+			SpreadAngle = Vector2.new(22, 22), Size = NumberSequence.new(0.16, 0.03), Drag = 0.6, Acceleration = Vector3.new(0, 0.8, 0), Transparency = fade(0),
+		})
+		emit(0.5, Vector3.new(wide * 0.5, 0.2, wide * 0.5), {
+			Texture = "rbxasset://textures/particles/fire_main.dds", Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 90, 40)), Rate = 5,
+			Lifetime = NumberRange.new(0.5, 0.9), Speed = NumberRange.new(0.6, 1.2), SpreadAngle = Vector2.new(25, 25), Size = NumberSequence.new(0.55, 0.1), Transparency = fade(0.45),
+		})
+		local heat = Instance.new("PointLight")
+		heat.Name = "RarityHeat"
+		heat.Color = Color3.fromRGB(255, 130, 60)
+		heat.Range = 12
+		heat.Brightness = 1.4
+		heat.Parent = core
+		for i = 0, 2 do
+			circling("auraStar", 0.34, Color3.fromRGB(255, 170, 70), wide * 0.5 + 0.5, tall * 0.55, 0.6, i * 2 * math.pi / 3, 0.3)
+		end
 	elseif effect == "galaxy" then
 		-- Stars turn slowly around the orb on two tilted paths, in star dust.
 		local mid = tall * 0.55

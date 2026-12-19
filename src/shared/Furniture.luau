@@ -1186,6 +1186,54 @@ showpiece({
 	end,
 })
 
+-- Legendary: a tall clock in night blue whose pendulum never stops.
+showpiece({
+	id = "starclock",
+	kit = {
+		{ "sclockCase", 0x1e2748, "Wood" }, { "sclockGold", GOLD, "Metal" }, { "sclockFace", 0xfff3c4, "Neon" }, { "sclockHands", 0x1a1a22, "SmoothPlastic" },
+		{ "sclockGlass", 0xbfe6ff, "Glass", "clear" }, { "sclockPendulum", GOLD, "Metal", "swing" }, { "sclockStars", 0xfff3c4, "Neon", "twinkle" },
+	},
+	name = "Starlight Clock",
+	footprint = { w = 1, d = 1 },
+	twinkle = true,
+	boxes = function()
+		return { { 0.22, 0.24, 0, 0.78, 0.76, 44, 0x1e2748, "Wood" } }
+	end,
+})
+
+-- Exotic: a small cloud that rains on its own little garden.
+showpiece({
+	id = "raincloud",
+	kit = {
+		{ "rcloudPot", 0xe8dcc6, "Marble" }, { "rcloudGrass", 0x4faa55, "Grass" }, { "rcloudFlowers", 0xff8fb8, "SmoothPlastic" }, { "rcloudCentres", 0xf4c542, "SmoothPlastic" },
+		{ "rcloudBowA", 0xff5a5a, "Neon" }, { "rcloudBowB", 0xffd84a, "Neon" }, { "rcloudBowC", 0x5ab4ff, "Neon" }, { "rcloudCloud", 0xf4f7fb, "SmoothPlastic", "bob", 0, 1.6 },
+	},
+	name = "Pocket Rain Cloud",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1 },
+	bob = 22,
+	boxes = function()
+		return { { 0.12, 0.12, 0, 0.88, 0.88, 5, 0xe8dcc6, "Marble", "cyl" }, { 0.2, 0.2, 23, 0.8, 0.8, 32, 0xf4f7fb, "SmoothPlastic", "ball" } }
+	end,
+})
+
+-- Mythic: an egg in a nest of hot coals, with light in its cracks.
+showpiece({
+	id = "emberegg",
+	kit = {
+		{ "deggNest", 0x3a3038, "Slate" }, { "deggCoals", 0xff7a2a, "Neon", "twinkle" }, { "deggShell", 0x4a0c14, "SmoothPlastic", "bob", 0, 0.5 },
+		{ "deggScales", 0xa81c2a, "Metal", "bob", 0, 0.5 }, { "deggCracks", 0xffc24a, "Neon", "bob", 0, 0.5 },
+	},
+	name = "Ember Egg",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	bob = 3,
+	twinkle = true,
+	boxes = function()
+		return { { 0.14, 0.14, 0, 0.86, 0.86, 4, 0x3a3038, "Slate", "cyl" }, { 0.22, 0.22, 4, 0.78, 0.78, 20, 0x7a1420, "SmoothPlastic", "ball" } }
+	end,
+})
+
 table.remove(Furniture.order, table.find(Furniture.order, "door") :: number)
 table.insert(Furniture.order, 1, "door")
 

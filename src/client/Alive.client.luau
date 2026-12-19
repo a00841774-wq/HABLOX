@@ -46,7 +46,8 @@ local function restOf(part: BasePart): Rest?
 		return nil
 	end
 	for _, other in ipairs(model:GetChildren()) do
-		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") then
+		-- (never an effect part: the stars that circle a rare piece move)
+		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") and not other:HasTag("HabloxSwing") and string.sub(other.Name, 1, 6) ~= "Rarity" then
 			r = { still = other, at = other.CFrame:ToObjectSpace(part.CFrame) }
 			rest[part] = r
 			return r
@@ -81,6 +82,16 @@ RunService.Heartbeat:Connect(function(dt)
 				local b = math.sin(t * 0.9 + phase * 1.7) * 0.03
 				local half = leaf.Size.Y / 2
 				leaf.CFrame = home.still.CFrame * home.at * CFrame.new(0, -half, 0) * CFrame.Angles(a, 0, b) * CFrame.new(0, half, 0)
+			end
+		end
+	end
+	-- A pendulum swings from its top, a steady second each way.
+	for _, bob in ipairs(CollectionService:GetTagged("HabloxSwing")) do
+		if bob:IsA("BasePart") and bob:IsDescendantOf(workspace) then
+			local home = restOf(bob)
+			if home then
+				local half = bob.Size.Y / 2
+				bob.CFrame = home.still.CFrame * home.at * CFrame.new(0, half, 0) * CFrame.Angles(math.sin(t * math.pi) * 0.16, 0, 0) * CFrame.new(0, -half, 0)
 			end
 		end
 	end

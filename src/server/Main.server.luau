@@ -425,7 +425,7 @@ local function addConcierge(room: Room, item: RoomRules.Item)
 	end)
 	-- A wave for whoever walks in, and a cheer when there's a gift.
 	local moves = {}
-	for name, id in pairs({ wave = 507770239, cheer = 507770677 }) do
+	for name, id in pairs({ wave = 507770239, cheer = 507770677, point = 507770453, laugh = 507770818 }) do
 		local animation = Instance.new("Animation")
 		animation.AnimationId = "rbxassetid://" .. id
 		pcall(function()
@@ -492,6 +492,18 @@ local function addConcierge(room: Room, item: RoomRules.Item)
 			end)
 		end
 	end
+	-- Between guests the concierge does not stand frozen: now and then they
+	-- point the way to the elevators or share a laugh, while somebody is in
+	-- the lobby to see it.
+	task.spawn(function()
+		local random = Random.new()
+		while rig.Parent do
+			task.wait(random:NextNumber(16, 30))
+			if rig.Parent and next(room.state.avatars) ~= nil then
+				conciergeDoes(if random:NextNumber() < 0.6 then "point" else "laugh")
+			end
+		end
+	end)
 end
 
 -- Copies a live room's furniture into its owner's save data.
