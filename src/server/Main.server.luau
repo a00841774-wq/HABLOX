@@ -2358,6 +2358,28 @@ function founderPowers.gift(player)
 	end
 end
 
+-- The backups of a player (by user id; yours if none is given).
+function founderPowers.backups(player, _, data)
+	local userId = if isInt(data.userId) then data.userId else player.UserId
+	remote:FireClient(player, "backups", { userId = userId, list = PlayerStore.backups(userId) })
+end
+
+-- Puts one of those backups back. Somebody who is playing here is sent out,
+-- and has the old save when they come back in.
+function founderPowers.restore(player, _, data)
+	local userId = if isInt(data.userId) then data.userId else player.UserId
+	local slot = if data.slot == "undo" then "undo" elseif isInt(data.slot) and data.slot >= 0 and data.slot <= 6 then data.slot else nil
+	if slot == nil then
+		return
+	end
+	local result = PlayerStore.restore(userId, slot)
+	remote:FireClient(player, "restored", { userId = userId, result = result })
+	local target = Players:GetPlayerByUserId(userId)
+	if result == "online" and target then
+		target:Kick("Your suite was put back to an earlier save. Please join again.")
+	end
+end
+
 -- Starts the first-visit guide again.
 function founderPowers.tour(player, profile)
 	profile.data.tour = 1
@@ -3054,9 +3076,20 @@ local function onPlayerAdded(player: Player)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
 				notice(player, "notice.notSaving")
+			elseif profile.repairs and string.find(profile.repairs[1], "^save ") then
+				notice(player, "notice.fromBackup")
 			end
 		end
 	end)
+end
+
+local toldTooBig: { [number]: number } = {}
+PlayerStore.onTooBig = function(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player and os.clock() - (toldTooBig[userId] or -math.huge) > 120 then
+		toldTooBig[userId] = os.clock()
+		notice(player, "notice.tooBig")
+	end
 end
 
 PlayerStore.onLost = function(userId)
