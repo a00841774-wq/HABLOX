@@ -71,6 +71,35 @@ RunService.Heartbeat:Connect(function(dt)
 			flame.Transparency = if frame == now then 0 else 1
 		end
 	end
+	-- The auras of Legendary, Exotic and Mythic pieces (shared/World3D.dress):
+	-- rune rings turn on the floor, crystals and stars circle and bob.
+	for _, ring in ipairs(CollectionService:GetTagged("HabloxSpin")) do
+		local core = ring.Parent and ring.Parent:FindFirstChild("RarityCore")
+		if ring:IsA("BasePart") and core and core:IsA("BasePart") then
+			local speed = (ring:GetAttribute("Speed") or 0.4) :: number
+			local high = (ring:GetAttribute("Height") or 0.1) :: number
+			ring.CFrame = core.CFrame * CFrame.new(0, high, 0) * CFrame.Angles(0, t * speed, 0)
+			ring.Transparency = 0.2 + 0.15 * math.sin(t * 1.6)
+		end
+	end
+	for _, piece in ipairs(CollectionService:GetTagged("HabloxOrbit")) do
+		local core = piece.Parent and piece.Parent:FindFirstChild("RarityCore")
+		if piece:IsA("BasePart") and core and core:IsA("BasePart") then
+			local radius = (piece:GetAttribute("Radius") or 0) :: number
+			local high = (piece:GetAttribute("Height") or 2) :: number
+			local speed = (piece:GetAttribute("Speed") or 1) :: number
+			local phase = (piece:GetAttribute("Phase") or 0) :: number
+			local tilt = (piece:GetAttribute("Tilt") or 0) :: number
+			local bob = (piece:GetAttribute("Bob") or 0) :: number
+			local a = t * speed + phase
+			piece.CFrame = core.CFrame
+				* CFrame.new(0, high + math.sin(t * 1.7 + phase) * bob, 0)
+				* CFrame.Angles(tilt, 0, 0)
+				* CFrame.Angles(0, a, 0)
+				* CFrame.new(radius, 0, 0)
+				* CFrame.Angles(0, t * 1.5, 0.2)
+		end
+	end
 	-- Balloons tug at their strings.
 	for _, ball in ipairs(CollectionService:GetTagged("HabloxBob")) do
 		if ball:IsA("BasePart") and ball:IsDescendantOf(workspace) then

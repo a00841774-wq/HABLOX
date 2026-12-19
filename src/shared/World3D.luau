@@ -6,6 +6,7 @@
 -- Tile (x, y) becomes a square on the ground: x runs along world X and
 -- y along world Z. Box heights (art pixels in 2D) are scaled into studs.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RoomGrid = require(script.Parent.RoomGrid)
 local Furniture = require(script.Parent.Furniture)
 local Config = require(script.Parent.Config)
@@ -1153,33 +1154,149 @@ function World3D.dress(model: Model, tier: any, finish: any?)
 		sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
 		sparks.Parent = biggest
 	end
-	if (rank or 0) >= 3 then
-		-- Exotic and Mythic: an outline in their colour, seen across the room.
+	if not rank or rank < 2 then
+		return
+	end
+	-- Legendary, Exotic and Mythic each have their own signature, so you can
+	-- tell them apart from across the room. The floating pieces are made in
+	-- Blender (tools/blender/aura_pieces.py) and moved by client/Alive.
+	--   Legendary: a golden ring of runes on the floor and a star above.
+	--   Exotic:    the ring, an outline, and three crystals circling.
+	--   Mythic:    two rings turning against each other, a tilted crown of
+	--              five crystals, embers, a star and a pillar of light.
+	local tierColor: Color3 = tier.color
+	model:SetAttribute("AuraColor", tierColor)
+	model:SetAttribute("AuraRank", rank)
+	local pale = tierColor:Lerp(Color3.new(1, 1, 1), 0.45)
+	local boxAt, boxSize = model:GetBoundingBox()
+	local wide = math.max(boxSize.X, boxSize.Z)
+	local floor = boxAt.Position - Vector3.new(0, boxSize.Y / 2, 0)
+	local core = Instance.new("Part")
+	core.Name = "RarityCore"
+	core.Anchored, core.CanCollide, core.CanQuery, core.CanTouch = true, false, false, false
+	core.Transparency = 1
+	core.Size = Vector3.new(0.2, 0.2, 0.2)
+	core.CFrame = CFrame.new(floor)
+	core.Parent = model
+	local function aura(name: string, size: Vector3, c: Color3): BasePart
+		local folder = ReplicatedStorage:FindFirstChild("FurnitureModels")
+		local source = folder and folder:FindFirstChild(name)
+		local p: BasePart
+		if source and source:IsA("MeshPart") then
+			p = source:Clone()
+			p.PivotOffset = CFrame.new()
+		else
+			local plain = Instance.new("Part") -- (the Blender pieces are missing)
+			plain.Shape = if name == "auraRing" then Enum.PartType.Cylinder else Enum.PartType.Ball
+			p = plain
+			if name == "auraRing" then
+				size = Vector3.new(0.05, size.X, size.Z)
+			end
+		end
+		p.Name = "RarityAura"
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = c
+		p.Size = size
+		p.CFrame = core.CFrame
+		p.Parent = model
+		return p
+	end
+	local function ring(across: number, speed: number, c: Color3)
+		local r = aura("auraRing", Vector3.new(across, 0.06, across), c)
+		r.Transparency = 0.15
+		r:SetAttribute("Speed", speed)
+		r:SetAttribute("Height", 0.12)
+		r:AddTag("HabloxSpin")
+	end
+	local function circling(name: string, size: Vector3, c: Color3, radius: number, high: number, speed: number, phase: number, tilt: number)
+		local p = aura(name, size, c)
+		p:SetAttribute("Radius", radius)
+		p:SetAttribute("Height", high)
+		p:SetAttribute("Speed", speed)
+		p:SetAttribute("Phase", phase)
+		p:SetAttribute("Tilt", tilt)
+		p:AddTag("HabloxOrbit")
+		return p
+	end
+	local function trail(p: BasePart, c: Color3)
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(0, p.Size.Y * 0.4, 0), Vector3.new(0, -p.Size.Y * 0.4, 0)
+		a0.Parent, a1.Parent = p, p
+		local t = Instance.new("Trail")
+		t.Attachment0, t.Attachment1 = a0, a1
+		t.Lifetime = 0.45
+		t.LightEmission = 1
+		t.FaceCamera = true
+		t.Color = ColorSequence.new(c)
+		t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0) })
+		t.Parent = p
+	end
+	local around = wide / 2 + 0.9
+	ring(wide + 1.6, if rank == 2 then 0.35 else 0.6, tierColor)
+	-- A star that hovers over the piece.
+	local star = circling("auraStar", Vector3.one * (if rank == 4 then 1.1 else 0.8), pale, 0, boxSize.Y + 1.3, 1.2, 0, 0)
+	star:SetAttribute("Bob", 0.18)
+	if rank >= 3 then
 		local line = Instance.new("Highlight")
 		line.Name = "RarityLine"
 		line.FillTransparency = 1
-		line.OutlineColor = color
+		line.OutlineColor = tierColor
 		line.OutlineTransparency = if rank == 4 then 0 else 0.35
 		line.DepthMode = Enum.HighlightDepthMode.Occluded
 		line.Parent = model
 	end
-	if rank == 4 then
-		-- Mythic: a slow pillar of light.
+	if rank == 3 then
+		for i = 0, 2 do
+			local shard = circling("auraShard", Vector3.new(0.36, 1.1, 0.36), pale, around, math.max(1.6, boxSize.Y * 0.55), 1.1, i * 2 * math.pi / 3, 0)
+			shard:SetAttribute("Bob", 0.25)
+			trail(shard, tierColor)
+		end
+	elseif rank == 4 then
+		ring(wide + 3, -0.4, pale)
+		for i = 0, 4 do
+			local shard = circling("auraShard", Vector3.new(0.42, 1.3, 0.42), if i % 2 == 0 then pale else tierColor, around + 0.3, math.max(2, boxSize.Y * 0.6), 0.8, i * 2 * math.pi / 5, 0.28)
+			trail(shard, tierColor)
+		end
+		local embers = Instance.new("ParticleEmitter")
+		embers.Name = "RarityEmbers"
+		embers.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		embers.Color = ColorSequence.new(pale, tierColor)
+		embers.LightEmission = 1
+		embers.Rate = 9
+		embers.Lifetime = NumberRange.new(1.6, 2.6)
+		embers.Speed = NumberRange.new(1.2, 2.2)
+		embers.SpreadAngle = Vector2.new(25, 25)
+		embers.EmissionDirection = Enum.NormalId.Top
+		embers.Shape = Enum.ParticleEmitterShape.Cylinder
+		embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		local bed = Instance.new("Part")
+		bed.Name = "RarityBed"
+		bed.Anchored, bed.CanCollide, bed.CanQuery, bed.CanTouch = true, false, false, false
+		bed.Transparency = 1
+		bed.Size = Vector3.new(wide + 1, 0.2, wide + 1)
+		bed.CFrame = core.CFrame
+		bed.Parent = model
+		embers.Parent = bed
+		-- A slow pillar of light.
 		local base = Instance.new("Attachment")
-		base.Position = Vector3.new(0, -biggest.Size.Y / 2, 0)
-		base.Parent = biggest
+		base.Parent = core
 		local top = Instance.new("Attachment")
-		top.Position = Vector3.new(0, 14, 0)
-		top.Parent = biggest
+		top.Position = Vector3.new(0, boxSize.Y + 14, 0)
+		top.Parent = core
 		local beam = Instance.new("Beam")
 		beam.Name = "RarityBeam"
 		beam.Attachment0, beam.Attachment1 = base, top
-		beam.Color = ColorSequence.new(color)
+		beam.Color = ColorSequence.new(tierColor)
 		beam.LightEmission = 1
 		beam.FaceCamera = true
-		beam.Width0, beam.Width1 = 2.4, 0.4
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
-		beam.Parent = biggest
+		beam.Width0, beam.Width1 = wide * 0.7, 0.4
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) })
+		beam.Parent = core
+		light:SetAttribute("Breath", light.Brightness)
+		light:AddTag("HabloxBreath")
 	end
 end
 

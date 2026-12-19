@@ -703,6 +703,36 @@ function handlers.itemAdd(item)
 					return
 				end
 				local home = model:GetPivot()
+				-- A Legendary, Exotic or Mythic piece arrives with a burst of
+				-- its own colour: a ring that races outwards and a shower of sparks.
+				local auraColor, auraRank = model:GetAttribute("AuraColor"), model:GetAttribute("AuraRank")
+				if typeof(auraColor) == "Color3" and type(auraRank) == "number" then
+					local spot = itemSpot(item)
+					local wave = Instance.new("Part")
+					wave.Anchored, wave.CanCollide, wave.CanQuery, wave.CanTouch = true, false, false, false
+					wave.Shape = Enum.PartType.Cylinder
+					wave.Material = Enum.Material.Neon
+					wave.Color = auraColor
+					wave.Transparency = 0.25
+					wave.Size = Vector3.new(0.12, 1, 1)
+					wave.CFrame = CFrame.new(spot + Vector3.new(0, 0.15, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+					wave.Parent = Workspace
+					local reach = 8 + auraRank * 4
+					TweenService:Create(wave, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.12, reach, reach), Transparency = 1 }):Play()
+					local burst = Instance.new("ParticleEmitter")
+					burst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+					burst.Color = ColorSequence.new(Color3.new(1, 1, 1), auraColor)
+					burst.LightEmission = 1
+					burst.Rate = 0
+					burst.Lifetime = NumberRange.new(0.8, 1.5)
+					burst.Speed = NumberRange.new(8, 16)
+					burst.Drag = 3
+					burst.SpreadAngle = Vector2.new(180, 180)
+					burst.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+					burst.Parent = wave
+					burst:Emit(14 * auraRank)
+					Debris:AddItem(wave, 2)
+				end
 				local drop = Instance.new("NumberValue")
 				drop.Value = 1.8
 				drop.Changed:Connect(function(v)
