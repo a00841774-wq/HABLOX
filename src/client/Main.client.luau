@@ -10,6 +10,8 @@ local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local RoomGrid = require(Shared.RoomGrid)
@@ -644,6 +646,54 @@ function handlers.itemAdd(item)
 		state.items[item.id] = item
 		Feel.play("place", itemSpot(item))
 		ghostKey = nil -- what fits here has changed
+		-- The piece drops in with a little bounce and a puff of dust.
+		do
+			task.spawn(function()
+				local model: Model? = nil
+				for _ = 1, 20 do
+					model = itemModel(item.id)
+					if model then
+						break
+					end
+					task.wait(0.05)
+				end
+				if not model then
+					return
+				end
+				local home = model:GetPivot()
+				local drop = Instance.new("NumberValue")
+				drop.Value = 1.8
+				drop.Changed:Connect(function(v)
+					if model.Parent then
+						model:PivotTo(home + Vector3.new(0, v, 0))
+					end
+				end)
+				model:PivotTo(home + Vector3.new(0, 1.8, 0))
+				TweenService:Create(drop, TweenInfo.new(0.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), { Value = 0 }):Play()
+				Debris:AddItem(drop, 0.7)
+				local size = model:GetExtentsSize()
+				local puff = Instance.new("Part")
+				puff.Anchored, puff.CanCollide, puff.CanQuery, puff.Transparency = true, false, false, 1
+				puff.Size = Vector3.new(math.max(1, size.X * 0.8), 0.2, math.max(1, size.Z * 0.8))
+				puff.Position = itemSpot(item)
+				puff.Parent = Workspace
+				local dust = Instance.new("ParticleEmitter")
+				dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+				dust.Color = ColorSequence.new(Color3.fromRGB(236, 222, 200))
+				dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+				dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.2) })
+				dust.Lifetime = NumberRange.new(0.4, 0.7)
+				dust.Speed = NumberRange.new(2, 5)
+				dust.SpreadAngle = Vector2.new(80, 80)
+				dust.EmissionDirection = Enum.NormalId.Top
+				dust.Rate = 0
+				dust.Parent = puff
+				task.delay(0.16, function()
+					dust:Emit(10)
+				end)
+				Debris:AddItem(puff, 1.5)
+			end)
+		end
 	end
 end
 
@@ -1822,6 +1872,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			setFloorTool(nil)
 			selectItem(nil)
 			Hud.showPlayer(nil)
+		else
+			Hud.key(input.KeyCode)
 		end
 	end
 end)

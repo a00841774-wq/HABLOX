@@ -127,12 +127,34 @@ local function pad(parent: GuiObject, x: number, y: number)
 	p.Parent = parent
 end
 
+-- One small family of sounds for everything you can press.
+local function uiSound(kind: string)
+	if not screen then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = if kind == "hover" then "rbxasset://sounds/switch.wav" else "rbxasset://sounds/clickfast.wav"
+	sound.Volume = if kind == "hover" then 0.05 else 0.22
+	sound.PlaybackSpeed = if kind == "hover" then 1.9 else 1.15
+	sound.Parent = screen
+	sound:Play()
+	Debris:AddItem(sound, 1)
+end
+
+-- Buttons a key can press: the key, and what pressing does.
+local clicks: { [GuiButton]: () -> () } = {}
+local keys: { [Enum.KeyCode]: GuiButton } = {}
+
 -- Grows a little under the mouse, squashes when pressed, springs back.
 local function springy(b: GuiButton, grow: number, target: GuiObject?)
 	local scale = Instance.new("UIScale")
 	scale.Parent = target or b
 	b.MouseEnter:Connect(function()
+		uiSound("hover")
 		tween(scale, 0.25, { Scale = grow }, Enum.EasingStyle.Back)
+	end)
+	b.Activated:Connect(function()
+		uiSound("press")
 	end)
 	b.MouseLeave:Connect(function()
 		tween(scale, 0.18, { Scale = 1 })
@@ -393,7 +415,33 @@ local function iconButton(icon: string, tip: string, side: string, size: number,
 		tween(b, 0.2, { BackgroundTransparency = if b:GetAttribute("On") then 0.2 else 1 })
 	end)
 	b.Activated:Connect(onClick)
+	clicks[b] = onClick
 	return b
+end
+
+-- Gives a picture button a key, and shows it in the button's name.
+local function hotkey(b: GuiButton, key: Enum.KeyCode)
+	keys[key] = b
+	b:SetAttribute("Tip", (b:GetAttribute("Tip") or "") .. "  [" .. key.Name .. "]")
+end
+
+-- A key was pressed: presses its button, if that button is on screen.
+function Hud.key(key: Enum.KeyCode): boolean
+	local b = keys[key]
+	local click = b and clicks[b]
+	if b and click and b.Visible and b:IsDescendantOf(screen) then
+		local ancestor = b.Parent
+		while ancestor and ancestor ~= screen do
+			if ancestor:IsA("GuiObject") and not ancestor.Visible then
+				return false
+			end
+			ancestor = ancestor.Parent
+		end
+		uiSound("press")
+		click()
+		return true
+	end
+	return false
 end
 
 local function makeRow(parent: Instance, padding: number): UIListLayout
@@ -584,6 +632,9 @@ function Hud.build(gui: ScreenGui, cb)
 	round(phoneBadge, 4)
 	phoneBadge.Parent = phone
 	phoneButton = phone
+	hotkey(phone, Enum.KeyCode.P)
+	hotkey(emotes, Enum.KeyCode.T)
+	hotkey(editButton, Enum.KeyCode.F)
 	playOnly = { emotes, say } -- their trays sit where the furniture shelf is
 	labelled(emotes, Text.get("dock.emotes"), 72)
 	labelled(say, Text.get("dock.say"), 72)
@@ -1236,6 +1287,7 @@ function Hud.build(gui: ScreenGui, cb)
 		b.LayoutOrder = order
 		b.Parent = strip
 		labelled(b, Text.get(label), 76)
+		hotkey(b, ({ Enum.KeyCode.M, Enum.KeyCode.H, Enum.KeyCode.B })[order])
 	end
 	stripButton(1, "elevator", "tip.places", "dock.places", function()
 		if roomsPanel.Visible then
@@ -2963,7 +3015,21 @@ function Hud.setDoors(info: { price: number?, have: number, saved: number })
 end
 
 -- The number on the phone button (0 hides it).
+local phoneBob: Tween? = nil
 function Hud.setPhoneBadge(n: number)
+	-- With something unread the phone bobs gently, and nothing else moves.
+	local icon = phoneButton:FindFirstChild("Icon")
+	if icon and icon:IsA("GuiObject") then
+		if n > 0 and not phoneBob then
+			local bob = TweenService:Create(icon, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0.5, 0, 0.5, -4) })
+			bob:Play()
+			phoneBob = bob
+		elseif n <= 0 and phoneBob then
+			phoneBob:Cancel()
+			phoneBob = nil
+			icon.Position = UDim2.fromScale(0.5, 0.5)
+		end
+	end
 	phoneBadge.Visible = n > 0
 	phoneBadge.Text = if n > 9 then "9+" else tostring(n)
 end
