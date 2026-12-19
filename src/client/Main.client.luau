@@ -1136,8 +1136,14 @@ function handlers.crate(data)
 	Hud.showReveal(data.code, data.reward)
 end
 
-function handlers.undo(count)
-	Drawer.setUndo(count)
+function handlers.layouts(counts)
+	Drawer.setLayouts(counts)
+end
+
+local undoCount, redoCount = 0, 0
+function handlers.undo(count, again)
+	undoCount, redoCount = count, again or 0
+	Drawer.setUndo(count, again)
 end
 
 function handlers.suite(data)
@@ -1876,6 +1882,18 @@ Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
 		selectItem(nil)
 		send("undo")
 	end,
+	onLayout = function(action: string, slot: number?)
+		Feel.play("ui")
+		cancelDrag()
+		selectItem(nil)
+		send(action, { slot = slot })
+	end,
+	onRedo = function()
+		Feel.play("ui")
+		cancelDrag()
+		selectItem(nil)
+		send("redo")
+	end,
 	onPickFurniture = function(typeId: string)
 		Feel.play("ui")
 		if typeId == "door" then
@@ -2101,6 +2119,20 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			zoom(1)
 		elseif input.KeyCode == Enum.KeyCode.Minus or input.KeyCode == Enum.KeyCode.KeypadMinus then
 			zoom(-1)
+		elseif input.KeyCode == Enum.KeyCode.Z and editing then
+			if undoCount > 0 then
+				Feel.play("ui")
+				cancelDrag()
+				selectItem(nil)
+				send("undo")
+			end
+		elseif input.KeyCode == Enum.KeyCode.Y and editing then
+			if redoCount > 0 then
+				Feel.play("ui")
+				cancelDrag()
+				selectItem(nil)
+				send("redo")
+			end
 		elseif input.KeyCode == Enum.KeyCode.Z and not editing then
 			-- Photo mode: everything on the screen steps aside for a clean picture.
 			photo = not photo

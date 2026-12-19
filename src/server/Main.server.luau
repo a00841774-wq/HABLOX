@@ -1157,7 +1157,9 @@ end
 
 -- What can be undone, per player (see actions.undo).
 local undoStack: { [number]: { any } } = {}
-local undoing = false
+local redoStack: { [number]: { any } } = {}
+-- "undo" or "redo" while a step is being taken back or done again.
+local replaying: string? = nil
 
 local function stopEditing(player: Player, room: Room)
 	local userId = player.UserId
@@ -1167,7 +1169,8 @@ local function stopEditing(player: Player, room: Room)
 	end
 	away[userId] = nil
 	undoStack[userId] = nil
-	remote:FireClient(player, "undo", 0)
+	redoStack[userId] = nil
+	remote:FireClient(player, "undo", 0, 0)
 	-- Back where we were, or at the door if something is there now.
 	if not RoomRules.isWalkable(room.state, avatar.x, avatar.y) or RoomRules.avatarOn(room.state, avatar.x, avatar.y) then
 		local door = room.state.grid.door
@@ -2664,17 +2667,21 @@ end
 -- Undo: for every change to the furniture, how to take it back. Kept while
 -- the player stays in edit mode in this room (the list itself is declared
 -- above stopEditing, which empties it).
+-- Taking a step back remembers how to do it again (redo); a fresh change
+-- forgets the steps that could have been done again.
 local function remember(player: Player, entry: any)
-	if undoing then
-		return
-	end
-	local stack = undoStack[player.UserId] or {}
-	undoStack[player.UserId] = stack
+	local userId = player.UserId
+	local stacks = if replaying == "undo" then redoStack else undoStack
+	local stack = stacks[userId] or {}
+	stacks[userId] = stack
 	table.insert(stack, entry)
 	if #stack > 30 then
 		table.remove(stack, 1)
 	end
-	remote:FireClient(player, "undo", #stack)
+	if not replaying then
+		redoStack[userId] = nil
+	end
+	remote:FireClient(player, "undo", #(undoStack[userId] or {}), #(redoStack[userId] or {}))
 end
 
 function actions.place(player: Player, data: any)
@@ -2702,17 +2709,19 @@ function actions.place(player: Player, data: any)
 		touch(room)
 		broadcast(room, "itemAdd", item)
 		refreshSeated(room)
-		if undoing then
+		if replaying then
 			-- It has a new number now: older steps must find it again.
-			for _, entry in ipairs(undoStack[player.UserId] or {}) do
-				if entry.id == data.was then
-					entry.id = item.id
+			for _, stack in ipairs({ undoStack[player.UserId] or {}, redoStack[player.UserId] or {} }) do
+				for _, entry in ipairs(stack) do
+					if entry.id == data.was then
+						entry.id = item.id
+					end
 				end
 			end
 		end
 		remember(player, { kind = "pickup", id = item.id })
 		tourTo(player, 6, 5)
-		if not undoing then
+		if not replaying then
 			Daily.count(player, "place")
 		end
 	else
@@ -2837,14 +2846,15 @@ function actions.tint(player: Player, data: any)
 	end
 end
 
--- Takes back the last change to the furniture.
-function actions.undo(player: Player)
-	local stack = undoStack[player.UserId]
+-- Takes back the last change to the furniture, or does it again.
+local function replay(player: Player, mode: string)
+	local userId = player.UserId
+	local stack = if mode == "undo" then undoStack[userId] else redoStack[userId]
 	local entry = stack and table.remove(stack)
 	if not entry or not editableRoom(player) then
 		return
 	end
-	undoing = true
+	replaying = mode
 	if entry.kind == "pickup" then
 		actions.pickup(player, { id = entry.id })
 	elseif entry.kind == "move" then
@@ -2852,8 +2862,113 @@ function actions.undo(player: Player)
 	else
 		actions.place(player, { code = entry.code, x = entry.x, y = entry.y, rot = entry.rot, was = entry.id })
 	end
-	undoing = false
-	remote:FireClient(player, "undo", #(stack :: { any }))
+	replaying = nil
+	remote:FireClient(player, "undo", #(undoStack[userId] or {}), #(redoStack[userId] or {}))
+end
+
+function actions.undo(player: Player)
+	replay(player, "undo")
+end
+
+function actions.redo(player: Player)
+	replay(player, "redo")
+end
+
+-- Saved layouts: three for every room. A layout is only where each piece
+-- stands; the pieces themselves stay in the room or the bag, so nothing can
+-- be copied or lost by saving and loading.
+local LAYOUT_SLOTS = 3
+
+local function sendLayouts(player: Player, room: Room)
+	local saved: any = room.data and (room.data :: any).layouts or {}
+	local counts = {}
+	for slot = 1, LAYOUT_SLOTS do
+		local layout = saved[tostring(slot)]
+		counts[slot] = if type(layout) == "table" then #layout else 0
+	end
+	remote:FireClient(player, "layouts", counts)
+end
+
+function actions.layouts(player: Player)
+	local room = editableRoom(player)
+	if room then
+		sendLayouts(player, room)
+	end
+end
+
+function actions.layoutSave(player: Player, data: any)
+	local room = editableRoom(player)
+	local profile = PlayerStore.get(player.UserId)
+	if not room or not room.data or not profile or type(data) ~= "table" or not isInt(data.slot) or data.slot < 1 or data.slot > LAYOUT_SLOTS then
+		return
+	end
+	local layout = {}
+	for _, item in pairs(room.state.items) do
+		if item.type ~= "door" and Rarity.ownable(item.type) then
+			table.insert(layout, { c = Rarity.code(item.type, item.finish, item.serial, item.tint), x = item.x, y = item.y, r = item.rot, z = item.z or 0 })
+		end
+	end
+	-- What stands on something else goes last, so its table is there first.
+	table.sort(layout, function(p, q)
+		return p.z < q.z
+	end)
+	local roomData: any = room.data
+	roomData.layouts = if type(roomData.layouts) == "table" then roomData.layouts else {}
+	roomData.layouts[tostring(data.slot)] = if #layout > 0 then layout else nil
+	profile.dirty = true
+	notice(player, if #layout > 0 then "layout.saved" else "layout.cleared", { n = data.slot, pieces = #layout })
+	sendLayouts(player, room)
+end
+
+function actions.layoutLoad(player: Player, data: any)
+	local room = editableRoom(player)
+	local profile = PlayerStore.get(player.UserId)
+	if not room or not room.data or not profile or type(data) ~= "table" or not isInt(data.slot) then
+		return
+	end
+	local saved: any = (room.data :: any).layouts
+	local layout = type(saved) == "table" and saved[tostring(data.slot)]
+	if type(layout) ~= "table" or #layout == 0 then
+		return
+	end
+	local stored = profile.data.stored
+	-- Everything in the room goes into the bag first...
+	for id, item in pairs(table.clone(room.state.items)) do
+		if item.type ~= "door" and Rarity.ownable(item.type) then
+			room.state.items[id] = nil
+			if games[item] then
+				endGame(games[item])
+				games[item] = nil
+			end
+			if room.models[id] then
+				room.models[id]:Destroy()
+				room.models[id] = nil
+			end
+			broadcast(room, "itemRemove", id)
+			table.insert(stored, Rarity.code(item.type, item.finish, item.serial, item.tint))
+		end
+	end
+	-- ...then each piece of the layout that is in the bag takes its place.
+	local placed = 0
+	for _, entry in ipairs(layout) do
+		local at = type(entry) == "table" and table.find(stored, entry.c)
+		local typeId, finish, serial, tint = Rarity.parse(type(entry) == "table" and entry.c)
+		if at and typeId and isInt(entry.x) and isInt(entry.y) and isInt(entry.r) then
+			local item = addItem(room, typeId, entry.x, entry.y, entry.r, nil, finish, serial, tint)
+			if item then
+				table.remove(stored, at)
+				broadcast(room, "itemAdd", item)
+				placed += 1
+			end
+		end
+	end
+	profile.dirty = true
+	undoStack[player.UserId], redoStack[player.UserId] = nil, nil
+	remote:FireClient(player, "undo", 0, 0)
+	itemChanged(room, nil)
+	sendBag(player)
+	paintDoorOf(player.UserId)
+	notice(player, if placed == #layout then "layout.loaded" else "layout.partly", { n = data.slot, pieces = placed, all = #layout })
 end
 
 ----------------------------------------------------------------------------

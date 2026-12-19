@@ -8,6 +8,7 @@ local Furniture = require(Shared.Furniture)
 local Looks = require(Shared.Looks)
 local Text = require(Shared.Text)
 local Rarity = require(Shared.Rarity)
+local Sets = require(Shared.Sets)
 local Glyphs = require(script.Parent.Glyphs)
 
 local Drawer = {}
@@ -22,6 +23,7 @@ local placingType: string? = nil -- the code of the piece in hand
 local bag: { string } = {}
 local fillShelf: ({ string }) -> () = function() end
 local undoButton: TextButton? = nil
+local redoButton: TextButton? = nil
 local floorMode: string? = nil -- "add", "remove" or no floor tool
 local floorLevel = 0
 local refreshers: { () -> () } = {} -- redraw what is chosen
@@ -224,10 +226,30 @@ local function furniturePage(parent: Instance): Frame
 	local function typeOf(code: string): string
 		return (string.match(code, "^%w+")) :: string
 	end
+	-- What is typed in the search box: part of a piece's name, its style
+	-- ("scandi", "deco") or its rarity ("rare").
+	local wanted = ""
+	local nothing: TextLabel
+	local function matches(code: string): boolean
+		if wanted == "" then
+			return true
+		end
+		local typeId = typeOf(code)
+		local set = Sets.of(typeId)
+		local words = string.lower(Furniture.defs[typeId].name .. " " .. (if set then set.name else "") .. " " .. Rarity.of(typeId).name)
+		return string.find(words, wanted, 1, true) ~= nil
+	end
 	local function filter()
+		local shown = 0
 		for code, tile in pairs(tiles) do
-			tile.Visible = category == "all" or Furniture.defs[typeOf(code)].category == category
+			tile.Visible = (category == "all" or Furniture.defs[typeOf(code)].category == category) and matches(code)
 			tile.BackgroundColor3 = if placingType == code then kit.ACCENT else kit.TILE
+			if tile.Visible then
+				shown += 1
+			end
+		end
+		if nothing then
+			nothing.Visible = shown == 0 and next(tiles) ~= nil and wanted ~= ""
 		end
 	end
 	table.insert(refreshers, filter)
@@ -240,6 +262,41 @@ local function furniturePage(parent: Instance): Frame
 			shelf.CanvasPosition = Vector2.zero
 		end)
 	end
+	-- Search: last in the row, so the pictures stay where they were.
+	local search = Instance.new("TextBox")
+	search.Name = "Search"
+	search.LayoutOrder = 99
+	search.Size = UDim2.fromOffset(132, 30)
+	search.BackgroundColor3 = kit.TILE
+	search.BorderSizePixel = 0
+	search.Font = Enum.Font.Arcade
+	search.TextSize = 14
+	search.TextColor3 = kit.LIGHT
+	search.PlaceholderColor3 = kit.LIGHT:Lerp(kit.TILE, 0.5)
+	search.PlaceholderText = Text.get("bag.search")
+	search.Text = ""
+	search.ClearTextOnFocus = false
+	search.TextXAlignment = Enum.TextXAlignment.Left
+	search.ClipsDescendants = true
+	kit.pad(search, 8, 0)
+	kit.round(search, 6)
+	search.Parent = cats
+	search:GetPropertyChangedSignal("Text"):Connect(function()
+		wanted = string.lower(string.sub(search.Text, 1, 24))
+		shelf.CanvasPosition = Vector2.zero
+		filter()
+	end)
+	nothing = Instance.new("TextLabel")
+	nothing.BackgroundTransparency = 1
+	nothing.AutomaticSize = Enum.AutomaticSize.X
+	nothing.Size = UDim2.fromOffset(0, 54)
+	nothing.Font = Enum.Font.Arcade
+	nothing.TextSize = 14
+	nothing.TextColor3 = kit.LIGHT
+	nothing.Text = "  " .. Text.get("bag.nothing")
+	nothing.LayoutOrder = 9998
+	nothing.Visible = false
+	nothing.Parent = shelf
 	local empty = Instance.new("TextLabel")
 	empty.BackgroundTransparency = 1
 	empty.AutomaticSize = Enum.AutomaticSize.X
@@ -286,7 +343,8 @@ local function furniturePage(parent: Instance): Frame
 			if code ~= "door" then
 				local tier = Rarity.of(typeId)
 				kit.outline(b, if finish then Rarity.FINISH[finish].color else tier.color, 2, 0)
-				b:SetAttribute("Tip", tier.name .. " " .. Rarity.title(typeId, finish, serial))
+				local set = Sets.of(typeId)
+				b:SetAttribute("Tip", tier.name .. " " .. Rarity.title(typeId, finish, serial) .. (if set then " (" .. set.name .. ")" else ""))
 				if counts[code] > 1 then
 					local n = Instance.new("TextLabel")
 					n.BackgroundColor3 = kit.DARK
@@ -584,6 +642,72 @@ local function floorPage(parent: Instance): Frame
 	return p
 end
 
+-- Saved layouts: three slots for this room, each with Use and Save.
+local layoutCounts: { number } = { 0, 0, 0 }
+local function layoutsPage(parent: Instance): Frame
+	local p = page(parent)
+	local asked = 0 -- the slot whose Save was pressed once (press again to replace)
+	for slot = 1, 3 do
+		local row = Instance.new("Frame")
+		row.LayoutOrder = slot
+		row.BackgroundTransparency = 1
+		row.Size = UDim2.new(1, 0, 0, 28)
+		kit.makeRow(row, 8).VerticalAlignment = Enum.VerticalAlignment.Center
+		row.Parent = p
+		local name = Instance.new("TextLabel")
+		name.LayoutOrder = 1
+		name.BackgroundTransparency = 1
+		name.Size = UDim2.fromOffset(190, 24)
+		name.Font = Enum.Font.Arcade
+		name.TextSize = 14
+		name.TextColor3 = kit.LIGHT
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.Parent = row
+		local use = chip(row, 2, Text.get("layout.load"), function()
+			return false
+		end, function()
+			asked = 0
+			callbacks.onLayout("layoutLoad", slot)
+		end)
+		local save = chip(row, 3, Text.get("layout.save"), function()
+			return asked == slot
+		end, function()
+			if layoutCounts[slot] > 0 and asked ~= slot then
+				asked = slot
+			else
+				asked = 0
+				callbacks.onLayout("layoutSave", slot)
+			end
+		end)
+		table.insert(refreshers, function()
+			local n = layoutCounts[slot]
+			name.Text = Text.get("layout.name", { n = slot }) .. ":  " .. (if n > 0 then Text.get("layout.count", { n = n }) else Text.get("layout.none"))
+			name.TextTransparency = if n > 0 then 0 else 0.4
+			use.Visible = n > 0
+			save.Text = if asked == slot then Text.get("layout.sure") else Text.get("layout.save")
+		end)
+	end
+	local hint = Instance.new("TextLabel")
+	hint.LayoutOrder = 4
+	hint.BackgroundTransparency = 1
+	hint.Size = UDim2.new(1, 0, 0, 18)
+	hint.Font = Enum.Font.Arcade
+	hint.TextSize = 13
+	hint.TextColor3 = kit.LIGHT
+	hint.TextTransparency = 0.3
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.Text = Text.get("layout.hint")
+	hint.Parent = p
+	return p
+end
+
+function Drawer.setLayouts(counts: { number })
+	layoutCounts = counts
+	if kit then
+		refresh()
+	end
+end
+
 function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	kit, callbacks = hudKit, cb
 	local panel = kit.makePanel("Drawer", gui)
@@ -608,13 +732,16 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	body.Size = UDim2.new(1, 0, 0, 148)
 	body.Parent = panel
 
-	local pages = { furniture = furniturePage(body), floor = floorPage(body), look = lookPage(body), music = musicPage(body), mood = vibePage(body) }
+	local pages = { furniture = furniturePage(body), floor = floorPage(body), look = lookPage(body), music = musicPage(body), mood = vibePage(body), layouts = layoutsPage(body) }
 	local open = "furniture"
-	for i, name in ipairs({ "furniture", "floor", "look", "music", "mood" }) do
+	for i, name in ipairs({ "furniture", "floor", "look", "music", "mood", "layouts" }) do
 		local b = picture(tabs, i, if name == "music" then "vibe" else name, Text.get("tab." .. name), function()
 			return open == name
 		end, function()
 			open = name
+			if name == "layouts" then
+				callbacks.onLayout("layouts")
+			end
 			if name ~= "furniture" then
 				callbacks.onLeaveFurniture() -- stop placing while choosing colours or music
 			end
@@ -625,7 +752,7 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 		end)
 		worded(b, Text.get("tabword." .. name))
 	end
-	local undo = picture(tabs, 9, "undo", Text.get("edit.undo"), function()
+	local undo = picture(tabs, 9, "undo", Text.get("edit.undo.tip"), function()
 		return false
 	end, function()
 		callbacks.onUndo()
@@ -633,12 +760,20 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	worded(undo, Text.get("edit.undo"))
 	undo.Visible = false
 	undoButton = undo
+	local redo = picture(tabs, 10, "redo", Text.get("edit.redo.tip"), function()
+		return false
+	end, function()
+		callbacks.onRedo()
+	end)
+	worded(redo, Text.get("edit.redo"))
+	redo.Visible = false
+	redoButton = redo
 	table.insert(refreshers, function()
 		for name, p in pairs(pages) do
 			p.Visible = open == name
 		end
 		-- Only as tall as the open page needs.
-		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, music = 124, mood = 150 })[open])
+		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, music = 124, mood = 150, layouts = 122 })[open])
 	end)
 	refresh()
 	return panel
@@ -672,9 +807,12 @@ function Drawer.setBag(codes: { string })
 end
 
 -- How many changes can be taken back.
-function Drawer.setUndo(count: number)
+function Drawer.setUndo(count: number, again: number?)
 	if undoButton then
 		undoButton.Visible = count > 0
+	end
+	if redoButton then
+		redoButton.Visible = (again or 0) > 0
 	end
 end
 

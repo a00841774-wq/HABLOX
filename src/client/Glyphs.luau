@@ -267,6 +267,23 @@ DRAW.undo = function(c)
 	end
 	P(c, { 2, 14, 13, 11, 10, 22 }, "y")
 end
+DRAW.layouts = function(c)
+	-- Three little room plans, one behind the other.
+	R(c, 11, 4, 27, 16, "n")
+	R(c, 7, 8, 23, 20, "o")
+	R(c, 3, 12, 19, 26, "w")
+	R(c, 5, 14, 9, 18, "t")
+	R(c, 12, 20, 17, 24, "p")
+	R(c, 12, 14, 14, 16, "y")
+end
+DRAW.redo = function(c)
+	-- The same arrow, curling forward to the right.
+	for a = 10, 260, 4 do
+		local r = math.rad(a)
+		R(c, 14 + math.cos(r) * 9 - 1, 17 - math.sin(r) * 9 - 1, 14 + math.cos(r) * 9 + 1, 17 - math.sin(r) * 9 + 1, "y")
+	end
+	P(c, { 29, 14, 18, 11, 21, 22 }, "y")
+end
 DRAW.phone = function(c)
 	-- A handset standing up: dark body, bright screen, three little apps.
 	R(c, 9, 2, 22, 29, "d")
