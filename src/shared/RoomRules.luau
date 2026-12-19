@@ -18,6 +18,8 @@ export type Item = {
 	finish: string?, -- a special finish (shared/Rarity)
 	serial: number?, -- its number, on a Legendary piece
 	tint: number?, -- the colour its owner gave it (Furniture.TINTS)
+	nx: number?, -- nudged off the middle of its tile, in quarter tiles (-1, 0 or 1)
+	ny: number?,
 }
 
 export type Avatar = {

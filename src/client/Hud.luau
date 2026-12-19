@@ -39,6 +39,9 @@ local GLASS = 0.14 -- how see-through the dark panels are
 local callbacks
 local selectionPanel: Frame
 local selectionTitle: TextLabel
+local selectionStyle: TextLabel
+local nudgeRow: Frame
+local openStoreTab = function(_id: string) end -- filled in when the store is built
 local tintRow: Frame
 local tintDots: { [number]: TextButton } = {}
 local editButton: any
@@ -851,6 +854,14 @@ function Hud.build(gui: ScreenGui, cb)
 	close.Activated:Connect(function()
 		callbacks.onDeselect()
 	end)
+	-- Which style or set the piece belongs to.
+	selectionStyle = makeTitle(selectionPanel)
+	selectionStyle.Name = "Style"
+	selectionStyle.LayoutOrder = 1
+	selectionStyle.TextSize = 13
+	selectionStyle.TextColor3 = LIGHT
+	selectionStyle.TextTransparency = 0.25
+	selectionTitle.LayoutOrder = 0
 	-- Colour dots for pieces whose main part can be recoloured.
 	tintRow = Instance.new("Frame")
 	tintRow.Name = "Colours"
@@ -859,6 +870,18 @@ function Hud.build(gui: ScreenGui, cb)
 	tintRow.LayoutOrder = 3
 	makeRow(tintRow, 5)
 	tintRow.Parent = selectionPanel
+	local paintWord = Instance.new("TextLabel")
+	paintWord.Name = "Word"
+	paintWord.BackgroundTransparency = 1
+	paintWord.AutomaticSize = Enum.AutomaticSize.X
+	paintWord.Size = UDim2.fromOffset(0, 20)
+	paintWord.Font = Enum.Font.Arcade
+	paintWord.TextSize = 13
+	paintWord.TextColor3 = LIGHT
+	paintWord.TextTransparency = 0.25
+	paintWord.Text = Text.get("edit.repaint", { n = Config.TINT_PRICE })
+	paintWord.LayoutOrder = 99
+	paintWord.Parent = tintRow
 	for n = 0, #Furniture.TINTS do
 		local dot = Instance.new("TextButton")
 		dot.Name = "Tint" .. n
@@ -886,9 +909,40 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 		tintDots[n] = dot
 	end
+	-- Small pieces: four arrows that slide it a little off the middle of
+	-- its tile.
+	nudgeRow = Instance.new("Frame")
+	nudgeRow.Name = "Nudge"
+	nudgeRow.BackgroundTransparency = 1
+	nudgeRow.AutomaticSize = Enum.AutomaticSize.XY
+	nudgeRow.LayoutOrder = 3
+	makeRow(nudgeRow, 5).VerticalAlignment = Enum.VerticalAlignment.Center
+	nudgeRow.Parent = selectionPanel
+	tintRow.LayoutOrder = 4
+	local nudgeWord = Instance.new("TextLabel")
+	nudgeWord.BackgroundTransparency = 1
+	nudgeWord.AutomaticSize = Enum.AutomaticSize.X
+	nudgeWord.Size = UDim2.fromOffset(0, 26)
+	nudgeWord.Font = Enum.Font.Arcade
+	nudgeWord.TextSize = 13
+	nudgeWord.TextColor3 = LIGHT
+	nudgeWord.TextTransparency = 0.25
+	nudgeWord.Text = Text.get("edit.nudge") .. " "
+	nudgeWord.LayoutOrder = 0
+	nudgeWord.Parent = nudgeRow
+	for i, arrow in ipairs({ { "<", -1, 0 }, { ">", 1, 0 }, { "^", 0, -1 }, { "v", 0, 1 } }) do
+		local b = makeButton(arrow[1], 30)
+		b.Name = "Nudge" .. i
+		b.Size = UDim2.fromOffset(30, 26)
+		b.LayoutOrder = i
+		b.Parent = nudgeRow
+		b.Activated:Connect(function()
+			callbacks.onNudge(arrow[2], arrow[3])
+		end)
+	end
 	local moveHint = makeTitle(selectionPanel)
 	moveHint.Name = "Hint"
-	moveHint.LayoutOrder = 4
+	moveHint.LayoutOrder = 5
 	moveHint.TextSize = 13
 	moveHint.TextColor3 = LIGHT
 	moveHint.TextTransparency = 0.25
@@ -899,8 +953,8 @@ function Hud.build(gui: ScreenGui, cb)
 	playerPanel = makePanel("Player", gui)
 	playerTitle = makeTitle(playerPanel)
 	for rowIndex, menu in ipairs({
-		{ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { Text.get("give.button"), "give" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
-		{ { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban for good", "forever" } },
+		{ { Text.get("player.wave"), "wave" }, { Text.get("player.walk"), "walk" }, { Text.get("player.friend"), "friend" }, { Text.get("give.button"), "give" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
+		{ { Text.get("player.out"), "out" }, { Text.get("player.hour"), "hour" }, { Text.get("player.day"), "day" }, { Text.get("player.forever"), "forever" } },
 	}) do
 		local playerButtons = Instance.new("Frame")
 		playerButtons.Name = "Row" .. rowIndex
@@ -911,12 +965,34 @@ function Hud.build(gui: ScreenGui, cb)
 		playerButtons.Parent = playerPanel
 		if rowIndex == 2 then
 			table.insert(ownerButtons, playerButtons)
+			-- Says whose buttons these are: only the host of the lounge has them.
+			local host = Instance.new("TextLabel")
+			host.Name = "Host"
+			host.BackgroundTransparency = 1
+			host.Size = UDim2.fromOffset(112, 30)
+			host.Font = Enum.Font.Arcade
+			host.TextSize = 14
+			host.TextColor3 = LIGHT
+			host.TextTransparency = 0.25
+			host.TextXAlignment = Enum.TextXAlignment.Left
+			host.Text = Text.get("player.host")
+			host.LayoutOrder = 0
+			host.Parent = playerButtons
 		end
 		for i, info in ipairs(menu) do
 			local b = makeButton(info[1], if info[1] == "X" then 30 else #info[1] * 11 + 18)
 			b.Name = info[2]
 			b.LayoutOrder = i
 			b.Parent = playerButtons
+			-- Friendly things are bright; mute and report are quiet; sending
+			-- somebody away is red, so nobody presses it by mistake.
+			if info[2] == "mute" or info[2] == "report" then
+				b.BackgroundColor3 = TILE
+				b.TextColor3 = LIGHT
+			elseif rowIndex == 2 then
+				b.BackgroundColor3 = Color3.fromRGB(150, 54, 50)
+				b.TextColor3 = LIGHT
+			end
 			if info[2] == "mute" then
 				muteButton = b
 				b.Size = UDim2.fromOffset(84, 30)
@@ -1502,6 +1578,10 @@ function Hud.build(gui: ScreenGui, cb)
 			pagesOf[id].Visible = id == storeTab
 		end
 	end
+	openStoreTab = function(id: string)
+		storeTab = id
+		paintTabs()
+	end
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "Tabs"
 	tabBar.AnchorPoint = Vector2.new(0.5, 0)
@@ -2002,6 +2082,12 @@ function Hud.build(gui: ScreenGui, cb)
 			pay.Text = if id == "monies"
 				then Text.get("store.monies.buy", { n = pack.price })
 				else Text.get("store.habloxs.buy")
+			-- What the pack is worth in time, so nobody has to guess.
+			if id == "monies" then
+				local hours = (pack.amount + pack.bonus) / Config.MONIES_PER_HOUR
+				local shown = if hours < 1.5 then Text.get("store.play.one") else Text.get("store.play.many", { n = math.floor(hours + 0.5) })
+				note.Text = Text.get("store.monies.note") .. ". " .. shown
+			end
 		end
 		local W, GAP = 236, 18
 		local left = (1120 - (#packs * W + (#packs - 1) * GAP)) / 2
@@ -2281,7 +2367,12 @@ function Hud.build(gui: ScreenGui, cb)
 	makeRow(wallet, 6)
 	for i, kind in ipairs({ "monies", "habloxs" }) do
 		local icon = iconButton(kind, Text.get("tip." .. kind), "below", 36, function()
-			Hud.showShop(not shopPanel.Visible)
+			-- Each coin opens its own page of the store.
+			local open = not shopPanel.Visible
+			Hud.showShop(open)
+			if open then
+				openStoreTab(kind)
+			end
 		end)
 		icon.LayoutOrder = i * 2
 		icon.Parent = wallet
@@ -2506,6 +2597,10 @@ function Hud.showSelection(item)
 	local def = Furniture.defs[item.type]
 	selectionTitle.Text = if Rarity.ownable(item.type) then Rarity.of(item.type).name .. " " .. Rarity.title(item.type, item.finish, item.serial) else def.name
 	selectionTitle.TextColor3 = if Rarity.ownable(item.type) then Rarity.of(item.type).color else ACCENT
+	nudgeRow.Visible = Furniture.nudges(def)
+	local set = Sets.of(item.type)
+	selectionStyle.Text = if set then Text.get("edit.partOf", { name = set.name }) else ""
+	selectionStyle.Visible = set ~= nil
 	rotateButton.Visible = #def.rotations > 1
 	tintRow.Visible = def.tint ~= nil
 	if def.tint and def.kit then
@@ -4010,6 +4105,10 @@ function Hud.showShop(on: boolean)
 	tween(blur, 0.25, { Size = if on then 14 else 0 })
 	-- The store has the whole screen to itself (it shows your money itself).
 	goalsRow.Visible = not on and editButton:GetAttribute("On") ~= true
+	-- The edit drawer steps aside too, so nothing shows through the store.
+	for _, object in ipairs(editOnly) do
+		object.Visible = not on and editButton:GetAttribute("On") == true
+	end
 	if on then
 		levelPanel.Visible = false
 		collectionPanel.Visible = false

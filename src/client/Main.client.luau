@@ -1686,6 +1686,24 @@ Hud.build(gui, {
 	onRotate = function()
 		rotateNow()
 	end,
+	-- The arrows mean left, right, away and nearer as the screen shows them,
+	-- whichever way the camera is turned.
+	onNudge = function(sx: number, sy: number)
+		local camera = workspace.CurrentCamera
+		if selectedId and camera then
+			local look = camera.CFrame.LookVector
+			local away = Vector3.new(look.X, 0, look.Z)
+			if away.Magnitude < 0.01 then
+				return
+			end
+			local want = camera.CFrame.RightVector * sx - away.Unit * sy
+			local function sign(v: number): number
+				return if v > 0.38 then 1 elseif v < -0.38 then -1 else 0
+			end
+			Feel.play("ui")
+			send("nudge", { id = selectedId, dx = sign(want.X), dy = sign(want.Z) })
+		end
+	end,
 	onTint = function(n: number)
 		if selectedId then
 			send("tint", { id = selectedId, tint = n })

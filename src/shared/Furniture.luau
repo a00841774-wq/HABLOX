@@ -2861,6 +2861,13 @@ do
 	})
 end
 
+-- Small pieces can be nudged a little off the middle of their tile, so a
+-- vase need not stand dead centre. Seats, game pieces and anything other
+-- pieces can stand on stay put.
+function Furniture.nudges(def: Def): boolean
+	return def.footprint.w == 1 and def.footprint.d == 1 and not def.seat and def.top == nil and not def.hotel and def.special == nil and def.use ~= "play" and def.use ~= "teleport"
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

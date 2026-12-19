@@ -228,6 +228,10 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	end
 	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state, item.z, item.tint)
 	model:SetAttribute("ItemId", item.id)
+	if (item.nx or 0) ~= 0 or (item.ny or 0) ~= 0 then
+		local step = World3D.TILE / 4
+		model:PivotTo(model:GetPivot() + Vector3.new((item.nx or 0) * step, 0, (item.ny or 0) * step))
+	end
 	if room.ownerId then
 		World3D.dress(model, Rarity.of(item.type), item.finish and Rarity.FINISH[item.finish], item.type)
 	end
@@ -501,7 +505,7 @@ local function flushRoom(room: Room)
 		return a.id < b.id
 	end)
 	for _, item in ipairs(sorted) do
-		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil, finish = item.finish, serial = item.serial, tint = item.tint })
+		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil, finish = item.finish, serial = item.serial, tint = item.tint, nx = if (item.nx or 0) ~= 0 then item.nx else nil, ny = if (item.ny or 0) ~= 0 then item.ny else nil })
 	end
 	room.data.items = items
 end
@@ -640,8 +644,17 @@ local function getRoom(id: string): Room?
 	end)
 	for _, s in ipairs(saved) do
 		local def = Furniture.defs[s.type]
-		if not addItem(room, s.type, s.x, s.y, s.rot, if def and def.use == "play" then 0 else s.state, s.finish, s.serial, if type(s.tint) == "number" and def and def.tint and Furniture.TINTS[s.tint] then s.tint else nil) then
+		local added = addItem(room, s.type, s.x, s.y, s.rot, if def and def.use == "play" then 0 else s.state, s.finish, s.serial, if type(s.tint) == "number" and def and def.tint and Furniture.TINTS[s.tint] then s.tint else nil)
+		if not added then
 			table.insert(profile.data.stored, Rarity.code(s.type, s.finish, s.serial, s.tint)) -- no longer fits: back in the bag
+		elseif def and Furniture.nudges(def) and (s.nx or s.ny) then
+			local function quarter(v: any): number?
+				return if v == 1 or v == -1 then v else nil
+			end
+			added.nx, added.ny = quarter(s.nx), quarter(s.ny)
+			if added.nx or added.ny then
+				buildItemModel(room, added)
+			end
 		end
 	end
 	profile.dirty = true
@@ -2763,6 +2776,7 @@ function actions.move(player: Player, data: any)
 	end
 	remember(player, { kind = "move", id = item.id, x = item.x, y = item.y, rot = item.rot })
 	item.x, item.y, item.rot, item.z = data.x, data.y, data.rot, z or 0
+	item.nx, item.ny = nil, nil -- a moved piece starts in the middle of its new tile
 	itemChanged(room, item)
 end
 
@@ -2787,6 +2801,27 @@ function actions.rotate(player: Player, data: any)
 			return
 		end
 	end
+end
+
+-- Nudges a small piece a quarter of a tile off the middle of its tile. Only
+-- how it looks changes: the piece still belongs to the same tile.
+function actions.nudge(player: Player, data: any)
+	local room = editableRoom(player)
+	local item = room and itemFrom(room, data)
+	if not room or not item or not Furniture.nudges(Furniture.defs[item.type]) then
+		return
+	end
+	local dx, dy = data.dx, data.dy
+	if (dx ~= 1 and dx ~= -1 and dx ~= 0) or (dy ~= 1 and dy ~= -1 and dy ~= 0) then
+		return
+	end
+	local nx = math.clamp((item.nx or 0) + dx, -1, 1)
+	local ny = math.clamp((item.ny or 0) + dy, -1, 1)
+	if nx == (item.nx or 0) and ny == (item.ny or 0) then
+		return
+	end
+	item.nx, item.ny = if nx ~= 0 then nx else nil, if ny ~= 0 then ny else nil
+	itemChanged(room, item)
 end
 
 function actions.pickup(player: Player, data: any)

@@ -28,6 +28,7 @@ local Config = {
 	TINT_PRICE = 20, -- Monies to recolour a piece (back to its own colour is free)
 	MAX_BAG = 400, -- pieces a bag holds
 	-- Monies for Habloxs: what you get, the extra on top, what it costs.
+	MONIES_PER_HOUR = 1200, -- about what an hour of play earns (shown in the store)
 	MONIES_PACKS = {
 		{ amount = 1000, bonus = 0, price = 10 },
 		{ amount = 5000, bonus = 500, price = 45 },
