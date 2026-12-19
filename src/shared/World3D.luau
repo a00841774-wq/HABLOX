@@ -481,12 +481,13 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	floor.Name = "Floor"
 	floor.Parent = model
 
-	local maxH = 0
+	local maxH, minH = 0, 0
 	RoomGrid.forEachTile(grid, function(_x, _y, h)
 		maxH = math.max(maxH, h)
+		minH = math.min(minH, h)
 	end)
 	local wallTop = O.Y + maxH * World3D.STEP + (style.height or World3D.WALL_HEIGHT)
-	local bottom = O.Y - 1
+	local bottom = O.Y + minH * World3D.STEP - 1
 
 	RoomGrid.forEachTile(grid, function(x, y, h)
 		local top = World3D.tileTop(grid, x, y)
@@ -552,6 +553,8 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		folder.Parent = parent
 		local at = if door.wall == "x"
 			then Vector3.new(O.X + door.x * T + 0.4, top + 9, O.Z + (door.y + 0.5) * T)
+			elseif door.wall == "fx" then Vector3.new(O.X + (door.x + 1) * T - 0.4, top + 9, O.Z + (door.y + 0.5) * T)
+			elseif door.wall == "fz" then Vector3.new(O.X + (door.x + 0.5) * T, top + 9, O.Z + (door.y + 1) * T - 0.4)
 			else Vector3.new(O.X + (door.x + 0.5) * T, top + 9, O.Z + door.y * T + 0.4)
 		local sign = part("DoorSign", Vector3.new(0.2, 0.2, 0.2), at, TRIM, folder)
 		sign.Transparency = 1
@@ -605,6 +608,31 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 					wallTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, if style.walls or doorIn("z", x - 1, y) or doorIn("z", x + 1, y) then nil else PICTURES.z[i])
 				end
 				break
+			end
+		end
+	end
+	-- Doors in the two open front sides stand by themselves on the edge of
+	-- the floor, facing into the room.
+	local front = Instance.new("Folder")
+	front.Name = "FrontDoors"
+	front.Parent = model
+	for _, door in ipairs(grid.doors) do
+		if door.wall == "fx" or door.wall == "fz" then
+			local top = World3D.tileTop(grid, door.x, door.y)
+			local folder = doorFolder(front, door, top)
+			local side = if door.wall == "fx" then "x" else "z"
+			local plane = if side == "x" then O.X + (door.x + 1) * T else O.Z + (door.y + 1) * T
+			local a0 = if side == "x" then O.Z + door.y * T else O.X + door.x * T
+			local frame = if side == "x"
+				then CFrame.new(plane, top, a0 + T) * CFrame.Angles(0, math.pi, 0)
+				else CFrame.new(a0, top, plane) * CFrame.Angles(0, math.pi / 2, 0)
+			wallPiece(folder, side, plane, a0, a0 + T, bottom, top, 0, 0.8, SLAB_COLOR, nil, "Step")
+			if not Meshes.place(folder, "door", frame) then
+				local doorTop = top + 7.5
+				wallPiece(folder, side, plane, a0, a0 + T, top, doorTop, 0, 0.5, DOOR_COLOR, nil, "Doorway")
+				wallPiece(folder, side, plane, a0, a0 + 0.3, top, doorTop, 0.25, 0.5, FRAME, Enum.Material.Wood, "Trim")
+				wallPiece(folder, side, plane, a0 + T - 0.3, a0 + T, top, doorTop, 0.25, 0.5, FRAME, Enum.Material.Wood, "Trim")
+				wallPiece(folder, side, plane, a0, a0 + T, doorTop, doorTop + 0.4, 0.25, 0.5, FRAME, Enum.Material.Wood, "Trim")
 			end
 		end
 	end
@@ -671,6 +699,22 @@ function World3D.setSuiteDoor(room: Instance, spot: number, label: string, acces
 			local lamp = folder:FindFirstChild("DoorLamp") :: BasePart
 			lamp.Material = if access then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			lamp.Color = if access then LAMPS[access] else Color3.fromRGB(70, 64, 70)
+			return
+		end
+	end
+end
+
+-- What comes through a hallway door from the room behind it: its song (and
+-- when it started), the colour of its light, and whether it is a party.
+-- nil = a quiet door. Each screen draws it itself (client/Leak).
+function World3D.setDoorLeak(room: Instance, spot: number, leak: { song: string, since: number?, mood: string, party: boolean }?)
+	for _, folder in ipairs(room:GetDescendants()) do
+		local sign = folder.Name == "Door" and folder:FindFirstChild("DoorSign")
+		if sign and sign:GetAttribute("Kind") == "suite" and sign:GetAttribute("To") == spot then
+			folder:SetAttribute("LeakSong", leak and leak.song)
+			folder:SetAttribute("LeakSince", leak and leak.since)
+			folder:SetAttribute("LeakMood", leak and leak.mood)
+			folder:SetAttribute("LeakParty", leak and leak.party)
 			return
 		end
 	end

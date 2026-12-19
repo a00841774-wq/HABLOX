@@ -12,6 +12,7 @@
 export type Box = { any } -- { u0, v0, z0, u1, v1, z1, color, material?, shape? }
 
 export type Def = {
+	special: string?, -- "door": opens a new room instead of standing in this one
 	id: string,
 	name: string,
 	footprint: { w: number, d: number },
@@ -456,6 +457,26 @@ add({
 	end,
 })
 
+-- Not a normal piece: put it on any edge of your room and a new, empty room
+-- is made behind it (the server sells it; see actions.addRoom).
+add({
+	id = "door",
+	name = "Door to a new room",
+	category = "decor",
+	special = "door",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = true,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0, 0.05, 0, 0.14, 0.95, 30, WOOD, "Wood" },
+			{ 0.02, 0.15, 0, 0.16, 0.85, 27, WOOD_DARK, "Wood" },
+			{ 0.14, 0.7, 13, 0.2, 0.78, 15, GOLD, "Metal" },
+		}
+	end,
+})
+
 add({
 	id = "stool",
 	name = "Bar Stool",
@@ -694,6 +715,10 @@ add({
 })
 
 -- The shelves of the edit drawer, in order.
+-- The door comes first on the shelf: it is how a suite gets more rooms.
+table.remove(Furniture.order, table.find(Furniture.order, "door") :: number)
+table.insert(Furniture.order, 1, "door")
+
 Furniture.CATEGORIES = { "seats", "tables", "decor", "lights", "party", "fun" }
 
 -- How tall a piece is, in art pixels (to keep stacks under the ceiling).

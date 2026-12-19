@@ -25,7 +25,7 @@ function RoomGrid.fromLayout(layout: Layouts.Layout): Grid
 		local row: { [number]: number } = {}
 		for x = 1, #line do
 			local ch = string.sub(line, x, x)
-			local h = tonumber(ch)
+			local h = tonumber(ch) or (if ch == "a" then -1 else nil) -- "a" = one step below the floor
 			if h then
 				-- Grid coordinates start at 0 so they match the documentation.
 				row[x - 1] = h

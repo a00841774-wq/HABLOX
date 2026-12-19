@@ -28,6 +28,7 @@ local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
+local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
 
@@ -40,7 +41,6 @@ remote.Parent = ReplicatedStorage
 local WALK_SPEED = 10
 local LOBBY_ID = Hotel.LOBBY
 local RING_TIME = 60 -- seconds a visitor waits at the door
-local IS_STUDIO = RunService:IsStudio()
 
 ----------------------------------------------------------------------------
 -- The world folder, and hiding the Baseplate
@@ -282,6 +282,10 @@ end
 -- The hotel: hallway doors and the concierge
 ----------------------------------------------------------------------------
 
+-- When each room's song started, so it carries on from the same place for
+-- people in the hallway and when the room is opened again.
+local songClock: { [string]: { song: string, since: number } } = {}
+
 -- Writes who lives behind a hallway door, if that hallway is built.
 local function paintDoor(home: Hotel.Home)
 	local hall = rooms[Hotel.hallId(home.floor)]
@@ -299,6 +303,28 @@ local function paintDoor(home: Hotel.Home)
 		end
 	end
 	World3D.setSuiteDoor(hall.folder, home.spot, label, access)
+	-- Music and light come through the door of a suite whose first room has
+	-- a song or a party on, for as long as its owner is in the hotel.
+	local leak = nil
+	for userId, theirs in pairs(homes) do
+		if theirs.floor == home.floor and theirs.spot == home.spot and Players:GetPlayerByUserId(userId) then
+			local id = string.format("home:%d:1", userId)
+			local profile = PlayerStore.get(userId)
+			local saved = profile and Suites.room(profile.data.suite, 1)
+			local vibe = if rooms[id] then rooms[id].vibe elseif saved then Looks.cleanVibe(saved.vibe) else nil
+			if vibe and (vibe.song ~= "" or Looks.isParty(vibe)) then
+				-- The song's clock starts the first time anyone could hear it, and
+				-- keeps running: in the room and out here it is the same moment.
+				local clock = songClock[id]
+				if not clock or clock.song ~= vibe.song then
+					clock = { song = vibe.song, since = Workspace:GetServerTimeNow() }
+					songClock[id] = clock
+				end
+				leak = { song = vibe.song, since = clock.since, mood = vibe.mood, party = Looks.isParty(vibe) }
+			end
+		end
+	end
+	World3D.setDoorLeak(hall.folder, home.spot, leak)
 end
 
 local function paintDoorOf(userId: number)
@@ -500,7 +526,12 @@ local function getRoom(id: string): Room?
 	end
 	local room = createRoom(id, Suites.layout(profile.data.suite, data), owner, data)
 	room.vibe = Looks.cleanVibe(data.vibe)
-	room.vibe.since = Workspace:GetServerTimeNow()
+	local clock = songClock[id]
+	if not clock or clock.song ~= room.vibe.song then
+		clock = { song = room.vibe.song, since = Workspace:GetServerTimeNow() }
+		songClock[id] = clock
+	end
+	room.vibe.since = clock.since
 	-- What stands on the floor first, then what stands on top of it.
 	local saved = table.clone(data.items)
 	table.sort(saved, function(a, b)
@@ -512,6 +543,9 @@ local function getRoom(id: string): Room?
 		end
 	end
 	profile.dirty = true
+	if number == 1 then
+		paintDoorOf(userId :: number)
+	end
 	return room
 end
 
@@ -525,6 +559,9 @@ local function maybeUnload(room: Room)
 	rooms[room.id] = nil
 	usedSlots[room.slot] = nil
 	room.folder:Destroy()
+	if room.ownerId then
+		paintDoorOf(room.ownerId) -- the hallway goes quiet
+	end
 end
 
 local function canEdit(player: Player, room: Room): boolean
@@ -828,6 +865,9 @@ local function sendSnapshot(player: Player, room: Room)
 		origin = room.state.grid.origin,
 		canEdit = canEdit(player, room),
 		mine = room.ownerId == player.UserId,
+		-- For the owner: what the next row of tiles and the next room cost.
+		tiles = if room.ownerId == player.UserId and room.data then Suites.count(room.data) else nil,
+		doorPrice = if room.ownerId == player.UserId and profile and #profile.data.suite.rooms < Suites.MAX_ROOMS then Pricing.room(#profile.data.suite.rooms) else nil,
 		saving = profile and profile.canSave,
 		items = list(room.state.items),
 		avatars = list(room.state.avatars),
@@ -841,7 +881,7 @@ local function placeAtDoor(room: Room, avatar: any, from: number?)
 	local x, y, dir = grid.door.x, grid.door.y, 0
 	for _, door in ipairs(grid.doors) do
 		if from and door.to == from then
-			x, y, dir = door.x, door.y, if door.wall == "z" then 1 else 0
+			x, y, dir = door.x, door.y, if door.wall == "z" then 1 elseif door.wall == "fx" then 2 elseif door.wall == "fz" then 3 else 0
 		end
 	end
 	avatar.x, avatar.y, avatar.dir, avatar.seatZ = x, y, dir, 0
@@ -887,6 +927,15 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
 	if old then
+		-- A suite's door opened: the hallway gets a burst of what's inside.
+		for _, pair in ipairs({ { old, room }, { room, old } }) do
+			local hall, suite = pair[1], pair[2]
+			local floor = Hotel.floorOf(hall.id)
+			local home = suite.ownerId and homes[suite.ownerId]
+			if floor and floor > 0 and home and home.floor == floor and suite.data and suite.data.id == 1 then
+				broadcast(hall, "doorBurst", home.spot)
+			end
+		end
 		maybeUnload(old)
 	end
 	return true
@@ -1311,7 +1360,7 @@ end
 local function sendWallet(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if profile then
-		remote:FireClient(player, "wallet", { coins = profile.data.coins, credits = profile.data.credits, studio = IS_STUDIO })
+		remote:FireClient(player, "wallet", { coins = profile.data.coins, credits = profile.data.credits, founder = Founder.is(player) })
 	end
 end
 
@@ -1419,26 +1468,43 @@ end
 
 local actions = {}
 
-function actions.grow(player: Player, data: any)
+-- Floor tiles: add or take away everything between two corners, at a level
+-- (sunken, normal or raised). Adding costs Monies; taking away gives the
+-- same Monies back, so trying a shape never costs anything.
+function actions.tiles(player: Player, data: any)
 	local room, profile = mySuite(player)
-	if not room or not profile or type(data) ~= "table" or type(data.side) ~= "string" then
+	if not room or not profile or type(data) ~= "table" or type(data.mode) ~= "string" then
+		return
+	end
+	if not (isInt(data.x0) and isInt(data.y0) and isInt(data.x1) and isInt(data.y1)) then
 		return
 	end
 	local roomData = room.data :: Suites.RoomData
-	local price = Pricing.grow(roomData.steps)
-	if not price or not Suites.canGrow(roomData, data.side) then
-		notice(player, "notice.maxSize")
+	local function blocked(x: number, y: number): boolean
+		return RoomRules.itemAt(room.state, x, y) ~= nil or RoomRules.avatarOn(room.state, x, y)
+	end
+	local why, edit = Suites.editTiles(roomData, data.mode, data.x0, data.y0, data.x1, data.y1, if isInt(data.level) then data.level else 0, blocked)
+	if why or not edit then
+		notice(player, why or "notice.cantDo")
 		return
 	end
-	if pay(player, profile, price) then
-		flushRoom(room)
-		local dx, dy = Suites.grow(roomData, data.side)
-		reshape(room, profile.data.suite, dx, dy)
-		sendWallet(player)
-		notice(player, "notice.grown")
-		actions.suite(player)
-		task.spawn(PlayerStore.save, profile)
+	local count = Suites.count(roomData)
+	local refund = Pricing.tiles(count - edit.removed, edit.removed)
+	if edit.added > 0 and not pay(player, profile, Pricing.tiles(count, edit.added)) then
+		return
 	end
+	profile.data.coins += refund
+	profile.dirty = true
+	flushRoom(room)
+	Suites.applyTiles(roomData, edit)
+	reshape(room, profile.data.suite, edit.dx, edit.dy)
+	sendWallet(player)
+	if edit.removed > 0 then
+		notice(player, "notice.tilesRemoved", { n = refund })
+	elseif edit.added > 0 then
+		notice(player, "notice.tilesAdded")
+	end
+	task.spawn(PlayerStore.save, profile)
 end
 
 function actions.addRoom(player: Player, data: any)
@@ -1453,19 +1519,22 @@ function actions.addRoom(player: Player, data: any)
 		notice(player, why or "notice.maxRooms")
 		return
 	end
-	local wall, at = Suites.doorSpot(suite, roomData, function(x, y)
+	local function blocked(x: number, y: number): boolean
 		return RoomRules.itemAt(room.state, x, y) ~= nil
-	end)
-	if not wall or not at then
-		notice(player, "notice.noDoorSpot")
+	end
+	-- The owner picks the spot, in any of the four sides.
+	local wall, x, y = data.wall, data.x, data.y
+	local whyNot = Suites.whyNoDoor(suite, roomData, wall, x, y, blocked)
+	if whyNot then
+		notice(player, whyNot)
 		return
 	end
 	if pay(player, profile, price) then
-		Suites.addRoom(suite, roomData, data.kind, wall, at)
+		flushRoom(room)
+		Suites.addRoom(suite, roomData, data.kind, wall, x, y)
 		reshape(room, suite, 0, 0)
 		sendWallet(player)
 		notice(player, "notice.newRoom")
-		actions.suite(player)
 		task.spawn(PlayerStore.save, profile)
 	end
 end
@@ -1700,10 +1769,53 @@ function actions.forget(player: Player, data: any)
 	end
 end
 
--- Testing in Studio only: free Coins.
-function actions.testCoins(player: Player)
-	if IS_STUDIO then
-		giveCoins(player, 1000)
+-- The founder's powers (server/Founder says who that is). More can be added
+-- here; every one starts from the same check.
+local founderPowers: { [string]: (player: Player, profile: PlayerStore.Profile, data: any) -> () } = {}
+
+-- Monies or Habloxs out of thin air.
+function founderPowers.money(player, profile, data)
+	local amount = data.amount
+	if not isInt(amount) or amount < 1 or amount > Founder.MAX_MONEY then
+		return
+	end
+	if data.kind == "habloxs" then
+		profile.data.credits += amount
+	else
+		profile.data.coins += amount
+	end
+	profile.dirty = true
+	sendWallet(player)
+end
+
+-- Furniture straight into the bag.
+function founderPowers.item(player, profile, data)
+	local def = type(data.type) == "string" and Furniture.defs[data.type]
+	local count = if isInt(data.count) then data.count else 1
+	if not def or def.hotel or def.special or count < 1 or count > Founder.MAX_ITEMS then
+		return
+	end
+	for _ = 1, count do
+		table.insert(profile.data.stored, def.id)
+	end
+	profile.dirty = true
+	local have = 0
+	for _, id in ipairs(profile.data.stored) do
+		if id == def.id then
+			have += 1
+		end
+	end
+	notice(player, "notice.founderItem", { name = def.name, n = have })
+end
+
+function actions.founder(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile or type(data) ~= "table" or not Founder.is(player) then
+		return
+	end
+	local power = type(data.power) == "string" and founderPowers[data.power]
+	if power then
+		power(player, profile, data)
 	end
 end
 
@@ -1771,7 +1883,7 @@ function actions.place(player: Player, data: any)
 		return
 	end
 	local wanted = Furniture.defs[data.type]
-	if not wanted or wanted.hotel then
+	if not wanted or wanted.hotel or wanted.special then
 		return
 	end
 	local item = addItem(room, data.type, data.x, data.y, data.rot)
@@ -1890,9 +2002,13 @@ function actions.vibe(player: Player, data: any)
 	local before = room.vibe
 	vibe.since = if before and before.song == vibe.song and before.since then before.since else Workspace:GetServerTimeNow()
 	room.vibe = vibe
+	songClock[room.id] = { song = vibe.song, since = vibe.since :: number }
 	room.data.vibe = { song = vibe.song, mood = vibe.mood, fx = vibe.fx }
 	touch(room)
 	broadcast(room, "vibe", vibe)
+	if room.ownerId and room.data.id == 1 then
+		paintDoorOf(room.ownerId)
+	end
 end
 
 function actions.use(player: Player, data: any)

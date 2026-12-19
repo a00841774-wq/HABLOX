@@ -120,9 +120,23 @@ roomGroup.Parent = SoundService
 
 local roomSound: Sound? = nil
 local roomAsset: string? = nil
+-- The song of the room we just left. It keeps running, silent, so that
+-- walking back in is walking back into the same moment of it: no reload,
+-- no restart.
+local parked: Sound? = nil
 
 local function fadeRoom(seconds: number)
 	TweenService:Create(roomGroup, TweenInfo.new(seconds), { Volume = if roomAsset and not muted then 1 else 0 }):Play()
+end
+
+-- Where the song should be right now, for everyone.
+local function seek(sound: Sound, since: number?)
+	if since and sound.TimeLength > 0 then
+		local at = math.max(0, workspace:GetServerTimeNow() - since) % sound.TimeLength
+		if math.abs(sound.TimePosition - at) > 0.35 then
+			sound.TimePosition = at
+		end
+	end
 end
 
 -- song = { asset, volume } or nil for silence; since = when it started, in
@@ -135,6 +149,33 @@ function Music.setRoom(song: any?, since: number?)
 	roomAsset = asset
 	local old = roomSound
 	roomSound = nil
+	if not song then
+		-- Left the room (or the music was turned off): keep it going, unheard.
+		if old then
+			if parked and parked ~= old then
+				parked:Destroy()
+			end
+			parked = old
+		end
+		fadeRoom(0.5)
+		return
+	end
+	local waiting = parked
+	parked = nil
+	if waiting and waiting.SoundId == asset and waiting.IsLoaded and old == nil then
+		-- Back in the same room: the song never stopped.
+		roomSound = waiting
+		waiting.Volume = song.volume
+		seek(waiting, since)
+		if not waiting.IsPlaying then
+			waiting:Play()
+		end
+		fadeRoom(0.35)
+		return
+	end
+	if waiting then
+		waiting:Destroy()
+	end
 	if old then
 		-- The old song fades away under the new one.
 		local fade = TweenService:Create(old, TweenInfo.new(0.5), { Volume = 0 })
@@ -142,10 +183,6 @@ function Music.setRoom(song: any?, since: number?)
 		task.delay(0.6, function()
 			old:Destroy()
 		end)
-	end
-	if not song then
-		fadeRoom(0.5)
-		return
 	end
 	local sound = Instance.new("Sound")
 	sound.Name = "RoomSong"
@@ -158,16 +195,14 @@ function Music.setRoom(song: any?, since: number?)
 	fadeRoom(0.35)
 	task.spawn(function()
 		local deadline = os.clock() + LOAD_LIMIT
-		while not sound.IsLoaded and os.clock() < deadline and roomSound == sound do
+		while not sound.IsLoaded and os.clock() < deadline and (roomSound == sound or parked == sound) do
 			task.wait(0.1)
 		end
-		if roomSound ~= sound then
+		if roomSound ~= sound and parked ~= sound then
 			return
 		end
 		if sound.IsLoaded and sound.TimeLength > 0 then
-			if since then
-				sound.TimePosition = math.max(0, workspace:GetServerTimeNow() - since) % sound.TimeLength
-			end
+			seek(sound, since)
 			sound:Play()
 		else
 			warn("Room music: could not load " .. tostring(asset))
@@ -190,6 +225,10 @@ function Music.setHere(on: boolean)
 		here = on
 		update()
 	end
+end
+
+function Music.isMuted(): boolean
+	return muted
 end
 
 function Music.setMuted(on: boolean)
