@@ -105,7 +105,7 @@ function RoomRules.canPlace(state: State, def: Furniture.Def, x: number, y: numb
 		elseif baseHeight ~= h then
 			return false, "uneven floor"
 		end
-		if tx == state.grid.door.x and ty == state.grid.door.y then
+		if (tx == state.grid.door.x and ty == state.grid.door.y) or RoomGrid.doorAt(state.grid, tx, ty) then
 			return false, "doorway"
 		end
 		if RoomRules.itemAt(state, tx, ty, ignoreId) then

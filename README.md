@@ -25,9 +25,13 @@ Everything (names, art, rooms) is original.
   player for a menu (Wave / Walk to / Add friend).
 - **Fun furniture**: dice you roll, a drinks machine that gives you a drink,
   teleporter booths that link to each other, a jukebox, lamps, seats.
-- **Your own room**: press **Rooms** (top left) to see the lounge, your room
-  and the rooms of everyone in the server. Only the owner can change a room.
-  Your room is **saved** between visits once the game is published (below).
+- **Your own suite**: press **Rooms** (top left) to see the lounge, your suite
+  and everyone else's in the server. In your suite, **My suite** lets you pay
+  Coins to make a room bigger on any side (8 x 8 up to 14 x 14) and to add
+  rooms next door or upstairs (6 rooms, 3 floors), each behind its own door.
+- **Your door, your rules**: Ask me (visitors ring the bell), Friends,
+  Everyone, or Pass holders only. Click a guest to send them out or ban them.
+- **Saving**: your suite, Coins, passes and bans are saved between visits.
 
 ## Cosy furniture from Blender
 
@@ -127,11 +131,15 @@ src/shared/   (ReplicatedStorage.Shared: used by server and client)
   RoomRules.luau            Where you can walk, place and sit
   Pathfinder.luau           A* pathfinding on the tiles
   Furniture.luau            Furniture list (size, rotations, seat, toggle, shape)
+  Suites.luau               Rooms, doors and floors of a suite; growing them
+  Access.luau               Who may come in: door modes, passes, bans
+  Pricing.luau              What growing and extra rooms cost
+  Text.luau                 All the words players see
   World3D.luau              Builds the 3D room and furniture from those
   Iso.luau, IsoRaster.luau  Draw the small furniture pictures in the bar
   Art.luau                  (2D sprite sheet slot, used by the bar pictures)
 src/server/Main.server.luau Rooms, walking avatars, furniture, players
-src/server/RoomStore.luau   Saves each player's room (DataStores)
+src/server/PlayerStore.luau Loads and saves each player (DataStores, one server at a time)
 src/client/                 (StarterPlayerScripts.Client)
   Main.client.luau          Camera, clicking, placing furniture
   Hud.luau                  Furniture bar, emotes, panels, room browser
@@ -151,6 +159,7 @@ the same shapes the 2D version draws as pixel art, and the room is built in
 
 ## Known limits of this prototype
 
+- The way out of a suite leads to the lounge until the hotel hallways are built.
 - Only rooms of people in the same server can be visited.
 - The lounge is shared and not saved (it resets when the server restarts).
 - Furniture can't be stacked, and there is no inventory or shop yet.

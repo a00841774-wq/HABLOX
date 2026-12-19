@@ -106,9 +106,9 @@ function World3D.roomCenter(grid: RoomGrid.Grid): Vector3
 end
 
 -- Where windows and wall lamps go, by wall side and tile along the wall.
--- (Picked for the lounge; other rooms can list their own later.)
 local WINDOWS = { x = { [3] = true, [8] = true }, z = { [7] = true } }
 local SCONCES = { x = { [1] = true, [9] = true }, z = { [2] = true, [9] = true } }
+local PATTERN = 10 -- the pattern repeats every 10 tiles, for longer walls
 local PICTURES = { x = { [2] = "pictureB" }, z = { [1] = "pictureB", [3] = "pictureA", [6] = "pictureA" } }
 
 -- Adds one piece to a wall. side "x" = the wall running along Z at world
@@ -278,16 +278,44 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	wallsZ.Name = "WallsZ"
 	wallsZ.Parent = model
 
+	local function doorIn(wall: string, x: number, y: number)
+		local door = RoomGrid.doorAt(grid, x, y)
+		return if door and door.wall == wall then door else nil
+	end
+
+	-- A door you can use gets its own folder, so a click on any part of it
+	-- can find out which one it is, and a spot above it for its sign.
+	local function doorFolder(parent: Instance, door: any, top: number): Folder
+		local folder = Instance.new("Folder")
+		folder.Name = "Door"
+		folder:SetAttribute("DoorX", door.x)
+		folder:SetAttribute("DoorY", door.y)
+		folder.Parent = parent
+		local at = if door.wall == "x"
+			then Vector3.new(O.X + door.x * T + 0.4, top + 9, O.Z + (door.y + 0.5) * T)
+			else Vector3.new(O.X + (door.x + 0.5) * T, top + 9, O.Z + door.y * T + 0.4)
+		local sign = part("DoorSign", Vector3.new(0.2, 0.2, 0.2), at, TRIM, folder)
+		sign.Transparency = 1
+		sign.CanCollide = false
+		sign.CanQuery = false
+		sign:SetAttribute("Kind", door.kind)
+		sign:SetAttribute("To", door.to)
+		return folder
+	end
+
 	-- Walls along the first tile of each row (x side) and column (z side).
 	for y = 0, grid.depth - 1 do
 		for x = 0, grid.width - 1 do
 			if RoomGrid.exists(grid, x, y) then
-				local kind = if x == grid.door.x and y == grid.door.y
+				local i = y % PATTERN
+				local door = doorIn("x", x, y)
+				local kind = if door or (x == grid.door.x and y == grid.door.y)
 					then "door"
-					elseif WINDOWS.x[y] then "window"
-					elseif SCONCES.x[y] then "sconce"
+					elseif WINDOWS.x[i] then "window"
+					elseif SCONCES.x[i] then "sconce"
 					else nil
-				wallTile(wallsX, "x", O.X + x * T, O.Z + y * T, World3D.tileTop(grid, x, y), bottom, wallTop, kind, PICTURES.x[y])
+				local top = World3D.tileTop(grid, x, y)
+				wallTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, if doorIn("x", x, y - 1) or doorIn("x", x, y + 1) then nil else PICTURES.x[i])
 				break
 			end
 		end
@@ -295,8 +323,11 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	for x = 0, grid.width - 1 do
 		for y = 0, grid.depth - 1 do
 			if RoomGrid.exists(grid, x, y) then
-				local kind = if WINDOWS.z[x] then "window" elseif SCONCES.z[x] then "sconce" else nil
-				wallTile(wallsZ, "z", O.Z + y * T, O.X + x * T, World3D.tileTop(grid, x, y), bottom, wallTop, kind, PICTURES.z[x])
+				local i = x % PATTERN
+				local door = doorIn("z", x, y)
+				local kind = if door then "door" elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
+				local top = World3D.tileTop(grid, x, y)
+				wallTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, if doorIn("z", x - 1, y) or doorIn("z", x + 1, y) then nil else PICTURES.z[i])
 				break
 			end
 		end
