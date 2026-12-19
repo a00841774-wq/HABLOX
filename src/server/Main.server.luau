@@ -998,6 +998,10 @@ local function startEditing(player: Player, room: Room)
 	remote:FireClient(player, "editing", true)
 end
 
+-- What can be undone, per player (see actions.undo).
+local undoStack: { [number]: { any } } = {}
+local undoing = false
+
 local function stopEditing(player: Player, room: Room)
 	local userId = player.UserId
 	local avatar: any = away[userId]
@@ -1904,10 +1908,8 @@ function actions.edit(player: Player, data: any)
 end
 
 -- Undo: for every change to the furniture, how to take it back. Kept while
--- the player stays in edit mode in this room.
-local undoStack: { [number]: { any } } = {}
-local undoing = false
-
+-- the player stays in edit mode in this room (the list itself is declared
+-- above stopEditing, which empties it).
 local function remember(player: Player, entry: any)
 	if undoing then
 		return
