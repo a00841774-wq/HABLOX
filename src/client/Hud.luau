@@ -263,8 +263,23 @@ local function glass(name: string, parent: Instance): Frame
 end
 
 -- A window that pops open (bottom right, unless it is moved).
+-- Windows the player opens on purpose. Only one is ever on screen: opening
+-- one puts the others away, so the room never fills up with panels.
+local ONE_AT_A_TIME = { Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
+local windows: { Frame } = {}
+local function closeWindows(except: Frame?)
+	for _, other in ipairs(windows) do
+		if other ~= except and other.Visible then
+			other.Visible = false
+		end
+	end
+end
+
 local function makePanel(name: string, gui: ScreenGui): Frame
 	local p = glass(name, gui)
+	if ONE_AT_A_TIME[name] then
+		table.insert(windows, p)
+	end
 	p.AnchorPoint = Vector2.new(1, 1)
 	p.Position = UDim2.new(1, -12, 1, -12)
 	p.Visible = false
@@ -278,6 +293,9 @@ local function makePanel(name: string, gui: ScreenGui): Frame
 	scale.Parent = p
 	p:GetPropertyChangedSignal("Visible"):Connect(function()
 		if p.Visible then
+			if ONE_AT_A_TIME[name] then
+				closeWindows(p)
+			end
 			scale.Scale = 0.85
 			tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
 		end
@@ -2687,6 +2705,7 @@ function Hud.showShop(on: boolean)
 	if on then
 		Hud.showRooms(nil)
 		Hud.showSuite(nil)
+		closeWindows()
 	else
 		revealPanel.Visible = false
 	end
