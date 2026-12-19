@@ -36,6 +36,7 @@ export type Def = {
 	bob: number?, -- blocks that start this many art pixels up (or higher) float and bob
 	twinkle: boolean?, -- its glowing blocks twinkle
 	clear: boolean?, -- its glass is see-through
+	kit: { { any } }?, -- its Blender parts: { mesh, colour, material, "bob" | "twinkle" | "clear"?, phase?, reach? }
 	useLabel: string?, -- text on the Use button
 	boxes: (state: number) -> { Box },
 }
@@ -988,6 +989,9 @@ end
 -- Legendary: a golden harp whose strings shimmer.
 showpiece({
 	id = "harp",
+	kit = {
+		{ "harpGold", GOLD, "Metal" }, { "harpStrings", 0xfff3c4, "Neon", "twinkle" }, { "harpGem", CYAN, "Neon", "twinkle" },
+	},
 	name = "Golden Harp",
 	footprint = { w = 1, d = 1 },
 	twinkle = true,
@@ -1013,6 +1017,9 @@ showpiece({
 -- Legendary: a brass telescope pointed at a small star.
 showpiece({
 	id = "telescope",
+	kit = {
+		{ "teleDark", BLACK, "Metal" }, { "teleTube", NAVY, "Metal" }, { "teleGold", GOLD, "Metal" }, { "teleLens", CYAN, "Neon" }, { "teleStar", 0xfff3c4, "Neon", "bob", 0, 2 },
+	},
 	name = "Stargazer Telescope",
 	footprint = { w = 1, d = 1 },
 	bob = 44,
@@ -1035,6 +1042,9 @@ showpiece({
 -- Legendary: a standing lamp hung with crystals.
 showpiece({
 	id = "crystallamp",
+	kit = {
+		{ "clampGold", GOLD, "Metal" }, { "clampGlow", 0xfff3c4, "Neon", "twinkle" }, { "clampCrystalA", 0x2fb8e6, "Neon", "twinkle" }, { "clampCrystalB", 0x8a6cf0, "Glass" },
+	},
 	name = "Crystal Lamp",
 	category = "lights",
 	footprint = { w = 1, d = 1 },
@@ -1060,6 +1070,11 @@ showpiece({
 -- Exotic: a long fish tank; the fish drift about.
 showpiece({
 	id = "aquarium",
+	kit = {
+		{ "aquaBase", NAVY, "Wood" }, { "aquaTrim", GOLD, "Metal" }, { "aquaSand", 0xf1e3c4, "Sand" }, { "aquaRock", 0x8a8f98, "Slate" }, { "aquaPlant", 0x3fa96a, "SmoothPlastic" },
+		{ "aquaFishA", 0xff8a3c, "Neon", "bob", 0, 4 }, { "aquaFishB", PINK, "Neon", "bob", 1.7, 4 }, { "aquaFishC", YELLOW, "Neon", "bob", 3.1, 4 }, { "aquaFishD", CYAN, "Neon", "bob", 4.6, 4 },
+		{ "aquaGlass", 0x7fd8f0, "Glass", "clear" },
+	},
 	name = "Grand Aquarium",
 	footprint = { w = 1, d = 2 },
 	clear = true,
@@ -1085,6 +1100,10 @@ showpiece({
 -- Exotic: a tree grown from crystal.
 showpiece({
 	id = "crystaltree",
+	kit = {
+		{ "ctreeBase", 0xe8dcc6, "Marble" }, { "ctreeTrunk", 0x5a6a9c, "Metal" }, { "ctreeCrystalA", 0x2fb8e6, "Neon", "twinkle" }, { "ctreeCrystalB", 0x8a6cf0, "Glass" },
+		{ "ctreeCrystalC", 0xe85aa8, "Neon", "twinkle" }, { "ctreeCrystalD", 0x3fc79a, "Glass" },
+	},
 	name = "Crystal Tree",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -1113,6 +1132,10 @@ showpiece({
 -- Mythic: a small hot-air balloon that tugs at its rope.
 showpiece({
 	id = "skyballoon",
+	kit = {
+		{ "balloonBase", 0xd8c29a, "Fabric" }, { "balloonRope", CREAM, "Fabric" }, { "balloonBasket", WOOD, "Wood", "bob", 0, 2 }, { "balloonLines", CREAM, "Fabric", "bob", 0, 2 },
+		{ "balloonGold", GOLD, "Metal", "bob", 0, 2 }, { "balloonFlame", 0xffb347, "Neon", "bob", 0, 2 }, { "balloonClothA", RED, "Fabric", "bob", 0, 2 }, { "balloonClothB", CREAM, "Fabric", "bob", 0, 2 },
+	},
 	name = "Sky Balloon",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },
@@ -1138,6 +1161,10 @@ showpiece({
 -- Mythic: a little galaxy held above a marble stand.
 showpiece({
 	id = "galaxyorb",
+	kit = {
+		{ "orbStand", 0xe8dcc6, "Marble" }, { "orbGold", GOLD, "Metal" }, { "orbCore", 0x3a2a78, "Neon", "bob", 0, 1.5 }, { "orbArmA", 0xff8fd8, "Neon", "bob", 0, 1.5 },
+		{ "orbArmB", CYAN, "Neon", "bob", 0, 1.5 }, { "orbStars", 0xfff3c4, "Neon", "twinkle" },
+	},
 	name = "Galaxy Orb",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0 },

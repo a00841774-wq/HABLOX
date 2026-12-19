@@ -1095,6 +1095,65 @@ local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, ro
 	return true
 end
 
+-- A piece made of several Blender parts, each one painted here (def.kit).
+-- Some parts float, twinkle or are see-through.
+local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot: number): boolean
+	local kit = def.kit
+	if not kit then
+		return false
+	end
+	for _, k in ipairs(kit) do
+		if not Meshes.has(k[1]) then
+			return false
+		end
+	end
+	local T = World3D.TILE
+	local w, d = Furniture.footprint(def, rot)
+	local at = CFrame.new(base + Vector3.new(w * T / 2, 0, d * T / 2))
+		* CFrame.Angles(0, -rot * math.pi / 2, 0)
+		* CFrame.new(-def.footprint.w * T / 2, 0, -def.footprint.d * T / 2)
+	local lights = 0
+	for i, k in ipairs(kit) do
+		local p = Meshes.place(model, k[1], at) :: MeshPart
+		local material = materialNamed(k[3])
+		p.Material = material
+		p.Color = hexColor(k[2])
+		p.CanCollide = false
+		local flag = k[4]
+		if flag == "clear" then
+			p.Transparency = 0.6
+			p.CastShadow = false
+		elseif flag == "bob" then
+			p:SetAttribute("Phase", k[5] or 0)
+			p:SetAttribute("Reach", k[6] or 1)
+			p:AddTag("HabloxBob")
+		elseif flag == "twinkle" then
+			p:SetAttribute("Phase", i)
+			p:SetAttribute("Soft", 0.2)
+			p:AddTag("HabloxTwinkle")
+		end
+		if material == Enum.Material.Neon then
+			p.CastShadow = false
+			if lights < 2 then
+				lights += 1
+				local light = Instance.new("PointLight")
+				light.Color = p.Color
+				light.Range = 7
+				light.Brightness = 0.35
+				light.Shadows = false
+				light.Parent = p
+			end
+		end
+	end
+	-- One plain block to bump into, so nobody walks through it.
+	local size = Vector3.new(w * T - 0.6, 3, d * T - 0.6)
+	local solid = part("Solid", size, base + Vector3.new(w * T / 2, 1.5, d * T / 2), Color3.new(), model, Enum.Material.SmoothPlastic)
+	solid.Transparency = 1
+	solid.CanQuery = false
+	solid.CastShadow = false
+	return true
+end
+
 -- Builds a furniture piece at tile (x, y).
 -- Makes a piece look as special as it is. Finishes repaint it; from Epic up
 -- it gives off light, and the rarer it is the more it shows.
@@ -1320,7 +1379,7 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y) + (z or 0) * P, O.Z + y * T)
 	local model = Instance.new("Model")
 	model.Name = def.name
-	local boxes = if buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
+	local boxes = if buildKitItem(model, def, base, rot) or buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
 	for _, b in ipairs(boxes) do
 		local u0, v0, z0, u1, v1, z1 = b[1], b[2], b[3], b[4], b[5], b[6]
 		local height = math.max((z1 - z0) * P, 0.1)

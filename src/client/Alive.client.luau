@@ -136,7 +136,8 @@ RunService.Heartbeat:Connect(function(dt)
 			local home = restOf(ball)
 			if home then
 				local phase = (ball:GetAttribute("Phase") or 0) :: number
-				ball.CFrame = home.still.CFrame * home.at * CFrame.new(math.sin(t * 0.8 + phase) * 0.07, math.sin(t * 1.4 + phase) * 0.09, math.cos(t * 0.7 + phase) * 0.07)
+				local reach = (ball:GetAttribute("Reach") or 1) :: number -- how far it drifts
+				ball.CFrame = home.still.CFrame * home.at * CFrame.new(math.sin(t * 0.8 + phase) * 0.07 * reach, math.sin(t * 1.4 + phase) * 0.09 * reach, math.cos(t * 0.7 + phase) * 0.07 * reach)
 			end
 		end
 	end
