@@ -1157,6 +1157,8 @@ function World3D.dress(model: Model, tier: any, finish: any?)
 	end
 end
 
+local SWAYS = { monstera = true, fernstand = true, planterbench = true, terrarium = true, cactus = true }
+
 function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?): Model
 	local def = Furniture.defs[typeId]
 	local T, P = World3D.TILE, World3D.PIXEL
@@ -1187,6 +1189,14 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 		-- Players walk through seats and rugs; other pieces are solid
 		-- (the server's pathfinding keeps people away from them anyway).
 		p.CanCollide = not def.walkable
+		-- A little life (client/Alive): leaves sway, balloons bob, bulbs twinkle.
+		if material == Enum.Material.Grass and SWAYS[def.id] then
+			p:SetAttribute("Phase", (x * 7 + y * 13 + #model:GetChildren()) % 10)
+			p:AddTag("HabloxSway")
+		elseif material == Enum.Material.Neon and def.id == "pinetree" then
+			p:SetAttribute("Phase", #model:GetChildren())
+			p:AddTag("HabloxTwinkle")
+		end
 		if material == Enum.Material.Neon and def.dance then
 			-- Lit squares that change colour with the music (client/Vibe).
 			p:SetAttribute("Phase", math.floor(u0 + 0.5) + 2 * math.floor(v0 + 0.5) + x + y)
