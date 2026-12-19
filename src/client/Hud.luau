@@ -84,6 +84,9 @@ local levelBar: Frame
 local levelPanel: Frame
 local todayNow: any = nil -- today's tasks, the row of days, my likes
 local likeButton: TextButton
+local bookButton: TextButton
+local bookPanel: Frame
+local awayPanel: Frame
 local levelNow = { level = 1, into = 0, need = 100 }
 local paintLevel: () -> ()
 local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
@@ -473,7 +476,7 @@ end
 -- A window that pops open (bottom right, unless it is moved).
 -- Windows the player opens on purpose. Only one is ever on screen: opening
 -- one puts the others away, so the room never fills up with panels.
-local ONE_AT_A_TIME = { Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
+local ONE_AT_A_TIME = { Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
 local windows: { Frame } = {}
 local function closeWindows(except: Frame?)
 	for _, other in ipairs(windows) do
@@ -2057,6 +2060,24 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end)
 
+	-- The guestbook of the lounge we are in.
+	bookButton = makeButton("", 150)
+	bookButton.Name = "Guestbook"
+	bookButton.LayoutOrder = 4
+	bookButton.Visible = false
+	bookButton.BackgroundColor3 = TILE
+	bookButton.TextColor3 = LIGHT
+	bookButton.Parent = card
+	bookPanel = makePanel("Guestbook", gui)
+	bookPanel.AnchorPoint = Vector2.new(0, 1)
+	bookPanel.Position = UDim2.new(0, 220, 1, -12)
+	bookButton.Activated:Connect(function()
+		bookPanel.Visible = not bookPanel.Visible
+	end)
+	awayPanel = makePanel("Away", gui)
+	awayPanel.AnchorPoint = Vector2.new(0.5, 0)
+	awayPanel.Position = UDim2.new(0.5, 0, 0, 70)
+
 	-- The wallet, top right.
 	local wallet = glass("Wallet", gui)
 	wallet.AnchorPoint = Vector2.new(1, 0)
@@ -2539,6 +2560,102 @@ function Hud.setLikes(data: { likes: number, mine: boolean, liked: boolean }?)
 	likeButton.BackgroundColor3 = if can then ACCENT else TILE
 	likeButton.TextColor3 = if can then DARK else LIGHT
 	likeButton.Text = Text.get(if can then "like.button" elseif data.mine then "like.mine" else "like.liked", { n = data.likes })
+end
+
+-- The guestbook of the lounge we are in: its stamps, and (for a guest who
+-- has not stamped today) the stamps to pick from. nil = not in a lounge.
+local STAMP_COLORS = { Color3.fromRGB(240, 120, 110), Color3.fromRGB(255, 196, 92), Color3.fromRGB(200, 140, 255), Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 226, 120), Color3.fromRGB(120, 200, 230), Color3.fromRGB(130, 220, 160), Color3.fromRGB(250, 246, 236) }
+function Hud.setGuestbook(data: { list: { any }, mine: boolean, stamped: boolean }?)
+	bookButton.Visible = data ~= nil
+	if not data then
+		bookPanel.Visible = false
+		return
+	end
+	bookButton.Text = Text.get("book.button", { n = #data.list })
+	for _, child in ipairs(bookPanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	makeTitle(bookPanel).Text = Text.get("book.title")
+	local function line(order: number, text: string, color: Color3?, size: number?): TextLabel
+		local l = makeTitle(bookPanel)
+		l.LayoutOrder = order
+		l.TextSize = size or 14
+		l.TextColor3 = color or LIGHT
+		l.Text = text
+		return l
+	end
+	if not data.mine then
+		if data.stamped then
+			line(2, Text.get("book.done")).TextTransparency = 0.3
+		else
+			line(2, Text.get("book.pick"))
+			local grid = Instance.new("Frame")
+			grid.BackgroundTransparency = 1
+			grid.Size = UDim2.fromOffset(4 * 100, 2 * 34)
+			grid.LayoutOrder = 3
+			local cells = Instance.new("UIGridLayout")
+			cells.CellSize = UDim2.fromOffset(96, 30)
+			cells.CellPadding = UDim2.fromOffset(4, 4)
+			cells.SortOrder = Enum.SortOrder.LayoutOrder
+			cells.Parent = grid
+			for i = 1, 8 do
+				local b = makeButton(Text.get("stamp." .. i), 96)
+				b.LayoutOrder = i
+				b.TextSize = 13
+				b.BackgroundColor3 = STAMP_COLORS[i]
+				b.Parent = grid
+				b.Activated:Connect(function()
+					confetti(b.AbsolutePosition + b.AbsoluteSize / 2, 24)
+					callbacks.onStamp(i)
+				end)
+			end
+			grid.Parent = bookPanel
+		end
+	end
+	if #data.list == 0 then
+		line(4, Text.get("book.empty")).TextTransparency = 0.3
+	end
+	for i, entry in ipairs(data.list) do
+		if i > 12 then
+			break
+		end
+		local when = if entry.days <= 0 then Text.get("book.today") else Text.get("book.days", { n = entry.days })
+		line(4 + i, Text.get("stamp." .. entry.stamp) .. "  " .. entry.name .. "  (" .. when .. ")", STAMP_COLORS[entry.stamp], 13)
+	end
+end
+
+-- What happened in our lounge while we were somewhere else.
+function Hud.showAway(data: { visits: number, likes: number, stamps: number, tips: number })
+	for _, child in ipairs(awayPanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	makeTitle(awayPanel).Text = Text.get("away.title")
+	local order = 1
+	for _, what in ipairs({ "visits", "likes", "stamps", "tips" }) do
+		local n = (data :: any)[what]
+		if n and n > 0 then
+			order += 1
+			local l = makeTitle(awayPanel)
+			l.LayoutOrder = order
+			l.TextSize = 15
+			l.TextColor3 = if what == "tips" then ACCENT else LIGHT
+			l.Text = Text.get("away." .. what, { n = n })
+		end
+	end
+	local ok = makeButton(Text.get("away.ok"), 150)
+	ok.LayoutOrder = 9
+	ok.BackgroundColor3 = ACCENT
+	ok.Parent = awayPanel
+	ok.Activated:Connect(function()
+		awayPanel.Visible = false
+	end)
+	awayPanel.Visible = true
+	local at = layer().AbsoluteSize
+	confetti(Vector2.new(at.X / 2, 90), 30)
 end
 
 -- The most liked suites of the whole hotel, in the Places window.

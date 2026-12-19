@@ -192,6 +192,9 @@ function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		owner.data.likes = (owner.data.likes or 0) + 1
 		owner.dirty = true
 		waiting[ownerId] = owner.data.likes
+		if hooks.liked then
+			hooks.liked(ownerId)
+		end
 		local host = Players:GetPlayerByUserId(ownerId)
 		if host then
 			notice(host, "like.got", { name = player.DisplayName })

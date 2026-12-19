@@ -33,6 +33,7 @@ local Levels = require(Shared.Levels)
 local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
 local Daily = require(script.Parent.Daily)
+local Hosting = require(script.Parent.Hosting)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -1053,6 +1054,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 		task.delay(1.5, conciergeDoes, "wave")
 	end
 	local home = homes[userId]
+	Hosting.entered(player, room.ownerId)
 	if room.ownerId == userId then
 		tourTo(player, 4)
 	elseif home and Hotel.floorOf(room.id) == home.floor then
@@ -1901,6 +1903,7 @@ countVisit = function(guest: Player, hostId: number)
 		return
 	end
 	met[key] = true
+	Hosting.visited(guest, hostId)
 	Daily.count(guest, "visit")
 	giveXp(guest, Levels.XP.visit)
 	local host = Players:GetPlayerByUserId(hostId)
@@ -3128,6 +3131,20 @@ Daily.install(actions :: any, remote, notice, {
 	roomOwner = function(player: Player): number?
 		local room = avatarRoom[player.UserId]
 		return room and room.ownerId
+	end,
+	liked = Hosting.liked,
+})
+
+Hosting.install(actions :: any, remote, notice, {
+	giveXp = giveXp,
+	giveCoins = giveCoins,
+	roomOwner = function(player: Player): number?
+		local room = avatarRoom[player.UserId]
+		return room and room.ownerId
+	end,
+	-- (somebody who walked away from the keyboard earns nothing)
+	active = function(player: Player): boolean
+		return os.clock() - (lastActive[player.UserId] or 0) < 5 * 60
 	end,
 })
 

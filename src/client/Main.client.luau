@@ -567,8 +567,10 @@ function handlers.snapshot(data)
 	Feel.init(grid)
 	Hud.setRoom(data)
 	Hud.setLikes(nil)
+	Hud.setGuestbook(nil)
 	if data.ownerId then
 		send("likes")
+		send("guestbook")
 	end
 	Vibe.set(roomId, grid, data.vibe)
 	Leak.setRoom(roomId)
@@ -766,6 +768,14 @@ end
 
 function handlers.likes(data)
 	Hud.setLikes(data)
+end
+
+function handlers.guestbook(data)
+	Hud.setGuestbook(data)
+end
+
+function handlers.away(data)
+	Hud.showAway(data)
 end
 
 function handlers.top(data)
@@ -1468,6 +1478,9 @@ Hud.build(gui, {
 	end,
 	onRotatePlacing = function()
 		rotateNow()
+	end,
+	onStamp = function(i: number)
+		send("stamp", { s = i })
 	end,
 	onLike = function()
 		Feel.play("ui")
