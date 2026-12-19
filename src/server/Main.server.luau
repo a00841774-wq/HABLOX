@@ -313,8 +313,14 @@ local function paintDoor(home: Hotel.Home)
 			local saved = profile and Suites.room(profile.data.suite, 1)
 			local vibe = if rooms[id] then rooms[id].vibe elseif saved then Looks.cleanVibe(saved.vibe) else nil
 			if vibe and (vibe.song ~= "" or Looks.isParty(vibe)) then
+				-- The song's clock starts the first time anyone could hear it, and
+				-- keeps running: in the room and out here it is the same moment.
 				local clock = songClock[id]
-				leak = { song = vibe.song, since = if clock and clock.song == vibe.song then clock.since else nil, mood = vibe.mood, party = Looks.isParty(vibe) }
+				if not clock or clock.song ~= vibe.song then
+					clock = { song = vibe.song, since = Workspace:GetServerTimeNow() }
+					songClock[id] = clock
+				end
+				leak = { song = vibe.song, since = clock.since, mood = vibe.mood, party = Looks.isParty(vibe) }
 			end
 		end
 	end

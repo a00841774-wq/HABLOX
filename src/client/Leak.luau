@@ -89,7 +89,7 @@ local function build(spot: number, doorFolder: Instance, sign: BasePart): Door
 	strip.Anchored = true
 	strip.CanCollide, strip.CanQuery, strip.CanTouch, strip.CastShadow = false, false, false, false
 	strip.Material = Enum.Material.Neon
-	strip.Size = if alongZ then Vector3.new(World3D.TILE - 1, 0.16, 0.3) else Vector3.new(0.3, 0.16, World3D.TILE - 1)
+	strip.Size = if alongZ then Vector3.new(World3D.TILE - 1.4, 0.12, 0.22) else Vector3.new(0.22, 0.12, World3D.TILE - 1.4)
 	strip.Position = at + Vector3.new(0, 0.1, 0)
 	strip.Parent = folder
 	-- A soft pool of colour on the carpet (lamps fade out when the camera is
@@ -100,11 +100,11 @@ local function build(spot: number, doorFolder: Instance, sign: BasePart): Door
 	pool.CanCollide, pool.CanQuery, pool.CanTouch, pool.CastShadow = false, false, false, false
 	pool.Material = Enum.Material.Neon
 	pool.Transparency = 0.7
-	pool.Size = Vector3.new(World3D.TILE - 0.8, 0.06, 3)
+	pool.Size = Vector3.new(World3D.TILE - 1.4, 0.06, 1.6)
 	pool.CFrame = CFrame.lookAt(at + Vector3.new(0, 0.2, 0) + out * 1.7, at + Vector3.new(0, 0.2, 0) + out * 9)
 	pool.Parent = strip
 	local light = Instance.new("PointLight")
-	light.Range = 12
+	light.Range = 8
 	light.Brightness = 0
 	light.Shadows = false
 	light.Parent = strip
@@ -267,13 +267,13 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		door.strip.Color = color
 		door.pool.Color = color
-		door.pool.Transparency = 0.78 - 0.18 * pulse
-		local reach = 3
-		door.pool.Size = Vector3.new(World3D.TILE - 0.8, 0.06, reach)
-		door.pool.CFrame = CFrame.lookAt(door.at + Vector3.new(0, 0.2, 0) + door.out * (0.2 + reach / 2), door.at + Vector3.new(0, 0.2, 0) + door.out * 20)
+		door.pool.Transparency = 0.8 - 0.15 * pulse
+		local reach = 1.6
+		door.pool.Size = Vector3.new(World3D.TILE - 1.4, 0.06, reach)
+		door.pool.CFrame = CFrame.lookAt(door.at + Vector3.new(0, 0.2, 0) + door.out * (0.1 + reach / 2), door.at + Vector3.new(0, 0.2, 0) + door.out * 20)
 		door.light.Color = color
-		door.light.Brightness = (if door.party then 1.6 else 0.8) * pulse
-		door.light.Range = 12
+		door.light.Brightness = (if door.party then 1.1 else 0.55) * pulse
+		door.light.Range = 8
 		door.spill.Color = color
 		door.spill.Brightness = 0
 		if me and door.song ~= "" then
