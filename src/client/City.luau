@@ -53,6 +53,7 @@ local origin = Vector3.zero
 local W, D = 0, 0
 local outdoors = false -- a balcony (the lobby looks out through glass)
 local height = 0 -- how far the room is above the street
+local gallery = false -- a hallway: up the tower like a balcony, but behind glass
 local roomAt = Vector3.zero
 local roomW, roomD = 0, 0
 local random = Random.new(7)
@@ -352,6 +353,20 @@ local function buildBlocks()
 		towerWindows(body, Enum.NormalId.Right, D, top - 0.4, lowest, FLOOR)
 		towerWindows(body, Enum.NormalId.Front, TOWER - 1, top - 0.4, lowest, FLOOR)
 		towerWindows(body, Enum.NormalId.Back, TOWER - 1, top - 0.4, lowest, FLOOR)
+		if gallery then
+			-- A hallway sits in the inside corner of the hotel: a second
+			-- wing stands behind its other row of doors.
+			local wide = roomW + 6
+			local wing = tint(box(f, TOWER - 1, TOWER - 1 + wide, 0, SIDE - 0.4, 0.4, top, brick, Enum.Material.Brick)) :: Part
+			tint(box(f, TOWER - 1, TOWER - 0.2 + wide, -0.8, SIDE + 0.4, top, top + 2, stone, Enum.Material.Concrete))
+			tint(box(f, TOWER - 1, TOWER - 0.6 + wide, -0.4, SIDE, 0.4, 14, stone, Enum.Material.Concrete))
+			for k = lowest, 5 do
+				local y = height + k * FLOOR
+				tint(box(f, TOWER - 1, TOWER - 0.7 + wide, -0.3, SIDE - 0.1, y - 1.4, y - 0.6, stone, Enum.Material.Concrete))
+			end
+			towerWindows(wing, Enum.NormalId.Back, wide, top - 0.4, lowest, FLOOR)
+			towerWindows(wing, Enum.NormalId.Right, SIDE - 0.4, top - 0.4, lowest, FLOOR)
+		end
 		-- The neighbours' balconies, above, below and beside ours.
 		local iron = rgb(34, 36, 40)
 		local function neighbour(v0: number, v1: number, y: number, deep: number)
@@ -368,7 +383,7 @@ local function buildBlocks()
 			pot.Shape = Enum.PartType.Ball
 			box(f, TOWER + deep - 3.8, TOWER + deep - 2.2, v0 + 1.4, v0 + 3, y, y + 1.3, rgb(176, 96, 64))
 		end
-		for k = lowest, 4 do
+		for k = lowest, if gallery then lowest - 1 else 4 do
 			local y = height + k * FLOOR
 			if k ~= 0 and k ~= 1 then
 				neighbour(SIDE + 2, SIDE + roomD - 2, y, 6)
@@ -377,8 +392,10 @@ local function buildBlocks()
 			neighbour(SIDE + roomD + 9, D - 5, y, 7)
 		end
 		-- What holds our balcony up: a slab and two stone brackets.
-		box(f, TOWER - 1, TOWER + roomW + 0.6, SIDE - 0.6, SIDE + roomD + 0.6, height - 2.6, height - 1, stone, Enum.Material.Concrete)
-		for _, v in ipairs({ SIDE + 3, SIDE + roomD - 3 }) do
+		if not gallery then
+			box(f, TOWER - 1, TOWER + roomW + 0.6, SIDE - 0.6, SIDE + roomD + 0.6, height - 2.6, height - 1, stone, Enum.Material.Concrete)
+		end
+		for _, v in ipairs(if gallery then {} else { SIDE + 3, SIDE + roomD - 3 }) do
 			local bracket = P(f, Vector3.new(roomW * 0.7, 1.2, 1.6), at(0, 0, 0), stone, Enum.Material.Concrete)
 			bracket.CFrame = CFrame.new(at(TOWER - 1 + roomW * 0.3, height - 2.6 - roomW * 0.17, v)) * CFrame.Angles(0, 0, math.rad(28))
 		end
@@ -1029,18 +1046,18 @@ end
 local function mix(t: number)
 	local up = math.clamp((height - 24) / 90, 0, 1)
 	local levels = {
-		Street = if outdoors then 0.2 - 0.08 * up else 0.1,
-		People = if outdoors then 0.14 * (1 - up) else 0,
+		Street = if gallery then 0.07 elseif outdoors then 0.2 - 0.08 * up else 0.1,
+		People = if gallery then 0 elseif outdoors then 0.14 * (1 - up) else 0,
 		-- The breeze comes and goes.
-		Wind = if outdoors then (0.07 + 0.09 * up) * (0.65 + 0.35 * math.sin(t * 0.23) * math.sin(t * 0.071 + 1)) else 0,
+		Wind = if gallery then 0 elseif outdoors then (0.07 + 0.09 * up) * (0.65 + 0.35 * math.sin(t * 0.23) * math.sin(t * 0.071 + 1)) else 0,
 	}
 	for name, s in pairs(sounds) do
 		local want = if muted or not shownFor then 0 else levels[name] or 0
 		s.Volume += (want - s.Volume) * 0.1
 		local eq = s:FindFirstChild("Muffle") :: EqualizerSoundEffect?
 		if eq then
-			eq.HighGain = if outdoors then -4 else -28
-			eq.MidGain = if outdoors then 0 else -10
+			eq.HighGain = if outdoors and not gallery then -4 else -28
+			eq.MidGain = if outdoors and not gallery then 0 else -10
 			eq.LowGain = 0
 		end
 		if want > 0 and not s.IsPlaying then
@@ -1135,7 +1152,8 @@ function City.show(grid: any?, up: number?)
 			reset()
 			roomAt = o
 			roomW, roomD = g.width * World3D.TILE, g.depth * World3D.TILE
-			outdoors = g.style == "balcony"
+			gallery = g.style == "hall"
+			outdoors = g.style == "balcony" or gallery
 			height = if outdoors then math.clamp(wantUp + 22, 46, 140) else 0
 			if outdoors then
 				origin = o + Vector3.new(-TOWER, -height, -SIDE)
@@ -1145,7 +1163,7 @@ function City.show(grid: any?, up: number?)
 				W, D = roomW, roomD
 			end
 			build()
-			if outdoors then
+			if outdoors and not gallery then
 				buildLeaves()
 			end
 			builtKey = k

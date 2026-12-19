@@ -536,6 +536,9 @@ function handlers.snapshot(data)
 		City.show(grid)
 	elseif grid.style == "balcony" then
 		City.show(grid, 26 + 16 * ((if type(data.address) == "number" then data.address // 100 else 1) - 1) + 14 * (data.floor or 0))
+	elseif grid.style == "hall" then
+		-- Hallways look down on the street from their own floor.
+		City.show(grid, 26 + 16 * ((tonumber(string.match(tostring(data.roomId), "^hall:(%d+)")) or 1) - 1))
 	else
 		City.show(nil)
 	end
