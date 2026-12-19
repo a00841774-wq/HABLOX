@@ -1832,6 +1832,335 @@ def _(p):
     p.box(1.05, 1.3, 4.15, 1.85, 2.5, 4.35, C, bevel=0.03)
 
 
+# ================================================================= ART DECO
+# From the style sheet: heavy solid bodies on plinths with one brass band,
+# stepped skyscraper tops, sunbursts made of a few thick rays, round tub
+# backs with bold flutes, black and gold with jewel velvet.
+
+def stadium(x0, y0, x1, y1, n=10):
+    """A racetrack outline: straight sides along y, round ends."""
+    r = (x1 - x0) / 2
+    cx = (x0 + x1) / 2
+    pts = [(cx + r * cos(pi + pi * i / n), y0 + r + r * sin(pi + pi * i / n)) for i in range(n + 1)]
+    pts += [(cx + r * cos(pi * i / n), y1 - r + r * sin(pi * i / n)) for i in range(n + 1)]
+    return pts
+
+
+def roundrect(x0, y0, x1, y1, r, n=5):
+    pts = []
+    for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90 * i / n)
+            pts.append((cx + r * cos(a), cy + r * sin(a)))
+    return pts
+
+
+def flute(p, x, y, z0, z1, r=0.36):
+    """One fat upright roll with a round top."""
+    p.lathe(x, y, [(0, z0), (r, z0), (r, z1 - r * 0.6), (r * 0.8, z1 - r * 0.2), (r * 0.4, z1), (0, z1)], C, n=10)
+
+
+def ray(p, x0, x1, oy, oz, deg, r0, r1, w):
+    """A straight bar on an upright face, pointing out from (oy, oz)."""
+    a = math.radians(deg)
+    d = (r0 + r1) / 2
+    cy, cz, half = oy + d * cos(a), oz + d * sin(a), (r1 - r0) / 2
+    p.box(x0, cy - half, cz - w / 2, x1, cy + half, cz + w / 2, C, bevel=0.02, rot=("X", deg))
+
+
+# ---- sofa (two tiles long): round ends, a fluted back, a plinth with a band
+
+@piece("deco", "decoSofaVelvet")
+def _(p):
+    plate(p, stadium(0.75, 0.35, 3.45, 7.65), 0.5, 1.55)
+    for i in range(8):
+        flute(p, 1.05, 1.7 + i * 0.657, 1.0, 4.1)
+    for k, deg in enumerate((215, 250, 285)):
+        a = math.radians(deg)
+        h = 3.7 - 0.45 * k
+        flute(p, 2.1 + 1.05 * cos(a), 1.7 + 1.05 * sin(a), 1.0, h)
+        flute(p, 2.1 + 1.05 * cos(a), 6.3 - 1.05 * sin(a), 1.0, h)
+    for y0 in (1.0, 4.05):
+        p.puff(1.35, y0, 1.45, 3.4, y0 + 2.95, 2.05, C, e=0.45, nu=20, nv=8)
+
+
+@piece("deco", "decoSofaPlinth")
+def _(p):
+    plate(p, stadium(0.9, 0.5, 3.3, 7.5), 0.0, 0.52)
+
+
+@piece("deco", "decoSofaBrass")
+def _(p):
+    plate(p, stadium(0.82, 0.42, 3.38, 7.58), 0.3, 0.46)
+
+
+@piece("deco", "decoSofaCushion")
+def _(p):
+    p.lathe(0, 0, [(0, -1.0), (0.4, -1.0), (0.46, -0.9), (0.46, 0.9), (0.4, 1.0), (0, 1.0)], C, n=14, matrix=Matrix.Translation((1.75, 4.0, 2.4)) @ Matrix.Rotation(math.radians(90), 4, "X"))
+
+
+# ---- tub chair: one round wall of flutes
+
+@piece("deco", "decoTubVelvet")
+def _(p):
+    for k, deg in enumerate((75, 105, 135, 165, 195, 225, 255, 285)):
+        a = math.radians(deg)
+        h = 4.0 - 0.5 * abs(k - 3.5) / 3.5 * 2
+        flute(p, 2.1 + 1.2 * cos(a), 2.0 + 1.2 * sin(a), 0.9, h, r=0.37)
+    p.lathe(2.1, 2.0, [(0, 0.5), (1.4, 0.5), (1.45, 1.5), (0, 1.5)], C, n=24)
+    p.lathe(2.25, 2.0, [(0, 1.45), (1.0, 1.45), (1.12, 1.7), (1.0, 1.95), (0, 2.02)], C, n=24)
+
+
+@piece("deco", "decoTubPlinth")
+def _(p):
+    p.lathe(2.1, 2.0, [(0, 0.0), (1.3, 0.0), (1.3, 0.52), (0, 0.52)], C, n=24)
+
+
+@piece("deco", "decoTubBrass")
+def _(p):
+    p.lathe(2.1, 2.0, [(1.2, 0.3), (1.38, 0.3), (1.38, 0.46), (1.2, 0.46), (1.2, 0.3)], C, n=24)
+
+
+# ---- dining chair with a fan back
+
+@piece("deco", "decoChairFrame")
+def _(p):
+    for x, y in ((1.15, 1.15), (2.85, 1.15), (1.15, 2.85), (2.85, 2.85)):
+        p.lathe(x, y, [(0, 0.3), (0.1, 0.3), (0.17, 2.2), (0, 2.2)], C, n=4)
+    p.box(1.0, 1.0, 2.15, 3.0, 3.0, 2.4, C, bevel=0.05)
+    p.box(0.95, 1.5, 2.3, 1.2, 2.5, 3.0, C, bevel=0.04)
+
+
+@piece("deco", "decoChairVelvet")
+def _(p):
+    p.box(1.02, 1.02, 2.38, 2.98, 2.98, 2.75, C, bevel=0.14, seg=2)
+    for deg in (60, 90, 120):
+        ray(p, 0.95, 1.2, 2.0, 2.5, deg, 0.5, 2.7, 0.78)
+
+
+@piece("deco", "decoChairBrass")
+def _(p):
+    for x, y in ((1.15, 1.15), (2.85, 1.15), (1.15, 2.85), (2.85, 2.85)):
+        p.lathe(x, y, [(0, 0.0), (0.08, 0.0), (0.11, 0.32), (0, 0.32)], C, n=4)
+    ball(p, 1.08, 2.0, 2.85, 0.3, nu=10, nv=6)
+
+
+# ---- dining table (two tiles long): a racetrack top on a stepped pedestal
+
+@piece("deco", "decoTableLacquer")
+def _(p):
+    plate(p, stadium(0.5, 0.3, 3.5, 7.7, n=12), 3.7, 3.95)
+    p.box(1.0, 2.0, 0.0, 3.0, 6.0, 0.5, C, bevel=0.04)
+    p.box(1.3, 2.6, 0.5, 2.7, 5.4, 1.0, C, bevel=0.04)
+    p.box(1.6, 3.2, 1.0, 2.4, 4.8, 3.2, C, bevel=0.04)
+    p.box(1.3, 2.6, 3.2, 2.7, 5.4, 3.7, C, bevel=0.04)
+
+
+@piece("deco", "decoTableBrass")
+def _(p):
+    plate(p, stadium(0.43, 0.23, 3.57, 7.77, n=12), 3.76, 3.89)
+    p.box(0.95, 1.95, 0.18, 3.05, 6.05, 0.32, C, bevel=0.02)
+    p.box(1.55, 3.15, 2.0, 2.45, 4.85, 2.14, C, bevel=0.02)
+    # a low fan centrepiece
+    p.lathe(2.0, 4.0, [(0, 3.95), (0.5, 3.95), (0.2, 4.1), (0.75, 4.5), (0.65, 4.5), (0, 4.15)], C, n=18)
+
+
+# ---- coffee table: marble on a stepped black base
+
+@piece("deco", "decoCoffeeStone")
+def _(p):
+    plate(p, roundrect(0.55, 0.55, 3.45, 3.45, 0.6), 1.5, 1.75)
+
+
+@piece("deco", "decoCoffeeBase")
+def _(p):
+    plate(p, roundrect(0.9, 0.9, 3.1, 3.1, 0.4), 0.0, 0.5)
+    plate(p, roundrect(1.2, 1.2, 2.8, 2.8, 0.3), 0.5, 1.1)
+    plate(p, roundrect(0.9, 0.9, 3.1, 3.1, 0.4), 1.1, 1.5)
+
+
+@piece("deco", "decoCoffeeBrass")
+def _(p):
+    plate(p, roundrect(0.84, 0.84, 3.16, 3.16, 0.44), 0.2, 0.34)
+    plate(p, roundrect(0.48, 0.48, 3.52, 3.52, 0.64), 1.56, 1.66)
+
+
+# ---- floor lamp: stepped base, brass column, tiered glass shade
+
+@piece("deco", "decoLampBase")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (1.0, 0.0), (1.0, 0.25), (0.75, 0.25), (0.75, 0.5), (0.5, 0.5), (0.5, 0.75), (0, 0.75)], C, n=8)
+
+
+@piece("deco", "decoLampBrass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.75), (0.14, 0.75), (0.14, 5.5), (0.55, 5.6), (0, 5.6)], C, n=12)
+    for z, r in ((6.0, 1.14), (6.42, 0.86), (6.84, 0.58)):
+        p.lathe(2.0, 2.0, [(r - 0.1, z - 0.04), (r, z - 0.04), (r, z + 0.04), (r - 0.1, z + 0.04), (r - 0.1, z - 0.04)], C, n=24)
+    ball(p, 2.0, 2.0, 7.35, 0.16)
+
+
+@piece("deco", "decoLampShade")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 5.6), (1.1, 5.6), (1.1, 6.0), (0.82, 6.0), (0.82, 6.42), (0.54, 6.42), (0.54, 6.84), (0.26, 6.84), (0.26, 7.25), (0, 7.25)], C, n=24)
+
+
+# ---- skyline bookcase: three tiers, each narrower
+
+def case(p, x0, y0, z0, x1, y1, z1, t=0.2):
+    p.box(x0, y0, z0, x1, y0 + t, z1, C, bevel=0.03)
+    p.box(x0, y1 - t, z0, x1, y1, z1, C, bevel=0.03)
+    p.box(x0, y0, z1 - t, x1, y1, z1, C, bevel=0.03)
+    p.box(x0, y0, z0, x1, y1, z0 + t, C, bevel=0.03)
+
+
+DECO_TIERS = ((0.4, 3.6, 0.3, 3.3), (0.9, 3.1, 3.3, 5.7), (1.4, 2.6, 5.7, 7.6))
+
+
+@piece("deco", "decoShelfLacquer")
+def _(p):
+    p.box(0.5, 0.5, 0.0, 2.1, 3.5, 0.32, C, bevel=0.03)
+    for y0, y1, z0, z1 in DECO_TIERS:
+        case(p, 0.4, y0, z0, 2.2, y1, z1)
+
+
+@piece("deco", "decoShelfWood")
+def _(p):
+    for y0, y1, z0, z1 in DECO_TIERS:
+        p.box(0.4, y0 + 0.1, z0 + 0.1, 0.55, y1 - 0.1, z1 - 0.1, C, bevel=0.01)
+    p.box(0.5, 0.55, 1.7, 2.1, 3.45, 1.85, C, bevel=0.02)
+
+
+@piece("deco", "decoShelfBrass")
+def _(p):
+    for y0, y1, z0, z1 in DECO_TIERS:
+        p.box(2.18, y0, z1 - 0.2, 2.26, y1, z1 - 0.06, C, bevel=0.02)
+    p.lathe(1.3, 2.0, [(0, 7.6), (0.25, 7.6), (0.1, 7.8), (0.06, 8.7), (0, 8.8)], C, n=8)
+    p.lathe(1.3, 2.0, [(0, 5.9), (0.3, 5.9), (0.12, 6.1), (0.4, 6.6), (0.3, 6.9), (0, 6.9)], C, n=14)
+    ball(p, 1.3, 1.4, 3.85, 0.35)
+
+
+@piece("deco", "decoShelfBooks")
+def _(p):
+    books(p, 0.7, 0.3, [1.0, 1.15, 0.95, 1.1, 1.0, 1.15])
+    books(p, 1.6, 1.65, [1.1, 1.2, 1.0, 1.15])
+    books(p, 1.9, 3.3, [1.5, 1.7, 1.4])
+
+
+# ---- rug (two by two tiles): a gold sunburst on black
+
+@piece("deco", "decoRugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.14, C, bevel=0.05)
+
+
+@piece("deco", "decoRugCream")
+def _(p):
+    outline(p, 0.7, 0.7, 7.3, 7.3, 0.22, z=0.19)
+    p.lathe(4.0, 4.0, [(0, 0.1), (0.75, 0.1), (0.75, 0.21), (0, 0.21)], C, n=24)
+
+
+@piece("deco", "decoRugGold")
+def _(p):
+    for k in range(12):
+        a0, a1 = math.radians(k * 30 - 8), math.radians(k * 30 + 8)
+        plate(p, [(4 + 1.0 * cos(a0), 4 + 1.0 * sin(a0)), (4 + 2.7 * cos(a0), 4 + 2.7 * sin(a0)),
+                  (4 + 2.7 * cos(a1), 4 + 2.7 * sin(a1)), (4 + 1.0 * cos(a1), 4 + 1.0 * sin(a1))], 0.1, 0.19)
+    outline(p, 1.15, 1.15, 6.85, 6.85, 0.08, z=0.19)
+
+
+# ---- palm in a stepped urn
+
+@piece("deco", "decoPalmUrn")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.6, 0.0), (0.6, 0.3), (0.45, 0.3), (0.45, 0.55), (0.75, 0.95), (0.95, 1.6), (0.95, 1.9), (0.8, 1.9), (0.8, 1.75), (0, 1.75)], C, n=8)
+
+
+@piece("deco", "decoPalmBrass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.9, 1.5), (1.0, 1.5), (1.0, 1.68), (0.9, 1.68), (0.9, 1.5)], C, n=8)
+    p.lathe(2.0, 2.0, [(0.55, 0.1), (0.65, 0.1), (0.65, 0.22), (0.55, 0.22), (0.55, 0.1)], C, n=8)
+
+
+@piece("deco", "decoPalmLeaf")
+def _(p):
+    p.tube([(2.0, 2.0, 1.7), (2.05, 2.0, 3.0), (2.0, 2.05, 4.2)], 0.12, C, n=6)
+    for k in range(9):
+        a = k * 2 * pi / 9 + 0.2
+        p.leaf((2.0, 2.0, 4.1), a, 1.7, 0.62, 1.6 + 0.4 * (k % 2), 1.7, C)
+    for k in range(4):
+        a = k * pi / 2 + 0.7
+        p.leaf((2.0, 2.0, 4.2), a, 0.8, 0.5, 2.0, 0.6, C)
+
+
+# ---- sunrise cabinet (two tiles long)
+
+@piece("deco", "decoCabinetLacquer")
+def _(p):
+    p.box(0.4, 0.3, 0.5, 2.4, 7.7, 3.7, C, bevel=0.14, seg=2)
+    p.box(0.6, 0.5, 0.0, 2.2, 7.5, 0.52, C, bevel=0.03)
+    # a stepped back panel behind the mirror
+    p.box(0.4, 1.4, 3.7, 0.62, 6.6, 4.5, C, bevel=0.03)
+    p.box(0.4, 2.2, 4.5, 0.62, 5.8, 5.2, C, bevel=0.03)
+    p.box(0.4, 3.0, 5.2, 0.62, 5.0, 5.8, C, bevel=0.03)
+
+
+@piece("deco", "decoCabinetWood")
+def _(p):
+    for deg in (20, 55, 90, 125, 160):
+        ray(p, 2.36, 2.48, 4.0, 0.95, deg, 0.5, 2.55, 0.62)
+
+
+@piece("deco", "decoCabinetBrass")
+def _(p):
+    for deg in (2, 37.5, 72.5, 107.5, 142.5, 178):
+        ray(p, 2.38, 2.52, 4.0, 0.95, deg, 0.4, 2.65, 0.12)
+    ball(p, 2.42, 4.0, 0.95, 0.5, nu=12, nv=8)
+    p.box(0.54, 0.44, 0.28, 2.26, 7.56, 0.42, C, bevel=0.02)
+    p.box(0.36, 0.26, 3.56, 2.44, 7.74, 3.66, C, bevel=0.02)
+
+
+@piece("deco", "decoCabinetMirror")
+def _(p):
+    p.box(0.6, 1.6, 3.72, 0.68, 6.4, 4.4, C, bevel=0.01)
+    p.box(0.6, 2.4, 4.4, 0.68, 5.6, 5.1, C, bevel=0.01)
+    p.box(0.6, 3.2, 5.1, 0.68, 4.8, 5.7, C, bevel=0.01)
+
+
+# ---- fan vanity console: D-shaped marble top and a fan mirror
+
+def dee(x0, y0, y1, bulge, n=12):
+    r = (y1 - y0) / 2
+    return [(x0, y0)] + [(x0 + 0.5 + bulge * cos(-pi / 2 + pi * i / n), (y0 + y1) / 2 + r * sin(-pi / 2 + pi * i / n)) for i in range(n + 1)] + [(x0, y1)]
+
+
+@piece("deco", "decoVanityLacquer")
+def _(p):
+    plate(p, dee(0.5, 0.75, 3.25, 1.3), 0.0, 0.5)
+    plate(p, dee(0.4, 0.55, 3.45, 1.5), 0.5, 3.1)
+
+
+@piece("deco", "decoVanityStone")
+def _(p):
+    plate(p, dee(0.35, 0.4, 3.6, 1.7), 3.1, 3.32)
+
+
+@piece("deco", "decoVanityMirror")
+def _(p):
+    for deg in (12, 38, 64, 90, 116, 142, 168):
+        ray(p, 0.42, 0.52, 2.0, 3.4, deg, 0.4, 1.85, 0.5)
+
+
+@piece("deco", "decoVanityBrass")
+def _(p):
+    for deg in (0, 25, 51, 77, 103, 129, 155, 180):
+        ray(p, 0.44, 0.58, 2.0, 3.4, deg, 0.3, 1.95, 0.1)
+    ball(p, 0.5, 2.0, 3.45, 0.42, nu=12, nv=8)
+    plate(p, dee(0.44, 0.69, 3.31, 1.36), 0.28, 0.42)
+    for y in (1.3, 2.7):  # two round pulls on the front
+        ball(p, 2.25, y, 2.2, 0.14)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -1875,3 +2204,4 @@ if __name__ == "__main__":
     run("japandi")
     run("indus")
     run("bau")
+    run("deco")

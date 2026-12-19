@@ -2425,6 +2425,45 @@ styled("baucabinet", "Colour Block Cabinet", "tables", 1, 2, 20, 1, {
 	{ "bauCabinetRed", SIGNALRED, "SmoothPlastic" }, { "bauCabinetYellow", PRIMYELLOW, "SmoothPlastic" }, { "bauCabinetBlue", PRIMBLUE, "SmoothPlastic" },
 }, { top = 20 })
 
+-- Art Deco -------------------------------------------------------------------
+-- Heavy bodies on plinths with one brass band, stepped tops, sunbursts.
+
+local LACQUER, EBONY, DECOBRASS, EMERALD, CHAMPAGNE, BURGUNDY, MARBLE, SMOKEMIRROR, PEACOCK = 0x141414, 0x3b2418, 0xd8b04c, 0x1f5e4b, 0xe8dcc2, 0x6e1f2e, 0xece8e1, 0x9fa5a8, 0x1c6e7a
+
+styled("decosofa", "Fluted Velvet Sofa", "seats", 1, 2, 21, 1, {
+	{ "decoSofaVelvet", EMERALD, "Fabric" }, { "decoSofaPlinth", LACQUER, "SmoothPlastic" }, { "decoSofaBrass", DECOBRASS, "SmoothPlastic" }, { "decoSofaCushion", CHAMPAGNE, "Fabric" },
+}, sofaSeat(10, 0.6))
+styled("decotub", "Tub Chair", "seats", 1, 1, 20, 1, {
+	{ "decoTubVelvet", BURGUNDY, "Fabric" }, { "decoTubPlinth", LACQUER, "SmoothPlastic" }, { "decoTubBrass", DECOBRASS, "SmoothPlastic" },
+}, sofaSeat(10, 0.3))
+styled("decochair", "Fan Chair", "seats", 1, 1, 26, 2, {
+	{ "decoChairFrame", LACQUER, "SmoothPlastic" }, { "decoChairVelvet", PEACOCK, "Fabric" }, { "decoChairBrass", DECOBRASS, "SmoothPlastic" },
+}, sofaSeat(14, 0.3))
+styled("decotable", "Pedestal Table", "tables", 1, 2, 20, 0, {
+	{ "decoTableLacquer", LACQUER, "SmoothPlastic" }, { "decoTableBrass", DECOBRASS, "SmoothPlastic" },
+}, { top = 20 })
+styled("decocoffee", "Marble Step Table", "tables", 1, 1, 9, 1, {
+	{ "decoCoffeeStone", MARBLE, "Marble" }, { "decoCoffeeBase", LACQUER, "SmoothPlastic" }, { "decoCoffeeBrass", DECOBRASS, "SmoothPlastic" },
+}, { top = 9 })
+styled("decolamp", "Tiered Lamp", "lights", 1, 1, 37, 0, {
+	{ "decoLampBase", LACQUER, "SmoothPlastic" }, { "decoLampBrass", DECOBRASS, "SmoothPlastic" }, { "decoLampShade", 0xfff1d0, "Neon" },
+})
+styled("decoshelf", "Skyline Bookcase", "decor", 1, 1, 44, 4, {
+	{ "decoShelfLacquer", LACQUER, "SmoothPlastic" }, { "decoShelfWood", EBONY, "Wood" }, { "decoShelfBrass", DECOBRASS, "SmoothPlastic" }, { "decoShelfBooks", BURGUNDY, "SmoothPlastic" },
+})
+styled("decorug", "Sunburst Rug", "decor", 2, 2, 1, 1, {
+	{ "decoRugBase", LACQUER, "Fabric" }, { "decoRugCream", CHAMPAGNE, "Fabric" }, { "decoRugGold", DECOBRASS, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("decopalm", "Urn Palm", "decor", 1, 1, 30, 1, {
+	{ "decoPalmUrn", LACQUER, "SmoothPlastic" }, { "decoPalmBrass", DECOBRASS, "SmoothPlastic" }, { "decoPalmLeaf", 0x3c7a46, "SmoothPlastic" },
+})
+styled("decocabinet", "Sunrise Cabinet", "tables", 1, 2, 29, 0, {
+	{ "decoCabinetLacquer", LACQUER, "SmoothPlastic" }, { "decoCabinetWood", 0x7a4a2a, "Wood" }, { "decoCabinetBrass", DECOBRASS, "SmoothPlastic" }, { "decoCabinetMirror", SMOKEMIRROR, "Metal" },
+})
+styled("decovanity", "Fan Console", "decor", 1, 1, 27, 0, {
+	{ "decoVanityLacquer", LACQUER, "SmoothPlastic" }, { "decoVanityStone", MARBLE, "Marble" }, { "decoVanityMirror", SMOKEMIRROR, "Metal" }, { "decoVanityBrass", DECOBRASS, "SmoothPlastic" },
+})
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }
