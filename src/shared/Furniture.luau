@@ -2546,6 +2546,47 @@ do
 	}, { top = 18 })
 end
 
+-- Minimalist -----------------------------------------------------------------
+-- Pure blocks and thin slabs that float on a dark shadow gap. One colour each.
+
+do
+	local GALLERY, IVORY, BLEACHED, CHARCOALOAK, HONED, RECESS, MUTEDOCHRE, DEEPMOSS = 0xf2f0eb, 0xe6e0d4, 0xd6c3a3, 0x4a3f37, 0xa9a59e, 0x1c1c1c, 0xb88a4a, 0x4f5b45
+
+	styled("minisofa", "Block Sofa", "seats", 1, 2, 16, 1, {
+		{ "miniSofaBody", GALLERY, "SmoothPlastic" }, { "miniSofaFabric", IVORY, "Fabric" }, { "miniSofaShadow", RECESS, "SmoothPlastic" },
+	}, sofaSeat(9, 0.6))
+	styled("minicube", "Cube Armchair", "seats", 1, 1, 17, 1, {
+		{ "miniCubeBody", BLEACHED, "Wood" }, { "miniCubeFabric", IVORY, "Fabric" }, { "miniCubeShadow", RECESS, "SmoothPlastic" },
+	}, sofaSeat(10, 0.4))
+	styled("minichair", "Slab Chair", "seats", 1, 1, 25, 1, {
+		{ "miniChairBody", CHARCOALOAK, "Wood" },
+	}, sofaSeat(12, 0.3))
+	styled("minitable", "Slab Table", "tables", 1, 2, 20, 1, {
+		{ "miniTableBody", BLEACHED, "Wood" }, { "miniTableStone", HONED, "Concrete" },
+	}, { top = 20 })
+	styled("minicoffee", "Block Table", "tables", 1, 1, 7, 1, {
+		{ "miniCoffeeBody", GALLERY, "SmoothPlastic" }, { "miniCoffeeShadow", RECESS, "SmoothPlastic" },
+	}, { top = 7 })
+	styled("minilamp", "Light Column", "lights", 1, 1, 31, 1, {
+		{ "miniLampBody", CHARCOALOAK, "Wood" }, { "miniLampGlow", 0xfff4dc, "Neon" },
+	})
+	styled("minibench", "Monolith Bench", "seats", 1, 2, 10, 1, {
+		{ "miniBenchBody", HONED, "Concrete" }, { "miniBenchShadow", RECESS, "SmoothPlastic" },
+	}, sofaSeat(10, 0))
+	styled("miniconsole", "Folded Console", "tables", 1, 1, 21, 2, {
+		{ "miniConsoleBody", GALLERY, "SmoothPlastic" }, { "miniConsoleInner", MUTEDOCHRE, "SmoothPlastic" }, { "miniConsoleStone", HONED, "Concrete" },
+	})
+	styled("minirug", "Plain Rug", "decor", 2, 2, 1, 1, {
+		{ "miniRugBase", IVORY, "Fabric" },
+	}, { walkable = true, top = 1 })
+	styled("miniplant", "Single Branch", "decor", 1, 1, 31, 1, {
+		{ "miniPlantPot", HONED, "Concrete" }, { "miniPlantShadow", RECESS, "SmoothPlastic" }, { "miniPlantLeaf", DEEPMOSS, "SmoothPlastic" },
+	})
+	styled("miniboard", "Reveal Line Sideboard", "tables", 1, 2, 15, 1, {
+		{ "miniBoardBody", GALLERY, "SmoothPlastic" }, { "miniBoardShadow", RECESS, "SmoothPlastic" }, { "miniBoardAccent", MUTEDOCHRE, "SmoothPlastic" },
+	}, { top = 15 })
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

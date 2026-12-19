@@ -2766,6 +2766,187 @@ def _(p):
     p.box(0.9, 3.2, 3.62, 1.9, 4.6, 3.8, C, bevel=0.03)
 
 
+# =============================================================== MINIMALIST
+# From the style sheet: pure blocks and thin slabs that hug the floor, crisp
+# corners, hidden structure, a dark shadow gap under each piece, one colour.
+
+CR = 0.04  # the small bevel that only catches light
+
+
+# ---- sofa (two tiles long): one block, one seat cushion, arms as thick as the back
+
+@piece("mini", "miniSofaBody")
+def _(p):
+    p.box(0.5, 0.35, 0.3, 3.5, 7.65, 1.25, C, bevel=CR)
+    p.box(0.5, 0.35, 1.2, 1.1, 7.65, 3.1, C, bevel=CR)
+    for y in (0.35, 7.05):
+        p.box(0.5, y, 1.2, 3.5, y + 0.6, 3.1, C, bevel=CR)
+
+
+@piece("mini", "miniSofaFabric")
+def _(p):
+    p.box(1.1, 0.97, 1.25, 3.55, 7.03, 1.85, C, bevel=0.1, seg=2)
+    p.box(1.1, 0.97, 1.85, 1.6, 7.03, 3.0, C, bevel=0.1, seg=2)
+
+
+@piece("mini", "miniSofaShadow")
+def _(p):
+    p.box(0.7, 0.55, 0.0, 3.3, 7.45, 0.32, C, bevel=0.01)
+
+
+# ---- cube armchair: a cube with the seat cut in
+
+@piece("mini", "miniCubeBody")
+def _(p):
+    p.box(0.5, 0.5, 0.3, 3.5, 3.5, 1.3, C, bevel=CR)
+    p.box(0.5, 0.5, 1.25, 1.15, 3.5, 3.3, C, bevel=CR)
+    for y in (0.5, 2.85):
+        p.box(0.5, y, 1.25, 3.5, y + 0.65, 3.3, C, bevel=CR)
+
+
+@piece("mini", "miniCubeFabric")
+def _(p):
+    p.box(1.15, 1.17, 1.3, 3.52, 2.83, 1.9, C, bevel=0.1, seg=2)
+
+
+@piece("mini", "miniCubeShadow")
+def _(p):
+    p.box(0.7, 0.7, 0.0, 3.3, 3.3, 0.32, C, bevel=0.01)
+
+
+# ---- slab chair: one colour, square legs flush with the corners
+
+@piece("mini", "miniChairBody")
+def _(p):
+    for x, y in ((1.1, 1.1), (2.8, 1.1), (1.1, 2.8), (2.8, 2.8)):
+        p.box(x - 0.1, y - 0.1, 0.0, x + 0.1, y + 0.1, 2.3 if x > 2 else 4.9, C, bevel=0.02)
+    p.box(1.0, 1.0, 2.2, 2.9, 2.9, 2.42, C, bevel=0.03)
+    p.box(1.0, 1.0, 3.5, 1.2, 2.9, 4.9, C, bevel=0.03)
+
+
+# ---- dining table (two tiles long): a thick slab on two slab ends
+
+@piece("mini", "miniTableBody")
+def _(p):
+    p.box(0.5, 0.3, 3.55, 3.5, 7.7, 3.95, C, bevel=CR)
+    for y in (0.3, 7.3):
+        p.box(0.5, y, 0.0, 3.5, y + 0.4, 3.57, C, bevel=CR)
+
+
+@piece("mini", "miniTableStone")
+def _(p):
+    p.lathe(2.0, 4.0, [(0, 3.95), (0.55, 3.95), (0.8, 4.1), (0.85, 4.25), (0.76, 4.25), (0, 4.03)], C, n=20)
+
+
+# ---- coffee table: one low block with a shadow slot
+
+@piece("mini", "miniCoffeeBody")
+def _(p):
+    p.box(0.6, 0.6, 0.25, 3.4, 3.4, 0.62, C, bevel=CR)
+    p.box(0.6, 0.6, 0.75, 3.4, 3.4, 1.3, C, bevel=CR)
+
+
+@piece("mini", "miniCoffeeShadow")
+def _(p):
+    p.box(0.8, 0.8, 0.0, 3.2, 3.2, 0.27, C, bevel=0.01)
+    p.box(0.75, 0.75, 0.6, 3.25, 3.25, 0.77, C, bevel=0.01)
+
+
+# ---- light column
+
+@piece("mini", "miniLampBody")
+def _(p):
+    p.box(1.45, 1.45, 0.0, 2.55, 2.55, 0.5, C, bevel=CR)
+    p.box(1.45, 1.45, 5.9, 2.55, 2.55, 6.1, C, bevel=CR)
+
+
+@piece("mini", "miniLampGlow")
+def _(p):
+    p.box(1.55, 1.55, 0.5, 2.45, 2.45, 5.9, C, bevel=0.03)
+
+
+# ---- monolith bench (two tiles long): one block with a long shadow slot
+
+@piece("mini", "miniBenchBody")
+def _(p):
+    p.box(1.0, 0.35, 0.0, 3.0, 7.65, 0.95, C, bevel=CR)
+    p.box(1.0, 0.35, 1.15, 3.0, 7.65, 1.9, C, bevel=CR)
+
+
+@piece("mini", "miniBenchShadow")
+def _(p):
+    p.box(1.12, 0.5, 0.9, 2.88, 7.5, 1.2, C, bevel=0.01)
+
+
+# ---- folded plane console: one slab folded into an upside-down U
+
+@piece("mini", "miniConsoleBody")
+def _(p):
+    p.box(0.5, 0.4, 3.1, 2.1, 3.6, 3.4, C, bevel=0.03)
+    for y in (0.4, 3.3):
+        p.box(0.5, y, 0.0, 2.1, y + 0.3, 3.12, C, bevel=0.03)
+
+
+@piece("mini", "miniConsoleInner")
+def _(p):
+    p.box(0.52, 0.7, 0.0, 0.62, 3.3, 3.1, C, bevel=0.01)
+    p.box(0.55, 0.7, 1.5, 2.0, 3.3, 1.62, C, bevel=0.02)
+
+
+@piece("mini", "miniConsoleStone")
+def _(p):
+    p.box(0.9, 1.0, 3.4, 1.7, 1.8, 4.2, C, bevel=0.03)  # one concrete cube
+    p.box(0.8, 2.2, 1.62, 1.8, 3.1, 1.8, C, bevel=0.03)
+
+
+# ---- rug (two by two tiles): one tone, no border
+
+@piece("mini", "miniRugBase")
+def _(p):
+    p.box(0.4, 0.4, 0, 7.6, 7.6, 0.12, C, bevel=0.03)
+
+
+# ---- one branch in a concrete cube
+
+@piece("mini", "miniPlantPot")
+def _(p):
+    p.box(1.2, 1.2, 0.0, 2.8, 2.8, 1.7, C, bevel=CR)
+
+
+@piece("mini", "miniPlantShadow")
+def _(p):
+    p.box(1.4, 1.4, 1.66, 2.6, 2.6, 1.72, C, bevel=0.01)
+    p.tube([(2.0, 2.0, 1.6), (2.05, 2.05, 3.2), (1.8, 2.3, 4.6), (2.0, 2.7, 5.9)], 0.06, C, n=6)
+    p.tube([(2.05, 2.05, 3.2), (2.5, 1.7, 4.4), (2.7, 1.6, 5.2)], 0.045, C, n=5)
+    p.tube([(1.8, 2.3, 4.6), (1.3, 2.2, 5.4)], 0.04, C, n=5)
+
+
+@piece("mini", "miniPlantLeaf")
+def _(p):
+    for x, y, z, a in ((2.0, 2.7, 5.9, 1.2), (2.7, 1.6, 5.2, -0.6), (1.3, 2.2, 5.4, 3.0), (1.9, 2.2, 4.0, 2.2), (2.3, 1.9, 3.8, -1.0)):
+        p.leaf((x, y, z), a, 0.55, 0.36, 0.5, 0.2, C)
+
+
+# ---- sideboard (two tiles long): a handleless box with three reveal lines
+
+@piece("mini", "miniBoardBody")
+def _(p):
+    p.box(0.45, 0.3, 0.3, 2.4, 7.7, 2.9, C, bevel=CR)
+
+
+@piece("mini", "miniBoardShadow")
+def _(p):
+    p.box(0.65, 0.5, 0.0, 2.2, 7.5, 0.32, C, bevel=0.01)
+    for y in (2.15, 4.0, 5.85):
+        p.box(2.36, y - 0.035, 0.45, 2.415, y + 0.035, 2.75, C, bevel=0.005)
+
+
+@piece("mini", "miniBoardAccent")
+def _(p):
+    p.box(0.9, 5.6, 2.9, 1.2, 7.1, 4.7, C, bevel=0.02)  # one plain canvas leaning
+    p.lathe(1.4, 1.6, [(0, 2.9), (0.42, 2.9), (0.42, 4.0), (0.34, 4.0), (0.34, 3.0), (0, 3.0)], C, n=20)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -2812,3 +2993,4 @@ if __name__ == "__main__":
     run("deco")
     run("trad")
     run("contemp")
+    run("mini")
