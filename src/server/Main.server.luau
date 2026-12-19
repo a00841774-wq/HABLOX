@@ -316,7 +316,8 @@ local function paintDoor(home: Hotel.Home)
 				end
 			end
 			if worth > 0 then
-				label ..= "  (" .. tostring(worth) .. " worth)"
+				local short = if worth >= 1000000 then string.format("%.1fM", worth / 1000000) elseif worth >= 10000 then string.format("%dK", worth // 1000) else tostring(worth)
+				label ..= "  (" .. short .. " worth)"
 			end
 			access = if mode == "everyone" then "in" elseif mode == "ask" or mode == "friends" then "ring" else "closed"
 		end
