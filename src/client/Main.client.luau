@@ -816,6 +816,44 @@ function handlers.news(data)
 	Hud.showNews(data)
 end
 
+-- Somebody tossed a coin into the wishing fountain: a splash for everyone,
+-- and the fortune for the one who wished.
+function handlers.wish(data)
+	local item = state and state.items[data.id]
+	if item then
+		local def = Furniture.defs[item.type]
+		local w, d = Furniture.footprint(def, item.rot or 0)
+		local spot = World3D.tileCenter(state.grid, item.x + (w - 1) / 2, item.y + (d - 1) / 2)
+		Feel.play("place", spot)
+		-- a ring of drops thrown up from the water
+		local part = Instance.new("Part")
+		part.Anchored, part.CanCollide, part.CanQuery, part.Transparency = true, false, false, 1
+		part.Size = Vector3.new(1.5, 0.2, 1.5)
+		part.Position = spot + Vector3.new(0, 2.4, 0)
+		local drops = Instance.new("ParticleEmitter")
+		drops.Enabled = false
+		drops.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		drops.Color = ColorSequence.new(Color3.fromRGB(190, 240, 255))
+		drops.LightEmission = 0.6
+		drops.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0.05) })
+		drops.Lifetime = NumberRange.new(0.5, 0.9)
+		drops.Speed = NumberRange.new(9, 14)
+		drops.SpreadAngle = Vector2.new(35, 35)
+		drops.Acceleration = Vector3.new(0, -40, 0)
+		drops.EmissionDirection = Enum.NormalId.Top
+		drops.Parent = part
+		part.Parent = workspace
+		drops:Emit(26)
+		game:GetService("Debris"):AddItem(part, 1.5)
+	end
+	if data.mine then
+		Hud.toast(Text.get("wish." .. data.n))
+		if data.xp then
+			Hud.toast(Text.get("wish.xp", { n = data.xp }))
+		end
+	end
+end
+
 function handlers.catPet()
 	Cat.purr()
 end

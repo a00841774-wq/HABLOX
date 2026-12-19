@@ -491,7 +491,7 @@ local LOBBY_FURNITURE = {
 	-- either side of the front doors
 	{ "palm", 0, 8, 0 },
 	{ "palm", 0, 13, 0 },
-	{ "fountain", 13, 10, 0 },
+	{ "lobbyfountain", 13, 10, 0 },
 	-- the fireplace lounge, one step down
 	{ "hearth", 0, 17, 0, 1 },
 	{ "shelfDark", 0, 14, 0 },
@@ -1258,6 +1258,7 @@ end
 -- What each kind of piece does when used.
 type UseHandler = (player: Player, room: Room, avatar: RoomRules.Avatar, item: RoomRules.Item) -> ()
 local uses: { [string]: UseHandler } = {}
+local WISHES = 14 -- fortunes in Text ("wish.1" ...)
 
 function uses.toggle(_player, room, _avatar, item)
 	local states = Furniture.defs[item.type].states or 2
@@ -1866,6 +1867,38 @@ local function dropGift(): boolean
 		end
 	end
 	return false
+end
+
+-- The lobby's wishing fountain: toss a coin (it costs nothing), get a kind
+-- fortune. The first wish of the day also gives a few level points.
+function uses.wish(player, room, avatar, item)
+	local x, y = tileNextTo(room, avatar, item)
+	if not (x and y) then
+		return
+	end
+	walkThen(room, avatar, x, y, function()
+		face(room, avatar, item)
+		local profile = PlayerStore.get(player.UserId)
+		if not profile then
+			return
+		end
+		local data = profile.data :: any
+		local day = os.time() // 86400
+		local first = data.wishDay ~= day
+		if first then
+			data.wishDay = day
+			profile.dirty = true
+			giveXp(player, Levels.XP.wish)
+		end
+		-- One fortune per player per day, so it feels like theirs.
+		local fortune = Random.new(player.UserId + day * 7919):NextInteger(1, WISHES)
+		for userId in pairs(room.state.avatars) do
+			local other = Players:GetPlayerByUserId(userId)
+			if other then
+				remote:FireClient(other, "wish", { id = item.id, mine = other == player, n = fortune, xp = if first then Levels.XP.wish else nil })
+			end
+		end
+	end)
 end
 
 function uses.gift(player, room, avatar, item)

@@ -1065,15 +1065,18 @@ addHotel({
 	end,
 })
 
+-- (Its own id: "fountain" is the one players earn at Hotel Level 24.)
 addHotel({
-	id = "fountain",
-	name = "Fountain",
+	id = "lobbyfountain",
+	name = "Wishing Fountain",
 	footprint = { w = 2, d = 2 },
 	rotations = { 0 },
 	walkable = false,
 	seat = false,
 	seatHeight = 0,
 	toggle = false,
+	use = "wish",
+	useLabel = "Make a wish",
 	boxes = function()
 		return {
 			{ 0.05, 0.05, 0, 1.95, 1.95, 2, MARBLE, "Marble", "cyl" },

@@ -1160,6 +1160,7 @@ end
 -- Pieces with something moving on top: z = art pixels up, wide = studs.
 local LIFE: { [string]: { kind: string, z: number, wide: number, rate: number } } = {
 	fountain = { kind = "water", z = 33, wide = 0.6, rate = 60 },
+	lobbyfountain = { kind = "water", z = 33, wide = 0.6, rate = 60 },
 	birdbath = { kind = "water", z = 20, wide = 0.3, rate = 3 },
 	cocoa = { kind = "steam", z = 22, wide = 0.8, rate = 3 },
 	espresso = { kind = "steam", z = 30, wide = 0.5, rate = 2.5 },
