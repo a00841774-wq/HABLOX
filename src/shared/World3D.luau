@@ -1131,7 +1131,9 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		end
 		local colour = hexColor(if i == def.tint and tint and Furniture.TINTS[tint] then Furniture.TINTS[tint] else k[2])
 		local lit = not def.toggle or now >= 1
-		if has("hue") and lit and Furniture.NEONS[now] then
+		if has("swap") and now >= 1 and k[5] then
+			colour = hexColor(k[5]) -- a second colour while it is switched over
+		elseif has("hue") and lit and Furniture.NEONS[now] then
 			colour = hexColor(Furniture.NEONS[now])
 		elseif (has("on") or has("screen") or has("hue")) and not lit then
 			material = if has("clear") then Enum.Material.Glass else Enum.Material.SmoothPlastic
@@ -1153,6 +1155,20 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		if has("clear") then
 			p.Transparency = 0.6
 			p.CastShadow = false
+		end
+		if has("cell") then
+			-- A game token: the model sits on the first square of a 3 x 3
+			-- board; show one on every square this player holds.
+			local pitch = (k[6] or 0.44) * T
+			for cell = 0, 8 do
+				if now // 3 ^ cell % 3 == k[5] then
+					local copy = p:Clone()
+					copy:PivotTo(at * CFrame.new((cell % 3) * pitch, 0, (cell // 3) * pitch))
+					copy.Parent = model
+				end
+			end
+			p:Destroy()
+			continue
 		end
 		if has("bob") then
 			p:SetAttribute("Phase", k[5] or i)

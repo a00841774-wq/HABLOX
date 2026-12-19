@@ -2758,6 +2758,86 @@ do
 	remodel("musicstand", 0, { { "musicstandFrame", BLACK, "Metal" }, { "musicstandSheets", CREAM, "SmoothPlastic" } })
 end
 
+do
+	local STEELY, GOLDEN, WHITEY, VIOLET, INKY, SKYBLUE = 0x8a8f9c, 0xe8b84a, 0xffffff, 0x9b6bff, 0x2c3350, 0x6ec6ff
+
+	remodel("arcade", 1, {
+		{ "arcadeBody", PURPLE_DARK, "SmoothPlastic" }, { "arcadeTrim", GOLDEN, "SmoothPlastic" }, { "arcadeScreen", CYAN, "Neon", "screen" },
+		{ "arcadeMarquee", YELLOW, "Neon" }, { "arcadeStick", RED, "SmoothPlastic" }, { "arcadeButtons", CYAN, "Neon" }, { "arcadeDark", BLACK, "SmoothPlastic" },
+	})
+	remodel("balloons", 0, {
+		{ "balloonsWeight", STEELY, "Metal" }, { "balloonsStrings", WHITEY, "SmoothPlastic" }, { "balloonsRed", RED, "SmoothPlastic", "bob", 0, 0.6 },
+		{ "balloonsYellow", YELLOW, "SmoothPlastic", "bob", 1.9, 0.6 }, { "balloonsBlue", SKYBLUE, "SmoothPlastic", "bob", 3.8, 0.6 },
+	})
+	remodel("bar", 1, {
+		{ "barBody", INKY, "Wood" }, { "barSlats", 0x232a44, "Wood" }, { "barNeon", PINK, "Neon" }, { "barTop", WOOD, "Wood" }, { "barRail", GOLDEN, "SmoothPlastic" },
+	})
+	remodel("beanbag", 1, { { "beanbagBody", 0xf28c38, "Fabric" }, { "beanbagBack", 0xe07a2c, "Fabric" } })
+	remodel("dancefloor", 0, {
+		{ "dancefloorFrame", BLACK, "Metal" }, { "dancefloorA", PINK, "Neon", "dance" }, { "dancefloorB", CYAN, "Neon", "dance" },
+		{ "dancefloorC", YELLOW, "Neon", "dance" }, { "dancefloorD", VIOLET, "Neon", "dance" },
+	})
+	remodel("dice", 1, {
+		{ "dicePedestal", WOOD, "Wood" }, { "diceCube", WHITEY, "SmoothPlastic" }, { "diceDots", DARK, "SmoothPlastic" },
+		{ "dicePips1", RED, "SmoothPlastic", "state1" }, { "dicePips2", DARK, "SmoothPlastic", "state2" }, { "dicePips3", DARK, "SmoothPlastic", "state3" },
+		{ "dicePips4", DARK, "SmoothPlastic", "state4" }, { "dicePips5", DARK, "SmoothPlastic", "state5" }, { "dicePips6", DARK, "SmoothPlastic", "state6" },
+	})
+	remodel("djdeck", 1, {
+		{ "djdeckBody", INKY, "Wood" }, { "djdeckEq", VIOLET, "Neon", "on" }, { "djdeckTop", BLACK, "Metal" }, { "djdeckPlatters", 0x33363e, "SmoothPlastic" },
+		{ "djdeckCyan", CYAN, "Neon", "on" }, { "djdeckPink", PINK, "Neon", "on" }, { "djdeckMixer", STEELY, "Metal" },
+	})
+	remodel("fountain", 0, {
+		{ "fountainStone", 0xd9cfc0, "Marble" }, { "fountainWater", 0x7fd8e6, "Glass", "clear" }, { "fountainGold", GOLDEN, "SmoothPlastic" },
+	})
+	remodel("gametable", 2, {
+		{ "gametableBase", WOOD_DARK, "Wood" }, { "gametableTop", WOOD, "Wood" }, { "gametableBoard", CREAM, "SmoothPlastic" }, { "gametableLines", DARK, "SmoothPlastic" },
+		{ "gametableCross", RED, "SmoothPlastic", "cell", 1 }, { "gametableRing", 0x3f8cff, "SmoothPlastic", "cell", 2 },
+	})
+	remodel("giftbox", 0, {
+		{ "giftboxBox", RED, "SmoothPlastic" }, { "giftboxLid", RED_DARK, "SmoothPlastic" }, { "giftboxRibbon", 0xf2c14e, "SmoothPlastic" }, { "giftboxGlow", 0xffe9a8, "Neon", "twinkle" },
+	})
+	remodel("glowtube", 0, { { "glowtubeBase", BLACK, "Metal" }, { "glowtubeTube", 0x8a8f98, "Neon", "hue" } })
+	remodel("hotelsign", 0, {
+		{ "hotelsignFrame", DARK, "SmoothPlastic" }, { "hotelsignPosts", STEELY, "Metal" }, { "hotelsignLetters", PINK, "Neon", "swap", CYAN },
+		{ "hotelsignO", YELLOW, "Neon" }, { "hotelsignBorder", CYAN, "Neon", "swap", PINK },
+	})
+	remodel("jukebox", 1, {
+		{ "jukeboxBody", RED_DARK, "Wood" }, { "jukeboxGold", GOLDEN, "SmoothPlastic" }, { "jukeboxGlow", PINK, "Neon", "on" },
+		{ "jukeboxStrip", CYAN, "Neon", "on" }, { "jukeboxGrille", DARK, "Fabric" },
+	})
+	remodel("luggage", 0, {
+		{ "luggageDeck", RED_DARK, "Fabric" }, { "luggageWheels", DARK, "SmoothPlastic" }, { "luggageBrass", GOLDEN, "SmoothPlastic" }, { "luggageBrown", WOOD, "Fabric" },
+		{ "luggageTeal", TEAL, "Fabric" }, { "luggagePurple", PURPLE, "Fabric" }, { "luggageStraps", CREAM, "Fabric" },
+	})
+	remodel("punch", 0, {
+		{ "punchBowl", 0xbfe6ff, "Glass", "clear" }, { "punchDrink", 0xff5f7a, "SmoothPlastic" }, { "punchFruit", 0xffb347, "SmoothPlastic" },
+		{ "punchCups", RED, "SmoothPlastic" }, { "punchLadle", STEELY, "Metal" },
+	})
+	remodel("sidetable", 2, { { "sidetableBase", WOOD_DARK, "Wood" }, { "sidetableTop", WOOD, "Wood" } })
+	remodel("speaker", 1, { { "speakerBox", BLACK, "Wood" }, { "speakerCones", 0x3c3f46, "Fabric" }, { "speakerCaps", STEELY, "Metal" } })
+	remodel("stool", 2, { { "stoolMetal", STEELY, "Metal" }, { "stoolSeat", RED, "Fabric" } })
+	remodel("teleporter", 0, {
+		{ "teleporterFrame", STEELY, "Metal" }, { "teleporterPad", CYAN, "Neon" }, { "teleporterBeam", CYAN, "ForceField", "state1" },
+	})
+	remodel("throne", 3, {
+		{ "throneGold", GOLDEN, "SmoothPlastic" }, { "throneSeat", 0x8e1c2c, "Fabric" }, { "throneCushion", RED, "Fabric" },
+		{ "throneOrbs", CYAN, "Neon" }, { "throneGem", PINK, "Neon" },
+	})
+	remodel("trophy1", 0, { { "trophyBase", WOOD_DARK, "Wood" }, { "trophyPlinth", DARK, "SmoothPlastic" }, { "trophyCup", 0xb8743a, "Metal" } })
+	remodel("trophy2", 0, { { "trophyBase", DARK, "Wood" }, { "trophyPlinth", BLACK, "SmoothPlastic" }, { "trophyCup", 0xc9d0da, "Metal" } })
+	remodel("trophy3", 0, {
+		{ "trophyBase", 0x8e1c2c, "Wood" }, { "trophyPlinth", DARK, "SmoothPlastic" }, { "trophyCup", GOLDEN, "SmoothPlastic" }, { "trophyGem", CYAN, "Neon" },
+	})
+	remodel("tv", 1, {
+		{ "tvStand", WOOD_DARK, "Wood" }, { "tvPanel", BLACK, "SmoothPlastic" }, { "tvScreen", SKYBLUE, "Neon", "screen" }, { "tvKnobs", GOLDEN, "SmoothPlastic" },
+	})
+	remodel("vending", 1, {
+		{ "vendingBody", 0x2f6fd6, "SmoothPlastic" }, { "vendingDark", DARK, "SmoothPlastic" }, { "vendingCansA", RED, "SmoothPlastic" }, { "vendingCansB", 0x6dff8a, "SmoothPlastic" },
+		{ "vendingGlass", 0xbfe6ff, "Glass", "clear" }, { "vendingLight", YELLOW, "Neon" }, { "vendingPanel", STEELY, "Metal" },
+	})
+	remodel("welcomemat", 2, { { "welcomematBorder", WOOD_DARK, "Fabric" }, { "welcomematField", RED, "Fabric" }, { "welcomematEmblem", GOLDEN, "Fabric" } })
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }
