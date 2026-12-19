@@ -770,6 +770,22 @@ function handlers.likes(data)
 	Hud.setLikes(data)
 end
 
+function handlers.giftList(data)
+	Hud.showGive(data)
+end
+
+-- Somebody gave us Monies (the wallet shows the coins) or a piece.
+function handlers.given(data)
+	Feel.play("place")
+	if data.monies then
+		Hud.toast(Text.get("give.gotMonies", { name = data.name, n = data.monies }))
+	else
+		local typeId = Rarity.parse(data.code)
+		local def = typeId and Furniture.defs[typeId]
+		Hud.toast(Text.get("give.gotPiece", { name = data.name, piece = if def then def.name else "gift" }))
+	end
+end
+
 function handlers.guestbook(data)
 	Hud.setGuestbook(data)
 end
@@ -1492,6 +1508,13 @@ Hud.build(gui, {
 	end,
 	onRotatePlacing = function()
 		rotateNow()
+	end,
+	onGiveList = function()
+		send("giftList")
+	end,
+	onGive = function(data)
+		Feel.play("ui")
+		send("giftTo", data)
 	end,
 	onStamp = function(i: number)
 		send("stamp", { s = i })

@@ -458,9 +458,18 @@ local function vibePage(parent: Instance): Frame
 			end) })
 		end
 	end
-	-- Open on the mood of the song that is on.
-	local on = Looks.song(vibe.song)
-	showing = (on and table.find(Looks.KINDS, on.kind)) or 1
+	-- Show the mood of the song that is on, whenever the song changes.
+	local shownFor: string? = nil
+	table.insert(refreshers, function()
+		if vibe.song ~= shownFor then
+			shownFor = vibe.song
+			local on = Looks.song(vibe.song)
+			if on then
+				showing = table.find(Looks.KINDS, on.kind) or showing
+			end
+			showMood()
+		end
+	end)
 	showMood()
 	local moods = namedStrip(p, 2, Text.get("vibe.light"))
 	for i, mood in ipairs(Looks.MOODS) do

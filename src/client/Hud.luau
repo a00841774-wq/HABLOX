@@ -84,6 +84,8 @@ local levelBar: Frame
 local levelPanel: Frame
 local todayNow: any = nil -- today's tasks, the row of days, my likes
 local likeButton: TextButton
+local givePanel: Frame
+local givePlayer: Player? = nil
 local bookButton: TextButton
 local bookPanel: Frame
 local awayPanel: Frame
@@ -476,7 +478,7 @@ end
 -- A window that pops open (bottom right, unless it is moved).
 -- Windows the player opens on purpose. Only one is ever on screen: opening
 -- one puts the others away, so the room never fills up with panels.
-local ONE_AT_A_TIME = { Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
+local ONE_AT_A_TIME = { Give = true, Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
 local windows: { Frame } = {}
 local function closeWindows(except: Frame?)
 	for _, other in ipairs(windows) do
@@ -783,7 +785,7 @@ function Hud.build(gui: ScreenGui, cb)
 	playerPanel = makePanel("Player", gui)
 	playerTitle = makeTitle(playerPanel)
 	for rowIndex, menu in ipairs({
-		{ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
+		{ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { Text.get("give.button"), "give" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
 		{ { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban", "forever" } },
 	}) do
 		local playerButtons = Instance.new("Frame")
@@ -810,12 +812,20 @@ function Hud.build(gui: ScreenGui, cb)
 					Hud.showPlayer(nil)
 				elseif info[2] == "report" and shownPlayer then
 					Hud.showReport(shownPlayer)
+				elseif info[2] == "give" and shownPlayer then
+					givePlayer = shownPlayer
+					callbacks.onGiveList()
 				elseif shownPlayer and callbacks.onPlayerAction then
 					callbacks.onPlayerAction(info[2], shownPlayer)
 				end
 			end)
 		end
 	end
+
+	-- Giving somebody Monies or a piece from the bag.
+	givePanel = makePanel("Give", gui)
+	givePanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	givePanel.Position = UDim2.fromScale(0.5, 0.45)
 
 	-- Reporting somebody: pick what happened.
 	reportPanel = makePanel("Report", gui)
@@ -2624,6 +2634,91 @@ function Hud.setGuestbook(data: { list: { any }, mine: boolean, stamped: boolean
 		local when = if entry.days <= 0 then Text.get("book.today") else Text.get("book.days", { n = entry.days })
 		line(4 + i, Text.get("stamp." .. entry.stamp) .. "  " .. entry.name .. "  (" .. when .. ")", STAMP_COLORS[entry.stamp], 13)
 	end
+end
+
+-- The gift window, filled with what the server says we may still give.
+function Hud.showGive(data: { codes: { string }, monies: number, pieces: number, locked: boolean, level: number })
+	local who = givePlayer
+	if not who or not who.Parent then
+		givePanel.Visible = false
+		return
+	end
+	for _, child in ipairs(givePanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	makeTitle(givePanel).Text = Text.get("give.title", { name = who.DisplayName })
+	local function line(order: number, text: string): TextLabel
+		local l = makeTitle(givePanel)
+		l.LayoutOrder = order
+		l.TextSize = 14
+		l.TextColor3 = LIGHT
+		l.Text = text
+		return l
+	end
+	local function row(order: number): Frame
+		local f = Instance.new("Frame")
+		f.BackgroundTransparency = 1
+		f.AutomaticSize = Enum.AutomaticSize.XY
+		f.LayoutOrder = order
+		makeRow(f, 6)
+		f.Parent = givePanel
+		return f
+	end
+	if data.locked then
+		line(2, Text.get("give.lockedHint", { n = data.level })).TextTransparency = 0.2
+	else
+		line(2, Text.get("give.monies", { n = data.monies }))
+		local amounts = row(3)
+		for i, amount in ipairs({ 25, 100, 500 }) do
+			local b = makeButton(tostring(amount), 80)
+			b.LayoutOrder = i
+			b.BackgroundColor3 = ACCENT
+			b.Visible = amount <= data.monies
+			b.Parent = amounts
+			b.Activated:Connect(function()
+				callbacks.onGive({ to = who.UserId, monies = amount })
+			end)
+		end
+		line(4, if #data.codes == 0 then Text.get("give.empty") else Text.get("give.pieces", { n = data.pieces }))
+		if data.pieces > 0 and #data.codes > 0 then
+			local grid = Instance.new("Frame")
+			grid.BackgroundTransparency = 1
+			grid.LayoutOrder = 5
+			grid.Size = UDim2.fromOffset(3 * 154, math.ceil(#data.codes / 3) * 32)
+			local cells = Instance.new("UIGridLayout")
+			cells.CellSize = UDim2.fromOffset(150, 28)
+			cells.CellPadding = UDim2.fromOffset(4, 4)
+			cells.SortOrder = Enum.SortOrder.LayoutOrder
+			cells.Parent = grid
+			for i, code in ipairs(data.codes) do
+				local typeId, finish, serial = Rarity.parse(code)
+				local def = typeId and Furniture.defs[typeId]
+				if def and typeId then
+					local name = def.name .. (if serial then " #" .. serial else "")
+					local b = makeButton(name, 150)
+					b.LayoutOrder = i
+					b.TextSize = 12
+					b.TextTruncate = Enum.TextTruncate.AtEnd
+					b.BackgroundColor3 = TILE
+					b.TextColor3 = Rarity.of(typeId).color
+					b.Parent = grid
+					b.Activated:Connect(function()
+						callbacks.onGive({ to = who.UserId, code = code })
+					end)
+				end
+			end
+			grid.Parent = givePanel
+		end
+	end
+	local close = makeButton("X", 30)
+	close.LayoutOrder = 9
+	close.Parent = givePanel
+	close.Activated:Connect(function()
+		givePanel.Visible = false
+	end)
+	givePanel.Visible = true
 end
 
 -- What happened in our lounge while we were somewhere else.

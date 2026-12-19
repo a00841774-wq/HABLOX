@@ -34,6 +34,7 @@ local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
 local Daily = require(script.Parent.Daily)
 local Hosting = require(script.Parent.Hosting)
+local Gifting = require(script.Parent.Gifting)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -3159,6 +3160,14 @@ Daily.install(actions :: any, remote, notice, {
 		return room and room.ownerId
 	end,
 	liked = Hosting.liked,
+})
+
+Gifting.install(actions :: any, remote, notice, {
+	sendWallet = sendWallet,
+	sendBag = sendBag,
+	sameRoom = function(a: Player, b: Player): boolean
+		return avatarRoom[a.UserId] ~= nil and avatarRoom[a.UserId] == avatarRoom[b.UserId]
+	end,
 })
 
 Hosting.install(actions :: any, remote, notice, {

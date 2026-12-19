@@ -29,7 +29,7 @@ local Staff = {}
 ----------------------------------------------------------------------------
 
 -- Every switch, in the order the founder sees them. All start on.
-Staff.SWITCHES = { "shop", "crates", "phone", "invites", "visits", "games", "phrases", "gifts", "music", "reports", "hosting" }
+Staff.SWITCHES = { "shop", "crates", "phone", "invites", "visits", "games", "phrases", "gifts", "music", "reports", "hosting", "gifting" }
 
 local SWITCH_STORE, SWITCH_KEY, SWITCH_TOPIC = "HabloxSwitches", "all", "HabloxSwitches"
 local off: { [string]: boolean } = {}
