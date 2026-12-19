@@ -31,6 +31,7 @@ local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
 local Phone = require(script.Parent.Phone)
+local Staff = require(script.Parent.Staff)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -790,8 +791,38 @@ function handlers.giftOpen(data)
 end
 
 -- Somebody picked a ready-made phrase on the wheel.
+local muted: { [number]: boolean } = {}
 function handlers.phrase(data)
-	Feel.bubble(data.userId, Text.get("phrase." .. data.n))
+	if not muted[data.userId] then
+		Feel.bubble(data.userId, Text.get("phrase." .. data.n))
+	end
+end
+
+-- The people we have muted (the server keeps the list in our save).
+function handlers.muted(list)
+	muted = {}
+	for _, userId in ipairs(list) do
+		muted[userId] = true
+	end
+	Hud.setMuted(muted)
+end
+
+-- Features the founder has switched off for now.
+local switches: { [string]: boolean } = {}
+function handlers.switches(list)
+	switches = list
+end
+
+function handlers.staff(data)
+	Staff.event(data)
+end
+
+function handlers.backups(data)
+	Staff.backups(data)
+end
+
+function handlers.restored(data)
+	Staff.restored(data)
 end
 
 -- The game table: our board, while we are one of the two playing.
@@ -1384,6 +1415,10 @@ Hud.build(gui, {
 		elseif action == "out" or action == "hour" or action == "day" or action == "forever" then
 			send("sendOut", { userId = other.UserId, ban = if action == "out" then nil else action })
 			Hud.showPlayer(nil)
+		elseif action == "mute" then
+			local on = not muted[other.UserId]
+			send("mute", { userId = other.UserId, on = on })
+			Hud.toast(Text.get(if on then "mute.on" else "mute.off", { name = other.DisplayName }))
 		elseif action == "friend" then
 			pcall(function()
 				StarterGui:SetCore("PromptSendFriendRequest", other)
@@ -1470,6 +1505,18 @@ Hud.build(gui, {
 		Feel.play("ui")
 		send("founder", data)
 	end,
+	onStaff = function()
+		Feel.play("ui")
+		Staff.open()
+	end,
+	onReport = function(other: Player, reason: number)
+		Feel.play("ui")
+		send("report", { userId = other.UserId, reason = reason })
+	end,
+	onBug = function(words: string)
+		Feel.play("ui")
+		send("bug", { text = words, device = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "computer" })
+	end,
 	onSetMode = function(mode: string)
 		Feel.play("ui")
 		send("setMode", { mode = mode })
@@ -1498,6 +1545,14 @@ Hud.build(gui, {
 		Music.setMuted(on)
 	end,
 })
+
+Staff.build(gui, function(what: string, data: { [string]: any }?)
+	local message = data or {}
+	message.what = what
+	send("staff", message)
+end, function(data)
+	send("founder", data)
+end)
 
 -- The phone: the chats and the social apps. Its button is in the dock.
 Phone.build(gui, {

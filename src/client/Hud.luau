@@ -40,6 +40,12 @@ local editOnly: { GuiObject } = {} -- shown while editing the room
 local playOnly: { GuiObject } = {} -- hidden while editing the room
 local rotateButton: TextButton
 local playerPanel: Frame
+local muteButton: TextButton
+local reportPanel: Frame
+local reportTitle: TextLabel
+local reportPlayer: Player? = nil
+local bugPanel: Frame
+local mutedIds: { [number]: boolean } = {}
 local playerTitle: TextLabel
 local shownPlayer: Player? = nil
 local roomLabel: TextLabel
@@ -535,31 +541,141 @@ function Hud.build(gui: ScreenGui, cb)
 		callbacks.onDeselect()
 	end)
 
-	-- Panel for another player you clicked on.
+	-- Panel for another player you clicked on. First row: things anyone can
+	-- do. Second row: only in your own suite.
 	playerPanel = makePanel("Player", gui)
 	playerTitle = makeTitle(playerPanel)
-	local playerButtons = Instance.new("Frame")
-	playerButtons.BackgroundTransparency = 1
-	playerButtons.AutomaticSize = Enum.AutomaticSize.XY
-	playerButtons.LayoutOrder = 2
-	makeRow(playerButtons, 8)
-	playerButtons.Parent = playerPanel
-	local menu = { { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban", "forever" }, { "X", "close" } }
-	for i, info in ipairs(menu) do
-		local b = makeButton(info[1], if info[1] == "X" then 30 else #info[1] * 11 + 18)
-		b.LayoutOrder = i
-		b.Parent = playerButtons
-		if info[2] == "out" or info[2] == "hour" or info[2] == "day" or info[2] == "forever" then
-			table.insert(ownerButtons, b)
+	for rowIndex, menu in ipairs({
+		{ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
+		{ { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban", "forever" } },
+	}) do
+		local playerButtons = Instance.new("Frame")
+		playerButtons.Name = "Row" .. rowIndex
+		playerButtons.BackgroundTransparency = 1
+		playerButtons.AutomaticSize = Enum.AutomaticSize.XY
+		playerButtons.LayoutOrder = 1 + rowIndex
+		makeRow(playerButtons, 8)
+		playerButtons.Parent = playerPanel
+		if rowIndex == 2 then
+			table.insert(ownerButtons, playerButtons)
 		end
+		for i, info in ipairs(menu) do
+			local b = makeButton(info[1], if info[1] == "X" then 30 else #info[1] * 11 + 18)
+			b.Name = info[2]
+			b.LayoutOrder = i
+			b.Parent = playerButtons
+			if info[2] == "mute" then
+				muteButton = b
+				b.Size = UDim2.fromOffset(84, 30)
+			end
+			b.Activated:Connect(function()
+				if info[2] == "close" then
+					Hud.showPlayer(nil)
+				elseif info[2] == "report" and shownPlayer then
+					Hud.showReport(shownPlayer)
+				elseif shownPlayer and callbacks.onPlayerAction then
+					callbacks.onPlayerAction(info[2], shownPlayer)
+				end
+			end)
+		end
+	end
+
+	-- Reporting somebody: pick what happened.
+	reportPanel = makePanel("Report", gui)
+	reportPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	reportPanel.Position = UDim2.fromScale(0.5, 0.45)
+	reportPanel.ZIndex = 40
+	reportTitle = makeTitle(reportPanel)
+	for n = 1, 4 do
+		local b = makeButton(Text.get("report.reason." .. n), 330)
+		b.Name = "Reason" .. n
+		b.LayoutOrder = 1 + n
+		b.Parent = reportPanel
 		b.Activated:Connect(function()
-			if info[2] == "close" then
-				Hud.showPlayer(nil)
-			elseif shownPlayer and callbacks.onPlayerAction then
-				callbacks.onPlayerAction(info[2], shownPlayer)
+			local who = reportPlayer
+			Hud.showReport(nil)
+			if who then
+				callbacks.onReport(who, n)
 			end
 		end)
 	end
+	local reportHelp = makeTitle(reportPanel)
+	reportHelp.LayoutOrder = 8
+	reportHelp.TextSize = 12
+	reportHelp.TextColor3 = LIGHT
+	reportHelp.AutomaticSize = Enum.AutomaticSize.Y
+	reportHelp.Size = UDim2.fromOffset(330, 0)
+	reportHelp.TextWrapped = true
+	reportHelp.Text = Text.get("report.help")
+	local reportCancel = makeButton("X", 30)
+	reportCancel.LayoutOrder = 9
+	reportCancel.Parent = reportPanel
+	reportCancel.Activated:Connect(function()
+		Hud.showReport(nil)
+	end)
+
+	-- Telling the hotel about a bug: a few words, sent to the staff.
+	bugPanel = makePanel("Bug", gui)
+	bugPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	bugPanel.Position = UDim2.fromScale(0.5, 0.45)
+	bugPanel.ZIndex = 40
+	makeTitle(bugPanel).Text = Text.get("bug.title")
+	local bugBox = Instance.new("TextBox")
+	bugBox.Name = "Words"
+	bugBox.LayoutOrder = 2
+	bugBox.Size = UDim2.fromOffset(360, 90)
+	bugBox.BackgroundColor3 = LIGHT
+	bugBox.BorderSizePixel = 0
+	bugBox.ClearTextOnFocus = false
+	bugBox.MultiLine = true
+	bugBox.TextWrapped = true
+	bugBox.Font = Enum.Font.Arcade
+	bugBox.TextSize = 14
+	bugBox.TextColor3 = DARK
+	bugBox.PlaceholderText = Text.get("bug.hint")
+	bugBox.PlaceholderColor3 = Color3.fromRGB(130, 112, 104)
+	bugBox.TextXAlignment = Enum.TextXAlignment.Left
+	bugBox.TextYAlignment = Enum.TextYAlignment.Top
+	bugBox.Text = ""
+	pad(bugBox, 8, 6)
+	round(bugBox, 8)
+	bugBox.Parent = bugPanel
+	bugBox:GetPropertyChangedSignal("Text"):Connect(function()
+		if #bugBox.Text > 300 then
+			bugBox.Text = string.sub(bugBox.Text, 1, 300)
+		end
+	end)
+	local bugRow = Instance.new("Frame")
+	bugRow.BackgroundTransparency = 1
+	bugRow.AutomaticSize = Enum.AutomaticSize.XY
+	bugRow.LayoutOrder = 3
+	makeRow(bugRow, 8)
+	bugRow.Parent = bugPanel
+	local bugSend = makeButton(Text.get("bug.send"), 110)
+	bugSend.Name = "Send"
+	bugSend.BackgroundColor3 = ACCENT
+	bugSend.Parent = bugRow
+	bugSend.Activated:Connect(function()
+		local words = bugBox.Text
+		if string.find(words, "%S") then
+			bugBox.Text = ""
+			bugPanel.Visible = false
+			callbacks.onBug(words)
+		end
+	end)
+	local bugCancel = makeButton("X", 30)
+	bugCancel.LayoutOrder = 2
+	bugCancel.Parent = bugRow
+	bugCancel.Activated:Connect(function()
+		bugPanel.Visible = false
+	end)
+	-- Its button: small, with the camera buttons on the right edge.
+	local bugButton = iconButton("info", Text.get("bug.button"), "left", 34, function()
+		bugPanel.Visible = not bugPanel.Visible
+	end)
+	bugButton.Name = "BugButton"
+	bugButton.LayoutOrder = 9
+	bugButton.Parent = gui:FindFirstChild("Camera")
 
 	-- "My suite": size, rooms, and who may come in.
 	suitePanel = makePanel("Suite", gui)
@@ -748,6 +864,15 @@ function Hud.build(gui: ScreenGui, cb)
 	points.Parent = tryRow
 	points.Activated:Connect(function()
 		callbacks.onFounder({ power = "xp", amount = 200 })
+	end)
+	local staff = makeButton(Text.get("staff.open"), 176)
+	staff.Name = "Staff"
+	staff.BackgroundColor3 = ACCENT
+	staff.LayoutOrder = 11
+	staff.Parent = founderPanel
+	staff.Activated:Connect(function()
+		founderPanel.Visible = false
+		callbacks.onStaff()
 	end)
 	local gift = makeButton(Text.get("founder.gift"), 176)
 	gift.Name = "Gift"
@@ -1641,8 +1766,26 @@ function Hud.showPlayer(player: Player?)
 		Hud.showSuite(nil)
 		selectionPanel.Visible = false
 		playerTitle.Text = player.DisplayName .. " (@" .. player.Name .. ")"
+		muteButton.Text = Text.get(if mutedIds[player.UserId] then "player.unmute" else "player.mute")
 	end
 	playerPanel.Visible = player ~= nil
+end
+
+-- Who we have muted (so the button says the right thing).
+function Hud.setMuted(ids: { [number]: boolean })
+	mutedIds = ids
+	if shownPlayer then
+		muteButton.Text = Text.get(if mutedIds[shownPlayer.UserId] then "player.unmute" else "player.mute")
+	end
+end
+
+-- The "what happened?" panel for reporting somebody (nil hides it).
+function Hud.showReport(player: Player?)
+	reportPlayer = player
+	if player then
+		reportTitle.Text = Text.get("report.title", { name = player.DisplayName })
+	end
+	reportPanel.Visible = player ~= nil
 end
 
 -- The furniture shelf shows while editing.

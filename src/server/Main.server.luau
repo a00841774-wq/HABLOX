@@ -31,6 +31,7 @@ local Hotel = require(Shared.Hotel)
 local Rarity = require(Shared.Rarity)
 local Levels = require(Shared.Levels)
 local Phone = require(script.Parent.Phone)
+local Staff = require(script.Parent.Staff)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -631,7 +632,7 @@ task.spawn(function()
 			if not source then
 				return true
 			end
-			return avatarRoom[source.UserId] == avatarRoom[target.UserId]
+			return avatarRoom[source.UserId] == avatarRoom[target.UserId] and not Staff.hasMuted(target.UserId, source.UserId)
 		end
 	end
 end)
@@ -1455,6 +1456,10 @@ function uses.play(player, room, avatar, item)
 		notice(player, "notice.noWay")
 		return
 	end
+	if not Staff.on("games") then
+		notice(player, "notice.switchedOff")
+		return
+	end
 	walkThen(room, avatar, x, y, function()
 		if room.state.items[item.id] ~= item then
 			return
@@ -1656,7 +1661,15 @@ local function requestEnter(player: Player, id: string)
 		notice(player, "notice.notOpen")
 		return
 	end
+	if ownerId ~= player.UserId and not Staff.on("visits") and not Founder.is(player) then
+		notice(player, "notice.switchedOff")
+		return
+	end
 	local answer = if ownerId == player.UserId then "in" else mayEnter(player, ownerId)
+	if answer == "ring" and Staff.hasMuted(ownerId, player.UserId) then
+		notice(player, "notice.rang", { name = owner.DisplayName }) -- (it rings for nobody)
+		return
+	end
 	if answer == "in" then
 		endRing(player.UserId)
 		if not enterRoom(player, homeId(ownerId)) then
@@ -1836,7 +1849,7 @@ end
 task.spawn(function()
 	task.wait(GIFT_FIRST)
 	while true do
-		if #Players:GetPlayers() > 0 then
+		if #Players:GetPlayers() > 0 and Staff.on("gifts") then
 			dropGift()
 		end
 		task.wait(GIFT_EVERY)
@@ -2860,10 +2873,11 @@ local phoneHooks = {
 	areFriends = function(a: Player, b: Player): boolean
 		return areFriends(a, b.UserId)
 	end,
+	muted = Staff.hasMuted,
 	-- The owner asks a guest over: for five minutes the guest may walk in.
 	invite = function(host: Player, guest: Player): number?
 		local home = homes[host.UserId]
-		if not home or not PlayerStore.get(host.UserId) then
+		if not home or not PlayerStore.get(host.UserId) or Staff.hasMuted(guest.UserId, host.UserId) then
 			return nil
 		end
 		local list = postcards[guest.UserId] or {}
@@ -3010,6 +3024,59 @@ end
 
 Phone.install(actions :: any, remote, notice, phoneHooks)
 
+Staff.install(actions :: any, remote, notice, {
+	where = function(player: Player): string
+		local place = phoneHooks.whereIs(player)
+		return place
+	end,
+	-- The room the founder stands in goes back into its owner's bag.
+	emptyRoom = function(founder: Player): string?
+		local room = avatarRoom[founder.UserId]
+		local ownerId = room and room.ownerId
+		local profile = ownerId and PlayerStore.get(ownerId)
+		local owner = ownerId and Players:GetPlayerByUserId(ownerId)
+		if not room or not profile or not room.data then
+			return nil
+		end
+		for _, item in pairs(table.clone(room.state.items)) do
+			room.state.items[item.id] = nil
+			if games[item] then
+				endGame(games[item])
+				games[item] = nil
+			end
+			if room.models[item.id] then
+				room.models[item.id]:Destroy()
+				room.models[item.id] = nil
+			end
+			broadcast(room, "itemRemove", item.id)
+			if Rarity.ownable(item.type) then
+				table.insert(profile.data.stored, Rarity.code(item.type, item.finish, item.serial))
+			end
+		end
+		itemChanged(room, nil)
+		profile.dirty = true
+		if owner then
+			sendBag(owner)
+			notice(owner, "staff.yourRoom")
+		end
+		return if owner then owner.Name else tostring(ownerId)
+	end,
+})
+
+-- Which switch (server/Staff) closes which action. Every action that starts
+-- with "phone" also answers to the "phone" switch.
+local GATES: { [string]: string } = {
+	buy = "shop",
+	crate = "crates",
+	phrase = "phrases",
+	phoneCome = "invites",
+	phoneGo = "invites",
+	phoneSong = "music",
+	phoneMusic = "music",
+	phoneWho = "invites", -- (the contact list only serves the postcards)
+	gameMove = "games",
+}
+
 remote.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 	if type(action) ~= "string" then
 		return
@@ -3017,6 +3084,12 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 	local handler = actions[action]
 	if handler and allow(player) then
 		lastActive[player.UserId] = os.clock()
+		-- A feature the founder has switched off for now.
+		local gate = GATES[action] or (if string.sub(action, 1, 5) == "phone" then "phone" else nil)
+		if gate and not Staff.on(gate) then
+			notice(player, "notice.switchedOff")
+			return
+		end
 		handler(player, data)
 	end
 end)
@@ -3073,6 +3146,7 @@ local function onPlayerAdded(player: Player)
 			sendBag(player)
 			paintDoorOf(player.UserId)
 			sendTour(player)
+			Staff.greet(player)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
 				notice(player, "notice.notSaving")

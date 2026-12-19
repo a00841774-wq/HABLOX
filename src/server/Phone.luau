@@ -44,6 +44,14 @@ local function tell(player: Player, data: any)
 	remote:FireClient(player, "phone", data)
 end
 
+-- Nobody gets phone messages from somebody they muted.
+local function quiet(channel: TextChannel)
+	channel.ShouldDeliverCallback = function(message: TextChatMessage, target: TextSource)
+		local source = message.TextSource
+		return not (source and hooks and hooks.muted and hooks.muted(target.UserId, source.UserId))
+	end
+end
+
 local function add(channel: TextChannel, userId: number): boolean
 	local ok, source = pcall(function()
 		return channel:AddUserAsync(userId)
@@ -181,6 +189,7 @@ function Phone.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		if not channel then
 			channel = Instance.new("TextChannel")
 			channel.Name = "HabloxDM_" .. key
+			quiet(channel)
 			channel.Parent = parent
 			-- Roblox decides whether these two may talk in private.
 			local ok = pcall(function()
@@ -210,6 +219,7 @@ function Phone.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		nextGroup += 1
 		local channel = Instance.new("TextChannel")
 		channel.Name = "HabloxGroup_" .. nextGroup
+		quiet(channel)
 		channel.Parent = parent
 		if not add(channel, player.UserId) then
 			channel:Destroy()
@@ -283,6 +293,7 @@ function Phone.join(player: Player)
 	if not hotel then
 		local channel = Instance.new("TextChannel")
 		channel.Name = "HabloxHotel"
+		quiet(channel)
 		channel.Parent = parent
 		hotel = channel
 	end
