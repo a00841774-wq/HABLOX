@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local Looks = require(Shared.Looks)
 local Text = require(Shared.Text)
+local Rarity = require(Shared.Rarity)
 local Glyphs = require(script.Parent.Glyphs)
 
 local Drawer = {}
@@ -17,7 +18,10 @@ local look = Looks.defaultLook()
 local vibe = Looks.defaultVibe()
 local target = "wall" -- what the colours paint: "wall", "floor" or "trim"
 local category = "all"
-local placingType: string? = nil
+local placingType: string? = nil -- the code of the piece in hand
+local bag: { string } = {}
+local fillShelf: ({ string }) -> () = function() end
+local undoButton: TextButton? = nil
 local floorMode: string? = nil -- "add", "remove" or no floor tool
 local floorLevel = 0
 local refreshers: { () -> () } = {} -- redraw what is chosen
@@ -194,12 +198,15 @@ end
 local function furniturePage(parent: Instance): Frame
 	local p = page(parent)
 	local cats = strip(p, 1, 46)
-	local shelf = strip(p, 2, 64)
+	local shelf = strip(p, 2, 68)
 	local tiles: { [string]: TextButton } = {}
+	local function typeOf(code: string): string
+		return (string.match(code, "^%w+")) :: string
+	end
 	local function filter()
-		for typeId, tile in pairs(tiles) do
-			tile.Visible = category == "all" or Furniture.defs[typeId].category == category
-			tile.BackgroundColor3 = if placingType == typeId then kit.ACCENT else kit.TILE
+		for code, tile in pairs(tiles) do
+			tile.Visible = category == "all" or Furniture.defs[typeOf(code)].category == category
+			tile.BackgroundColor3 = if placingType == code then kit.ACCENT else kit.TILE
 		end
 	end
 	table.insert(refreshers, filter)
@@ -212,31 +219,93 @@ local function furniturePage(parent: Instance): Frame
 			shelf.CanvasPosition = Vector2.zero
 		end)
 	end
-	for i, typeId in ipairs(Furniture.order) do
-		local b = Instance.new("TextButton")
-		b.Name = typeId
-		b.LayoutOrder = i
-		b.Size = UDim2.fromOffset(54, 54)
-		b.BackgroundColor3 = kit.TILE
-		b.BorderSizePixel = 0
-		b.Text = ""
-		b.AutoButtonColor = true
-		kit.round(b, 8)
-		kit.preview(typeId, 54).Parent = b
-		b:SetAttribute("Tip", Furniture.defs[typeId].name)
-		b.MouseEnter:Connect(function()
-			kit.showTip(b, "above")
-		end)
-		b.MouseLeave:Connect(function()
-			kit.hideTip(b)
-		end)
-		b.Activated:Connect(function()
-			callbacks.onPickFurniture(typeId)
-		end)
-		b.Parent = shelf
-		tiles[typeId] = b
+	local empty = Instance.new("TextLabel")
+	empty.BackgroundTransparency = 1
+	empty.AutomaticSize = Enum.AutomaticSize.X
+	empty.Size = UDim2.fromOffset(0, 54)
+	empty.Font = Enum.Font.Arcade
+	empty.TextSize = 14
+	empty.TextColor3 = kit.LIGHT
+	empty.Text = "  " .. Text.get("bag.empty")
+	empty.LayoutOrder = 9999
+	empty.Parent = shelf
+	-- One tile for every different piece in the bag, with how many there are.
+	-- The door always comes first: it is bought as it is placed.
+	fillShelf = function(codes: { string })
+		for _, tile in pairs(tiles) do
+			tile:Destroy()
+		end
+		table.clear(tiles)
+		local counts: { [string]: number } = { door = 1 }
+		local order = { "door" }
+		for _, code in ipairs(codes) do
+			if Rarity.parse(code) then
+				if not counts[code] then
+					table.insert(order, code)
+				end
+				counts[code] = (counts[code] or 0) + 1
+			end
+		end
+		empty.Visible = #order == 1
+		for _, code in ipairs(order) do
+			local typeId, finish, serial = Rarity.parse(code)
+			typeId = typeId or "door"
+			local b = Instance.new("TextButton")
+			b.Name = code
+			b.LayoutOrder = if code == "door" then 0 else (table.find(Furniture.order, typeId) or 0) * 10 - Rarity.RANK[Rarity.of(typeId).id] * 1000 + 8000
+			b.Size = UDim2.fromOffset(54, 54)
+			b.BackgroundColor3 = kit.TILE
+			b.BorderSizePixel = 0
+			b.Text = ""
+			b.AutoButtonColor = true
+			kit.round(b, 8)
+			kit.preview(typeId, 54).Parent = b
+			if code ~= "door" then
+				local tier = Rarity.of(typeId)
+				kit.outline(b, if finish then Rarity.FINISH[finish].color else tier.color, 2, 0)
+				b:SetAttribute("Tip", tier.name .. " " .. Rarity.title(typeId, finish, serial))
+				if counts[code] > 1 then
+					local n = Instance.new("TextLabel")
+					n.BackgroundColor3 = kit.DARK
+					n.BorderSizePixel = 0
+					n.AnchorPoint = Vector2.new(1, 1)
+					n.Position = UDim2.new(1, -2, 1, -2)
+					n.AutomaticSize = Enum.AutomaticSize.X
+					n.Size = UDim2.fromOffset(0, 14)
+					n.Font = Enum.Font.Arcade
+					n.TextSize = 13
+					n.TextColor3 = kit.LIGHT
+					n.Text = " x" .. counts[code] .. " "
+					kit.round(n, 4)
+					n.Parent = b
+				end
+				if finish then
+					local dot = Instance.new("Frame")
+					dot.Position = UDim2.fromOffset(4, 4)
+					dot.Size = UDim2.fromOffset(10, 10)
+					dot.BackgroundColor3 = Rarity.FINISH[finish].color
+					dot.BorderSizePixel = 0
+					kit.round(dot, 5)
+					dot.Parent = b
+				end
+			else
+				b:SetAttribute("Tip", Furniture.defs.door.name)
+			end
+			b.MouseEnter:Connect(function()
+				kit.showTip(b, "above")
+			end)
+			b.MouseLeave:Connect(function()
+				kit.hideTip(b)
+			end)
+			b.Activated:Connect(function()
+				callbacks.onPickFurniture(code)
+			end)
+			b.Parent = shelf
+			tiles[code] = b
+		end
+		filter()
 	end
-	filter()
+	fillShelf(bag)
 	return p
 end
 
@@ -434,12 +503,19 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 		end)
 		b.Size = UDim2.fromOffset(60, 40)
 	end
+	local undo = picture(tabs, 9, "undo", Text.get("edit.undo"), function()
+		return false
+	end, function()
+		callbacks.onUndo()
+	end)
+	undo.Visible = false
+	undoButton = undo
 	table.insert(refreshers, function()
 		for name, p in pairs(pages) do
 			p.Visible = open == name
 		end
 		-- Only as tall as the open page needs.
-		body.Size = UDim2.new(1, 0, 0, ({ furniture = 118, floor = 122, look = 132, vibe = 148 })[open])
+		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, vibe = 148 })[open])
 	end)
 	refresh()
 	return panel
@@ -463,6 +539,19 @@ function Drawer.clearFloorTool()
 	floorMode = nil
 	if kit then
 		refresh()
+	end
+end
+
+-- What is in the bag now.
+function Drawer.setBag(codes: { string })
+	bag = codes
+	fillShelf(codes)
+end
+
+-- How many changes can be taken back.
+function Drawer.setUndo(count: number)
+	if undoButton then
+		undoButton.Visible = count > 0
 	end
 end
 

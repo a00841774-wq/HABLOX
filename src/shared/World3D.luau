@@ -784,6 +784,94 @@ local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, ro
 end
 
 -- Builds a furniture piece at tile (x, y).
+-- Makes a piece look as special as it is. Finishes repaint it; from Epic up
+-- it gives off light, and the rarer it is the more it shows.
+-- tier, finish = entries of shared/Rarity (not required here: it needs us).
+function World3D.dress(model: Model, tier: any, finish: any?)
+	model:SetAttribute("Tier", tier.id)
+	model:SetAttribute("Finish", finish and finish.id)
+	local biggest: BasePart? = nil
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if not biggest or d.Size.Magnitude > biggest.Size.Magnitude then
+				biggest = d
+			end
+			if finish and d.Transparency < 1 then
+				local glowing = d.Material == Enum.Material.Neon
+				if d:IsA("MeshPart") then
+					d.TextureID = ""
+				end
+				if finish.id == "gold" then
+					d.Color = if glowing then Color3.fromRGB(255, 240, 180) else finish.color:Lerp(d.Color, 0.15)
+					d.Material = if glowing then Enum.Material.Neon else Enum.Material.Metal
+					d.Reflectance = 0.25
+				elseif finish.id == "neon" then
+					d.Color = if glowing then Color3.fromRGB(120, 255, 240) else finish.color:Lerp(d.Color, 0.25)
+					d.Material = Enum.Material.Neon
+				else
+					d.Color = finish.color:Lerp(d.Color, 0.3)
+					d.Material = Enum.Material.Glass
+					d.Transparency = 0.35
+					d.Reflectance = 0.4
+					d:AddTag("HabloxHolo") -- marked so it can shimmer later
+				end
+			end
+		end
+	end
+	local rank = table.find({ "epic", "legendary", "exotic", "mythic" }, tier.id)
+	if not biggest or not (rank or finish) then
+		return
+	end
+	local color = if finish then finish.color else tier.color
+	local light = Instance.new("PointLight")
+	light.Name = "RarityGlow"
+	light.Color = color
+	light.Range = 7 + (rank or 1) * 2
+	light.Brightness = 0.5 + (rank or 1) * 0.3
+	light.Parent = biggest
+	if (rank or 0) >= 2 or finish then
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "RaritySparks"
+		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Color = ColorSequence.new(color)
+		sparks.LightEmission = 1
+		sparks.Rate = 2 + (rank or 1) * 2
+		sparks.Lifetime = NumberRange.new(1, 1.8)
+		sparks.Speed = NumberRange.new(0.6, 1.6)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		sparks.Parent = biggest
+	end
+	if (rank or 0) >= 3 then
+		-- Exotic and Mythic: an outline in their colour, seen across the room.
+		local line = Instance.new("Highlight")
+		line.Name = "RarityLine"
+		line.FillTransparency = 1
+		line.OutlineColor = color
+		line.OutlineTransparency = if rank == 4 then 0 else 0.35
+		line.DepthMode = Enum.HighlightDepthMode.Occluded
+		line.Parent = model
+	end
+	if rank == 4 then
+		-- Mythic: a slow pillar of light.
+		local base = Instance.new("Attachment")
+		base.Position = Vector3.new(0, -biggest.Size.Y / 2, 0)
+		base.Parent = biggest
+		local top = Instance.new("Attachment")
+		top.Position = Vector3.new(0, 14, 0)
+		top.Parent = biggest
+		local beam = Instance.new("Beam")
+		beam.Name = "RarityBeam"
+		beam.Attachment0, beam.Attachment1 = base, top
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = 1
+		beam.FaceCamera = true
+		beam.Width0, beam.Width1 = 2.4, 0.4
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		beam.Parent = biggest
+	end
+end
+
 function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?): Model
 	local def = Furniture.defs[typeId]
 	local T, P = World3D.TILE, World3D.PIXEL

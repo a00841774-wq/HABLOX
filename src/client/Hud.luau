@@ -7,6 +7,7 @@ local Furniture = require(Shared.Furniture)
 local IsoRaster = require(Shared.IsoRaster)
 local PixelSprite = require(script.Parent.PixelSprite)
 local Text = require(Shared.Text)
+local Rarity = require(Shared.Rarity)
 local Pricing = require(Shared.Pricing)
 local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
@@ -56,6 +57,9 @@ local doorHelp: TextLabel
 local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
+local shopPanel: Frame
+local revealPanel: Frame
+local founderFinish: string? = nil
 local placingLabel: TextLabel
 local toastLabel: TextLabel
 local toastToken = 0
@@ -568,10 +572,34 @@ function Hud.build(gui: ScreenGui, cb)
 			callbacks.onFounder({ power = "money", kind = gift[1], amount = gift[2] })
 		end)
 	end
+	local finishRow = Instance.new("Frame")
+	finishRow.BackgroundTransparency = 1
+	finishRow.AutomaticSize = Enum.AutomaticSize.XY
+	finishRow.LayoutOrder = 3
+	makeRow(finishRow, 6)
+	finishRow.Parent = founderPanel
+	local finishButtons: { [string]: TextButton } = {}
+	local function paintFinishes()
+		for id, b in pairs(finishButtons) do
+			b.BackgroundColor3 = if (founderFinish or "plain") == id then ACCENT else LIGHT
+		end
+	end
+	for i, id in ipairs({ "plain", "gold", "neon", "holo" }) do
+		local b = makeButton(if id == "plain" then Text.get("founder.plain") else Rarity.FINISH[id].name, 84)
+		b.Name = "Finish_" .. id
+		b.LayoutOrder = i
+		b.Parent = finishRow
+		finishButtons[id] = b
+		b.Activated:Connect(function()
+			founderFinish = if id == "plain" then nil else id
+			paintFinishes()
+		end)
+	end
+	paintFinishes()
 	local bagNote = makeTitle(founderPanel)
 	bagNote.TextSize = 14
 	bagNote.TextColor3 = LIGHT
-	bagNote.LayoutOrder = 3
+	bagNote.LayoutOrder = 4
 	bagNote.Text = Text.get("founder.furniture")
 	local shelf = Instance.new("ScrollingFrame")
 	shelf.Name = "Shelf"
@@ -583,11 +611,11 @@ function Hud.build(gui: ScreenGui, cb)
 	shelf.ScrollingDirection = Enum.ScrollingDirection.X
 	shelf.ScrollBarThickness = 4
 	shelf.ScrollBarImageColor3 = ACCENT
-	shelf.LayoutOrder = 4
+	shelf.LayoutOrder = 5
 	makeRow(shelf, 6)
 	shelf.Parent = founderPanel
 	for i, typeId in ipairs(Furniture.order) do
-		if not Furniture.defs[typeId].hotel then
+		if Rarity.ownable(typeId) then
 			local b = Instance.new("TextButton")
 			b.Name = typeId
 			b.LayoutOrder = i
@@ -597,7 +625,8 @@ function Hud.build(gui: ScreenGui, cb)
 			b.Text = ""
 			round(b, 8)
 			preview(typeId, 50).Parent = b
-			b:SetAttribute("Tip", Furniture.defs[typeId].name)
+			outline(b, Rarity.of(typeId).color, 2, 0)
+			b:SetAttribute("Tip", Rarity.of(typeId).name .. " " .. Furniture.defs[typeId].name)
 			b.MouseEnter:Connect(function()
 				showTip(b, "below")
 			end)
@@ -605,13 +634,13 @@ function Hud.build(gui: ScreenGui, cb)
 				hideTip(b)
 			end)
 			b.Activated:Connect(function()
-				callbacks.onFounder({ power = "item", type = typeId, count = 1 })
+				callbacks.onFounder({ power = "item", type = typeId, count = 1, finish = founderFinish })
 			end)
 			b.Parent = shelf
 		end
 	end
 	local founderClose = makeButton(Text.get("founder.close"), 90)
-	founderClose.LayoutOrder = 5
+	founderClose.LayoutOrder = 6
 	founderClose.Parent = founderPanel
 	founderClose.Activated:Connect(function()
 		founderPanel.Visible = false
@@ -702,6 +731,213 @@ function Hud.build(gui: ScreenGui, cb)
 		else
 			callbacks.onGoHome()
 		end
+	end)
+
+	stripButton(3, "bag", "tip.shop", "dock.shop", function()
+		Hud.showShop(not shopPanel.Visible)
+	end)
+
+	-- The shop: two shelves that change by the clock, and the crate.
+	shopPanel = makePanel("Shop", gui)
+	shopPanel.AnchorPoint = Vector2.new(0, 0.5)
+	shopPanel.Position = UDim2.new(0, 104, 0.45, 0)
+	makeTitle(shopPanel).Text = Text.get("shop.title")
+	local chosen: string? = nil
+	local shelves: { [string]: { title: TextLabel, row: Frame, upTo: number } } = {}
+	local detail = Instance.new("TextLabel")
+	local buy = makeButton("", 250)
+	local function paintDetail()
+		if chosen then
+			local tier = Rarity.of(chosen)
+			detail.Text = tier.name .. " " .. Furniture.defs[chosen].name
+			detail.TextColor3 = tier.color
+			buy.Text = Text.get("shop.buy", { n = tier.price })
+		else
+			detail.Text = Text.get("shop.pick")
+			detail.TextColor3 = LIGHT
+		end
+		buy.Visible = chosen ~= nil
+	end
+	local function fillShelf(id: string)
+		local shelf = shelves[id]
+		local list, upTo = Rarity.shelf(id, math.floor(workspace:GetServerTimeNow()))
+		shelf.upTo = upTo
+		for _, child in ipairs(shelf.row:GetChildren()) do
+			if child:IsA("GuiButton") then
+				child:Destroy()
+			end
+		end
+		for i, typeId in ipairs(list) do
+			local tier = Rarity.of(typeId)
+			local b = Instance.new("TextButton")
+			b.Name = typeId
+			b.LayoutOrder = i
+			b.Size = UDim2.fromOffset(64, 78)
+			b.BackgroundColor3 = TILE
+			b.BorderSizePixel = 0
+			b.Text = ""
+			round(b, 8)
+			outline(b, tier.color, 2, 0)
+			local picture = preview(typeId, 58)
+			picture.Size = UDim2.new(1, 0, 0, 60)
+			picture.Parent = b
+			local price = Instance.new("TextLabel")
+			price.BackgroundTransparency = 1
+			price.AnchorPoint = Vector2.new(0.5, 1)
+			price.Position = UDim2.new(0.5, 0, 1, -3)
+			price.Size = UDim2.new(1, 0, 0, 14)
+			price.Font = Enum.Font.Arcade
+			price.TextSize = 14
+			price.TextColor3 = ACCENT
+			price.Text = tostring(tier.price)
+			price.Parent = b
+			b.Activated:Connect(function()
+				chosen = typeId
+				paintDetail()
+			end)
+			b.Parent = shelf.row
+		end
+		if chosen and not Rarity.onSale(chosen, math.floor(workspace:GetServerTimeNow())) then
+			chosen = nil
+			paintDetail()
+		end
+	end
+	for i, shelfInfo in ipairs(Rarity.SHELVES) do
+		local title = makeTitle(shopPanel)
+		title.LayoutOrder = i * 2
+		title.TextSize = 14
+		title.TextColor3 = LIGHT
+		local row = Instance.new("Frame")
+		row.Name = "Shelf_" .. shelfInfo.id
+		row.BackgroundTransparency = 1
+		row.AutomaticSize = Enum.AutomaticSize.XY
+		row.LayoutOrder = i * 2 + 1
+		makeRow(row, 6)
+		row.Parent = shopPanel
+		shelves[shelfInfo.id] = { title = title, row = row, upTo = 0 }
+	end
+	detail.BackgroundTransparency = 1
+	detail.AutomaticSize = Enum.AutomaticSize.XY
+	detail.Font = Enum.Font.Arcade
+	detail.TextSize = 16
+	detail.LayoutOrder = 10
+	detail.Parent = shopPanel
+	buy.Name = "Buy"
+	buy.BackgroundColor3 = ACCENT
+	buy.LayoutOrder = 11
+	buy.Parent = shopPanel
+	buy.Activated:Connect(function()
+		if chosen then
+			callbacks.onBuy(chosen)
+		end
+	end)
+	paintDetail()
+	local crateTitle = makeTitle(shopPanel)
+	crateTitle.LayoutOrder = 12
+	crateTitle.Text = Text.get("shop.crate")
+	local odds = Instance.new("TextLabel")
+	odds.BackgroundTransparency = 1
+	odds.AutomaticSize = Enum.AutomaticSize.Y
+	odds.Size = UDim2.fromOffset(430, 0)
+	odds.Font = Enum.Font.Arcade
+	odds.TextSize = 13
+	odds.TextColor3 = LIGHT
+	odds.TextWrapped = true
+	odds.RichText = true
+	odds.TextXAlignment = Enum.TextXAlignment.Left
+	odds.LayoutOrder = 13
+	local parts = {}
+	for _, tier in ipairs(Rarity.TIERS) do
+		table.insert(parts, string.format('<font color="#%s">%s %s%%</font>', tier.color:ToHex(), tier.name, tostring(tier.weight)))
+	end
+	local finishOdds = {}
+	for _, finish in ipairs(Rarity.FINISHES) do
+		table.insert(finishOdds, string.format('<font color="#%s">%s %s%%</font>', finish.color:ToHex(), finish.name, tostring(finish.chance / 10)))
+	end
+	odds.Text = Text.get("shop.odds", { odds = table.concat(parts, "  "), finishes = table.concat(finishOdds, "  "), n = Rarity.PITY })
+	odds.Parent = shopPanel
+	local crateRow = Instance.new("Frame")
+	crateRow.BackgroundTransparency = 1
+	crateRow.AutomaticSize = Enum.AutomaticSize.XY
+	crateRow.LayoutOrder = 14
+	makeRow(crateRow, 8)
+	crateRow.Parent = shopPanel
+	local open = makeButton(Text.get("shop.open", { n = Rarity.CRATE_PRICE }), 250)
+	open.Name = "OpenCrate"
+	open.BackgroundColor3 = ACCENT
+	open.LayoutOrder = 1
+	open.Parent = crateRow
+	open.Activated:Connect(function()
+		callbacks.onCrate()
+	end)
+	local shopClose = makeButton(Text.get("founder.close"), 90)
+	shopClose.LayoutOrder = 2
+	shopClose.Parent = crateRow
+	shopClose.Activated:Connect(function()
+		Hud.showShop(false)
+	end)
+	-- The clocks tick while the shop is open; a shelf refills when its time is up.
+	local function clock(seconds: number): string
+		seconds = math.max(0, seconds)
+		return if seconds >= 3600
+			then string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
+			else string.format("%d:%02d", seconds // 60, seconds % 60)
+	end
+	task.spawn(function()
+		while true do
+			if shopPanel.Visible then
+				local now = math.floor(workspace:GetServerTimeNow())
+				for id, shelf in pairs(shelves) do
+					if now >= shelf.upTo then
+						fillShelf(id)
+					end
+					shelf.title.Text = Text.get("shop." .. id, { time = clock(shelf.upTo - now) })
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	-- What came out of a crate.
+	revealPanel = makePanel("Reveal", gui)
+	revealPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	revealPanel.Position = UDim2.fromScale(0.5, 0.4)
+	revealPanel.ZIndex = 20
+	makeTitle(revealPanel).Text = Text.get("shop.got")
+	local revealPicture = Instance.new("Frame")
+	revealPicture.Name = "Picture"
+	revealPicture.Size = UDim2.fromOffset(240, 110)
+	revealPicture.BackgroundColor3 = TILE
+	revealPicture.BorderSizePixel = 0
+	revealPicture.LayoutOrder = 2
+	round(revealPicture, 10)
+	outline(revealPicture, LIGHT, 3, 0)
+	revealPicture.Parent = revealPanel
+	local revealName = makeTitle(revealPanel)
+	revealName.Name = "Name"
+	revealName.LayoutOrder = 3
+	local revealTier = makeTitle(revealPanel)
+	revealTier.Name = "Tier"
+	revealTier.TextSize = 14
+	revealTier.LayoutOrder = 4
+	local revealRow = Instance.new("Frame")
+	revealRow.BackgroundTransparency = 1
+	revealRow.AutomaticSize = Enum.AutomaticSize.XY
+	revealRow.LayoutOrder = 5
+	makeRow(revealRow, 8)
+	revealRow.Parent = revealPanel
+	local again = makeButton(Text.get("shop.again", { n = Rarity.CRATE_PRICE }), 150)
+	again.BackgroundColor3 = ACCENT
+	again.LayoutOrder = 1
+	again.Parent = revealRow
+	again.Activated:Connect(function()
+		callbacks.onCrate()
+	end)
+	local revealClose = makeButton(Text.get("shop.nice"), 84)
+	revealClose.LayoutOrder = 2
+	revealClose.Parent = revealRow
+	revealClose.Activated:Connect(function()
+		revealPanel.Visible = false
 	end)
 
 	roomsPanel = makePanel("RoomBrowser", gui)
@@ -856,7 +1092,8 @@ function Hud.showSelection(item)
 		return
 	end
 	local def = Furniture.defs[item.type]
-	selectionTitle.Text = def.name
+	selectionTitle.Text = if Rarity.ownable(item.type) then Rarity.of(item.type).name .. " " .. Rarity.title(item.type, item.finish, item.serial) else def.name
+	selectionTitle.TextColor3 = if Rarity.ownable(item.type) then Rarity.of(item.type).color else ACCENT
 	rotateButton.Visible = #def.rotations > 1
 	selectionPanel.Visible = true
 	if playerPanel then
@@ -1278,6 +1515,69 @@ function Hud.showDoorPick(data: { price: number, chosen: boolean, why: string? }
 		ready = data.chosen,
 		bad = data.why ~= nil,
 	} else nil)
+end
+
+-- A small label by the pointer: the piece under it, in its rarity's colour.
+local itemTip: TextLabel? = nil
+function Hud.showItemTip(item: any?, at: Vector2)
+	local label = itemTip
+	if not item then
+		if label then
+			label.Visible = false
+		end
+		return
+	end
+	if not label then
+		label = Instance.new("TextLabel")
+		label.Name = "ItemTip"
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.BackgroundColor3 = DARK
+		label.BorderSizePixel = 0
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 14
+		label.ZIndex = 55
+		label.Active = false
+		pad(label, 8, 5)
+		round(label, 6)
+		label.Parent = screen
+		itemTip = label
+	end
+	local tier = Rarity.of(item.type)
+	label.Text = tier.name .. " " .. Rarity.title(item.type, item.finish, item.serial)
+	label.TextColor3 = if item.finish then Rarity.FINISH[item.finish].color else tier.color
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	label.Position = UDim2.fromOffset(at.X + 16, at.Y - inset.Y * (if screen.IgnoreGuiInset then 0 else 1) + 14)
+	label.Visible = true
+end
+
+function Hud.showShop(on: boolean)
+	shopPanel.Visible = on
+	if on then
+		Hud.showRooms(nil)
+		Hud.showSuite(nil)
+	end
+end
+
+-- Shows the piece a crate gave: its picture, its name, how rare it is.
+function Hud.showReveal(code: string)
+	local typeId, finish, serial = Rarity.parse(code)
+	if not typeId then
+		return
+	end
+	local tier = Rarity.of(typeId)
+	local picture = revealPanel:FindFirstChild("Picture") :: Frame
+	picture:ClearAllChildren()
+	round(picture, 10)
+	outline(picture, tier.color, 3, 0)
+	preview(typeId, 104).Parent = picture
+	local name = revealPanel:FindFirstChild("Name") :: TextLabel
+	name.Text = Rarity.title(typeId, finish, serial)
+	name.TextColor3 = if finish then Rarity.FINISH[finish].color else tier.color
+	local tierLabel = revealPanel:FindFirstChild("Tier") :: TextLabel
+	tierLabel.Text = tier.name
+	tierLabel.TextColor3 = tier.color
+	revealPanel.Visible = false
+	revealPanel.Visible = true
 end
 
 function Hud.toast(text: string)

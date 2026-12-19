@@ -25,6 +25,8 @@ local Config = {
 
 	-- Most furniture pieces allowed in one room.
 	MAX_FURNITURE = 120,
+	MAX_BAG = 400, -- pieces a bag holds
+	STARTER_KIT = { "chair", "chair", "table", "lamp", "plant", "rug", "sofa" }, -- free, once, for everyone
 
 	-- Limits on how many requests a player can send per second.
 	ACTIONS_PER_SECOND = 8,

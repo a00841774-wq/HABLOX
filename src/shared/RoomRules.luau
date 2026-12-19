@@ -15,6 +15,8 @@ export type Item = {
 	rot: number,
 	state: number,
 	z: number?, -- art pixels above the floor, when it stands on another piece
+	finish: string?, -- a special finish (shared/Rarity)
+	serial: number?, -- its number, on a Legendary piece
 }
 
 export type Avatar = {

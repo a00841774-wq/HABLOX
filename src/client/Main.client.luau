@@ -28,6 +28,7 @@ local Drawer = require(script.Parent.Drawer)
 local Leak = require(script.Parent.Leak)
 local Suites = require(Shared.Suites)
 local Pricing = require(Shared.Pricing)
+local Rarity = require(Shared.Rarity)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -358,7 +359,7 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local state = nil
-local placing: { typeId: string, rot: number }? = nil
+local placing: { typeId: string, code: string, rot: number }? = nil
 local selectedId: number? = nil
 local ghost: Model? = nil
 local ghostKey: string? = nil
@@ -461,17 +462,18 @@ local function cancelDrag()
 	end
 end
 
-local function setPlacing(typeId: string?)
+local function setPlacing(code: string?)
 	cancelDrag()
-	if typeId then
-		placing = { typeId = typeId, rot = Furniture.defs[typeId].rotations[1] }
+	local typeId = Rarity.parse(code)
+	if code and typeId then
+		placing = { typeId = typeId, code = code, rot = Furniture.defs[typeId].rotations[1] }
 		selectItem(nil)
 	else
 		placing = nil
 	end
 	clearGhost()
 	Hud.showPlacing(typeId)
-	Drawer.setPlacing(typeId)
+	Drawer.setPlacing(if typeId then code else nil)
 end
 
 -- Switches between playing (walk, sit, use things) and editing the room.
@@ -480,6 +482,7 @@ local stopDoorPick = function() end
 
 local doorPrice: number? = nil -- what a door to a new room costs (nil: not ours, or full)
 local tileCount = 0 -- floor tiles in our room, for the price of more
+local inSuite = false -- in somebody's suite (the hotel's own furniture has no rarity)
 -- Puts the floor tool down (filled in further down).
 local stopFloorTool = function() end
 
@@ -532,6 +535,7 @@ function handlers.snapshot(data)
 	clearGhost()
 	stopDoorPick()
 	doorPrice, tileCount = data.doorPrice, data.tiles or 0
+	inSuite = data.ownerId ~= nil
 	stopFloorTool()
 	Feel.hover(nil, nil)
 	Feel.init(grid)
@@ -670,6 +674,24 @@ end
 
 function handlers.wallet(data)
 	Hud.setWallet(data)
+end
+
+-- What we own that isn't in a room. The piece in hand is put down when the
+-- last one of it has been placed.
+function handlers.bag(codes)
+	Drawer.setBag(codes)
+	if placing and not table.find(codes, placing.code) then
+		setPlacing(nil)
+	end
+end
+
+function handlers.crate(data)
+	Feel.play("place")
+	Hud.showReveal(data.code)
+end
+
+function handlers.undo(count)
+	Drawer.setUndo(count)
 end
 
 function handlers.suite(data)
@@ -1252,6 +1274,14 @@ Hud.build(gui, {
 		setDoorPick(nil)
 		setFloorTool(nil)
 	end,
+	onBuy = function(typeId: string)
+		Feel.play("ui")
+		send("buy", { type = typeId })
+	end,
+	onCrate = function()
+		Feel.play("ui")
+		send("crate")
+	end,
 	onFounder = function(data)
 		Feel.play("ui")
 		send("founder", data)
@@ -1286,9 +1316,15 @@ Hud.build(gui, {
 })
 
 Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
+	onUndo = function()
+		Feel.play("ui")
+		cancelDrag()
+		selectItem(nil)
+		send("undo")
+	end,
 	onPickFurniture = function(typeId: string)
 		Feel.play("ui")
-		if Furniture.defs[typeId].special == "door" then
+		if typeId == "door" then
 			-- Not placed like the rest: it opens a new room, and costs Monies.
 			setPlacing(nil)
 			selectItem(nil)
@@ -1304,7 +1340,7 @@ Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
 		end
 		setDoorPick(nil)
 		setFloorTool(nil)
-		if placing and placing.typeId == typeId then
+		if placing and placing.code == typeId then
 			setPlacing(nil)
 		else
 			setPlacing(typeId)
@@ -1386,7 +1422,7 @@ local function onClick(point: Vector2)
 			local ok, why = RoomRules.canPlace(state, def, tx, ty, placing.rot)
 			if ok then
 				-- Stays in hand: click more tiles to place more of them.
-				send("place", { type = placing.typeId, x = tx, y = ty, rot = placing.rot })
+				send("place", { code = placing.code, x = tx, y = ty, rot = placing.rot })
 			else
 				Hud.toast(Text.get("notice.cantPlaceWhy", { why = Text.get("why." .. tostring(why)) }))
 			end
@@ -1540,7 +1576,11 @@ UserInputService.InputChanged:Connect(function(input, processed)
 			placingGhost()
 			return
 		end
-		local tx, ty = pick(screenPoint(nil))
+		local point = screenPoint(nil)
+		local tx, ty, overId = pick(point)
+		-- Pointing at a piece shows how rare it is: that's what it is for.
+		local over = overId and state and state.items[overId]
+		Hud.showItemTip(if over and Rarity.ownable(over.type) and inSuite then over else nil, point)
 		if not editing and state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
 			Feel.hover(tx, ty)
 		else

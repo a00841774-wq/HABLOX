@@ -31,7 +31,9 @@ export type Data = {
 	credits: number,
 	suite: Suites.Suite,
 	access: Access.Rules,
-	stored: { string }, -- furniture that no longer fits anywhere (goes to the bag)
+	stored: { string }, -- the bag: a code (shared/Rarity) for every piece owned and not in a room
+	dry: number?, -- crates opened since the last Epic or better
+	kit: boolean?, -- got the starter kit
 	receipts: { [string]: boolean }, -- Robux purchases already handed out
 	home: Hotel.Home?, -- their permanent floor and door (nil only if Roblox couldn't give one)
 }

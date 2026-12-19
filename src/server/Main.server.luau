@@ -28,6 +28,7 @@ local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
+local Rarity = require(Shared.Rarity)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -220,11 +221,14 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	end
 	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state, item.z)
 	model:SetAttribute("ItemId", item.id)
+	if room.ownerId then
+		World3D.dress(model, Rarity.of(item.type), item.finish and Rarity.FINISH[item.finish])
+	end
 	model.Parent = room.itemsFolder
 	room.models[item.id] = model
 end
 
-local function addItem(room: Room, typeId: string, x: number, y: number, rot: number, itemState: number?): RoomRules.Item?
+local function addItem(room: Room, typeId: string, x: number, y: number, rot: number, itemState: number?, finish: string?, serial: number?): RoomRules.Item?
 	local def = Furniture.defs[typeId]
 	if not def then
 		return nil
@@ -242,6 +246,8 @@ local function addItem(room: Room, typeId: string, x: number, y: number, rot: nu
 		rot = rot,
 		state = itemState or (if typeId == "dice" then 1 else 0),
 		z = z or 0,
+		finish = finish,
+		serial = serial,
 	}
 	room.nextItemId += 1
 	room.state.items[item.id] = item
@@ -299,6 +305,20 @@ local function paintDoor(home: Hotel.Home)
 			local profile = PlayerStore.get(userId)
 			local mode = profile and profile.data.access.mode
 			label ..= " " .. owner.DisplayName
+			-- What the furniture in the suite is worth: rich rooms show.
+			local worth = 0
+			if profile then
+				for _, saved in ipairs(profile.data.suite.rooms) do
+					local live = rooms[string.format("home:%d:%d", userId, saved.id)]
+					for _, item in (if live then live.state.items else saved.items) :: any do
+						worth += Rarity.value(item.type, item.finish)
+					end
+				end
+			end
+			if worth > 0 then
+				local short = if worth >= 1000000 then string.format("%.1fM", worth / 1000000) elseif worth >= 10000 then string.format("%dK", worth // 1000) else tostring(worth)
+				label ..= "  (" .. short .. " worth)"
+			end
 			access = if mode == "everyone" then "in" elseif mode == "ask" or mode == "friends" then "ring" else "closed"
 		end
 	end
@@ -401,7 +421,7 @@ local function flushRoom(room: Room)
 		return a.id < b.id
 	end)
 	for _, item in ipairs(sorted) do
-		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil })
+		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil, finish = item.finish, serial = item.serial })
 	end
 	room.data.items = items
 end
@@ -538,8 +558,8 @@ local function getRoom(id: string): Room?
 		return (a.z or 0) < (b.z or 0)
 	end)
 	for _, s in ipairs(saved) do
-		if not addItem(room, s.type, s.x, s.y, s.rot, s.state) then
-			table.insert(profile.data.stored, s.type) -- no longer fits: keep it for the bag
+		if not addItem(room, s.type, s.x, s.y, s.rot, s.state, s.finish, s.serial) then
+			table.insert(profile.data.stored, Rarity.code(s.type, s.finish, s.serial)) -- no longer fits: back in the bag
 		end
 	end
 	profile.dirty = true
@@ -850,8 +870,17 @@ local function roomTitle(id: string): any
 	return if floor then { key = "room.hall", args = { n = floor } } else nil
 end
 
+-- Everything the player owns that isn't standing in a room.
+local function sendBag(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if profile then
+		remote:FireClient(player, "bag", profile.data.stored)
+	end
+end
+
 local function sendSnapshot(player: Player, room: Room)
 	local profile = room.ownerId and PlayerStore.get(room.ownerId)
+	sendBag(player)
 	remote:FireClient(player, "snapshot", {
 		roomId = room.id,
 		ownerId = room.ownerId,
@@ -976,6 +1005,8 @@ local function stopEditing(player: Player, room: Room)
 		return
 	end
 	away[userId] = nil
+	undoStack[userId] = nil
+	remote:FireClient(player, "undo", 0)
 	-- Back where we were, or at the door if something is there now.
 	if not RoomRules.isWalkable(room.state, avatar.x, avatar.y) or RoomRules.avatarOn(room.state, avatar.x, avatar.y) then
 		local door = room.state.grid.door
@@ -1795,17 +1826,20 @@ function founderPowers.item(player, profile, data)
 	if not def or def.hotel or def.special or count < 1 or count > Founder.MAX_ITEMS then
 		return
 	end
+	local finish = if type(data.finish) == "string" and Rarity.FINISH[data.finish] then data.finish else nil
+	local code = Rarity.code(def.id, finish, nil)
 	for _ = 1, count do
-		table.insert(profile.data.stored, def.id)
+		table.insert(profile.data.stored, code)
 	end
 	profile.dirty = true
 	local have = 0
-	for _, id in ipairs(profile.data.stored) do
-		if id == def.id then
+	for _, other in ipairs(profile.data.stored) do
+		if other == code then
 			have += 1
 		end
 	end
-	notice(player, "notice.founderItem", { name = def.name, n = have })
+	sendBag(player)
+	notice(player, "notice.founderItem", { name = Rarity.title(def.id, finish, nil), n = have })
 end
 
 function actions.founder(player: Player, data: any)
@@ -1867,30 +1901,58 @@ function actions.edit(player: Player, data: any)
 	end
 end
 
+-- Undo: for every change to the furniture, how to take it back. Kept while
+-- the player stays in edit mode in this room.
+local undoStack: { [number]: { any } } = {}
+local undoing = false
+
+local function remember(player: Player, entry: any)
+	if undoing then
+		return
+	end
+	local stack = undoStack[player.UserId] or {}
+	undoStack[player.UserId] = stack
+	table.insert(stack, entry)
+	if #stack > 30 then
+		table.remove(stack, 1)
+	end
+	remote:FireClient(player, "undo", #stack)
+end
+
 function actions.place(player: Player, data: any)
-	if type(data) ~= "table" or type(data.type) ~= "string" then
+	if type(data) ~= "table" or not (isInt(data.x) and isInt(data.y) and isInt(data.rot)) then
 		return
 	end
-	if not (isInt(data.x) and isInt(data.y) and isInt(data.rot)) then
-		return
-	end
+	-- Only what is in the bag can be placed, and it leaves the bag.
+	local typeId, finish, serial = Rarity.parse(data.code)
 	local room = editableRoom(player)
-	if not room then
+	local profile = PlayerStore.get(player.UserId)
+	local slot = profile and table.find(profile.data.stored, data.code)
+	if not room or not room.data or not profile or not typeId or not slot then
 		return
 	end
 	if countOf(room.state.items) >= Config.MAX_FURNITURE then
 		notice(player, "notice.roomFull")
 		return
 	end
-	local wanted = Furniture.defs[data.type]
-	if not wanted or wanted.hotel or wanted.special then
-		return
-	end
-	local item = addItem(room, data.type, data.x, data.y, data.rot)
+	local item = addItem(room, typeId, data.x, data.y, data.rot, nil, finish, serial)
 	if item then
+		table.remove(profile.data.stored, slot)
+		profile.dirty = true
+		sendBag(player)
+		paintDoorOf(player.UserId)
 		touch(room)
 		broadcast(room, "itemAdd", item)
 		refreshSeated(room)
+		if undoing then
+			-- It has a new number now: older steps must find it again.
+			for _, entry in ipairs(undoStack[player.UserId] or {}) do
+				if entry.id == data.was then
+					entry.id = item.id
+				end
+			end
+		end
+		remember(player, { kind = "pickup", id = item.id })
 	else
 		notice(player, "notice.cantPlace")
 	end
@@ -1932,6 +1994,7 @@ function actions.move(player: Player, data: any)
 		broadcast(room, "itemUpdate", item) -- so the piece shows where it still is
 		return
 	end
+	remember(player, { kind = "move", id = item.id, x = item.x, y = item.y, rot = item.rot })
 	item.x, item.y, item.rot, item.z = data.x, data.y, data.rot, z or 0
 	itemChanged(room, item)
 end
@@ -1951,6 +2014,7 @@ function actions.rotate(player: Player, data: any)
 		end
 		local ok, _, z = RoomRules.canPlace(room.state, def, item.x, item.y, rot, item.id)
 		if ok then
+			remember(player, { kind = "move", id = item.id, x = item.x, y = item.y, rot = item.rot })
 			item.rot, item.z = rot, z or 0
 			itemChanged(room, item)
 			return
@@ -1971,6 +2035,121 @@ function actions.pickup(player: Player, data: any)
 	end
 	broadcast(room, "itemRemove", item.id)
 	itemChanged(room, nil)
+	-- Back into the bag.
+	local profile = PlayerStore.get(player.UserId)
+	if profile and room.data and Rarity.ownable(item.type) then
+		local code = Rarity.code(item.type, item.finish, item.serial)
+		table.insert(profile.data.stored, code)
+		profile.dirty = true
+		sendBag(player)
+		paintDoorOf(player.UserId)
+		remember(player, { kind = "place", id = item.id, code = code, x = item.x, y = item.y, rot = item.rot })
+	end
+end
+
+-- Takes back the last change to the furniture.
+function actions.undo(player: Player)
+	local stack = undoStack[player.UserId]
+	local entry = stack and table.remove(stack)
+	if not entry or not editableRoom(player) then
+		return
+	end
+	undoing = true
+	if entry.kind == "pickup" then
+		actions.pickup(player, { id = entry.id })
+	elseif entry.kind == "move" then
+		actions.move(player, { id = entry.id, x = entry.x, y = entry.y, rot = entry.rot })
+	else
+		actions.place(player, { code = entry.code, x = entry.x, y = entry.y, rot = entry.rot, was = entry.id })
+	end
+	undoing = false
+	remote:FireClient(player, "undo", #(stack :: { any }))
+end
+
+----------------------------------------------------------------------------
+-- The shop: two shelves that change by the clock, and a crate
+----------------------------------------------------------------------------
+
+local serialStore = (function()
+	local ok, store = pcall(function()
+		return game:GetService("DataStoreService"):GetDataStore("HabloxSerials")
+	end)
+	return if ok then store else nil
+end)()
+
+-- The next number of a Legendary piece, or nil when they are all given out
+-- (or Roblox can't be reached: the piece then comes without a number).
+local function nextSerial(typeId: string): number?
+	if not serialStore then
+		return nil
+	end
+	local got: number? = nil
+	pcall(function()
+		serialStore:UpdateAsync(typeId, function(count)
+			count = count or 0
+			if count >= Rarity.SERIALS then
+				return nil
+			end
+			got = count + 1
+			return got
+		end)
+	end)
+	return got
+end
+
+function actions.buy(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	local typeId = type(data) == "table" and Rarity.parse(data.type)
+	if not profile or not typeId or typeId ~= data.type or not Rarity.onSale(typeId, os.time()) then
+		return
+	end
+	if #profile.data.stored >= Config.MAX_BAG then
+		notice(player, "notice.bagFull")
+		return
+	end
+	if pay(player, profile, Rarity.of(typeId).price) then
+		table.insert(profile.data.stored, typeId)
+		sendWallet(player)
+		sendBag(player)
+		notice(player, "notice.bought", { name = Furniture.defs[typeId].name })
+	end
+end
+
+local crateRandom = Random.new()
+local opening: { [number]: boolean } = {}
+
+function actions.crate(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile or opening[player.UserId] then
+		return
+	end
+	if #profile.data.stored >= Config.MAX_BAG then
+		notice(player, "notice.bagFull")
+		return
+	end
+	if not pay(player, profile, Rarity.CRATE_PRICE) then
+		return
+	end
+	local typeId, finish = Rarity.roll(crateRandom, profile.data.dry or 0)
+	local tier = Rarity.of(typeId)
+	profile.data.dry = if Rarity.RANK[tier.id] >= Rarity.RANK.epic then 0 else (profile.data.dry or 0) + 1
+	sendWallet(player)
+	local serial: number? = nil
+	if Rarity.RANK[tier.id] >= Rarity.RANK.legendary then
+		opening[player.UserId] = true
+		serial = nextSerial(typeId) -- asks Roblox, so it can take a moment
+		opening[player.UserId] = nil
+		profile = PlayerStore.get(player.UserId)
+		if not profile then
+			return
+		end
+	end
+	local code = Rarity.code(typeId, finish, serial)
+	table.insert(profile.data.stored, code)
+	profile.dirty = true
+	sendBag(player)
+	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry })
+	task.spawn(PlayerStore.save, profile)
 end
 
 -- Walls and floor: material and colour (shared/Looks).
@@ -2121,7 +2300,16 @@ local function onPlayerAdded(player: Player)
 		end)
 		if profile then
 			homes[player.UserId] = profile.data.home
+			if not profile.data.kit then
+				-- A few basics, so nobody starts with an empty room and no furniture.
+				profile.data.kit = true
+				for _, code in ipairs(Config.STARTER_KIT) do
+					table.insert(profile.data.stored, code)
+				end
+				profile.dirty = true
+			end
 			sendWallet(player)
+			sendBag(player)
 			paintDoorOf(player.UserId)
 			if not profile.canSave then
 				notice(player, "notice.notSaving")
