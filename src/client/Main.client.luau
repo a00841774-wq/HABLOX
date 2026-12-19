@@ -773,6 +773,10 @@ function handlers.likes(data)
 	Hud.setLikes(data)
 end
 
+function handlers.collection(data)
+	Hud.showCollection(data)
+end
+
 function handlers.giftList(data)
 	Hud.showGive(data)
 end
@@ -1511,6 +1515,10 @@ Hud.build(gui, {
 	end,
 	onRotatePlacing = function()
 		rotateNow()
+	end,
+	onCollection = function()
+		Feel.play("ui")
+		send("collection")
 	end,
 	onGiveList = function()
 		send("giftList")

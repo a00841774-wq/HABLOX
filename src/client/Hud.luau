@@ -84,6 +84,7 @@ local levelBar: Frame
 local levelPanel: Frame
 local todayNow: any = nil -- today's tasks, the row of days, my likes
 local likeButton: TextButton
+local collectionPanel: Frame
 local givePanel: Frame
 local givePlayer: Player? = nil
 local bookButton: TextButton
@@ -478,7 +479,7 @@ end
 -- A window that pops open (bottom right, unless it is moved).
 -- Windows the player opens on purpose. Only one is ever on screen: opening
 -- one puts the others away, so the room never fills up with panels.
-local ONE_AT_A_TIME = { Give = true, Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
+local ONE_AT_A_TIME = { Collection = true, Give = true, Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
 local windows: { Frame } = {}
 local function closeWindows(except: Frame?)
 	for _, other in ipairs(windows) do
@@ -2142,6 +2143,31 @@ function Hud.build(gui: ScreenGui, cb)
 	round(levelBar, 2)
 	levelBar.Parent = track
 	levelChip = chip
+	-- The collection book, next to the wallet.
+	local bookChip = Instance.new("TextButton")
+	bookChip.Name = "Book"
+	bookChip.LayoutOrder = 6
+	bookChip.Size = UDim2.fromOffset(52, 30)
+	bookChip.BackgroundColor3 = TILE
+	bookChip.BorderSizePixel = 0
+	bookChip.Font = Enum.Font.Arcade
+	bookChip.TextSize = 14
+	bookChip.TextColor3 = LIGHT
+	bookChip.Text = Text.get("col.chip")
+	bookChip:SetAttribute("Tip", Text.get("col.tip"))
+	round(bookChip, 8)
+	bookChip.Parent = wallet
+	collectionPanel = makePanel("Collection", gui)
+	collectionPanel.AnchorPoint = Vector2.new(1, 0)
+	collectionPanel.Position = UDim2.new(1, -12, 0, 64)
+	collectionPanel.ZIndex = 30
+	bookChip.Activated:Connect(function()
+		if collectionPanel.Visible then
+			collectionPanel.Visible = false
+		else
+			callbacks.onCollection()
+		end
+	end)
 	levelPanel = makePanel("LevelRoad", gui)
 	levelPanel.AnchorPoint = Vector2.new(1, 0)
 	levelPanel.Position = UDim2.new(1, -12, 0, 64)
@@ -2634,6 +2660,65 @@ function Hud.setGuestbook(data: { list: { any }, mine: boolean, stamped: boolean
 		local when = if entry.days <= 0 then Text.get("book.today") else Text.get("book.days", { n = entry.days })
 		line(4 + i, Text.get("stamp." .. entry.stamp) .. "  " .. entry.name .. "  (" .. when .. ")", STAMP_COLORS[entry.stamp], 13)
 	end
+end
+
+-- The collection book: every piece there is, by rarity. Found ones show
+-- their name in their rarity's colour; the rest are question marks.
+local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 } }
+function Hud.showCollection(data: { ids: { string }, count: number, paid: number })
+	for _, child in ipairs(collectionPanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local found: { [string]: boolean } = {}
+	for _, id in ipairs(data.ids) do
+		found[id] = true
+	end
+	local all: { string } = {}
+	for _, id in ipairs(Furniture.order) do
+		if Rarity.ownable(id) then
+			table.insert(all, id)
+		end
+	end
+	table.sort(all, function(a, b)
+		local ra, rb = Rarity.RANK[Rarity.of(a).id], Rarity.RANK[Rarity.of(b).id]
+		return if ra ~= rb then ra < rb else Furniture.defs[a].name < Furniture.defs[b].name
+	end)
+	makeTitle(collectionPanel).Text = Text.get("col.title", { n = data.count, all = #all })
+	local nextStep = COLLECTION_STEPS[data.paid + 1]
+	local hint = makeTitle(collectionPanel)
+	hint.LayoutOrder = 2
+	hint.TextSize = 13
+	hint.TextColor3 = LIGHT
+	hint.Text = if nextStep then Text.get("col.next", { n = nextStep[1], m = nextStep[2] }) else Text.get("col.done")
+	local grid = Instance.new("Frame")
+	grid.BackgroundTransparency = 1
+	grid.LayoutOrder = 3
+	grid.Size = UDim2.fromOffset(4 * 134, math.ceil(#all / 4) * 22)
+	local cells = Instance.new("UIGridLayout")
+	cells.CellSize = UDim2.fromOffset(130, 20)
+	cells.CellPadding = UDim2.fromOffset(4, 2)
+	cells.SortOrder = Enum.SortOrder.LayoutOrder
+	cells.Parent = grid
+	for i, id in ipairs(all) do
+		local tier = Rarity.of(id)
+		local l = Instance.new("TextLabel")
+		l.LayoutOrder = i
+		l.BackgroundColor3 = TILE
+		l.BackgroundTransparency = if found[id] then 0.2 else 0.6
+		l.BorderSizePixel = 0
+		l.Font = Enum.Font.Arcade
+		l.TextSize = 12
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		l.TextColor3 = tier.color
+		l.TextTransparency = if found[id] then 0 else 0.55
+		l.Text = if found[id] then Furniture.defs[id].name else Text.get("col.unknown")
+		round(l, 5)
+		l.Parent = grid
+	end
+	grid.Parent = collectionPanel
+	collectionPanel.Visible = true
 end
 
 -- The gift window, filled with what the server says we may still give.

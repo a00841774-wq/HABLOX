@@ -35,6 +35,7 @@ local Staff = require(script.Parent.Staff)
 local Daily = require(script.Parent.Daily)
 local Hosting = require(script.Parent.Hosting)
 local Gifting = require(script.Parent.Gifting)
+local Collection = require(script.Parent.Collection)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -929,6 +930,7 @@ local function sendBag(player: Player)
 			end
 		end
 		remote:FireClient(player, "bag", profile.data.stored, { price = price, have = inBag, saved = saved })
+		task.defer(Collection.scan, player) -- anything new goes in the collection book
 	end
 end
 
@@ -3161,6 +3163,8 @@ Daily.install(actions :: any, remote, notice, {
 	end,
 	liked = Hosting.liked,
 })
+
+Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })
 
 Gifting.install(actions :: any, remote, notice, {
 	sendWallet = sendWallet,
