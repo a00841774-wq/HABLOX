@@ -2146,8 +2146,22 @@ function Hud.build(gui: ScreenGui, cb)
 	again.Activated:Connect(function()
 		callbacks.onCrate(lastCrate)
 	end)
+	-- In your own lounge: straight from the crate onto the floor.
+	local placeNow = makeButton(Text.get("shop.placeNow"), 150)
+	placeNow.Name = "PlaceNow"
+	placeNow.LayoutOrder = 2
+	placeNow.Parent = revealRow
+	placeNow.Activated:Connect(function()
+		local code = revealPanel:GetAttribute("Code")
+		revealPanel.Visible = false
+		table.clear(revealQueue)
+		Hud.showShop(false)
+		if type(code) == "string" then
+			callbacks.onPlaceNow(code)
+		end
+	end)
 	local revealClose = makeButton(Text.get("shop.nice"), 84)
-	revealClose.LayoutOrder = 2
+	revealClose.LayoutOrder = 3
 	revealClose.Parent = revealRow
 	revealClose.Activated:Connect(function()
 		revealPanel.Visible = false
@@ -4023,6 +4037,11 @@ function Hud.showReveal(code: string, reward: boolean?)
 	if again and again:IsA("TextButton") then
 		again.Text = Text.get("shop.again", { n = Rarity.CRATE[lastCrate].price })
 		again.Visible = not reward
+	end
+	revealPanel:SetAttribute("Code", code)
+	local placeNow = revealPanel:FindFirstChild("PlaceNow", true)
+	if placeNow and placeNow:IsA("TextButton") then
+		placeNow.Visible = editButton.Visible
 	end
 	local tier = Rarity.of(typeId)
 	local picture = revealPanel:FindFirstChild("Picture") :: Frame

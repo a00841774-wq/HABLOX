@@ -618,8 +618,13 @@ function handlers.snapshot(data)
 	paintTour()
 end
 
+local placeWhenEditing: string? = nil -- "Place it now" from a crate
 function handlers.editing(on)
 	setEditing(on)
+	if on and placeWhenEditing then
+		setPlacing(placeWhenEditing)
+	end
+	placeWhenEditing = nil
 	paintTour()
 	if on then
 		Hud.toast(Text.get("notice.editHint"))
@@ -1796,6 +1801,15 @@ Hud.build(gui, {
 	onExchange = function(pack: number)
 		Feel.play("ui")
 		send("exchange", { pack = pack })
+	end,
+	onPlaceNow = function(code: string)
+		Feel.play("ui")
+		if editing then
+			setPlacing(code)
+		else
+			placeWhenEditing = code
+			send("edit", { on = true })
+		end
 	end,
 	onCrate = function(crate: string)
 		Feel.play("ui")

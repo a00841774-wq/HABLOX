@@ -528,6 +528,7 @@ local EN: { [string]: string } = {
 	["shop.got"] = "You got",
 	["shop.again"] = "Again: {n}",
 	["shop.nice"] = "Nice!",
+	["shop.placeNow"] = "Place it now",
 	["notice.bought"] = "{name} is in your bag",
 	["notice.bagFull"] = "Your bag is full",
 	["bag.empty"] = "Your bag is empty. Get furniture in the shop",
