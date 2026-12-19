@@ -25,7 +25,14 @@ local REACH = 240 -- how far the streets run on past the crossings
 local SEEN = 250 -- things further than this from the lobby are not moved
 
 local GREEN, YELLOW, ALL_RED = 12, 3, 2
-local STREET_SOUND = "rbxassetid://9112819963" -- night traffic, from Roblox's free sound library
+-- From Roblox's free sound library:
+local STREET_SOUND = "rbxassetid://9112819963" -- night traffic
+local PEOPLE_SOUND = "rbxassetid://9112786813" -- people talking as they walk by
+local WIND_SOUND = "rbxassetid://9112867198" -- a windy city, far off
+-- A balcony hangs off the hotel's own tower: the block the streets go round
+-- is the tower's footprint plus the balcony.
+local TOWER = 70
+local SIDE = 30
 
 local rgb = Color3.fromRGB
 local BRICKS = { rgb(142, 74, 60), rgb(120, 62, 54), rgb(170, 120, 92), rgb(96, 88, 92), rgb(188, 172, 150), rgb(110, 84, 70), rgb(150, 96, 78), rgb(84, 92, 110) }
@@ -43,6 +50,10 @@ local folder: Folder? = nil -- everything, once built
 local shownFor: any = nil
 local origin = Vector3.zero
 local W, D = 0, 0
+local outdoors = false -- a balcony (the lobby looks out through glass)
+local height = 0 -- how far the room is above the street
+local roomAt = Vector3.zero
+local roomW, roomD = 0, 0
 local random = Random.new(7)
 
 type Ent = { s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart? }
@@ -56,7 +67,12 @@ local signals: { { axis: string, lamps: { BasePart } } } = {}
 local night: boolean? = nil
 local shade = -1
 local lightState: { [string]: string } = { u = "", v = "" }
-local sound: Sound? = nil
+local sounds: { [string]: Sound } = {}
+local muted = false
+local builtKey = ""
+local busy = false
+local leaves: Part? = nil
+local wantUp = 0
 
 local function at(u: number, y: number, v: number): Vector3
 	return Vector3.new(origin.X + u, origin.Y + y, origin.Z + v)
@@ -119,7 +135,7 @@ local function windowsOn(body: Part, face: Enum.NormalId, wide: number, high: nu
 	gui.LightInfluence = 0
 	gui.Parent = body
 	local cols = math.max(2, math.floor((wide - 4) / 7))
-	local rows = math.min(9, math.floor((high - 16) / 8))
+	local rows = math.min(if outdoors then 16 else 9, math.floor((high - 16) / 8))
 	local gap = (wide - cols * 3.6) / (cols + 1)
 	for r = 0, rows - 1 do
 		for c = 0, cols - 1 do
@@ -201,11 +217,15 @@ local function buildGround(parent: Instance)
 	local asphalt = rgb(52, 52, 60)
 	local concrete = rgb(190, 186, 178)
 	tint(box(parent, lowU, highU, lowV, highV, -3, -0.2, asphalt, Enum.Material.Asphalt))
-	-- The hotel's sidewalk, as four strips around the lobby floor.
-	tint(box(parent, -WALK, W + WALK, -WALK, -0.8, -1, 0.4, concrete, Enum.Material.Concrete))
-	tint(box(parent, -WALK, W + WALK, D + 0.8, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete))
-	tint(box(parent, -WALK, -0.8, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
-	tint(box(parent, W + 0.8, W + WALK, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+	if outdoors then
+		tint(box(parent, -WALK, W + WALK, -WALK, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete))
+	else
+		-- The hotel's sidewalk, as four strips around the lobby floor.
+		tint(box(parent, -WALK, W + WALK, -WALK, -0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+		tint(box(parent, -WALK, W + WALK, D + 0.8, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete))
+		tint(box(parent, -WALK, -0.8, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+		tint(box(parent, W + 0.8, W + WALK, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+	end
 	-- The eight blocks around it.
 	local us = { { lowU, -WALK - ROAD }, { -WALK, W + WALK }, { W + WALK + ROAD, highU } }
 	local vs = { { lowV, -WALK - ROAD }, { -WALK, D + WALK }, { D + WALK + ROAD, highV } }
@@ -249,6 +269,21 @@ local function buildBlocks()
 	local near, deep = WALK + ROAD + FAR_WALK, WALK + ROAD + FAR_WALK + 58
 	local function high(): number
 		return if random:NextNumber() < 0.4 then random:NextNumber(26, 46) else random:NextNumber(60, 120)
+	end
+	if outdoors then
+		-- The hotel's own tower, behind the balcony's door.
+		local f = Instance.new("Folder")
+		f.Name = "Tower"
+		f.Parent = folder
+		buckets.tower = { folder = f, bu = -1, bv = 0, shown = true }
+		local top = height + 90
+		local body = tint(box(f, 0, TOWER - 1, 0, D, 0.4, top, rgb(150, 96, 78), Enum.Material.Brick)) :: Part
+		tint(box(f, -0.6, TOWER - 0.4, -0.6, D + 0.6, top, top + 1.5, rgb(96, 64, 54), Enum.Material.Concrete))
+		windowsOn(body, Enum.NormalId.Right, D, top - 0.4)
+		windowsOn(body, Enum.NormalId.Front, TOWER - 1, top - 0.4)
+		windowsOn(body, Enum.NormalId.Back, TOWER - 1, top - 0.4)
+		-- What holds the balcony up.
+		box(f, TOWER - 1, TOWER + roomW + 0.4, SIDE - 0.4, SIDE + roomD + 0.4, height - 2.6, height - 1, rgb(120, 116, 112), Enum.Material.Concrete)
 	end
 	-- Along each side of the hotel: a row of three.
 	for i = 0, 2 do
@@ -761,57 +796,167 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 end)
 
--- Show the city round this room (the lobby), or put it away with nil.
--- `quiet` says whether the player has sound switched off.
-function City.show(grid: any?)
-	if grid == shownFor then
-		return
+local function reset()
+	if folder then
+		folder:Destroy()
 	end
+	folder = nil
+	lanes, buckets, tinted, windows, nightParts, signals = {}, {}, {}, {}, {}, {}
+	night, shade = nil, -1
+	leaves = nil
+	random = Random.new(7)
+end
+
+local function layer(name: string, id: string): Sound
+	local s = sounds[name]
+	if not s then
+		s = Instance.new("Sound")
+		s.Name = name
+		s.SoundId = id
+		s.Looped = true
+		s.Volume = 0
+		local eq = Instance.new("EqualizerSoundEffect")
+		eq.Name = "Muffle"
+		eq.Parent = s
+		s.Parent = SoundService
+		sounds[name] = s
+	end
+	return s
+end
+
+-- How loud each layer is now. Indoors the street comes through the glass,
+-- muffled. Outdoors it is clear, people fade as you go up and the wind grows.
+local function mix(t: number)
+	local up = math.clamp((height - 24) / 90, 0, 1)
+	local levels = {
+		Street = if outdoors then 0.2 - 0.08 * up else 0.1,
+		People = if outdoors then 0.14 * (1 - up) else 0,
+		-- The breeze comes and goes.
+		Wind = if outdoors then (0.07 + 0.09 * up) * (0.65 + 0.35 * math.sin(t * 0.23) * math.sin(t * 0.071 + 1)) else 0,
+	}
+	for name, s in pairs(sounds) do
+		local want = if muted or not shownFor then 0 else levels[name] or 0
+		s.Volume += (want - s.Volume) * 0.1
+		local eq = s:FindFirstChild("Muffle") :: EqualizerSoundEffect?
+		if eq then
+			eq.HighGain = if outdoors then -4 else -28
+			eq.MidGain = if outdoors then 0 else -10
+			eq.LowGain = 0
+		end
+		if want > 0 and not s.IsPlaying then
+			s:Play()
+		elseif want == 0 and s.Volume < 0.005 and s.IsPlaying then
+			s:Stop()
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(0.1)
+		mix(os.clock())
+		-- Leaves and dust ride the breeze across a balcony.
+		local l = leaves
+		if l then
+			local gust = 0.6 + 0.4 * math.sin(os.clock() * 0.23) * math.sin(os.clock() * 0.071 + 1)
+			for _, e in ipairs(l:GetChildren()) do
+				if e:IsA("ParticleEmitter") then
+					e.Rate = (e:GetAttribute("Rate") or 2) * (0.4 + gust)
+					e.Acceleration = Vector3.new(-3 - 5 * gust, -0.6, 2 + 3 * gust)
+				end
+			end
+		end
+	end
+end)
+
+local function buildLeaves()
+	local p = P(folder :: Folder, Vector3.new(4, 14, roomD + 40), roomAt + Vector3.new(roomW + 26, 10, roomD / 2 - 14), rgb(255, 255, 255))
+	p.Transparency = 1
+	leaves = p
+	for i, look in ipairs({ { rgb(206, 130, 50), 2.5, 0.45 }, { rgb(120, 160, 80), 1.5, 0.4 }, { rgb(236, 236, 240), 5, 0.12 } }) do
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(look[1] :: Color3)
+		e:SetAttribute("Rate", look[2])
+		e.Rate = look[2] :: number
+		e.Lifetime = NumberRange.new(7, 10)
+		e.Speed = NumberRange.new(6, 10)
+		e.EmissionDirection = Enum.NormalId.Left
+		e.SpreadAngle = Vector2.new(12, 12)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-120, 120)
+		e.Size = NumberSequence.new(look[3] :: number)
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, if i == 3 then 0.5 else 0.1), NumberSequenceKeypoint.new(0.85, if i == 3 then 0.5 else 0.1), NumberSequenceKeypoint.new(1, 1) })
+		e.LightEmission = 0
+		e.LightInfluence = 1
+		e.Parent = p
+	end
+end
+
+-- Is the city out (so there is no black sheet behind the room)?
+function City.shown(): boolean
+	return shownFor ~= nil
+end
+
+-- Show the city round this room, or put it away with nil. The lobby stands
+-- on the street. A balcony (`up` studs above the street) hangs off the
+-- hotel's tower.
+function City.show(grid: any?, up: number?)
 	shownFor = grid
+	wantUp = up or 0
 	if not grid then
 		if folder then
 			folder.Parent = nil
 		end
-		if sound then
-			sound:Stop()
-		end
 		return
 	end
-	if not folder then
-		origin = World3D.originOf(grid)
-		W, D = grid.width * World3D.TILE, grid.depth * World3D.TILE
-		task.spawn(function()
-			build()
-			if shownFor and folder then
-				folder.Parent = Workspace
-			end
-		end)
-	else
+	layer("Street", STREET_SOUND)
+	layer("People", PEOPLE_SOUND)
+	layer("Wind", WIND_SOUND)
+	local at0 = World3D.originOf(grid)
+	local key = string.format("%s|%d|%d|%d", tostring(at0), grid.width, grid.depth, wantUp)
+	if key == builtKey and folder then
 		folder.Parent = Workspace
+		return
 	end
-	if not sound then
-		local s = Instance.new("Sound")
-		s.Name = "StreetSound"
-		s.SoundId = STREET_SOUND
-		s.Looped = true
-		s.Volume = 0.1
-		-- Heard through the windows: the high end is taken off.
-		local muffle = Instance.new("EqualizerSoundEffect")
-		muffle.HighGain = -28
-		muffle.MidGain = -10
-		muffle.LowGain = 0
-		muffle.Parent = s
-		s.Parent = SoundService
-		sound = s
+	if busy then
+		return -- the loop below sees the new room when it is done
 	end
-	(sound :: Sound):Play()
+	busy = true
+	task.spawn(function()
+		while shownFor do
+			local g = shownFor
+			local o = World3D.originOf(g)
+			local k = string.format("%s|%d|%d|%d", tostring(o), g.width, g.depth, wantUp)
+			if k == builtKey and folder then
+				folder.Parent = Workspace
+				break
+			end
+			reset()
+			roomAt = o
+			roomW, roomD = g.width * World3D.TILE, g.depth * World3D.TILE
+			outdoors = g.style == "balcony"
+			height = if outdoors then math.clamp(wantUp, 24, 120) else 0
+			if outdoors then
+				origin = o + Vector3.new(-TOWER, -height, -SIDE)
+				W, D = TOWER + roomW + 4, roomD + 2 * SIDE
+			else
+				origin = o
+				W, D = roomW, roomD
+			end
+			build()
+			if outdoors then
+				buildLeaves()
+			end
+			builtKey = k
+		end
+		busy = false
+	end)
 end
 
 -- Sound off or on, with the hotel's music.
 function City.setMuted(on: boolean)
-	if sound then
-		sound.Volume = if on then 0 else 0.1
-	end
+	muted = on
 end
 
 return City

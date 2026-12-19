@@ -38,7 +38,7 @@ local BRASS = Color3.fromRGB(206, 160, 76)
 
 -- The hotel's own rooms share one look: dark panels, flowered paper, old
 -- floorboards. Only the suites differ, because players make those.
-type Style = { garland: boolean, floor: string, plain: boolean?, grand: boolean?, height: number?, walls: ((side: string, i: number) -> string?)?, chandeliers: { [string]: { number } }? }
+type Style = { garland: boolean, floor: string, plain: boolean?, open: boolean?, grand: boolean?, height: number?, walls: ((side: string, i: number) -> string?)?, chandeliers: { [string]: { number } }? }
 local COSY: Style = { garland = true, floor = "wood" }
 local LOBBY_WALLS: { [string]: { [number]: string } } = {
 	x = { [2] = "tall", [3] = "tall", [5] = "tall", [6] = "tall", [9] = "sconce", [12] = "sconce", [16] = "sconce", [20] = "sconce" },
@@ -53,6 +53,10 @@ local STYLES: { [string]: Style } = {
 	end },
 	-- A suite before its owner decorates it: bare walls, one floor, no lamps.
 	plain = { garland = false, floor = "plain", plain = true, walls = function()
+		return nil
+	end },
+	-- Outdoors: the building's wall behind you, a railing on the other sides.
+	balcony = { garland = false, floor = "plain", plain = true, open = true, walls = function()
 		return nil
 	end },
 }
@@ -645,7 +649,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	end
 	for x = 0, grid.width - 1 do
 		for y = 0, grid.depth - 1 do
-			if RoomGrid.exists(grid, x, y) then
+			if RoomGrid.exists(grid, x, y) and not style.open then
 				local i = x % PATTERN
 				local door = doorIn("z", x, y)
 				local kind = if door then (if door.kind == "lift" then "lift" else "door") elseif style.walls then style.walls("z", x) elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
@@ -659,6 +663,35 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 			end
 		end
 	end
+	if style.open then
+		local rails = Instance.new("Folder")
+		rails.Name = "Rails"
+		rails.Parent = model
+		local W, D = grid.width * T, grid.depth * T
+		local y0 = World3D.tileTop(grid, 0, 0)
+		local steel, glass = Color3.fromRGB(52, 56, 64), Color3.fromRGB(190, 220, 235)
+		local function rail(x0: number, x1: number, z0: number, z1: number)
+			local function bit(ya: number, yb: number, grow: number, color: Color3, material: Enum.Material?): Part
+				local p = part("Rail", Vector3.new(x1 - x0 + grow, yb - ya, z1 - z0 + grow), Vector3.new(O.X + (x0 + x1) / 2, y0 + (ya + yb) / 2, O.Z + (z0 + z1) / 2), color, rails, material)
+				p.CanQuery = false
+				return p
+			end
+			bit(bottom - y0, 0.4, 0.3, steel, Enum.Material.Metal)
+			bit(0.4, 3, 0, glass, Enum.Material.SmoothPlastic).Transparency = 0.75
+			bit(3, 3.3, 0.3, steel, Enum.Material.Metal)
+			local along = math.max(x1 - x0, z1 - z0)
+			for i = 0, math.floor(along / (2 * T)) do
+				local a = math.min(i * 2 * T, along)
+				local px = if x1 - x0 > z1 - z0 then x0 + a else (x0 + x1) / 2
+				local pz = if x1 - x0 > z1 - z0 then (z0 + z1) / 2 else z0 + a
+				part("Rail", Vector3.new(0.4, 2.6, 0.4), Vector3.new(O.X + px, y0 + 1.7, O.Z + pz), steel, rails, Enum.Material.Metal).CanQuery = false
+			end
+		end
+		rail(0, W, -0.3, -0.1)
+		rail(W + 0.1, W + 0.3, 0, D)
+		rail(0, W, D + 0.1, D + 0.3)
+	end
+
 	-- The lobby is a whole room: it has all four walls. The ones nearest the
 	-- camera are hidden on each screen, and a low wall shows where they stand.
 	if grid.style == "lobby" then

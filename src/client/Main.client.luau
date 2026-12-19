@@ -304,7 +304,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 		end
 	end
 	-- The lobby looks out on the city: there the sheet is the far-off haze.
-	local lobby = grid.style == "lobby"
+	local lobby = City.shown()
 	void.Color = if lobby then City.haze() else Color3.new(0, 0, 0)
 	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + (if lobby then 700 else 70 + (grid.width + grid.depth) * 2)))
 	-- Turned so a wall is between us and the room? Hide that wall.
@@ -528,7 +528,15 @@ function handlers.snapshot(data)
 	grid = newGrid
 	roomId = data.roomId
 	roomCenter = World3D.roomCenter(grid)
-	City.show(if grid.style == "lobby" then grid else nil)
+	-- The lobby and balconies look out on the city. A balcony's view is from
+	-- its floor of the hotel.
+	if grid.style == "lobby" then
+		City.show(grid)
+	elseif grid.style == "balcony" then
+		City.show(grid, 26 + 16 * ((if type(data.address) == "number" then data.address // 100 else 1) - 1) + 14 * (data.floor or 0))
+	else
+		City.show(nil)
+	end
 	City.setMuted(Music.isMuted())
 	state = { grid = grid, items = {}, avatars = {} }
 	for _, item in ipairs(data.items) do
