@@ -97,7 +97,7 @@ function Suites.layout(suite: Suite, room: RoomData): Layouts.Layout
 			kind = kindOf(d.to),
 		})
 	end
-	return { name = "Suite", heightmap = room.heights, door = { x = 0, y = room.entrance }, doors = doors }
+	return { name = "Suite", heightmap = room.heights, door = { x = 0, y = room.entrance }, doors = doors, style = "plain" }
 end
 
 -- Sides are named after the grid: "+x", "-x", "+y", "-y".
