@@ -3218,10 +3218,61 @@ function Hud.showReveal(code: string, reward: boolean?)
 	revealPanel.Visible = true
 end
 
-function Hud.toast(text: string)
+-- A small chip under the wallet for the next lobby gift. It only shows in
+-- the last five minutes, and while a gift is waiting.
+local giftChip: TextLabel? = nil
+local giftDue, giftOut = 0, false
+function Hud.setGiftClock(wait: number, out: boolean)
+	giftDue, giftOut = os.clock() + wait, out
+	if giftChip then
+		return
+	end
+	local chip = Instance.new("TextLabel")
+	chip.Name = "GiftChip"
+	chip.AnchorPoint = Vector2.new(1, 0)
+	chip.Position = UDim2.new(1, -8, 0, 64)
+	chip.AutomaticSize = Enum.AutomaticSize.XY
+	chip.BackgroundColor3 = PANEL
+	chip.BackgroundTransparency = GLASS
+	chip.BorderSizePixel = 0
+	chip.Font = Enum.Font.Arcade
+	chip.TextSize = 14
+	chip.TextColor3 = LIGHT
+	chip.ZIndex = 19
+	chip.Visible = false
+	pad(chip, 10, 5)
+	round(chip, 10)
+	outline(chip, Color3.fromRGB(255, 226, 180), 1, 0.8)
+	chip.Parent = screen
+	giftChip = chip
+	task.spawn(function()
+		while chip.Parent do
+			local left = math.floor(giftDue - os.clock())
+			local show = giftOut or (left > 0 and left <= 300)
+			if show and not chip.Visible then
+				chip.Position = UDim2.new(1, 200, 0, 64)
+				chip.Visible = true
+				tween(chip, 0.35, { Position = UDim2.new(1, -8, 0, 64) }, Enum.EasingStyle.Back)
+			elseif not show then
+				chip.Visible = false
+			end
+			if giftOut then
+				chip.Text = Text.get("gift.chipOut")
+				chip.TextColor3 = ACCENT
+			elseif show then
+				chip.Text = Text.get("gift.chip", { t = string.format("%d:%02d", left // 60, left % 60) })
+				chip.TextColor3 = if left <= 30 and left % 2 == 0 then ACCENT else LIGHT
+			end
+			task.wait(1)
+		end
+	end)
+end
+
+function Hud.toast(text: string, color: Color3?)
 	if not toastLabel then
 		return
 	end
+	toastLabel.TextColor3 = color or ACCENT
 	toastToken += 1
 	local my = toastToken
 	toastLabel.Text = text

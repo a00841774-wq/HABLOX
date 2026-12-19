@@ -1796,6 +1796,17 @@ local GIFT_MONIES, GIFT_XP = { 40, 80 }, 10
 local GIFT_SPOTS = { { 8, 7 }, { 10, 8 }, { 16, 6 }, { 11, 13 }, { 16, 13 }, { 9, 13 }, { 17, 8 }, { 15, 8 } }
 local giftItem: RoomRules.Item? = nil
 local giftOpened: { [number]: boolean } = {}
+local giftAt = os.clock() + GIFT_FIRST -- when the next one comes
+
+-- Everybody can see when the next lobby gift comes, so they can be there.
+local function sendGiftClock(player: Player?)
+	local data = { wait = math.max(0, giftAt - os.clock()), out = giftItem ~= nil }
+	if player then
+		remote:FireClient(player, "giftClock", data)
+	else
+		remote:FireAllClients("giftClock", data)
+	end
+end
 
 local function clearGift()
 	local room, item = rooms[LOBBY_ID], giftItem
@@ -1808,6 +1819,7 @@ local function clearGift()
 		end
 		broadcast(room, "itemRemove", item.id)
 	end
+	sendGiftClock()
 end
 
 -- Leaves a present (false if the lobby isn't there or it's too full).
@@ -1832,6 +1844,7 @@ local function dropGift(): boolean
 			for _, player in ipairs(Players:GetPlayers()) do
 				remote:FireClient(player, "gift", { here = avatarRoom[player.UserId] == room })
 			end
+			sendGiftClock()
 			task.delay(GIFT_STAYS, function()
 				if giftItem == item then
 					clearGift()
@@ -1878,6 +1891,8 @@ task.spawn(function()
 		if #Players:GetPlayers() > 0 and Staff.on("gifts") then
 			dropGift()
 		end
+		giftAt = os.clock() + GIFT_EVERY
+		sendGiftClock()
 		task.wait(GIFT_EVERY)
 	end
 end)
@@ -2483,6 +2498,9 @@ function actions.hello(player: Player)
 		sendSnapshot(player, room)
 	end
 	sendWallet(player)
+	if Staff.on("gifts") then
+		sendGiftClock(player)
+	end
 	sendTour(player)
 end
 
@@ -2856,6 +2874,14 @@ local function openCrate(player: Player, crate: Rarity.Crate, reward: boolean): 
 	profile.dirty = true
 	sendBag(player)
 	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry, crate = crate.id, reward = reward })
+	if rank >= Rarity.RANK.epic then
+		-- A big find: the whole hotel hears about it.
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player then
+				remote:FireClient(other, "bigFind", { name = player.DisplayName, type = typeId })
+			end
+		end
+	end
 	return true
 end
 

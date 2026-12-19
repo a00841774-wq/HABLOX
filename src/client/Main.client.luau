@@ -969,6 +969,20 @@ function handlers.daily(data)
 	Hud.toast(Text.get(if data.streak > 1 then "daily.row" else "daily.one", { d = data.streak, m = data.monies }))
 end
 
+function handlers.giftClock(data)
+	Hud.setGiftClock(data.wait, data.out)
+end
+
+-- Somebody else unboxed something Epic or better.
+function handlers.bigFind(data)
+	local def = Furniture.defs[data.type]
+	if def then
+		local tier = Rarity.of(data.type)
+		Feel.play("ui")
+		Hud.toast(Text.get("big.find", { name = data.name, rarity = tier.name, piece = def.name }), tier.color)
+	end
+end
+
 function handlers.crate(data)
 	Feel.play("place")
 	if data.reward then
