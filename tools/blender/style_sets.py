@@ -1235,6 +1235,312 @@ def _(p):
         panel(p, a, b, 0, 0.3, 6.4, 0.025)
 
 
+# =============================================================== INDUSTRIAL
+# From the style sheet: black pipe frames with fat joints, thick plank tops
+# with board gaps, cart wheels, X-braces, worn cognac leather, cage lamps.
+
+def pipe(p, pts, r=0.1):
+    """A pipe run with a chunky joint at every corner and end."""
+    p.tube(pts, r, C, n=8)
+    for x, y, z in pts:
+        ball(p, x, y, z, r * 1.55, nu=8, nv=6)
+
+
+def planks(p, x0, y0, x1, y1, z0, z1, n, along="y"):
+    """A top made of n boards with small gaps between them."""
+    if along == "y":  # boards run along y, side by side in x
+        w = (x1 - x0) / n
+        for i in range(n):
+            p.box(x0 + i * w + 0.03, y0, z0, x0 + (i + 1) * w - 0.03, y1, z1, C, bevel=0.04)
+    else:
+        w = (y1 - y0) / n
+        for i in range(n):
+            p.box(x0, y0 + i * w + 0.03, z0, x1, y0 + (i + 1) * w - 0.03, z1, C, bevel=0.04)
+
+
+def wheel(p, x, y, z, r, axis="Y"):
+    m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(90), 4, "X" if axis == "Y" else "Y")
+    p.lathe(0, 0, [(r * 0.82, -0.09), (r, -0.09), (r, 0.09), (r * 0.82, 0.09), (r * 0.82, -0.09)], C, n=18, matrix=m)
+    p.lathe(0, 0, [(0, -0.12), (r * 0.22, -0.12), (r * 0.22, 0.12), (0, 0.12)], C, n=10, matrix=m)
+    for k in range(6):
+        a = pi * k / 3
+        if axis == "Y":
+            p.tube([(x, y, z), (x + r * 0.85 * cos(a), y, z + r * 0.85 * sin(a))], 0.04, C, n=4)
+        else:
+            p.tube([(x, y, z), (x, y + r * 0.85 * cos(a), z + r * 0.85 * sin(a))], 0.04, C, n=4)
+
+
+# ---- sofa (two tiles long): worn leather on a steel frame
+
+@piece("indus", "indusSofaMetal")
+def _(p):
+    for y in (0.5, 7.5):
+        pipe(p, [(0.6, y, 0.0), (0.6, y, 0.95), (3.4, y, 0.95), (3.4, y, 0.0)], 0.09)
+    p.tube([(0.6, 0.5, 0.95), (0.6, 7.5, 0.95)], 0.08, C, n=6)
+    p.tube([(3.4, 0.5, 0.95), (3.4, 7.5, 0.95)], 0.08, C, n=6)
+    for y in (4.0,):
+        p.tube([(0.6, y, 0.95), (3.4, y, 0.95)], 0.07, C, n=6)
+
+
+@piece("indus", "indusSofaLeather")
+def _(p):
+    p.box(0.5, 0.45, 1.0, 3.5, 7.55, 1.55, C, bevel=0.12, seg=2)
+    for y0 in (1.15, 4.02):  # slumped seat and back cushions
+        p.puff(1.0, y0, 1.45, 3.65, y0 + 2.83, 2.6, C, e=0.5, nu=20, nv=10)
+        p.puff(0.4, y0, 2.2, 1.4, y0 + 2.83, 4.7, C, e=0.5, rot=("Y", -8), nu=20, nv=10)
+    for y0 in (0.35, 6.9):  # thick square arms
+        p.box(0.45, y0, 1.4, 3.55, y0 + 0.75, 3.4, C, bevel=0.2, seg=3)
+
+
+@piece("indus", "indusSofaThrow")
+def _(p):
+    p.puff(1.2, 1.3, 2.5, 1.9, 2.6, 3.8, C, e=0.55, rot=(("Y", -18), ("Z", 10)), nu=14, nv=8)  # a canvas pillow
+    p.box(2.2, 6.8, 3.3, 3.5, 7.75, 3.48, C, bevel=0.06)  # a blanket over the arm
+    p.box(3.45, 6.85, 2.2, 3.62, 7.7, 3.45, C, bevel=0.06)
+
+
+# ---- frame armchair: a leather seat hung in a square steel frame
+
+@piece("indus", "indusArmchairMetal")
+def _(p):
+    for y in (0.6, 3.4):
+        pipe(p, [(3.3, y, 0.0), (3.3, y, 2.9), (0.7, y, 2.9), (0.7, y, 0.0)], 0.09)
+        p.tube([(0.7, y, 0.9), (3.3, y, 0.9)], 0.07, C, n=6)
+    p.tube([(0.7, 0.6, 0.9), (0.7, 3.4, 0.9)], 0.07, C, n=6)
+    p.tube([(3.3, 0.6, 1.5), (3.3, 3.4, 1.5)], 0.07, C, n=6)
+    pipe(p, [(0.7, 0.6, 2.9), (0.35, 0.6, 4.6), (0.35, 3.4, 4.6), (0.7, 3.4, 2.9)], 0.08)
+
+
+@piece("indus", "indusArmchairLeather")
+def _(p):
+    p.puff(0.95, 0.85, 1.45, 3.45, 3.15, 2.35, C, e=0.5, rot=("Y", 5), nu=18, nv=8)
+    p.puff(0.3, 0.85, 2.0, 1.05, 3.15, 4.65, C, e=0.5, rot=("Y", -12), nu=18, nv=8)
+    for y in (0.6, 3.4):  # leather arm straps
+        p.box(1.2, y - 0.2, 2.85, 2.8, y + 0.2, 3.05, C, bevel=0.06)
+
+
+# ---- metal cafe chair
+
+@piece("indus", "indusChairMetal")
+def _(p):
+    for x, y in ((1.2, 1.15), (2.9, 1.15), (1.2, 2.85), (2.9, 2.85)):
+        dx = -0.15 if x < 2 else 0.15
+        p.tube([(x, y, 2.3), (x + dx, y + (-0.12 if y < 2 else 0.12), 0.0)], 0.09, C, n=6)
+    for y in (1.2, 2.8):
+        p.tube([(1.2, y, 2.4), (0.95, y, 4.0)], 0.08, C, n=6)
+    p.tube([(1.05, 1.05, 1.0), (3.05, 1.05, 1.0), (3.05, 2.95, 1.0), (1.05, 2.95, 1.0), (1.05, 1.05, 1.0)], 0.05, C, n=5)
+    p.puff(0.75, 1.05, 3.9, 1.1, 2.95, 5.2, C, e=0.5, rot=("Y", -8), nu=14, nv=8)  # the curved back panel
+
+
+@piece("indus", "indusChairSeat")
+def _(p):
+    p.box(1.05, 1.0, 2.25, 3.05, 3.0, 2.5, C, bevel=0.08)
+
+
+# ---- trestle dining table (two tiles long)
+
+@piece("indus", "indusTableWood")
+def _(p):
+    planks(p, 0.45, 0.25, 3.55, 7.75, 3.75, 4.15, 4)
+
+
+@piece("indus", "indusTableMetal")
+def _(p):
+    for y in (1.1, 6.9):
+        pipe(p, [(0.8, y, 0.0), (3.2, y, 3.72)], 0.09)
+        pipe(p, [(3.2, y, 0.0), (0.8, y, 3.72)], 0.09)
+        p.tube([(0.7, y, 3.7), (3.3, y, 3.7)], 0.08, C, n=6)
+    pipe(p, [(2.0, 1.1, 1.86), (2.0, 6.9, 1.86)], 0.08)
+
+
+# ---- cart coffee table on iron wheels
+
+@piece("indus", "indusCartWood")
+def _(p):
+    planks(p, 0.7, 0.5, 3.3, 3.5, 1.5, 1.85, 3)
+
+
+@piece("indus", "indusCartMetal")
+def _(p):
+    p.tube([(0.8, 0.6, 1.45), (3.2, 0.6, 1.45), (3.2, 3.4, 1.45), (0.8, 3.4, 1.45), (0.8, 0.6, 1.45)], 0.07, C, n=6)
+    for y in (0.75, 3.25):  # short legs at one end
+        pipe(p, [(1.0, y, 1.45), (1.0, y, 0.0)], 0.09)
+    p.tube([(2.8, 0.35, 0.82), (2.8, 3.65, 0.82)], 0.07, C, n=6)  # the axle
+    for y in (0.75, 3.25):
+        p.tube([(2.8, y, 0.82), (2.8, y, 1.45)], 0.07, C, n=6)
+    for x, y in ((0.75, 0.55), (3.25, 0.55), (0.75, 3.45), (3.25, 3.45)):  # corner plates
+        p.box(x - 0.2, y - 0.2, 1.84, x + 0.2, y + 0.2, 1.9, C, bevel=0.02)
+
+
+@piece("indus", "indusCartWheels")
+def _(p):
+    wheel(p, 2.8, 0.4, 0.82, 0.82)
+    wheel(p, 2.8, 3.6, 0.82, 0.82)
+
+
+# ---- tripod lamp with a cage and a bare bulb
+
+@piece("indus", "indusLampMetal")
+def _(p):
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.3
+        pipe(p, [(2.0 + 0.15 * cos(a), 2.0 + 0.15 * sin(a), 5.6), (2.0 + 1.3 * cos(a), 2.0 + 1.3 * sin(a), 0.0)], 0.08)
+    p.lathe(2.0, 2.0, [(0, 5.5), (0.3, 5.5), (0.3, 6.1), (0.12, 6.3), (0, 6.3)], C, n=12)
+    # the dome shade and its cage
+    p.lathe(2.0, 2.0, [(0.12, 8.7), (0.6, 8.6), (1.05, 8.1), (1.2, 7.5), (1.12, 7.5), (0.98, 8.02), (0.55, 8.5), (0.12, 8.58)], C, n=22)
+    for k in range(6):
+        a = pi * k / 3
+        p.tube([(2.0 + 0.3 * cos(a), 2.0 + 0.3 * sin(a), 6.25), (2.0 + 0.7 * cos(a), 2.0 + 0.7 * sin(a), 6.7), (2.0 + 0.75 * cos(a), 2.0 + 0.75 * sin(a), 7.5)], 0.035, C, n=4)
+    p.lathe(2.0, 2.0, [(0.7, 6.95), (0.76, 6.95), (0.76, 7.03), (0.7, 7.03), (0.7, 6.95)], C, n=14)
+
+
+@piece("indus", "indusLampBulb")
+def _(p):
+    ball(p, 2.0, 2.0, 7.25, 0.42, squash=1.2)
+
+
+# ---- tall pipe shelf (two tiles long)
+
+INDUS_SHELF_Z = (0.7, 3.1, 5.5, 7.9)
+
+
+@piece("indus", "indusShelfMetal")
+def _(p):
+    for y in (0.6, 7.4):
+        for x in (0.5, 2.0):
+            pipe(p, [(x, y, 0.0)] + [(x, y, z) for z in INDUS_SHELF_Z] + [(x, y, 9.6)], 0.09)
+        pipe(p, [(0.5, y, 9.6), (2.0, y, 9.6)], 0.09)
+    p.tube([(0.5, 0.6, 0.8), (0.5, 7.4, 5.4)], 0.05, C, n=5)
+    p.tube([(0.5, 7.4, 0.8), (0.5, 0.6, 5.4)], 0.05, C, n=5)
+
+
+@piece("indus", "indusShelfWood")
+def _(p):
+    for z in INDUS_SHELF_Z:
+        planks(p, 0.3, 0.35, 2.2, 7.65, z, z + 0.28, 2)
+
+
+@piece("indus", "indusShelfStuff")
+def _(p):
+    # crates, a row of binders and a metal box
+    p.box(0.5, 0.9, 0.98, 2.0, 3.0, 2.3, C, bevel=0.05)
+    p.box(0.5, 4.6, 3.38, 1.95, 6.9, 4.5, C, bevel=0.05)
+    books(p, 1.0, INDUS_SHELF_Z[2] + 0.08, [1.7, 1.9, 1.6, 1.85, 1.7])
+    p.box(0.6, 4.4, 8.18, 1.9, 6.6, 9.0, C, bevel=0.05)
+
+
+@piece("indus", "indusShelfAccent")
+def _(p):
+    books(p, 1.1, INDUS_SHELF_Z[1] + 0.08, [1.6, 1.8, 1.5])
+    p.lathe(1.25, 5.6, [(0, 5.78), (0.5, 5.78), (0.55, 6.7), (0.45, 6.7), (0.42, 5.9), (0, 5.9)], C, n=14)  # a copper pot
+    p.lathe(1.25, 1.9, [(0, 8.18), (0.4, 8.18), (0.5, 8.6), (0.3, 9.1), (0.34, 9.2), (0, 9.2)], C, n=12)
+    p.box(0.52, 3.6, 0.98, 1.9, 6.2, 2.0, C, bevel=0.05)
+
+
+# ---- rug (two by two tiles): a faded old pattern
+
+@piece("indus", "indusRugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.14, C, bevel=0.06)
+
+
+@piece("indus", "indusRugPattern")
+def _(p):
+    outline(p, 0.8, 0.8, 7.2, 7.2, 0.35, z=0.18)
+    diamond(p, 4.0, 4.0, 2.3, z=0.18)
+    for cx, cy in ((1.9, 1.9), (6.1, 1.9), (1.9, 6.1), (6.1, 6.1)):
+        diamond(p, cx, cy, 0.6, z=0.18)
+
+
+@piece("indus", "indusRugWorn")
+def _(p):
+    diamond(p, 4.0, 4.0, 1.2, z=0.21)
+    outline(p, 1.5, 1.5, 6.5, 6.5, 0.12, z=0.18)
+
+
+# ---- plant in a steel bucket
+
+@piece("indus", "indusPlantBucket")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.7, 0.0), (0.72, 0.1), (0.95, 1.9), (1.02, 1.95), (1.02, 2.05), (0.9, 2.05), (0.86, 1.9), (0, 1.8)], C, n=22)
+    for z in (0.6, 1.3):
+        r = 0.72 + (0.95 - 0.72) * z / 1.9
+        p.lathe(2.0, 2.0, [(r, z), (r + 0.05, z + 0.05), (r, z + 0.1), (r, z)], C, n=22)
+    p.tube([(2.0, 1.0, 1.9), (2.0, 0.85, 2.5), (2.0, 2.0, 2.9), (2.0, 3.15, 2.5), (2.0, 3.0, 1.9)], 0.04, C, n=5)  # the handle
+
+
+@piece("indus", "indusPlantLeaf")
+def _(p):
+    for k in range(10):
+        a = k * 2.4
+        tall = 2.2 + 0.7 * (k % 3)
+        p.leaf((2.0 + 0.2 * cos(a), 2.0 + 0.2 * sin(a), 1.8), a, 0.9 + 0.2 * (k % 2), 0.36, tall, 0.2, C)
+
+
+# ---- locker bank
+
+@piece("indus", "indusLockerBody")
+def _(p):
+    p.box(0.4, 0.35, 0.3, 2.4, 3.65, 8.2, C, bevel=0.06)
+    for x, y in ((0.6, 0.55), (2.2, 0.55), (0.6, 3.45), (2.2, 3.45)):
+        p.box(x - 0.12, y - 0.12, 0.0, x + 0.12, y + 0.12, 0.35, C, bevel=0.02)
+
+
+@piece("indus", "indusLockerDoors")
+def _(p):
+    for i in range(2):
+        y0 = 0.5 + i * 1.55
+        p.box(2.36, y0, 0.55, 2.5, y0 + 1.45, 7.95, C, bevel=0.04)
+
+
+@piece("indus", "indusLockerDark")
+def _(p):
+    for i in range(2):
+        y0 = 0.5 + i * 1.55
+        for k in range(3):  # vent slots near the top
+            p.box(2.5, y0 + 0.3, 7.0 + k * 0.25, 2.54, y0 + 1.15, 7.1 + k * 0.25, C, bevel=0.01)
+        p.box(2.5, y0 + 1.1, 3.9, 2.62, y0 + 1.25, 4.7, C, bevel=0.03)  # bar handle
+        p.box(2.5, y0 + 0.4, 5.6, 2.54, y0 + 1.05, 6.3, C, bevel=0.01)  # the number plate
+
+
+# ---- flat-file chest (two tiles long): rows of shallow drawers
+
+@piece("indus", "indusChestMetal")
+def _(p):
+    p.box(0.4, 0.4, 0.6, 2.4, 7.6, 3.6, C, bevel=0.06)
+    for x, y in ((0.6, 0.6), (2.2, 0.6), (0.6, 7.4), (2.2, 7.4)):
+        pipe(p, [(x, y, 0.62), (x, y, 0.0)], 0.1)
+
+
+@piece("indus", "indusChestDrawers")
+def _(p):
+    for i in range(4):
+        for j in range(2):
+            y0 = 0.6 + j * 3.45
+            z0 = 0.8 + i * 0.68
+            p.box(2.36, y0, z0, 2.5, y0 + 3.35, z0 + 0.58, C, bevel=0.03)
+
+
+@piece("indus", "indusChestWood")
+def _(p):
+    planks(p, 0.3, 0.3, 2.5, 7.7, 3.6, 3.9, 2)
+
+
+@piece("indus", "indusChestAccent")
+def _(p):
+    for i in range(4):
+        for j in range(2):
+            y0 = 0.6 + j * 3.45 + 1.3
+            z0 = 0.8 + i * 0.68 + 0.18
+            p.box(2.5, y0, z0, 2.56, y0 + 0.75, z0 + 0.24, C, bevel=0.02)  # label plates
+    # a desk fan shape: a ring on a stand
+    p.lathe(0, 0, [(0.55, -0.08), (0.65, -0.08), (0.65, 0.08), (0.55, 0.08), (0.55, -0.08)], C, n=18, matrix=Matrix.Translation((1.4, 2.0, 4.85)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+    p.lathe(1.4, 2.0, [(0, 3.9), (0.4, 3.9), (0.4, 4.0), (0.08, 4.05), (0.08, 4.3), (0, 4.3)], C, n=12)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(1.4, 2.0, 4.85), (1.4, 2.0 + 0.5 * cos(a), 4.85 + 0.5 * sin(a))], 0.07, C, n=4)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -1276,3 +1582,4 @@ if __name__ == "__main__":
     run("scandi")
     run("mcm")
     run("japandi")
+    run("indus")

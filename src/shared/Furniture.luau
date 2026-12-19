@@ -2344,6 +2344,45 @@ styled("japandiscreen", "Paper Screen", "decor", 1, 2, 33, 1, {
 	{ "japandiScreenFrame", SMOKED, "Wood" }, { "japandiScreenPaper", RICE, "SmoothPlastic" },
 })
 
+-- Industrial -----------------------------------------------------------------
+-- Black pipe frames with fat joints, plank tops, cart wheels, worn leather.
+
+local BLACKSTEEL, GUNMETAL, PINE, WEATHERED, COGNAC, CANVAS, BRICKRED, COPPER, CONCRETE = 0x2a2a2c, 0x55585c, 0x8a6342, 0x5a4535, 0x8e4a24, 0x8f8a80, 0x9c4a32, 0xb87333, 0xb5b2ac
+
+styled("indussofa", "Loft Leather Sofa", "seats", 1, 2, 24, 2, {
+	{ "indusSofaMetal", BLACKSTEEL, "Metal" }, { "indusSofaLeather", COGNAC, "Leather" }, { "indusSofaThrow", CANVAS, "Fabric" },
+}, sofaSeat(13, 0.6))
+styled("indusarmchair", "Frame Armchair", "seats", 1, 1, 24, 2, {
+	{ "indusArmchairMetal", BLACKSTEEL, "Metal" }, { "indusArmchairLeather", COGNAC, "Leather" },
+}, sofaSeat(12, 0.5))
+styled("induschair", "Factory Chair", "seats", 1, 1, 26, 1, {
+	{ "indusChairMetal", GUNMETAL, "Metal" }, { "indusChairSeat", PINE, "Wood" },
+}, sofaSeat(13, 0.3))
+styled("industable", "Trestle Table", "tables", 1, 2, 21, 0, {
+	{ "indusTableWood", PINE, "WoodPlanks" }, { "indusTableMetal", BLACKSTEEL, "Metal" },
+}, { top = 21 })
+styled("induscart", "Foundry Cart Table", "tables", 1, 1, 10, 0, {
+	{ "indusCartWood", PINE, "WoodPlanks" }, { "indusCartMetal", BLACKSTEEL, "Metal" }, { "indusCartWheels", GUNMETAL, "Metal" },
+})
+styled("induslamp", "Cage Lamp", "lights", 1, 1, 44, 0, {
+	{ "indusLampMetal", BLACKSTEEL, "Metal" }, { "indusLampBulb", 0xffd98a, "Neon" },
+})
+styled("indusshelf", "Pipe Shelf", "decor", 1, 2, 50, 4, {
+	{ "indusShelfMetal", BLACKSTEEL, "Metal" }, { "indusShelfWood", PINE, "WoodPlanks" }, { "indusShelfStuff", WEATHERED, "Wood" }, { "indusShelfAccent", COPPER, "Metal" },
+})
+styled("indusrug", "Faded Rug", "decor", 2, 2, 1, 1, {
+	{ "indusRugBase", BRICKRED, "Fabric" }, { "indusRugPattern", 0x2f3a4c, "Fabric" }, { "indusRugWorn", CANVAS, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("indusplant", "Bucket Plant", "decor", 1, 1, 26, 1, {
+	{ "indusPlantBucket", CONCRETE, "Metal" }, { "indusPlantLeaf", LEAF, "SmoothPlastic" },
+})
+styled("induslocker", "Locker Bank", "decor", 1, 1, 43, 2, {
+	{ "indusLockerBody", GUNMETAL, "Metal" }, { "indusLockerDoors", 0x5e7a74, "Metal" }, { "indusLockerDark", BLACKSTEEL, "Metal" },
+})
+styled("induschest", "Drawer Chest", "tables", 1, 2, 20, 2, {
+	{ "indusChestMetal", BLACKSTEEL, "Metal" }, { "indusChestDrawers", GUNMETAL, "Metal" }, { "indusChestWood", PINE, "WoodPlanks" }, { "indusChestAccent", COPPER, "Metal" },
+}, { top = 20 })
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

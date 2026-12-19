@@ -12,6 +12,7 @@ Sets.LIST = {
 	{ id = "scandi", name = "Scandinavian", pieces = { "scandisofa", "scandichair", "scandistool", "scandibench", "scanditable", "scandilamp", "scandishelf", "scandirug", "scandiplant", "scandidresser" } },
 	{ id = "mcm", name = "Mid-Century", pieces = { "mcmsofa", "mcmarmchair", "mcmchair", "mcmpod", "mcmtable", "mcmcoffee", "mcmlamp", "mcmcredenza", "mcmrug", "mcmplant", "mcmcart" } },
 	{ id = "japandi", name = "Japandi", pieces = { "japandisofa", "japandichair", "japandicushion", "japanditea", "japanditable", "japandilamp", "japandishelf", "japandirug", "japandibonsai", "japandisideboard", "japandiscreen" } },
+	{ id = "indus", name = "Industrial", pieces = { "indussofa", "indusarmchair", "induschair", "industable", "induscart", "induslamp", "indusshelf", "indusrug", "indusplant", "induslocker", "induschest" } },
 	{ id = "greenhouse", name = "Greenhouse", pieces = { "cactus", "monstera", "fernstand", "terrarium", "wicker", "planterbench", "birdbath" } },
 	{ id = "neon", name = "Neon Night", pieces = { "neonheart", "lavalamp", "glowcube", "neonpalm", "neonsign" } },
 	{ id = "snow", name = "Snow Days", pieces = { "snowman", "pinetree", "giftpile", "sled", "cocoa", "icelantern" } },

@@ -58,6 +58,8 @@ local OF: { [string]: string } = {
 	mcmsofa = "uncommon", mcmarmchair = "uncommon", mcmtable = "uncommon", mcmcredenza = "uncommon", mcmcart = "uncommon", mcmpod = "rare",
 	-- Japandi (chair, cushion, tea table, rug and lantern are Common; the screen is Rare).
 	japandisofa = "uncommon", japanditable = "uncommon", japandishelf = "uncommon", japandisideboard = "uncommon", japandibonsai = "uncommon", japandiscreen = "rare",
+	-- Industrial (chair, cart table, rug, plant and lamp are Common; the lockers are Rare).
+	indussofa = "uncommon", indusarmchair = "uncommon", industable = "uncommon", indusshelf = "uncommon", induschest = "uncommon", induslocker = "rare",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",
