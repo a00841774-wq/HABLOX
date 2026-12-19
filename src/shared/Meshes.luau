@@ -19,12 +19,20 @@ function Meshes.has(name: string): boolean
 end
 
 -- Copies a piece into `parent` with its corner at `at`; nil if it's missing.
-function Meshes.place(parent: Instance, name: string, at: CFrame): MeshPart?
+-- It can be stretched (scale) and painted with another picture (texture).
+function Meshes.place(parent: Instance, name: string, at: CFrame, scale: Vector3?, texture: string?): MeshPart?
 	local source = template(name)
 	if not source then
 		return nil
 	end
 	local p = source:Clone()
+	if scale then
+		p.Size *= scale
+		p.PivotOffset = p.PivotOffset.Rotation + p.PivotOffset.Position * scale
+	end
+	if texture then
+		p.TextureID = texture
+	end
 	p:PivotTo(at)
 	p.Parent = parent
 	return p

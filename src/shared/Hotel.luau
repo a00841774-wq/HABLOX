@@ -59,7 +59,10 @@ function Hotel.hallLayout(floor: number): Layouts.Layout
 			table.insert(doors, { x = 0, y = (spot - HALF) * 2 + 1, wall = "x", to = spot, kind = "suite" })
 		end
 	end
-	return { name = "Floor " .. floor, heightmap = rows, door = { x = 0, y = 1 }, doors = doors, style = "hall" }
+	return { name = "Floor " .. floor, heightmap = rows, door = { x = 0, y = 1 }, doors = doors, rugs = {
+		{ x = 0, y = 0.3, w = LENGTH, d = 2.4, kind = "runner" },
+		{ x = 0.3, y = 2.7, w = 2.4, d = LENGTH - 2.7, kind = "runner" },
+	}, style = "hall" }
 end
 
 return Hotel

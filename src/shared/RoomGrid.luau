@@ -10,6 +10,7 @@ export type Grid = {
 	door: { x: number, y: number }, -- where people appear
 	doors: { Layouts.Door }, -- doors you can walk through
 	name: string,
+	rugs: { Layouts.Rug },
 	style: string?,
 	origin: Vector3?, -- 3D only: where tile (0, 0) starts in the world (each room has its own spot)
 }
@@ -39,6 +40,7 @@ function RoomGrid.fromLayout(layout: Layouts.Layout): Grid
 		door = layout.door,
 		doors = layout.doors or {},
 		name = layout.name,
+		rugs = layout.rugs or {},
 		style = layout.style,
 	}
 end

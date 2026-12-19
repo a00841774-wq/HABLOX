@@ -22,6 +22,9 @@ export type Def = {
 	seatForward: number?, -- studs in front of the tile's middle, clear of the back cushion
 	toggle: boolean, -- "Use" switches state between 0 and 1
 	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
+	mesh: string?, -- another piece's Blender model, if not its own
+	scale: Vector3?, -- stretches that model
+	texture: string?, -- paints it with another picture (a name in Assets)
 	hotel: boolean?, -- part of the hotel: players can't place it
 	useLabel: string?, -- text on the Use button
 	boxes: (state: number) -> { Box },
@@ -413,8 +416,8 @@ addHotel({
 	use = "talk",
 	boxes = function()
 		local list: { Box } = {
-			{ 0.2, 0.05, 0, 0.85, 3.95, 2, WOOD_DARK, "Wood" },
-			{ 0.25, 0.1, 2, 0.8, 3.9, 19, WOOD, "Wood" },
+			{ 0.2, 0, 0, 0.85, 4, 2, 0x3a2016, "Wood" },
+			{ 0.25, 0, 2, 0.8, 4, 19, 0x5c3220, "Wood" },
 			{ 0.1, 0, 19, 0.95, 4, 21, MARBLE, "Marble" },
 			{ 0.8, 0.1, 17.5, 0.86, 3.9, 18.5, GOLD, "Metal" },
 			{ 0.8, 0.1, 2, 0.86, 3.9, 3, GOLD, "Metal" },
@@ -430,7 +433,7 @@ addHotel({
 			{ 0.35, 0.35, 26, 0.65, 0.85, 28, 0x3f8f63, "Glass" },
 		}
 		for i = 0, 3 do -- panels on the front
-			table.insert(list, { 0.8, i + 0.2, 5, 0.84, i + 0.8, 15.5, 0xc98a4b, "Wood" })
+			table.insert(list, { 0.8, i + 0.2, 5, 0.84, i + 0.8, 15.5, 0x7a4428, "Wood" })
 			table.insert(list, { 0.84, i + 0.4, 9, 0.87, i + 0.6, 12, GOLD, "Metal" })
 		end
 		return list
@@ -486,6 +489,51 @@ addHotel({
 			{ 0.92, 0.92, 22.5, 1.08, 1.08, 28, MARBLE, "Marble", "cyl" },
 			{ 0.86, 0.86, 28, 1.14, 1.14, 33, GOLD, "Metal", "ball" },
 		}
+	end,
+})
+
+-- The same pieces in the lobby's own colours and sizes.
+local function variant(id: string, of: string, name: string, changes: { [string]: any })
+	local def = table.clone(Furniture.defs[of])
+	def.id, def.name, def.mesh = id, name, of
+	for key, value in pairs(changes) do
+		(def :: any)[key] = value
+	end
+	addHotel(def)
+end
+variant("sofaLeather", "sofa", "Leather Sofa", { texture = "sofaLeather" })
+variant("sofaRose", "sofa", "Velvet Sofa", { texture = "sofaRose" })
+variant("sofaOlive", "sofa", "Olive Sofa", { texture = "sofaOlive" })
+variant("chairMustard", "chair", "Mustard Chair", { texture = "chairMustard" })
+variant("chairGreen", "chair", "Green Chair", { texture = "chairGreen" })
+variant("tableDark", "table", "Dark Table", { texture = "tableDark" })
+variant("shelfDark", "bookshelf", "Library Shelf", { texture = "bookshelfDark", scale = Vector3.new(1.1, 1.2, 1) })
+variant("palm", "plant", "Palm", { scale = Vector3.new(1.5, 1.75, 1.5) })
+variant("hearth", "fireplace", "Grand Fireplace", { footprint = { w = 2, d = 3 }, scale = Vector3.new(1.5, 1.5, 1.5) })
+
+addHotel({
+	id = "coffee",
+	name = "Coffee Table",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return concat(legs(0.16, 0.12, 0.84, 1.88, 8, 0.1, 0x3a2016, "Wood"), {
+			{ 0.2, 0.16, 2.5, 0.8, 1.84, 3.5, 0x4a2a1c, "Wood" },
+			{ 0.08, 0.04, 8, 0.92, 1.96, 10, 0x6b3a24, "Wood" },
+			-- magazines, a vase of blossom, two cups
+			{ 0.3, 0.2, 10, 0.7, 0.55, 10.6, TEAL_DARK, "SmoothPlastic" },
+			{ 0.36, 0.26, 10.6, 0.72, 0.58, 11.2, CREAM, "SmoothPlastic" },
+			{ 0.42, 0.9, 10, 0.58, 1.06, 14.5, 0x7a9a4a, "Glass", "cyl" },
+			{ 0.36, 0.8, 14, 0.56, 1, 18, PINK, "Fabric", "ball" },
+			{ 0.48, 0.96, 15, 0.66, 1.14, 18.5, 0xf2a6c0, "Fabric", "ball" },
+			{ 0.34, 1.02, 15.5, 0.5, 1.18, 18.5, 0xf2a6c0, "Fabric", "ball" },
+			{ 0.22, 1.4, 10, 0.34, 1.52, 11.8, WHITE, "SmoothPlastic", "cyl" },
+			{ 0.62, 1.55, 10, 0.74, 1.67, 11.8, WHITE, "SmoothPlastic", "cyl" },
+		})
 	end,
 })
 
