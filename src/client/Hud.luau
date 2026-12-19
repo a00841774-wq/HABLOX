@@ -749,6 +749,13 @@ function Hud.build(gui: ScreenGui, cb)
 	points.Activated:Connect(function()
 		callbacks.onFounder({ power = "xp", amount = 200 })
 	end)
+	local gift = makeButton(Text.get("founder.gift"), 176)
+	gift.Name = "Gift"
+	gift.LayoutOrder = 10
+	gift.Parent = founderPanel
+	gift.Activated:Connect(function()
+		callbacks.onFounder({ power = "gift" })
+	end)
 	local finishRow = Instance.new("Frame")
 	finishRow.BackgroundTransparency = 1
 	finishRow.AutomaticSize = Enum.AutomaticSize.XY

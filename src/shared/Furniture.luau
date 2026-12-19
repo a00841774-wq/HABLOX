@@ -779,6 +779,32 @@ add({
 	end,
 })
 
+-- A present the hotel leaves in the lobby now and then (never in a bag).
+add({
+	id = "giftbox",
+	category = "fun",
+	name = "Hotel Gift",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "gift",
+	useLabel = "Open",
+	boxes = function()
+		return {
+			{ 0.18, 0.18, 0, 0.82, 0.82, 9, RED, "SmoothPlastic" },
+			{ 0.14, 0.14, 9, 0.86, 0.86, 12, RED_DARK, "SmoothPlastic" },
+			{ 0.43, 0.14, 0, 0.57, 0.86, 12.4, 0xf2c14e, "SmoothPlastic" },
+			{ 0.14, 0.43, 0, 0.86, 0.57, 12.4, 0xf2c14e, "SmoothPlastic" },
+			{ 0.3, 0.42, 12.4, 0.5, 0.58, 15.5, 0xf2c14e, "SmoothPlastic" },
+			{ 0.5, 0.42, 12.4, 0.7, 0.58, 15.5, 0xf2c14e, "SmoothPlastic" },
+			{ 0.36, 0.36, 12, 0.64, 0.64, 13.5, 0xffe9a8, "Neon" },
+		}
+	end,
+})
+
 -- Three in a row, for two (or one against the hotel). The pieces on the
 -- board are its state: nine cells, each 0 (empty), 1 (red) or 2 (blue),
 -- written as one number in base 3.

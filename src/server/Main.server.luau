@@ -357,6 +357,9 @@ local function paintDoorOf(userId: number)
 end
 
 -- The concierge behind the reception desk: a bellhop in our colours.
+-- Makes the concierge wave or cheer (filled in once they are standing there).
+local conciergeDoes: (name: string) -> () = function() end
+
 local function addConcierge(room: Room, item: RoomRules.Item)
 	local description = Instance.new("HumanoidDescription")
 	local skin, red, navy = Color3.fromRGB(234, 184, 146), Color3.fromRGB(176, 48, 58), Color3.fromRGB(46, 48, 78)
@@ -410,6 +413,29 @@ local function addConcierge(room: Room, item: RoomRules.Item)
 		track.Looped = true
 		track:Play()
 	end)
+	-- A wave for whoever walks in, and a cheer when there's a gift.
+	local moves = {}
+	for name, id in pairs({ wave = 507770239, cheer = 507770677 }) do
+		local animation = Instance.new("Animation")
+		animation.AnimationId = "rbxassetid://" .. id
+		pcall(function()
+			local track = animator:LoadAnimation(animation)
+			track.Priority = Enum.AnimationPriority.Action
+			track.Looped = false
+			moves[name] = track
+		end)
+	end
+	local last = 0
+	conciergeDoes = function(name: string)
+		local track = moves[name]
+		if track and rig.Parent and os.clock() - last > 4 then
+			last = os.clock()
+			track:Play(0.2)
+			task.delay(2.2, function()
+				track:Stop(0.3)
+			end)
+		end
+	end
 end
 
 -- Copies a live room's furniture into its owner's save data.
@@ -505,7 +531,7 @@ for _, x in ipairs({ 17, 23 }) do
 	end
 end
 table.insert(LOBBY_FURNITURE, { "lamp", 21, 14, 0, 1 })
-table.insert(LOBBY_FURNITURE, { "gametable", 13, 18, 0 }) -- something to do together
+table.insert(LOBBY_FURNITURE, { "gametable", 9, 5, 0 }) -- something to do together
 
 -- Gets a room, building it if nobody is in it yet.
 local function getRoom(id: string): Room?
@@ -1021,6 +1047,9 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	placeAtDoor(room, avatar, from)
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
+	if room.id == LOBBY_ID then
+		task.delay(1.5, conciergeDoes, "wave")
+	end
 	local home = homes[userId]
 	if room.ownerId == userId then
 		tourTo(player, 4)
@@ -1719,6 +1748,101 @@ gameWon = function(winner: Player, loser: number)
 	end
 end
 
+----------------------------------------------------------------------------
+-- Lobby life: now and then the hotel leaves a present in the lobby. Everyone
+-- in the hotel hears about it, and each person can open it once.
+----------------------------------------------------------------------------
+
+local GIFT_FIRST, GIFT_EVERY, GIFT_STAYS = 180, 720, 240 -- seconds
+local GIFT_MONIES, GIFT_XP = { 15, 40 }, 10
+local GIFT_SPOTS = { { 8, 7 }, { 10, 8 }, { 16, 6 }, { 11, 13 }, { 16, 13 }, { 9, 13 }, { 17, 8 }, { 15, 8 } }
+local giftItem: RoomRules.Item? = nil
+local giftOpened: { [number]: boolean } = {}
+
+local function clearGift()
+	local room, item = rooms[LOBBY_ID], giftItem
+	giftItem = nil
+	if room and item and room.state.items[item.id] == item then
+		room.state.items[item.id] = nil
+		if room.models[item.id] then
+			room.models[item.id]:Destroy()
+			room.models[item.id] = nil
+		end
+		broadcast(room, "itemRemove", item.id)
+	end
+end
+
+-- Leaves a present (false if the lobby isn't there or it's too full).
+local function dropGift(): boolean
+	local room = rooms[LOBBY_ID]
+	if not room or giftItem then
+		return false
+	end
+	local start = math.random(1, #GIFT_SPOTS)
+	for i = 0, #GIFT_SPOTS - 1 do
+		local spot = GIFT_SPOTS[(start + i - 1) % #GIFT_SPOTS + 1]
+		local taken = false
+		for _, avatar in pairs(room.state.avatars) do
+			taken = taken or (avatar.x == spot[1] and avatar.y == spot[2])
+		end
+		local item = not taken and addItem(room, "giftbox", spot[1], spot[2], 0)
+		if item then
+			giftItem = item
+			giftOpened = {}
+			broadcast(room, "itemAdd", item)
+			conciergeDoes("cheer")
+			for _, player in ipairs(Players:GetPlayers()) do
+				remote:FireClient(player, "gift", { here = avatarRoom[player.UserId] == room })
+			end
+			task.delay(GIFT_STAYS, function()
+				if giftItem == item then
+					clearGift()
+				end
+			end)
+			return true
+		end
+	end
+	return false
+end
+
+function uses.gift(player, room, avatar, item)
+	local x, y = tileNextTo(room, avatar, item)
+	if not x or not y then
+		notice(player, "notice.noWay")
+		return
+	end
+	walkThen(room, avatar, x, y, function()
+		if giftItem ~= item then
+			return -- it has gone
+		end
+		face(room, avatar, item)
+		local profile = PlayerStore.get(player.UserId)
+		if not profile then
+			return
+		end
+		if giftOpened[player.UserId] then
+			notice(player, "notice.giftDone")
+			return
+		end
+		giftOpened[player.UserId] = true
+		local monies = math.random(GIFT_MONIES[1], GIFT_MONIES[2])
+		profile.data.coins += monies
+		profile.dirty = true
+		remote:FireClient(player, "giftOpen", { monies = monies, id = item.id })
+		giveXp(player, GIFT_XP)
+	end)
+end
+
+task.spawn(function()
+	task.wait(GIFT_FIRST)
+	while true do
+		if #Players:GetPlayers() > 0 then
+			dropGift()
+		end
+		task.wait(GIFT_EVERY)
+	end
+end)
+
 tourReward = function(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if profile then
@@ -2224,6 +2348,14 @@ function founderPowers.money(player, profile, data)
 	end
 	profile.dirty = true
 	sendWallet(player)
+end
+
+-- Leaves a present right now.
+function founderPowers.gift(player)
+	clearGift()
+	if not dropGift() then
+		notice(player, "notice.cantPlace")
+	end
 end
 
 -- Starts the first-visit guide again.

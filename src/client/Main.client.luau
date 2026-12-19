@@ -777,6 +777,18 @@ function handlers.tourDone(data)
 	Hud.toast(Text.get("tour.done", { m = data.monies }))
 end
 
+-- The hotel left a present in the lobby.
+function handlers.gift(data)
+	Feel.play("place")
+	Hud.toast(Text.get(if data.here then "gift.here" else "gift.away"))
+end
+
+function handlers.giftOpen(data)
+	local item = state and state.items[data.id]
+	Feel.play("place", item and itemSpot(item) or nil)
+	Hud.toast(Text.get("gift.open", { m = data.monies }))
+end
+
 -- Somebody picked a ready-made phrase on the wheel.
 function handlers.phrase(data)
 	Feel.bubble(data.userId, Text.get("phrase." .. data.n))
