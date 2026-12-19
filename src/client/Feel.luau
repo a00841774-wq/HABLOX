@@ -56,6 +56,7 @@ local function styleChat()
 		set(bubbles, "FontFace", PIXEL_FONT)
 		set(bubbles, "TextSize", 13)
 		set(bubbles, "TextColor3", INK)
+		set(bubbles, "LocalPlayerStudsOffset", Vector3.new(0, 0, 9)) -- in front of the wall behind you
 		set(bubbles, "BackgroundColor3", PAPER)
 		set(bubbles, "BackgroundTransparency", 0)
 		set(bubbles, "TailVisible", true)
@@ -101,24 +102,13 @@ local function styleChat()
 		end
 	end)
 
-	local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-	if window then
-		set(window, "FontFace", PIXEL_FONT)
-		set(window, "TextSize", 12)
-		set(window, "BackgroundColor3", Color3.fromRGB(46, 37, 61))
-		set(window, "BackgroundTransparency", 0.25)
-		set(window, "TextColor3", PAPER)
-		set(window, "TextStrokeTransparency", 1)
-	end
-	local input = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
-	if input then
-		set(input, "FontFace", PIXEL_FONT)
-		set(input, "TextSize", 12)
-		set(input, "BackgroundColor3", Color3.fromRGB(46, 37, 61))
-		set(input, "BackgroundTransparency", 0.1)
-		set(input, "TextColor3", PAPER)
-		set(input, "PlaceholderColor3", ACCENT)
-		set(input, "TextStrokeTransparency", 1)
+	-- No chat window and no chat bar: talking shows as a bubble, and messages
+	-- will live in the phone.
+	for _, class in ipairs({ "ChatWindowConfiguration", "ChatInputBarConfiguration" }) do
+		local config = TextChatService:FindFirstChildOfClass(class)
+		if config then
+			set(config, "Enabled", false)
+		end
 	end
 end
 

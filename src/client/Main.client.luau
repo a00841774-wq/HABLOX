@@ -7,6 +7,8 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
+local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -32,6 +34,7 @@ local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
 
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) -- it covers the wallet
 end)
 
 ----------------------------------------------------------------------------
@@ -65,7 +68,7 @@ void.CanTouch = false
 void.CastShadow = false
 void.Material = Enum.Material.Neon
 void.Color = Color3.new(0, 0, 0)
-void.Size = Vector3.new(600, 400, 1)
+void.Size = Vector3.new(1600, 900, 1)
 void.Parent = Workspace
 
 local zoomLevel = 2
@@ -121,8 +124,12 @@ local function dressRoom()
 	if not room then
 		return
 	end
+	local lifts = 0
 	for _, d in ipairs(room:GetDescendants()) do
-		if d.Name == "DoorSign" and d:IsA("BasePart") then
+		if d.Name == "DoorSign" and d:GetAttribute("Kind") == "lift" then
+			lifts += 1 -- side by side: one sign says it for both
+		end
+		if d.Name == "DoorSign" and d:IsA("BasePart") and not (lifts > 1 and d:GetAttribute("Kind") == "lift") then
 			local sign = Instance.new("BillboardGui")
 			sign.Adornee = d
 			sign.Size = UDim2.fromOffset(220, 22)
@@ -248,14 +255,17 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	local blend = 1 - math.exp(-dt * 8)
 	camAngle += (turn * math.pi / 2 - camAngle) * blend
 	-- Bigger rooms are seen from a little further away.
-	local distance = ZOOM_DISTANCES[zoomLevel] * math.max(1, math.max(grid.width, grid.depth) / 10)
+	-- In a really big one (the lobby) only the far view shows everything.
+	local tiles = math.max(grid.width, grid.depth)
+	local big = tiles > 16
+	local distance = ZOOM_DISTANCES[zoomLevel] * math.max(1, (if big then (if zoomLevel > 1 then 13 else 20) else tiles) / 10)
 	camDistance += (distance - camDistance) * blend
 	-- Zoomed in, the camera drifts towards your avatar (but stays on the room).
 	local target = roomCenter
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") and zoomLevel > 1 and not editing then
-		local pull = if zoomLevel == 2 then 0.35 else 0.7
+		local pull = if big then 0.75 elseif zoomLevel == 2 then 0.35 else 0.7
 		local p = root.Position
 		target = roomCenter:Lerp(Vector3.new(p.X, roomCenter.Y, p.Z), pull)
 	end
@@ -265,7 +275,18 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = CAMERA_FOV
 	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus)
-	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + 70))
+	-- From far away Roblox stops drawing lamp light, and the hotel's dark wood
+	-- needs a little more of it: make up for both.
+	local lift = if grid.style == "hall" then 0.6 elseif grid.style == "lobby" then 0.3 else 0
+	Lighting.ExposureCompensation = math.max(lift, math.clamp((camDistance - 280) / 120, 0, 1) * 0.75)
+	-- A door's sign would cover the speech bubble of someone standing there.
+	for _, sign in ipairs(signs:GetChildren()) do
+		if sign:IsA("BillboardGui") and sign.Adornee and root then
+			local gap = (sign.Adornee :: BasePart).Position - (root :: BasePart).Position
+			sign.Enabled = Vector2.new(gap.X, gap.Z).Magnitude > 6
+		end
+	end
+	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + 70 + (grid.width + grid.depth) * 2))
 	-- Turned so a wall is between us and the room? Hide that wall.
 	setWallsHidden("x", direction.X < -0.05)
 	setWallsHidden("z", direction.Z < -0.05)
@@ -656,7 +677,21 @@ end
 ----------------------------------------------------------------------------
 
 Hud.build(gui, {
-	onChat = nil, -- Roblox's own chat bar is used in 3D
+	-- Goes through Roblox's own chat (and its filter); shows as a bubble.
+	onSay = function(text: string)
+		local channels = TextChatService:FindFirstChild("TextChannels")
+		local general = channels and channels:FindFirstChild("RBXGeneral")
+		local ok = general and pcall(function()
+			general:SendAsync(text)
+		end)
+		if not ok then
+			Hud.toast(Text.get("notice.cantSay"))
+		end
+	end,
+	onGoHome = function()
+		Feel.play("ui")
+		send("enter", { id = "home:" .. player.UserId .. ":1" })
+	end,
 	onPickFurniture = function(typeId: string)
 		Feel.play("ui")
 		if placing and placing.typeId == typeId then
@@ -863,6 +898,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			placing.rot = Furniture.nextRotation(Furniture.defs[placing.typeId], placing.rot)
 			ghostKey = nil
 			showGhost(pick(screenPoint(nil)))
+		elseif input.KeyCode == Enum.KeyCode.Slash then
+			Hud.focusChat()
 		elseif input.KeyCode == Enum.KeyCode.Q then
 			turnCamera(-1)
 		elseif input.KeyCode == Enum.KeyCode.E then

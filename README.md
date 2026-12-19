@@ -21,7 +21,7 @@ Everything (names, art, rooms) is original.
   the server finds the path and glides your avatar there. One person per tile.
 - **Pixel-style chat bubbles**, a tile highlight under the mouse, footstep
   dust and small sounds.
-- **Emotes** (Wave, Dance, Laugh, Cheer) in the bottom bar. Click another
+- **Emotes** (Wave, Dance, Laugh, Cheer) behind the smiley at the bottom. Click another
   player for a menu (Wave / Walk to / Add friend).
 - **Fun furniture**: dice you roll, a drinks machine that gives you a drink,
   teleporter booths that link to each other, a jukebox, lamps, seats.
@@ -29,13 +29,13 @@ Everything (names, art, rooms) is original.
   puts you straight into that floor's hallway, 12 doors to a floor. Everyone
   gets a floor and room number for good when their suite is made (1207 is the
   7th door on floor 12). Doors have a lamp: green is open, amber means ring
-  first, red is closed. The **Rooms** button (top left) is a shortcut.
-- **Your own suite**: **My suite** lets you pay
-  Coins to make a room bigger on any side (8 x 8 up to 14 x 14) and to add
+  first, red is closed. The elevator button on the left is a shortcut.
+- **Your own suite**: the key button on the left takes you home, and once
+  there lets you pay Monies to make a room bigger on any side (8 x 8 up to 14 x 14) and to add
   rooms next door or upstairs (6 rooms, 3 floors), each behind its own door.
 - **Your door, your rules**: Ask me (visitors ring the bell), Friends,
   Everyone, or Pass holders only. Click a guest to send them out or ban them.
-- **Saving**: your suite, Coins, passes and bans are saved between visits.
+- **Saving**: your suite, Monies, passes and bans are saved between visits.
 
 ## Cosy furniture from Blender
 
@@ -93,15 +93,15 @@ press Connect next time.
 | Action | How |
 | --- | --- |
 | Walk | Click / tap a floor tile |
-| Chat | Roblox's chat (press `/` or click the chat icon) |
+| Talk | Press `/` or click the speech bubble at the bottom |
 | Edit the room | **Edit room** button (bottom left); your avatar steps out until you click **Done** |
 | Place furniture | In edit mode: click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
 | Move furniture | In edit mode: click it, then Rotate / Pick up |
 | Use furniture | While playing: click it to sit, switch it on, roll, get a drink... |
 | See a name | Hover over (or tap) a person |
 | Zoom / turn | Mouse wheel or `+` `-`, and `Q` `E` (or the buttons top right) |
-| Emotes | Buttons in the bottom bar |
-| Change room | **Rooms** button top left, then **Go** |
+| Emotes | The smiley at the bottom |
+| Change room | The elevator button on the left, then **Go** |
 
 ### Turning on room saving (do this once)
 
@@ -133,6 +133,8 @@ src/shared/   (ReplicatedStorage.Shared: used by server and client)
   RoomRules.luau            Where you can walk, place and sit
   Pathfinder.luau           A* pathfinding on the tiles
   Furniture.luau            Furniture list (size, rotations, seat, toggle, shape)
+  Assets.luau               Ids of the pictures uploaded to Roblox
+  IconSheet.luau            Where each icon sits on the icon picture
   Suites.luau               Rooms, doors and floors of a suite; growing them
   Hotel.luau                Floors, hallways and room numbers
   Access.luau               Who may come in: door modes, passes, bans

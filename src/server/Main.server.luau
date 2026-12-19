@@ -87,7 +87,7 @@ local function ensure(className: string, name: string): any
 end
 
 Lighting.ClockTime = 17.2 -- start at sunset
-Lighting.Brightness = 1.5
+Lighting.Brightness = 0.8
 Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.EnvironmentSpecularScale = 0.5
 Lighting.ShadowSoftness = 0.6
@@ -104,17 +104,17 @@ bloom.Size = 28
 bloom.Threshold = 1.6
 
 local grade = ensure("ColorCorrectionEffect", "HabloxColor")
-grade.Saturation = 0.12
+grade.Saturation = 0.02
 grade.Contrast = 0.06
 
 -- Colours through the day: night (purple-blue), dawn/dusk (orange), day.
 local function lerpColor(a: Color3, b: Color3, t: number): Color3
 	return a:Lerp(b, math.clamp(t, 0, 1))
 end
--- Bright enough to see the whole room by itself: on slow devices Roblox skips
--- the lamps' light, and a room must never look dark and gloomy there.
-local NIGHT_AMBIENT = Color3.fromRGB(168, 144, 128)
-local DAY_AMBIENT = Color3.fromRGB(172, 156, 140)
+-- Bright enough to see the whole room by itself: seen from far away, or on
+-- slow devices, Roblox skips the lamps' light, and the room must look the same.
+local NIGHT_AMBIENT = Color3.fromRGB(202, 186, 178)
+local DAY_AMBIENT = Color3.fromRGB(198, 190, 184)
 local NIGHT_HAZE = Color3.fromRGB(40, 36, 80)
 local DUSK_HAZE = Color3.fromRGB(255, 150, 110)
 local DAY_HAZE = Color3.fromRGB(190, 215, 240)
@@ -124,7 +124,7 @@ local function applyTimeOfDay(clock: number)
 	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
 	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
 	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
-	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(168, 144, 132), Color3.fromRGB(176, 162, 146), day)
+	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(202, 186, 178), Color3.fromRGB(198, 190, 184), day)
 	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
 	haze = lerpColor(haze, DUSK_HAZE, dusk)
 	atmosphere.Color = haze
@@ -401,25 +401,70 @@ local STARTER = {
 }
 
 local LOBBY_FURNITURE = {
-	{ "desk", 4, 2, 1 },
+	-- reception
+	{ "desk", 2, 2, 1 },
+	{ "desk", 6, 2, 1 },
 	{ "concierge", 5, 1, 1 },
-	{ "board", 1, 0, 1 },
-	{ "fireplace", 8, 0, 1, 1 },
-	{ "plant", 0, 0, 0 },
-	{ "vending", 13, 0, 1 },
-	{ "bookshelf", 0, 10, 0 },
-	{ "fountain", 6, 6, 0 },
-	{ "sofa", 3, 6, 0 },
-	{ "sofa", 9, 5, 1 },
-	{ "lamp", 2, 5, 0, 1 },
-	{ "lamp", 13, 4, 0, 1 },
-	{ "table", 11, 9, 0 },
-	{ "chair", 10, 9, 0 },
-	{ "chair", 12, 9, 2 },
-	{ "table", 7, 10, 0 },
-	{ "chair", 6, 10, 0 },
-	{ "chair", 8, 10, 2 },
-	{ "plant", 13, 11, 0 },
+	{ "palm", 0, 0, 0 },
+	{ "palm", 10, 1, 0 },
+	{ "board", 0, 8, 0 },
+	-- around the fireplace
+	{ "hearth", 13, 0, 1, 1 },
+	{ "logbasket", 16, 0, 0 },
+	{ "palm", 12, 0, 0 },
+	{ "sofaLeather", 13, 7, 3 },
+	{ "sofaRose", 11, 4, 0 },
+	{ "sofaOlive", 17, 4, 2 },
+	{ "coffee", 13, 5, 1 },
+	{ "chairMustard", 15, 7, 3 },
+	{ "chairMustard", 12, 7, 3 },
+	-- the raised cafe
+	{ "vending", 27, 0, 1 },
+	{ "palm", 20, 0, 0 },
+	{ "tableDark", 22, 2, 0 },
+	{ "chairGreen", 21, 2, 0 },
+	{ "chairGreen", 23, 2, 2 },
+	{ "tableDark", 25, 2, 0 },
+	{ "chairMustard", 24, 2, 0 },
+	{ "chairMustard", 26, 2, 2 },
+	{ "tableDark", 22, 5, 0 },
+	{ "chairMustard", 21, 5, 0 },
+	{ "chairMustard", 23, 5, 2 },
+	{ "tableDark", 25, 5, 0 },
+	{ "chairGreen", 24, 5, 0 },
+	{ "chairGreen", 26, 5, 2 },
+	-- the middle
+	{ "fountain", 12, 12, 0 },
+	{ "palm", 11, 11, 0 },
+	{ "palm", 14, 14, 0 },
+	-- on the checkered rug
+	{ "sofaLeather", 21, 9, 1 },
+	{ "sofaLeather", 21, 14, 3 },
+	{ "coffee", 21, 11, 1 },
+	{ "chairGreen", 19, 11, 0 },
+	{ "chairGreen", 19, 12, 0 },
+	{ "sofaRose", 24, 11, 2 },
+	{ "lamp", 25, 9, 0, 1 },
+	{ "palm", 27, 8, 0 },
+	{ "palm", 27, 17, 0 },
+	-- the library corner
+	{ "shelfDark", 0, 18, 0 },
+	{ "shelfDark", 0, 20, 0 },
+	{ "palm", 0, 22, 0 },
+	{ "sofaOlive", 4, 17, 1 },
+	{ "sofaLeather", 4, 21, 3 },
+	{ "coffee", 4, 19, 1 },
+	{ "chairMustard", 2, 19, 0 },
+	{ "sofaRose", 8, 18, 2 },
+	{ "lamp", 2, 17, 0, 1 },
+	-- at the front
+	{ "sofaRose", 14, 17, 1 },
+	{ "sofaOlive", 14, 21, 3 },
+	{ "coffee", 14, 19, 1 },
+	{ "sofaLeather", 12, 18, 0 },
+	{ "sofaLeather", 18, 18, 2 },
+	{ "lamp", 18, 21, 0, 1 },
+	{ "palm", 20, 23, 0 },
 }
 
 -- Gets a room, building it if nobody is in it yet.
@@ -1110,7 +1155,7 @@ function uses.talk(player, room, avatar, item)
 	if item.type == "concierge" then
 		-- Guests talk to the concierge across the desk.
 		for _, other in pairs(room.state.items) do
-			if other.type == "desk" then
+			if other.type == "desk" and math.abs(other.x + 1.5 - item.x) <= 2 then
 				item = other
 			end
 		end
