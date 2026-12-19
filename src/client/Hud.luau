@@ -1,0 +1,2742 @@
+-- The on-screen controls. They hug the edges so the room stays the star: a
+-- menu strip on the left, a small dock at the bottom, the wallet top right,
+-- the room's name bottom left, and little windows that open when needed.
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Furniture = require(Shared.Furniture)
+local IsoRaster = require(Shared.IsoRaster)
+local PixelSprite = require(script.Parent.PixelSprite)
+local Text = require(Shared.Text)
+local Config = require(Shared.Config)
+local Rarity = require(Shared.Rarity)
+local Glyphs = require(script.Parent.Glyphs)
+local Levels = require(Shared.Levels)
+local Pricing = require(Shared.Pricing)
+local Suites = require(Shared.Suites)
+local Access = require(Shared.Access)
+local Assets = require(Shared.Assets)
+local IconSheet = require(Shared.IconSheet)
+local TweenService = game:GetService("TweenService")
+
+local Hud = {}
+
+local DARK = Color3.fromRGB(32, 24, 26)
+local PANEL = Color3.fromRGB(38, 29, 31)
+local TILE = Color3.fromRGB(72, 56, 56)
+local LIGHT = Color3.fromRGB(240, 232, 214)
+local ACCENT = Color3.fromRGB(255, 196, 61)
+local BAR_HEIGHT = 78
+local GLASS = 0.14 -- how see-through the dark panels are
+
+local callbacks
+local selectionPanel: Frame
+local selectionTitle: TextLabel
+local editButton: any
+local emoteTray: Frame
+local sayTray: Frame
+local sayBox: TextBox
+local inMySuite = false
+local editOnly: { GuiObject } = {} -- shown while editing the room
+local playOnly: { GuiObject } = {} -- hidden while editing the room
+local rotateButton: TextButton
+local playerPanel: Frame
+local lastCrate = "wood" -- the crate picked in the store
+local muteButton: TextButton
+local reportPanel: Frame
+local reportTitle: TextLabel
+local reportPlayer: Player? = nil
+local bugPanel: Frame
+local mutedIds: { [number]: boolean } = {}
+local playerTitle: TextLabel
+local shownPlayer: Player? = nil
+local roomLabel: TextLabel
+local roomsPanel: Frame
+local roomsList: Frame
+local suitePanel: Frame
+local suiteBody: Frame
+local suiteData: any = nil
+local roomDetail: TextLabel
+local purses: { [string]: any } = {} -- the Monies and Habloxs counters
+local testButton: GuiObject
+local bellPanel: Frame
+local bells: { any } = {} -- visitors waiting at our door, first come first served
+local ownerButtons: { GuiObject } = {} -- in the player menu, only in our own suite
+local placingPanel: Frame
+local revealQueue: { string } = {}
+local sellButton: TextButton
+local sellCode: string? = nil
+local sellAsked = 0
+local doorPanel: Frame
+local doorHelp: TextLabel
+local doorTitle: TextLabel
+local doorBuy: TextButton
+local founderPanel: Frame
+local guidePanel: Frame
+local gamePanel: Frame? = nil
+local guideText: TextLabel
+local guideDots: TextLabel
+local guideGlow: UIStroke? = nil
+local levelChip: TextButton
+local levelBar: Frame
+local levelPanel: Frame
+local levelNow = { level = 1, into = 0, need = 100 }
+local paintLevel: () -> ()
+local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
+local paintDoorCard = function() end
+local phoneBadge: TextLabel
+local phoneButton: GuiObject
+local shopPanel: Frame
+local storeAmounts: { [string]: TextLabel } = {}
+local storeBlur: BlurEffect? = nil
+local revealPanel: Frame
+local founderFinish: string? = nil
+local placingLabel: TextLabel
+local toastLabel: TextLabel
+local toastToken = 0
+local screen: ScreenGui
+local liftPanel: Frame? = nil
+
+local function tween(object: Instance, seconds: number, goal: any, style: Enum.EasingStyle?)
+	TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
+end
+
+local function round(parent: GuiObject, radius: number)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+local function outline(parent: GuiObject, color: Color3, thickness: number, transparency: number)
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = thickness
+	stroke.Color = color
+	stroke.Transparency = transparency
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+end
+
+local function pad(parent: GuiObject, x: number, y: number)
+	local p = Instance.new("UIPadding")
+	p.PaddingLeft, p.PaddingRight = UDim.new(0, x), UDim.new(0, x)
+	p.PaddingTop, p.PaddingBottom = UDim.new(0, y), UDim.new(0, y)
+	p.Parent = parent
+end
+
+-- Grows a little under the mouse, squashes when pressed, springs back.
+local function springy(b: GuiButton, grow: number, target: GuiObject?)
+	local scale = Instance.new("UIScale")
+	scale.Parent = target or b
+	b.MouseEnter:Connect(function()
+		tween(scale, 0.25, { Scale = grow }, Enum.EasingStyle.Back)
+	end)
+	b.MouseLeave:Connect(function()
+		tween(scale, 0.18, { Scale = 1 })
+	end)
+	b.MouseButton1Down:Connect(function()
+		tween(scale, 0.07, { Scale = 0.86 })
+	end)
+	b.MouseButton1Up:Connect(function()
+		tween(scale, 0.35, { Scale = grow }, Enum.EasingStyle.Back)
+	end)
+end
+
+local function makeButton(text: string, width: number): TextButton
+	local b = Instance.new("TextButton")
+	b.AutoButtonColor = true
+	b.BackgroundColor3 = LIGHT
+	b.BorderSizePixel = 0
+	b.Size = UDim2.fromOffset(width, 30)
+	b.Font = Enum.Font.Arcade
+	b.TextSize = 16
+	b.TextColor3 = DARK
+	b.Text = text
+	round(b, 8)
+	springy(b, 1.05)
+	return b
+end
+
+local function makeIcon(name: string, size: number): ImageLabel
+	local image = Instance.new("ImageLabel")
+	image.Name = "Icon"
+	image.BackgroundTransparency = 1
+	image.Image = Assets.icons
+	image.ImageRectOffset = IconSheet[name]
+	image.ImageRectSize = Vector2.new(64, 64)
+	image.ResampleMode = Enum.ResamplerMode.Pixelated
+	image.Size = UDim2.fromOffset(size, size)
+	return image
+end
+
+-- The little name that shows next to the picture button under the mouse. One
+-- label for all of them, outside the panels so it never stretches one.
+local tipLabel: TextLabel? = nil
+local tipOwner: GuiObject? = nil
+local function hideTip(b: GuiObject)
+	if tipOwner == b and tipLabel then
+		tipOwner = nil
+		tipLabel.Visible = false
+	end
+end
+local function showTip(b: GuiObject, side: string)
+	local label = tipLabel
+	if not label then
+		label = Instance.new("TextLabel")
+		label.Name = "Tip"
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.BackgroundColor3 = DARK
+		label.BorderSizePixel = 0
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 14
+		label.TextColor3 = LIGHT
+		label.ZIndex = 60
+		pad(label, 8, 5)
+		round(label, 6)
+		label.Parent = screen
+		tipLabel = label
+	end
+	local at = b.AbsolutePosition - screen.AbsolutePosition
+	local size = b.AbsoluteSize
+	label.Text = b:GetAttribute("Tip")
+	label.AnchorPoint = if side == "right" then Vector2.new(0, 0.5) elseif side == "above" then Vector2.new(0.5, 1) else Vector2.new(1, 0)
+	label.Position = if side == "right"
+		then UDim2.fromOffset(at.X + size.X + 14, at.Y + size.Y / 2)
+		elseif side == "above" then UDim2.fromOffset(at.X + size.X / 2, at.Y - 12)
+		else UDim2.fromOffset(at.X + size.X, at.Y + size.Y + 12)
+	label.Visible = true
+	tipOwner = b
+end
+
+-- A chunky picture button. Its name pops up next to it under the mouse.
+-- side = where the name goes: "right", "above" or "below".
+local function iconButton(icon: string, tip: string, side: string, size: number, onClick: () -> ()): any
+	local b = Instance.new("TextButton")
+	b.Name = icon
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.BackgroundColor3 = TILE
+	b.BackgroundTransparency = 1
+	b.BorderSizePixel = 0
+	b.Size = UDim2.fromOffset(size, size)
+	round(b, 10)
+	local image = makeIcon(icon, size - 12)
+	image.AnchorPoint = Vector2.new(0.5, 0.5)
+	image.Position = UDim2.fromScale(0.5, 0.5)
+	image.Parent = b
+	b:SetAttribute("Tip", tip)
+	springy(b, 1.14, image)
+	b.MouseEnter:Connect(function()
+		showTip(b, side)
+		tween(b, 0.12, { BackgroundTransparency = 0.2 })
+	end)
+	b.MouseLeave:Connect(function()
+		hideTip(b)
+		tween(b, 0.2, { BackgroundTransparency = if b:GetAttribute("On") then 0.2 else 1 })
+	end)
+	b.Activated:Connect(onClick)
+	return b
+end
+
+local function makeRow(parent: Instance, padding: number): UIListLayout
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Padding = UDim.new(0, padding)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = parent
+	return list
+end
+
+-- Dark glass with soft corners.
+local function glass(name: string, parent: Instance): Frame
+	local p = Instance.new("Frame")
+	p.Name = name
+	p.AutomaticSize = Enum.AutomaticSize.XY
+	p.BackgroundColor3 = PANEL
+	p.BackgroundTransparency = GLASS
+	p.BorderSizePixel = 0
+	p.ZIndex = 20
+	p.Active = true -- clicks on it don't walk you around
+	round(p, 12)
+	outline(p, Color3.fromRGB(255, 226, 180), 1, 0.8)
+	p.Parent = parent
+	return p
+end
+
+-- A window that pops open (bottom right, unless it is moved).
+local function makePanel(name: string, gui: ScreenGui): Frame
+	local p = glass(name, gui)
+	p.AnchorPoint = Vector2.new(1, 1)
+	p.Position = UDim2.new(1, -12, 1, -12)
+	p.Visible = false
+	p.BackgroundTransparency = 0.06
+	pad(p, 14, 12)
+	local list = Instance.new("UIListLayout")
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = p
+	local scale = Instance.new("UIScale")
+	scale.Parent = p
+	p:GetPropertyChangedSignal("Visible"):Connect(function()
+		if p.Visible then
+			scale.Scale = 0.85
+			tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+	end)
+	return p
+end
+
+local function makeTitle(parent: Instance): TextLabel
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.AutomaticSize = Enum.AutomaticSize.XY
+	t.Font = Enum.Font.Arcade
+	t.TextSize = 18
+	t.TextColor3 = ACCENT
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.LayoutOrder = 1
+	t.Parent = parent
+	return t
+end
+
+-- Writes a button's name under its picture, so nobody has to guess.
+local function labelled(b: GuiObject, text: string, width: number)
+	local size = b.Size.Y.Offset
+	b.Size = UDim2.fromOffset(width, size + 14)
+	local image = b:FindFirstChild("Icon")
+	if image and image:IsA("GuiObject") then
+		image.Position = UDim2.new(0.5, 0, 0.5, -7)
+	end
+	local t = Instance.new("TextLabel")
+	t.Name = "Label"
+	t.BackgroundTransparency = 1
+	t.AnchorPoint = Vector2.new(0.5, 1)
+	t.Position = UDim2.new(0.5, 0, 1, -2)
+	t.Size = UDim2.new(1, 0, 0, 14)
+	t.Font = Enum.Font.Arcade
+	t.TextSize = 13
+	t.TextColor3 = LIGHT
+	t.Text = text
+	t.Parent = b
+end
+
+-- A small picture of a furniture piece for its button.
+local function preview(typeId: string, size: number): Frame
+	local def = Furniture.defs[typeId]
+	local grid = IsoRaster.render(Furniture.boxes(def, def.rotations[1], 0), { outline = 0x22181c })
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	local sprite = PixelSprite.fromGrid(grid, 1)
+	sprite.AnchorPoint = Vector2.new(0.5, 0.5)
+	sprite.Position = UDim2.fromScale(0.5, 0.5)
+	local scale = Instance.new("UIScale")
+	scale.Scale = math.max(0.5, math.min(2, (size - 8) / math.max(grid.width, grid.height)))
+	scale.Parent = sprite
+	sprite.Parent = holder
+	return holder
+end
+
+function Hud.build(gui: ScreenGui, cb)
+	callbacks = cb
+	screen = gui
+
+	-- The dock, bottom middle.
+	local dock = glass("Dock", gui)
+	dock.AnchorPoint = Vector2.new(0.5, 1)
+	dock.Position = UDim2.new(0.5, 0, 1, -8)
+	pad(dock, 8, 4)
+	makeRow(dock, 4)
+	local dockOrder = 0
+	local function dockButton(icon: string, tip: string, onClick: () -> ()): any
+		dockOrder += 1
+		local b = iconButton(icon, Text.get(tip), "above", 48, onClick)
+		b.LayoutOrder = dockOrder
+		b.Parent = dock
+		return b
+	end
+	-- A row of extras above the dock.
+	local function makeTray(name: string): Frame
+		local tray = makePanel(name, gui)
+		tray.AnchorPoint = Vector2.new(0.5, 1)
+		tray.Position = UDim2.new(0.5, 0, 1, -BAR_HEIGHT - 10)
+		local list = tray:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+		list.FillDirection = Enum.FillDirection.Horizontal
+		list.VerticalAlignment = Enum.VerticalAlignment.Center
+		return tray
+	end
+
+	-- Switches edit mode on and off (only where you may change the room).
+	editButton = dockButton("hammer", "tip.edit", function()
+		callbacks.onToggleEdit()
+	end)
+	editButton.Name = "EditRoom"
+	editButton.Visible = false
+	labelled(editButton, Text.get("dock.edit"), 84)
+	local emotes = dockButton("smile", "tip.emotes", function()
+		sayTray.Visible = false
+		emoteTray.Visible = not emoteTray.Visible
+	end)
+	local say = dockButton("say", "tip.say", function()
+		Hud.focusChat()
+	end)
+	-- The phone: drawn in pixels here, smooth once it is in your hand.
+	local phone = dockButton("say", "tip.phone", function()
+		callbacks.onPhone()
+	end)
+	phone.Name = "PhoneButton"
+	local sheetIcon = phone:FindFirstChild("Icon")
+	if sheetIcon then
+		sheetIcon:Destroy()
+	end
+	local pixelPhone = Glyphs.make("phone", 1)
+	pixelPhone.Name = "Icon"
+	pixelPhone.Parent = phone
+	phoneBadge = Instance.new("TextLabel")
+	phoneBadge.Name = "Badge"
+	phoneBadge.AnchorPoint = Vector2.new(1, 0)
+	phoneBadge.Position = UDim2.new(1, -10, 0, 2)
+	phoneBadge.Size = UDim2.fromOffset(18, 16)
+	phoneBadge.BackgroundColor3 = Color3.fromRGB(236, 76, 76)
+	phoneBadge.BorderSizePixel = 0
+	phoneBadge.Font = Enum.Font.Arcade
+	phoneBadge.TextSize = 13
+	phoneBadge.TextColor3 = LIGHT
+	phoneBadge.Visible = false
+	phoneBadge.ZIndex = 5
+	round(phoneBadge, 4)
+	phoneBadge.Parent = phone
+	phoneButton = phone
+	playOnly = { emotes, say } -- their trays sit where the furniture shelf is
+	labelled(emotes, Text.get("dock.emotes"), 72)
+	labelled(say, Text.get("dock.say"), 72)
+	labelled(phone, Text.get("dock.phone"), 72)
+	-- The camera buttons are small and out of the way, on the right edge
+	-- (the mouse wheel and Q / E do the same).
+	local views = glass("Camera", gui)
+	views.AnchorPoint = Vector2.new(1, 0.5)
+	views.Position = UDim2.new(1, -8, 0.5, 0)
+	views.BackgroundTransparency = 0.35
+	pad(views, 3, 3)
+	local viewList = Instance.new("UIListLayout")
+	viewList.Padding = UDim.new(0, 2)
+	viewList.SortOrder = Enum.SortOrder.LayoutOrder
+	viewList.Parent = views
+	for i, info in ipairs({
+		{ "minus", "tip.zoomOut", "onZoom", -1 },
+		{ "plus", "tip.zoomIn", "onZoom", 1 },
+		{ "rotate_left", "tip.turnLeft", "onTurn", -1 },
+		{ "rotate_right", "tip.turnRight", "onTurn", 1 },
+	} :: { { any } }) do
+		local b = iconButton(info[1], Text.get(info[2]), "left", 34, function()
+			callbacks[info[3]](info[4])
+		end)
+		b.LayoutOrder = i
+		b.Parent = views
+	end
+
+	-- The wheel: emotes in the middle, ready-made phrases around them (for
+	-- anyone who can't or doesn't want to type).
+	local PHRASES = 8
+	emoteTray = Instance.new("Frame")
+	emoteTray.Name = "Wheel"
+	emoteTray.AnchorPoint = Vector2.new(0.5, 1)
+	emoteTray.Position = UDim2.new(0.5, 0, 1, -BAR_HEIGHT - 10)
+	emoteTray.Size = UDim2.fromOffset(390, 330)
+	emoteTray.BackgroundTransparency = 1
+	emoteTray.ZIndex = 20
+	emoteTray.Visible = false
+	emoteTray.Parent = gui
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.fromOffset(300, 300)
+	disc.BackgroundColor3 = PANEL
+	disc.BackgroundTransparency = GLASS
+	disc.BorderSizePixel = 0
+	disc.Active = true
+	disc.ZIndex = 20
+	round(disc, 150)
+	outline(disc, Color3.fromRGB(255, 226, 180), 1, 0.8)
+	disc.Parent = emoteTray
+	for i, info in ipairs({ { "wave", "wave" }, { "dance", "dance" }, { "laugh", "smile" }, { "cheer", "star" } }) do
+		local b = iconButton(info[2], Text.get("tip." .. info[1]), "above", 50, function()
+			emoteTray.Visible = false
+			callbacks.onEmote(info[1])
+		end)
+		b.Name = "Emote_" .. info[1]
+		local angle = (i - 1) * math.pi / 2 - math.pi / 2
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 44, 0.5, math.sin(angle) * 44)
+		b.ZIndex = 22
+		b.Parent = emoteTray
+	end
+	for n = 1, PHRASES do
+		local b = makeButton(Text.get("phrase." .. n), 104)
+		b.Name = "Phrase_" .. n
+		local angle = (n - 1) * 2 * math.pi / PHRASES - math.pi / 2
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 138, 0.5, math.sin(angle) * 132)
+		b.TextSize = 13
+		b.ZIndex = 22
+		b.Parent = emoteTray
+		b.Activated:Connect(function()
+			emoteTray.Visible = false
+			callbacks.onPhrase(n)
+		end)
+	end
+
+	-- Talking: only a bubble over your head, no chat window.
+	sayTray = makeTray("Say")
+	sayBox = Instance.new("TextBox")
+	sayBox.Name = "SayBox"
+	sayBox.Size = UDim2.fromOffset(340, 32)
+	sayBox.BackgroundColor3 = LIGHT
+	sayBox.BorderSizePixel = 0
+	sayBox.ClearTextOnFocus = false
+	sayBox.Font = Enum.Font.Arcade
+	sayBox.TextSize = 15
+	sayBox.TextColor3 = DARK
+	sayBox.PlaceholderText = Text.get("say.hint")
+	sayBox.PlaceholderColor3 = Color3.fromRGB(130, 112, 104)
+	sayBox.TextXAlignment = Enum.TextXAlignment.Left
+	sayBox.TextTruncate = Enum.TextTruncate.AtEnd
+	sayBox.Text = ""
+	pad(sayBox, 8, 0)
+	round(sayBox, 8)
+	sayBox.Parent = sayTray
+	sayBox.FocusLost:Connect(function(enterPressed)
+		local text = sayBox.Text
+		sayBox.Text = ""
+		sayTray.Visible = false
+		if enterPressed and text:match("%S") then
+			callbacks.onSay(text)
+		end
+	end)
+
+	Hud.setEditing(false)
+
+	-- Panel for a selected piece (edit mode).
+	selectionPanel = makePanel("Selection", gui)
+	selectionPanel.AnchorPoint = Vector2.new(1, 0)
+	selectionPanel.Position = UDim2.new(1, -12, 0, 64)
+	selectionTitle = makeTitle(selectionPanel)
+	local buttons = Instance.new("Frame")
+	buttons.BackgroundTransparency = 1
+	buttons.AutomaticSize = Enum.AutomaticSize.XY
+	buttons.LayoutOrder = 2
+	makeRow(buttons, 8)
+	buttons.Parent = selectionPanel
+	rotateButton = makeButton(Text.get("edit.rotate"), 104)
+	rotateButton.LayoutOrder = 2
+	rotateButton.Parent = buttons
+	rotateButton.Activated:Connect(function()
+		callbacks.onRotate()
+	end)
+	local pickup = makeButton(Text.get("edit.putAway"), 150)
+	pickup.LayoutOrder = 3
+	pickup.Parent = buttons
+	pickup.Activated:Connect(function()
+		callbacks.onPickUp()
+	end)
+	local close = makeButton("X", 30)
+	close.LayoutOrder = 4
+	close.Parent = buttons
+	close.Activated:Connect(function()
+		callbacks.onDeselect()
+	end)
+
+	-- Panel for another player you clicked on. First row: things anyone can
+	-- do. Second row: only in your own suite.
+	playerPanel = makePanel("Player", gui)
+	playerTitle = makeTitle(playerPanel)
+	for rowIndex, menu in ipairs({
+		{ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
+		{ { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban", "forever" } },
+	}) do
+		local playerButtons = Instance.new("Frame")
+		playerButtons.Name = "Row" .. rowIndex
+		playerButtons.BackgroundTransparency = 1
+		playerButtons.AutomaticSize = Enum.AutomaticSize.XY
+		playerButtons.LayoutOrder = 1 + rowIndex
+		makeRow(playerButtons, 8)
+		playerButtons.Parent = playerPanel
+		if rowIndex == 2 then
+			table.insert(ownerButtons, playerButtons)
+		end
+		for i, info in ipairs(menu) do
+			local b = makeButton(info[1], if info[1] == "X" then 30 else #info[1] * 11 + 18)
+			b.Name = info[2]
+			b.LayoutOrder = i
+			b.Parent = playerButtons
+			if info[2] == "mute" then
+				muteButton = b
+				b.Size = UDim2.fromOffset(84, 30)
+			end
+			b.Activated:Connect(function()
+				if info[2] == "close" then
+					Hud.showPlayer(nil)
+				elseif info[2] == "report" and shownPlayer then
+					Hud.showReport(shownPlayer)
+				elseif shownPlayer and callbacks.onPlayerAction then
+					callbacks.onPlayerAction(info[2], shownPlayer)
+				end
+			end)
+		end
+	end
+
+	-- Reporting somebody: pick what happened.
+	reportPanel = makePanel("Report", gui)
+	reportPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	reportPanel.Position = UDim2.fromScale(0.5, 0.45)
+	reportPanel.ZIndex = 40
+	reportTitle = makeTitle(reportPanel)
+	for n = 1, 4 do
+		local b = makeButton(Text.get("report.reason." .. n), 330)
+		b.Name = "Reason" .. n
+		b.LayoutOrder = 1 + n
+		b.Parent = reportPanel
+		b.Activated:Connect(function()
+			local who = reportPlayer
+			Hud.showReport(nil)
+			if who then
+				callbacks.onReport(who, n)
+			end
+		end)
+	end
+	local reportHelp = makeTitle(reportPanel)
+	reportHelp.LayoutOrder = 8
+	reportHelp.TextSize = 12
+	reportHelp.TextColor3 = LIGHT
+	reportHelp.AutomaticSize = Enum.AutomaticSize.Y
+	reportHelp.Size = UDim2.fromOffset(330, 0)
+	reportHelp.TextWrapped = true
+	reportHelp.Text = Text.get("report.help")
+	local reportCancel = makeButton("X", 30)
+	reportCancel.LayoutOrder = 9
+	reportCancel.Parent = reportPanel
+	reportCancel.Activated:Connect(function()
+		Hud.showReport(nil)
+	end)
+
+	-- Telling the hotel about a bug: a few words, sent to the staff.
+	bugPanel = makePanel("Bug", gui)
+	bugPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	bugPanel.Position = UDim2.fromScale(0.5, 0.45)
+	bugPanel.ZIndex = 40
+	makeTitle(bugPanel).Text = Text.get("bug.title")
+	local bugBox = Instance.new("TextBox")
+	bugBox.Name = "Words"
+	bugBox.LayoutOrder = 2
+	bugBox.Size = UDim2.fromOffset(360, 90)
+	bugBox.BackgroundColor3 = LIGHT
+	bugBox.BorderSizePixel = 0
+	bugBox.ClearTextOnFocus = false
+	bugBox.MultiLine = true
+	bugBox.TextWrapped = true
+	bugBox.Font = Enum.Font.Arcade
+	bugBox.TextSize = 14
+	bugBox.TextColor3 = DARK
+	bugBox.PlaceholderText = Text.get("bug.hint")
+	bugBox.PlaceholderColor3 = Color3.fromRGB(130, 112, 104)
+	bugBox.TextXAlignment = Enum.TextXAlignment.Left
+	bugBox.TextYAlignment = Enum.TextYAlignment.Top
+	bugBox.Text = ""
+	pad(bugBox, 8, 6)
+	round(bugBox, 8)
+	bugBox.Parent = bugPanel
+	bugBox:GetPropertyChangedSignal("Text"):Connect(function()
+		if #bugBox.Text > 300 then
+			bugBox.Text = string.sub(bugBox.Text, 1, 300)
+		end
+	end)
+	local bugRow = Instance.new("Frame")
+	bugRow.BackgroundTransparency = 1
+	bugRow.AutomaticSize = Enum.AutomaticSize.XY
+	bugRow.LayoutOrder = 3
+	makeRow(bugRow, 8)
+	bugRow.Parent = bugPanel
+	local bugSend = makeButton(Text.get("bug.send"), 110)
+	bugSend.Name = "Send"
+	bugSend.BackgroundColor3 = ACCENT
+	bugSend.Parent = bugRow
+	bugSend.Activated:Connect(function()
+		local words = bugBox.Text
+		if string.find(words, "%S") then
+			bugBox.Text = ""
+			bugPanel.Visible = false
+			callbacks.onBug(words)
+		end
+	end)
+	local bugCancel = makeButton("X", 30)
+	bugCancel.LayoutOrder = 2
+	bugCancel.Parent = bugRow
+	bugCancel.Activated:Connect(function()
+		bugPanel.Visible = false
+	end)
+	-- Its button: small, with the camera buttons on the right edge.
+	local bugButton = iconButton("info", Text.get("bug.button"), "left", 34, function()
+		bugPanel.Visible = not bugPanel.Visible
+	end)
+	bugButton.Name = "BugButton"
+	bugButton.LayoutOrder = 9
+	bugButton.Parent = gui:FindFirstChild("Camera")
+
+	-- "My suite": size, rooms, and who may come in.
+	suitePanel = makePanel("Suite", gui)
+	local suiteTitle = makeTitle(suitePanel)
+	suiteTitle.Text = Text.get("suite.title")
+	suiteBody = Instance.new("Frame")
+	suiteBody.Name = "Body"
+	suiteBody.BackgroundTransparency = 1
+	suiteBody.AutomaticSize = Enum.AutomaticSize.XY
+	suiteBody.LayoutOrder = 2
+	local bodyList = Instance.new("UIListLayout")
+	bodyList.Padding = UDim.new(0, 8)
+	bodyList.SortOrder = Enum.SortOrder.LayoutOrder
+	bodyList.Parent = suiteBody
+	suiteBody.Parent = suitePanel
+
+	-- The first-visit guide: one short line at a time, top centre.
+	guidePanel = makePanel("Guide", gui)
+	guidePanel.AnchorPoint = Vector2.new(0.5, 0)
+	guidePanel.Position = UDim2.new(0.5, 0, 0, 12)
+	guidePanel.ZIndex = 25
+	local guideRow = Instance.new("Frame")
+	guideRow.BackgroundTransparency = 1
+	guideRow.AutomaticSize = Enum.AutomaticSize.XY
+	makeRow(guideRow, 10).VerticalAlignment = Enum.VerticalAlignment.Center
+	guideRow.Parent = guidePanel
+	guideDots = makeTitle(guideRow)
+	guideDots.TextSize = 14
+	guideText = makeTitle(guideRow)
+	guideText.LayoutOrder = 2
+	guideText.TextSize = 15
+	guideText.TextColor3 = LIGHT
+	guideText.AutomaticSize = Enum.AutomaticSize.Y
+	guideText.Size = UDim2.fromOffset(430, 0)
+	guideText.TextWrapped = true
+	local skip = makeButton(Text.get("tour.skip"), 60)
+	skip.Name = "Skip"
+	skip.LayoutOrder = 3
+	skip.BackgroundTransparency = 0.5
+	skip.Parent = guideRow
+	skip.Activated:Connect(function()
+		callbacks.onTourSkip()
+	end)
+
+	-- Someone at the door.
+	bellPanel = makePanel("Bell", gui)
+	bellPanel.AnchorPoint = Vector2.new(0.5, 0)
+	bellPanel.Position = UDim2.new(0.5, 0, 0, 66)
+	bellPanel.ZIndex = 40
+	makeTitle(bellPanel).Name = "Title"
+	local bellRow = Instance.new("Frame")
+	bellRow.BackgroundTransparency = 1
+	bellRow.AutomaticSize = Enum.AutomaticSize.XY
+	bellRow.LayoutOrder = 2
+	makeRow(bellRow, 8)
+	bellRow.Parent = bellPanel
+	for i, reply in ipairs({ "in", "always", "no" }) do
+		local text = Text.get("bell." .. reply)
+		local b = makeButton(text, #text * 10 + 22)
+		b.Name = "Bell_" .. reply
+		b.LayoutOrder = i
+		b.Parent = bellRow
+		b.Activated:Connect(function()
+			local visitor = bells[1]
+			if visitor then
+				Hud.removeBell(visitor.userId)
+				callbacks.onAnswer(visitor.userId, reply)
+			end
+		end)
+	end
+
+	-- Panel while picking the spot for a new door.
+	doorPanel = makePanel("DoorPick", gui)
+	doorPanel.AnchorPoint = Vector2.new(1, 0)
+	doorPanel.Position = UDim2.new(1, -12, 0, 64)
+	doorTitle = makeTitle(doorPanel)
+	doorHelp = makeTitle(doorPanel)
+	doorHelp.TextSize = 14
+	doorHelp.TextColor3 = LIGHT
+	doorHelp.LayoutOrder = 2
+	local doorRow = Instance.new("Frame")
+	doorRow.BackgroundTransparency = 1
+	doorRow.AutomaticSize = Enum.AutomaticSize.XY
+	doorRow.LayoutOrder = 3
+	makeRow(doorRow, 8)
+	doorRow.Parent = doorPanel
+	doorBuy = makeButton("", 250)
+	doorBuy.Name = "Buy"
+	doorBuy.LayoutOrder = 1
+	doorBuy.Parent = doorRow
+	doorBuy.Activated:Connect(function()
+		callbacks.onDoorBuy()
+	end)
+	local doorCancel = makeButton(Text.get("door.cancel"), 90)
+	doorCancel.Name = "Cancel"
+	doorCancel.LayoutOrder = 2
+	doorCancel.Parent = doorRow
+	doorCancel.Activated:Connect(function()
+		callbacks.onDoorCancel()
+	end)
+
+	-- The founder's powers. The button only shows for the founder, and the
+	-- server checks again every time one is used.
+	founderPanel = makePanel("Founder", gui)
+	founderPanel.AnchorPoint = Vector2.new(1, 0)
+	founderPanel.Position = UDim2.new(1, -12, 0, 64)
+	makeTitle(founderPanel).Text = Text.get("founder.title")
+	local gifts = { { "monies", 1000 }, { "monies", 10000 }, { "habloxs", 100 }, { "habloxs", 1000 } }
+	local giftRow = Instance.new("Frame")
+	giftRow.BackgroundTransparency = 1
+	giftRow.AutomaticSize = Enum.AutomaticSize.XY
+	giftRow.LayoutOrder = 2
+	local giftGrid = Instance.new("UIGridLayout")
+	giftGrid.CellSize = UDim2.fromOffset(176, 30)
+	giftGrid.CellPadding = UDim2.fromOffset(8, 8)
+	giftGrid.FillDirectionMaxCells = 2
+	giftGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	giftGrid.Parent = giftRow
+	giftRow.Parent = founderPanel
+	for i, gift in ipairs(gifts) do
+		local b = makeButton(Text.get("founder." .. gift[1], { n = gift[2] }), 176)
+		b.Name = "Give_" .. gift[1] .. "_" .. gift[2]
+		b.LayoutOrder = i
+		b.Parent = giftRow
+		b.Activated:Connect(function()
+			callbacks.onFounder({ power = "money", kind = gift[1], amount = gift[2] })
+		end)
+	end
+	-- Any amount: type it, then pick which coin.
+	local amountBox = Instance.new("TextBox")
+	amountBox.Name = "Amount"
+	amountBox.LayoutOrder = 5
+	amountBox.BackgroundColor3 = DARK
+	amountBox.BorderSizePixel = 0
+	amountBox.Font = Enum.Font.Arcade
+	amountBox.TextSize = 16
+	amountBox.TextColor3 = LIGHT
+	amountBox.PlaceholderText = Text.get("founder.amount")
+	amountBox.PlaceholderColor3 = TILE
+	amountBox.Text = ""
+	amountBox.ClearTextOnFocus = false
+	round(amountBox, 8)
+	outline(amountBox, ACCENT, 1, 0.4)
+	amountBox.Parent = giftRow
+	amountBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local digits = string.sub(string.gsub(amountBox.Text, "%D", ""), 1, 10)
+		if digits ~= amountBox.Text then
+			amountBox.Text = digits
+		end
+	end)
+	local anyRow = Instance.new("Frame")
+	anyRow.Name = "GiveAny"
+	anyRow.LayoutOrder = 6
+	anyRow.BackgroundTransparency = 1
+	anyRow.Parent = giftRow
+	for i, kind in ipairs({ "monies", "habloxs" }) do
+		local b = makeButton(Text.get("founder.give." .. kind), 84)
+		b.Name = "Any_" .. kind
+		b.Position = UDim2.fromOffset((i - 1) * 92, 0)
+		b.BackgroundColor3 = ACCENT
+		b.Parent = anyRow
+		b.Activated:Connect(function()
+			local amount = tonumber(amountBox.Text)
+			if amount and amount >= 1 then
+				callbacks.onFounder({ power = "money", kind = kind, amount = math.floor(amount) })
+			end
+		end)
+	end
+	-- Try things again: the first-visit guide, and a push up the Hotel Level.
+	local tryRow = Instance.new("Frame")
+	tryRow.Name = "Try"
+	tryRow.BackgroundTransparency = 1
+	tryRow.AutomaticSize = Enum.AutomaticSize.XY
+	tryRow.LayoutOrder = 9
+	makeRow(tryRow, 8)
+	tryRow.Parent = founderPanel
+	local again = makeButton(Text.get("founder.tour"), 176)
+	again.Name = "Tour"
+	again.Parent = tryRow
+	again.Activated:Connect(function()
+		callbacks.onFounder({ power = "tour" })
+	end)
+	local points = makeButton(Text.get("founder.xp"), 176)
+	points.Name = "Xp"
+	points.LayoutOrder = 2
+	points.Parent = tryRow
+	points.Activated:Connect(function()
+		callbacks.onFounder({ power = "xp", amount = 200 })
+	end)
+	local staff = makeButton(Text.get("staff.open"), 176)
+	staff.Name = "Staff"
+	staff.BackgroundColor3 = ACCENT
+	staff.LayoutOrder = 11
+	staff.Parent = founderPanel
+	staff.Activated:Connect(function()
+		founderPanel.Visible = false
+		callbacks.onStaff()
+	end)
+	local gift = makeButton(Text.get("founder.gift"), 176)
+	gift.Name = "Gift"
+	gift.LayoutOrder = 10
+	gift.Parent = founderPanel
+	gift.Activated:Connect(function()
+		callbacks.onFounder({ power = "gift" })
+	end)
+	local finishRow = Instance.new("Frame")
+	finishRow.BackgroundTransparency = 1
+	finishRow.AutomaticSize = Enum.AutomaticSize.XY
+	finishRow.LayoutOrder = 3
+	makeRow(finishRow, 6)
+	finishRow.Parent = founderPanel
+	local finishButtons: { [string]: TextButton } = {}
+	local function paintFinishes()
+		for id, b in pairs(finishButtons) do
+			b.BackgroundColor3 = if (founderFinish or "plain") == id then ACCENT else LIGHT
+		end
+	end
+	for i, id in ipairs({ "plain", "gold", "neon", "holo" }) do
+		local b = makeButton(if id == "plain" then Text.get("founder.plain") else Rarity.FINISH[id].name, 84)
+		b.Name = "Finish_" .. id
+		b.LayoutOrder = i
+		b.Parent = finishRow
+		finishButtons[id] = b
+		b.Activated:Connect(function()
+			founderFinish = if id == "plain" then nil else id
+			paintFinishes()
+		end)
+	end
+	paintFinishes()
+	local bagNote = makeTitle(founderPanel)
+	bagNote.TextSize = 14
+	bagNote.TextColor3 = LIGHT
+	bagNote.LayoutOrder = 4
+	bagNote.Text = Text.get("founder.furniture")
+	local shelf = Instance.new("ScrollingFrame")
+	shelf.Name = "Shelf"
+	shelf.BackgroundTransparency = 1
+	shelf.BorderSizePixel = 0
+	shelf.Size = UDim2.fromOffset(360, 60)
+	shelf.CanvasSize = UDim2.new()
+	shelf.AutomaticCanvasSize = Enum.AutomaticSize.X
+	shelf.ScrollingDirection = Enum.ScrollingDirection.X
+	shelf.ScrollBarThickness = 4
+	shelf.ScrollBarImageColor3 = ACCENT
+	shelf.LayoutOrder = 5
+	makeRow(shelf, 6)
+	shelf.Parent = founderPanel
+	for i, typeId in ipairs(Furniture.order) do
+		if Rarity.ownable(typeId) then
+			local b = Instance.new("TextButton")
+			b.Name = typeId
+			b.LayoutOrder = i
+			b.Size = UDim2.fromOffset(50, 50)
+			b.BackgroundColor3 = TILE
+			b.BorderSizePixel = 0
+			b.Text = ""
+			round(b, 8)
+			preview(typeId, 50).Parent = b
+			outline(b, Rarity.of(typeId).color, 2, 0)
+			b:SetAttribute("Tip", Rarity.of(typeId).name .. " " .. Furniture.defs[typeId].name)
+			b.MouseEnter:Connect(function()
+				showTip(b, "below")
+			end)
+			b.MouseLeave:Connect(function()
+				hideTip(b)
+			end)
+			b.Activated:Connect(function()
+				callbacks.onFounder({ power = "item", type = typeId, count = 1, finish = founderFinish })
+			end)
+			b.Parent = shelf
+		end
+	end
+	local founderClose = makeButton(Text.get("founder.close"), 90)
+	founderClose.LayoutOrder = 6
+	founderClose.Parent = founderPanel
+	founderClose.Activated:Connect(function()
+		founderPanel.Visible = false
+	end)
+
+	-- Panel while placing a piece.
+	placingPanel = makePanel("Placing", gui)
+	placingPanel.AnchorPoint = Vector2.new(1, 0)
+	placingPanel.Position = UDim2.new(1, -12, 0, 64)
+	placingLabel = makeTitle(placingPanel)
+	local help = Instance.new("TextLabel")
+	help.BackgroundTransparency = 1
+	help.AutomaticSize = Enum.AutomaticSize.XY
+	help.Font = Enum.Font.Arcade
+	help.TextSize = 14
+	help.TextColor3 = LIGHT
+	help.TextXAlignment = Enum.TextXAlignment.Left
+	help.Text = Text.get("edit.placeHelp")
+	help.LayoutOrder = 2
+	help.Parent = placingPanel
+	local row2 = Instance.new("Frame")
+	row2.BackgroundTransparency = 1
+	row2.AutomaticSize = Enum.AutomaticSize.XY
+	row2.LayoutOrder = 3
+	makeRow(row2, 8)
+	row2.Parent = placingPanel
+	local rot2 = makeButton(Text.get("edit.rotate"), 104)
+	rot2.Parent = row2
+	rot2.Activated:Connect(function()
+		callbacks.onRotatePlacing()
+	end)
+	local cancel = makeButton(Text.get("edit.stop"), 80)
+	cancel.Parent = row2
+	cancel.Activated:Connect(function()
+		callbacks.onCancelPlacing()
+	end)
+	-- Selling the piece in hand: a second press within 3 seconds does it.
+	sellButton = makeButton("", 130)
+	sellButton.Name = "Sell"
+	sellButton.Parent = row2
+	sellButton.Activated:Connect(function()
+		local amount = Rarity.sells(sellCode)
+		if not amount then
+			return
+		end
+		if os.clock() - sellAsked < 3 then
+			sellAsked = 0
+			callbacks.onSell(sellCode)
+		else
+			sellAsked = os.clock()
+			sellButton.Text = Text.get("edit.sellSure", { n = amount })
+			local code = sellCode
+			task.delay(3, function()
+				if sellCode == code and os.clock() - sellAsked >= 3 then
+					sellButton.Text = Text.get("edit.sell", { n = amount })
+				end
+			end)
+		end
+	end)
+
+	-- Short messages ("Can't place that there").
+	toastLabel = Instance.new("TextLabel")
+	toastLabel.Name = "Toast"
+	toastLabel.AnchorPoint = Vector2.new(0.5, 0)
+	toastLabel.Position = UDim2.new(0.5, 0, 0, 20)
+	toastLabel.AutomaticSize = Enum.AutomaticSize.XY
+	toastLabel.BackgroundColor3 = PANEL
+	toastLabel.BorderSizePixel = 0
+	toastLabel.Font = Enum.Font.Arcade
+	toastLabel.TextSize = 18
+	toastLabel.TextColor3 = ACCENT
+	toastLabel.Visible = false
+	toastLabel.ZIndex = 30
+	local tp = Instance.new("UIPadding")
+	tp.PaddingLeft = UDim.new(0, 10)
+	tp.PaddingRight = UDim.new(0, 10)
+	tp.PaddingTop = UDim.new(0, 6)
+	tp.PaddingBottom = UDim.new(0, 6)
+	tp.Parent = toastLabel
+	round(toastLabel, 10)
+	outline(toastLabel, ACCENT, 1, 0.5)
+	toastLabel.Parent = gui
+
+	-- The menu strip on the left.
+	local strip = glass("Menu", gui)
+	strip.AnchorPoint = Vector2.new(0, 0.5)
+	strip.Position = UDim2.new(0, 8, 0.45, 0)
+	pad(strip, 4, 6)
+	local stripList = Instance.new("UIListLayout")
+	stripList.Padding = UDim.new(0, 4)
+	stripList.SortOrder = Enum.SortOrder.LayoutOrder
+	stripList.Parent = strip
+	local function stripButton(order: number, icon: string, tip: string, label: string, onClick: () -> ())
+		local b = iconButton(icon, Text.get(tip), "right", 48, onClick)
+		b.LayoutOrder = order
+		b.Parent = strip
+		labelled(b, Text.get(label), 76)
+	end
+	stripButton(1, "elevator", "tip.places", "dock.places", function()
+		if roomsPanel.Visible then
+			Hud.showRooms(nil)
+		else
+			callbacks.onOpenRooms()
+		end
+	end)
+	stripButton(2, "key", "tip.home", "dock.home", function()
+		if suitePanel.Visible then
+			Hud.showSuite(nil)
+		elseif inMySuite then
+			callbacks.onOpenSuite()
+		else
+			callbacks.onGoHome()
+		end
+	end)
+
+	stripButton(3, "bag", "tip.shop", "dock.shop", function()
+		Hud.showShop(not shopPanel.Visible)
+	end)
+
+	-- The store fills the screen: tabs on top, the room blurred and dimmed
+	-- behind it. Monies on the left, the item shop in the middle, Habloxs right.
+	shopPanel = Instance.new("Frame")
+	shopPanel.Name = "Store"
+	shopPanel.Size = UDim2.fromScale(1, 1)
+	shopPanel.BackgroundColor3 = Color3.fromRGB(12, 8, 14)
+	shopPanel.BackgroundTransparency = 0.55
+	shopPanel.BorderSizePixel = 0
+	shopPanel.Visible = false
+	shopPanel.Active = true -- clicks don't fall through to the room
+	shopPanel.ZIndex = 30
+	shopPanel.Parent = gui
+	local stage = Instance.new("Frame")
+	stage.Name = "Stage"
+	stage.AnchorPoint = Vector2.new(0.5, 0.5)
+	stage.Position = UDim2.fromScale(0.5, 0.5)
+	stage.Size = UDim2.fromOffset(1120, 620)
+	stage.BackgroundTransparency = 1
+	stage.Parent = shopPanel
+	local stageScale = Instance.new("UIScale")
+	stageScale.Parent = stage
+	local function fitStage()
+		local size = gui.AbsoluteSize
+		-- (Smaller than the screen on purpose: the room shows all around it.)
+		stageScale.Scale = math.clamp(math.min(size.X / 1480, size.Y / 800), 0.45, 1.2)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
+	fitStage()
+
+	local function text(parent: Instance, size: number, color: Color3, value: string): TextLabel
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.Arcade
+		t.TextSize = size
+		t.TextColor3 = color
+		t.Text = value
+		t.Parent = parent
+		return t
+	end
+
+	-- Tabs.
+	local storeTab = "items"
+	local tabButtons: { [string]: TextButton } = {}
+	local pagesOf: { [string]: Frame } = {}
+	local function paintTabs()
+		for id, b in pairs(tabButtons) do
+			b.BackgroundColor3 = if id == storeTab then ACCENT else TILE
+			b.TextColor3 = if id == storeTab then DARK else LIGHT
+			pagesOf[id].Visible = id == storeTab
+		end
+	end
+	local tabBar = Instance.new("Frame")
+	tabBar.Name = "Tabs"
+	tabBar.AnchorPoint = Vector2.new(0.5, 0)
+	tabBar.Position = UDim2.fromScale(0.5, 0)
+	tabBar.AutomaticSize = Enum.AutomaticSize.XY
+	tabBar.BackgroundTransparency = 1
+	makeRow(tabBar, 8)
+	tabBar.Parent = stage
+	for i, id in ipairs({ "monies", "items", "crates", "habloxs" }) do
+		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 200 else 160)
+		b.Name = "Tab_" .. id
+		b.Size = UDim2.fromOffset(b.Size.X.Offset, 40)
+		b.TextSize = 20
+		b.LayoutOrder = i
+		b.Parent = tabBar
+		tabButtons[id] = b
+		local page = Instance.new("Frame")
+		page.Name = "Page_" .. id
+		page.Position = UDim2.fromOffset(0, 64)
+		page.Size = UDim2.new(1, 0, 1, -64)
+		page.BackgroundTransparency = 1
+		page.Parent = stage
+		pagesOf[id] = page
+		b.Activated:Connect(function()
+			storeTab = id
+			paintTabs()
+		end)
+	end
+	local closeStore = makeButton("X", 40)
+	closeStore.Name = "Close"
+	closeStore.Size = UDim2.fromOffset(40, 40)
+	closeStore.AnchorPoint = Vector2.new(1, 0)
+	closeStore.Position = UDim2.fromScale(1, 0)
+	closeStore.TextSize = 20
+	closeStore.Parent = stage
+	closeStore.Activated:Connect(function()
+		Hud.showShop(false)
+	end)
+	-- What you have, top left, so the prices mean something.
+	local purse = Instance.new("Frame")
+	purse.Name = "Purse"
+	purse.AutomaticSize = Enum.AutomaticSize.XY
+	purse.BackgroundTransparency = 1
+	makeRow(purse, 6).VerticalAlignment = Enum.VerticalAlignment.Center
+	purse.Parent = stage
+	for i, kind in ipairs({ "monies", "habloxs" }) do
+		local icon = makeIcon(kind, 30)
+		icon.LayoutOrder = i * 2 - 1
+		icon.Parent = purse
+		local amount = text(purse, 20, LIGHT, "0")
+		amount.AutomaticSize = Enum.AutomaticSize.XY
+		amount.LayoutOrder = i * 2
+		storeAmounts[kind] = amount
+	end
+
+	-- A section heading: its name on the left, a clock on the right.
+	local function banner(parent: Instance, x: number, width: number, title: string): TextLabel
+		local bar = Instance.new("Frame")
+		bar.Position = UDim2.fromOffset(x, 0)
+		bar.Size = UDim2.fromOffset(width, 34)
+		bar.BackgroundColor3 = DARK
+		bar.BackgroundTransparency = 0.15
+		bar.BorderSizePixel = 0
+		round(bar, 8)
+		bar.Parent = parent
+		local name = text(bar, 20, ACCENT, title)
+		name.Position = UDim2.fromOffset(12, 0)
+		name.Size = UDim2.new(0.6, 0, 1, 0)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local clockLabel = text(bar, 18, LIGHT, "")
+		clockLabel.AnchorPoint = Vector2.new(1, 0)
+		clockLabel.Position = UDim2.new(1, -12, 0, 0)
+		clockLabel.Size = UDim2.new(0.4, 0, 1, 0)
+		clockLabel.TextXAlignment = Enum.TextXAlignment.Right
+		return clockLabel
+	end
+	local function darker(color: Color3, by: number): Color3
+		return color:Lerp(Color3.new(0, 0, 0), by)
+	end
+	-- A big card: a picture on a coloured back, a name band and a price.
+	local selectedCard: GuiObject? = nil
+	local function card(parent: Instance, x: number, y: number, w: number, h: number, color: Color3): (TextButton, Frame)
+		local b = Instance.new("TextButton")
+		b.Position = UDim2.fromOffset(x, y)
+		b.Size = UDim2.fromOffset(w, h)
+		b.BackgroundColor3 = color
+		b.BorderSizePixel = 0
+		b.Text = ""
+		b.AutoButtonColor = false
+		b.ClipsDescendants = true
+		round(b, 10)
+		local shade = Instance.new("UIGradient")
+		shade.Rotation = 90
+		shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.55, 0.55, 0.6))
+		shade.Parent = b
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Edge"
+		stroke.Thickness = 3
+		stroke.Color = darker(color, 0.45)
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = b
+		local band = Instance.new("Frame")
+		band.Name = "Band"
+		band.AnchorPoint = Vector2.new(0, 1)
+		band.Position = UDim2.fromScale(0, 1)
+		band.Size = UDim2.new(1, 0, 0, 62)
+		band.BackgroundColor3 = DARK
+		band.BackgroundTransparency = 0.12
+		band.BorderSizePixel = 0
+		band.Parent = b
+		b.Parent = parent
+		return b, band
+	end
+	local function choose(b: GuiObject?)
+		if selectedCard and selectedCard.Parent then
+			local edge = selectedCard:FindFirstChild("Edge") :: UIStroke
+			edge.Color = darker(selectedCard.BackgroundColor3, 0.45)
+			edge.Thickness = 3
+		end
+		selectedCard = b
+		if b then
+			local edge = b:FindFirstChild("Edge") :: UIStroke
+			edge.Color = ACCENT
+			edge.Thickness = 5
+		end
+	end
+	local function priceRow(band: Frame, icon: string?, value: string)
+		local row = Instance.new("Frame")
+		row.AnchorPoint = Vector2.new(0.5, 1)
+		row.Position = UDim2.new(0.5, 0, 1, -4)
+		row.AutomaticSize = Enum.AutomaticSize.XY
+		row.BackgroundTransparency = 1
+		makeRow(row, 5).VerticalAlignment = Enum.VerticalAlignment.Center
+		row.Parent = band
+		if icon then
+			makeIcon(icon, 24).Parent = row
+		end
+		local t = text(row, 20, LIGHT, value)
+		t.AutomaticSize = Enum.AutomaticSize.XY
+		t.LayoutOrder = 2
+	end
+
+	-- The item shop.
+	local items = pagesOf.items
+	local chosen: string? = nil
+	local buyBar = makeButton("", 420)
+	local shelves: { [string]: { clock: TextLabel, holder: Frame, upTo: number } } = {}
+	local LAYOUT = {
+		featured = { x = 0, width = 540, cols = 3, w = 172, h = 380, picture = 168 },
+		hourly = { x = 568, width = 552, cols = 3, w = 176, h = 185, picture = 96 },
+	}
+	local function paintBuy()
+		buyBar.Visible = chosen ~= nil and (chosen ~= "door" or doorInfo.price ~= nil)
+		if chosen == "door" then
+			buyBar.Text = Text.get("store.buy", { name = Furniture.defs.door.name, n = doorInfo.price or 0 })
+		elseif chosen then
+			buyBar.Text = Text.get("store.buy", { name = Furniture.defs[chosen].name, n = Rarity.of(chosen).price })
+		end
+	end
+	local function fillShelf(id: string)
+		local shelf, shape = shelves[id], LAYOUT[id]
+		local list, upTo = Rarity.shelf(id, math.floor(workspace:GetServerTimeNow()))
+		shelf.upTo = upTo
+		shelf.holder:ClearAllChildren()
+		for i, typeId in ipairs(list) do
+			local tier = Rarity.of(typeId)
+			local col, line = (i - 1) % shape.cols, (i - 1) // shape.cols
+			local b, band = card(shelf.holder, col * (shape.w + 10) + 2, line * (shape.h + 10) + 2, shape.w, shape.h, darker(tier.color, 0.25))
+			b.Name = typeId
+			local picture = preview(typeId, shape.picture)
+			picture.AnchorPoint = Vector2.new(0.5, 0.5)
+			picture.Position = UDim2.new(0.5, 0, 0.5, -31)
+			picture.Parent = b
+			local name = text(band, 16, LIGHT, Furniture.defs[typeId].name)
+			name.Position = UDim2.fromOffset(4, 4)
+			name.Size = UDim2.new(1, -8, 0, 16)
+			name.TextTruncate = Enum.TextTruncate.AtEnd
+			local rare = text(band, 13, tier.color, tier.name)
+			rare.Position = UDim2.fromOffset(4, 20)
+			rare.Size = UDim2.new(1, -8, 0, 13)
+			priceRow(band, "monies", tostring(tier.price))
+			b.Activated:Connect(function()
+				chosen = typeId
+				choose(b)
+				paintBuy()
+			end)
+		end
+		if chosen and chosen ~= "door" and not Rarity.onSale(chosen, math.floor(workspace:GetServerTimeNow())) then
+			chosen = nil
+			choose(nil)
+			paintBuy()
+		end
+	end
+	for _, shelfInfo in ipairs(Rarity.SHELVES) do
+		local shape = LAYOUT[shelfInfo.id]
+		local clockLabel = banner(items, shape.x, shape.width, Text.get("store." .. shelfInfo.id))
+		local holder = Instance.new("Frame")
+		holder.Name = "Shelf_" .. shelfInfo.id
+		holder.Position = UDim2.fromOffset(shape.x, 44)
+		holder.Size = UDim2.fromOffset(shape.width, 390)
+		holder.BackgroundTransparency = 1
+		holder.Parent = items
+		shelves[shelfInfo.id] = { clock = clockLabel, holder = holder, upTo = 0 }
+	end
+	-- Always for sale: a door, which is how a suite gets another room.
+	local doorCard = Instance.new("TextButton")
+	doorCard.Name = "Door"
+	doorCard.Position = UDim2.fromOffset(0, 446)
+	doorCard.Size = UDim2.fromOffset(540, 50)
+	doorCard.BackgroundColor3 = Color3.fromRGB(120, 78, 44)
+	doorCard.BorderSizePixel = 0
+	doorCard.Text = ""
+	doorCard.AutoButtonColor = false
+	round(doorCard, 10)
+	local doorEdge = Instance.new("UIStroke")
+	doorEdge.Name = "Edge"
+	doorEdge.Thickness = 3
+	doorEdge.Color = darker(doorCard.BackgroundColor3, 0.45)
+	doorEdge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	doorEdge.Parent = doorCard
+	doorCard.Parent = items
+	local doorPicture = preview("door", 46)
+	doorPicture.Size = UDim2.fromOffset(50, 50)
+	doorPicture.Parent = doorCard
+	local doorName = text(doorCard, 18, ACCENT, Text.get("store.door"))
+	doorName.Position = UDim2.fromOffset(60, 6)
+	doorName.Size = UDim2.fromOffset(200, 18)
+	doorName.TextXAlignment = Enum.TextXAlignment.Left
+	local doorNote = text(doorCard, 13, LIGHT, Text.get("store.door.help"))
+	doorNote.Position = UDim2.fromOffset(60, 27)
+	doorNote.Size = UDim2.fromOffset(250, 14)
+	doorNote.TextXAlignment = Enum.TextXAlignment.Left
+	local doorCost = text(doorCard, 18, LIGHT, "")
+	doorCost.AnchorPoint = Vector2.new(1, 0)
+	doorCost.Position = UDim2.new(1, -12, 0, 0)
+	doorCost.Size = UDim2.new(0, 120, 1, 0)
+	doorCost.TextXAlignment = Enum.TextXAlignment.Right
+	paintDoorCard = function()
+		doorCost.Text = if doorInfo.price then Text.get("price.monies", { n = doorInfo.price }) else "-"
+		doorNote.Text = if doorInfo.have > 0 then Text.get("store.door.have", { n = doorInfo.have }) else Text.get("store.door.help")
+		paintBuy()
+	end
+	paintDoorCard()
+	doorCard.Activated:Connect(function()
+		chosen = "door"
+		choose(doorCard)
+		paintBuy()
+	end)
+	buyBar.Name = "Buy"
+	buyBar.Size = UDim2.fromOffset(552, 50)
+	buyBar.Position = UDim2.fromOffset(568, 446)
+	buyBar.BackgroundColor3 = ACCENT
+	buyBar.TextSize = 18
+	buyBar.Parent = items
+	buyBar.Activated:Connect(function()
+		if chosen then
+			callbacks.onBuy(chosen)
+		end
+	end)
+	local hint = text(items, 16, LIGHT, Text.get("shop.pick"))
+	hint.Position = UDim2.fromOffset(568, 446)
+	hint.Size = UDim2.fromOffset(552, 50)
+	buyBar:GetPropertyChangedSignal("Visible"):Connect(function()
+		hint.Visible = not buyBar.Visible
+	end)
+	paintBuy()
+	hint.Visible = true
+
+	-- Things that move, to make the big things look big. All of it is
+	-- tweens that repeat by themselves: no code runs while they play.
+	local function forever(object: Instance, seconds: number, goal: any, back: boolean, wait: number?)
+		TweenService:Create(object, TweenInfo.new(seconds, if back then Enum.EasingStyle.Sine else Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, back, wait or 0), goal):Play()
+	end
+	local function sparkle(parent: Instance, x: number, y: number, size: number, wait: number, z: number)
+		local star = Instance.new("Frame")
+		star.Name = "Sparkle"
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		star.Position = UDim2.new(0.5, x, 0.42, y)
+		star.Size = UDim2.fromOffset(size, size)
+		star.BackgroundTransparency = 1
+		star.ZIndex = z
+		for _, shape in ipairs({ Vector2.new(1, 0.28), Vector2.new(0.28, 1) }) do
+			local bar = Instance.new("Frame")
+			bar.AnchorPoint = Vector2.new(0.5, 0.5)
+			bar.Position = UDim2.fromScale(0.5, 0.5)
+			bar.Size = UDim2.fromScale(shape.X, shape.Y)
+			bar.BackgroundColor3 = Color3.new(1, 1, 1)
+			bar.BorderSizePixel = 0
+			bar.ZIndex = z
+			bar.Parent = star
+		end
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.1
+		scale.Parent = star
+		star.Parent = parent
+		forever(scale, 0.7, { Scale = 1 }, true, wait)
+	end
+	-- Light fanning out from behind the picture, turning slowly.
+	local function rays(parent: Instance, color: Color3, z: number)
+		local wheel = Instance.new("Frame")
+		wheel.Name = "Rays"
+		wheel.AnchorPoint = Vector2.new(0.5, 0.5)
+		wheel.Position = UDim2.fromScale(0.5, 0.42)
+		wheel.Size = UDim2.fromOffset(10, 10)
+		wheel.BackgroundTransparency = 1
+		wheel.ZIndex = z
+		for i = 1, 8 do
+			local ray = Instance.new("Frame")
+			ray.AnchorPoint = Vector2.new(0.5, 0.5)
+			ray.Position = UDim2.fromScale(0.5, 0.5)
+			ray.Size = UDim2.fromOffset(360, 26)
+			ray.Rotation = i * 22.5
+			ray.BackgroundColor3 = color
+			ray.BackgroundTransparency = 0.8
+			ray.BorderSizePixel = 0
+			ray.ZIndex = z
+			ray.Parent = wheel
+		end
+		wheel.Parent = parent
+		forever(wheel, 24, { Rotation = 360 }, false)
+	end
+	-- A ribbon across the corner of a card.
+	local function ribbon(parent: Instance, words: string, color: Color3)
+		local tag = text(parent, 13, DARK, words)
+		tag.Name = "Ribbon"
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = color
+		tag.AnchorPoint = Vector2.new(0.5, 0.5)
+		tag.Position = UDim2.new(1, -44, 0, 26)
+		tag.Size = UDim2.fromOffset(170, 22)
+		tag.Rotation = 35
+		tag.ZIndex = 25
+	end
+
+	-- The crates. Left: the special ones that are still to come. Right: the
+	-- ones on sale, each with its own chances written out.
+	do
+		local page = pagesOf.crates
+		local soon = Instance.new("Frame")
+		soon.Name = "Soon"
+		soon.Size = UDim2.fromOffset(340, 496)
+		soon.BackgroundColor3 = Color3.fromRGB(44, 30, 60)
+		soon.BackgroundTransparency = 0.1
+		soon.BorderSizePixel = 0
+		soon.ClipsDescendants = true
+		round(soon, 10)
+		outline(soon, Color3.fromRGB(176, 104, 236), 2, 0.4)
+		soon.Parent = page
+		local soonTitle = text(soon, 20, Color3.fromRGB(214, 170, 255), Text.get("store.soon.title"))
+		soonTitle.Position = UDim2.fromOffset(0, 12)
+		soonTitle.Size = UDim2.new(1, 0, 0, 22)
+		rays(soon, Color3.fromRGB(176, 104, 236), 1)
+		-- A table with three covered crates on it.
+		local top = Instance.new("Frame")
+		top.Position = UDim2.fromOffset(24, 290)
+		top.Size = UDim2.fromOffset(292, 18)
+		top.BackgroundColor3 = Color3.fromRGB(122, 76, 44)
+		top.BorderSizePixel = 0
+		top.ZIndex = 3
+		round(top, 4)
+		top.Parent = soon
+		for _, x in ipairs({ 44, 280 }) do
+			local leg = Instance.new("Frame")
+			leg.Position = UDim2.fromOffset(x, 306)
+			leg.Size = UDim2.fromOffset(16, 70)
+			leg.BackgroundColor3 = Color3.fromRGB(96, 58, 34)
+			leg.BorderSizePixel = 0
+			leg.ZIndex = 2
+			leg.Parent = soon
+		end
+		for i, spot in ipairs({ { 78, 250, 3 }, { 262, 250, 3 }, { 170, 226, 4 } }) do
+			local box = Glyphs.make("crate_soon", spot[3])
+			box.Position = UDim2.fromOffset(spot[1], spot[2])
+			box.ZIndex = 3 + i
+			for _, dot in ipairs(box:GetChildren()) do
+				(dot :: GuiObject).ZIndex = 3 + i
+			end
+			box.Parent = soon
+			sparkle(soon, spot[1] - 170 + 20, spot[2] - 208 - 50, 14, i * 0.5, 9)
+		end
+		local soonWord = text(soon, 34, Color3.fromRGB(255, 226, 140), Text.get("store.soon"))
+		soonWord.Position = UDim2.fromOffset(0, 396)
+		soonWord.Size = UDim2.new(1, 0, 0, 36)
+		soonWord.ZIndex = 9
+		local soonNote = text(soon, 13, LIGHT, Text.get("store.soon.note"))
+		soonNote.Position = UDim2.fromOffset(20, 438)
+		soonNote.Size = UDim2.new(1, -40, 0, 44)
+		soonNote.TextWrapped = true
+		soonNote.ZIndex = 9
+
+		local CRATE_COLORS = { wood = Color3.fromRGB(150, 98, 58), silver = Color3.fromRGB(120, 130, 150), gold = Color3.fromRGB(206, 150, 44) }
+		local odds = text(page, 13, LIGHT, "")
+		odds.Name = "Odds"
+		odds.Position = UDim2.fromOffset(372, 330)
+		odds.Size = UDim2.fromOffset(748, 96)
+		odds.BackgroundTransparency = 0.15
+		odds.BackgroundColor3 = DARK
+		odds.TextWrapped = true
+		odds.RichText = true
+		odds.TextXAlignment = Enum.TextXAlignment.Left
+		odds.TextYAlignment = Enum.TextYAlignment.Top
+		pad(odds, 12, 10)
+		round(odds, 10)
+		local open = makeButton("", 420)
+		open.Name = "OpenCrate"
+		open.Size = UDim2.fromOffset(748, 56)
+		open.Position = UDim2.fromOffset(372, 440)
+		open.BackgroundColor3 = ACCENT
+		open.TextSize = 18
+		open.Parent = page
+		local function paintCrate()
+			local crate = Rarity.CRATE[lastCrate]
+			local parts = {}
+			for _, tier in ipairs(Rarity.TIERS) do
+				local weight = Rarity.weight(crate, tier.id)
+				if weight > 0 then
+					table.insert(parts, string.format('<font color="#%s">%s %s%%</font>', tier.color:ToHex(), tier.name, tostring(weight)))
+				end
+			end
+			local finishOdds = {}
+			for _, finish in ipairs(Rarity.FINISHES) do
+				table.insert(finishOdds, string.format('<font color="#%s">%s %s%%</font>', finish.color:ToHex(), finish.name, tostring(finish.chance * crate.finishes / 10)))
+			end
+			odds.Text = Text.get("shop.odds", { odds = table.concat(parts, "   "), finishes = table.concat(finishOdds, "   "), n = Rarity.PITY })
+			open.Text = Text.get("shop.open", { name = crate.name, n = crate.price })
+		end
+		for i, crate in ipairs(Rarity.CRATES) do
+			local b, band = card(page, 372 + (i - 1) * 254, 0, 240, 316, CRATE_COLORS[crate.id] or TILE)
+			b.Name = "Crate_" .. crate.id
+			if i >= 2 then
+				rays(b, Color3.new(1, 1, 1), 1)
+			end
+			local picture = Glyphs.make("crate_" .. crate.id, 4 + math.min(i, 2))
+			picture.Position = UDim2.new(0.5, 0, 0.42, 0)
+			picture.ZIndex = 3
+			for _, dot in ipairs(picture:GetChildren()) do
+				(dot :: GuiObject).ZIndex = 3
+			end
+			picture.Parent = b
+			if i >= 2 then
+				sparkle(b, -70, -60, 16, 0, 6)
+				sparkle(b, 74, -20, 12, 0.4, 6)
+			end
+			if i == 3 then
+				sparkle(b, 50, -84, 20, 0.8, 6)
+				sparkle(b, -80, 30, 12, 1.1, 6)
+			end
+			band.ZIndex = 10
+			local name = text(band, 18, LIGHT, crate.name)
+			name.Position = UDim2.fromOffset(0, 6)
+			name.Size = UDim2.new(1, 0, 0, 20)
+			name.ZIndex = 11
+			priceRow(band, "monies", tostring(crate.price))
+			for _, d in ipairs(band:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					d.ZIndex = 11
+				end
+			end
+			b.Activated:Connect(function()
+				lastCrate = crate.id
+				choose(b)
+				paintCrate()
+			end)
+		end
+		open.Activated:Connect(function()
+			callbacks.onCrate(lastCrate)
+		end)
+		paintCrate()
+		tabButtons.crates.Activated:Connect(function()
+			choose(page:FindFirstChild("Crate_" .. lastCrate) :: GuiObject)
+		end)
+	end
+
+	-- The two money stores: four packs, each drawn bigger than the last (a few
+	-- on the floor, a pouch, a chest, a golden chest that overflows).
+	local function packPage(id: string, packs: { any }, color: Color3)
+		local page = pagesOf[id]
+		local note = text(page, 16, LIGHT, Text.get("store." .. id .. ".note"))
+		note.Position = UDim2.fromOffset(0, 0)
+		note.Size = UDim2.new(1, 0, 0, 34)
+		local pick = 1
+		local pay = makeButton("", 420)
+		local function paintPay()
+			local pack = packs[pick]
+			pay.Text = if id == "monies"
+				then Text.get("store.monies.buy", { n = pack.price })
+				else Text.get("store.habloxs.buy")
+		end
+		local W, GAP = 236, 18
+		local left = (1120 - (#packs * W + (#packs - 1) * GAP)) / 2
+		for i, pack in ipairs(packs) do
+			-- Bigger packs sit on a brighter card.
+			local b, band = card(page, left + (i - 1) * (W + GAP), 44, W, 340, color:Lerp(Color3.new(1, 1, 1), (i - 1) * 0.06))
+			b.Name = "Pack_" .. i
+			if i >= 3 then
+				rays(b, Color3.new(1, 1, 1), 1)
+			end
+			local picture = Glyphs.make("pack_" .. id .. i, 4 + math.ceil(i / 2))
+			picture.Position = UDim2.new(0.5, 0, 0.4, 0)
+			picture.ZIndex = 3
+			for _, dot in ipairs(picture:GetChildren()) do
+				(dot :: GuiObject).ZIndex = 3
+			end
+			picture.Parent = b
+			-- A slow breath for the two biggest.
+			if i >= 3 then
+				local breath = Instance.new("UIScale")
+				breath.Parent = picture
+				forever(breath, 1.6, { Scale = 1.05 }, true)
+			end
+			for n = 1, (i - 1) * 2 do
+				sparkle(b, ((n * 53) % 170) - 85, ((n * 37) % 150) - 95, 10 + (n % 3) * 5, n * 0.35, 6)
+			end
+			if i == #packs then
+				ribbon(b, Text.get("store.best"), Color3.fromRGB(255, 226, 140))
+			elseif i == #packs - 1 then
+				ribbon(b, Text.get("store.popular"), LIGHT)
+			end
+			band.Size = UDim2.new(1, 0, 0, 92)
+			band.ZIndex = 20
+			local amount = text(band, 26, LIGHT, tostring(pack.amount))
+			amount.Position = UDim2.fromOffset(0, 8)
+			amount.Size = UDim2.new(1, 0, 0, 26)
+			amount.ZIndex = 21
+			local bonus = text(band, 16, ACCENT, if pack.bonus > 0 then Text.get("store.bonus", { n = pack.bonus }) else "")
+			bonus.Position = UDim2.fromOffset(0, 36)
+			bonus.Size = UDim2.new(1, 0, 0, 16)
+			bonus.ZIndex = 21
+			if pack.price then
+				priceRow(band, "habloxs", tostring(pack.price))
+				for _, d in ipairs(band:GetDescendants()) do
+					if d:IsA("GuiObject") then
+						d.ZIndex = 21
+					end
+				end
+			end
+			b.Activated:Connect(function()
+				pick = i
+				choose(b)
+				paintPay()
+			end)
+		end
+		pay.Name = "Pay"
+		pay.Size = UDim2.fromOffset(440, 56)
+		pay.AnchorPoint = Vector2.new(0.5, 0)
+		pay.Position = UDim2.new(0.5, 0, 0, 404)
+		pay.BackgroundColor3 = ACCENT
+		pay.TextSize = 18
+		pay.Parent = page
+		pay.Activated:Connect(function()
+			if id == "monies" then
+				callbacks.onExchange(pick)
+			else
+				Hud.toast(Text.get("store.habloxs.soon"))
+			end
+		end)
+		paintPay()
+	end
+	packPage("monies", Config.MONIES_PACKS, Color3.fromRGB(176, 122, 36))
+	packPage("habloxs", Config.HABLOXS_PACKS, Color3.fromRGB(130, 70, 170))
+	tabButtons.monies.Activated:Connect(function()
+		choose(pagesOf.monies:FindFirstChild("Pack_1") :: GuiObject)
+	end)
+	tabButtons.habloxs.Activated:Connect(function()
+		choose(pagesOf.habloxs:FindFirstChild("Pack_1") :: GuiObject)
+	end)
+	tabButtons.items.Activated:Connect(function()
+		chosen = nil
+		choose(nil)
+		paintBuy()
+	end)
+	paintTabs()
+
+	-- The clocks tick while the store is open; a shelf refills when its time is up.
+	local function clock(seconds: number): string
+		seconds = math.max(0, seconds)
+		return if seconds >= 3600
+			then string.format("%d:%02d:%02d", seconds // 3600, seconds % 3600 // 60, seconds % 60)
+			else string.format("%d:%02d", seconds // 60, seconds % 60)
+	end
+	task.spawn(function()
+		while true do
+			if shopPanel.Visible then
+				local now = math.floor(workspace:GetServerTimeNow())
+				for id, shelf in pairs(shelves) do
+					if now >= shelf.upTo then
+						fillShelf(id)
+					end
+					shelf.clock.Text = clock(shelf.upTo - now)
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+
+	-- What came out of a crate.
+	revealPanel = makePanel("Reveal", gui)
+	revealPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	revealPanel.Position = UDim2.fromScale(0.5, 0.4)
+	revealPanel.ZIndex = 40
+	makeTitle(revealPanel).Text = Text.get("shop.got")
+	local revealPicture = Instance.new("Frame")
+	revealPicture.Name = "Picture"
+	revealPicture.Size = UDim2.fromOffset(240, 110)
+	revealPicture.BackgroundColor3 = TILE
+	revealPicture.BorderSizePixel = 0
+	revealPicture.LayoutOrder = 2
+	round(revealPicture, 10)
+	outline(revealPicture, LIGHT, 3, 0)
+	revealPicture.Parent = revealPanel
+	local revealName = makeTitle(revealPanel)
+	revealName.Name = "Name"
+	revealName.LayoutOrder = 3
+	local revealTier = makeTitle(revealPanel)
+	revealTier.Name = "Tier"
+	revealTier.TextSize = 14
+	revealTier.LayoutOrder = 4
+	local revealRow = Instance.new("Frame")
+	revealRow.BackgroundTransparency = 1
+	revealRow.AutomaticSize = Enum.AutomaticSize.XY
+	revealRow.LayoutOrder = 5
+	makeRow(revealRow, 8)
+	revealRow.Parent = revealPanel
+	local again = makeButton(Text.get("shop.again", { n = Rarity.CRATE_PRICE }), 150)
+	again.Name = "Again"
+	again.BackgroundColor3 = ACCENT
+	again.LayoutOrder = 1
+	again.Parent = revealRow
+	again.Activated:Connect(function()
+		callbacks.onCrate(lastCrate)
+	end)
+	local revealClose = makeButton(Text.get("shop.nice"), 84)
+	revealClose.LayoutOrder = 2
+	revealClose.Parent = revealRow
+	revealClose.Activated:Connect(function()
+		revealPanel.Visible = false
+		-- Rewards that came at the same moment are shown one after another.
+		local nextCode = table.remove(revealQueue, 1)
+		if nextCode then
+			Hud.showReveal(nextCode, true)
+		end
+	end)
+
+	roomsPanel = makePanel("RoomBrowser", gui)
+	roomsPanel.AnchorPoint = Vector2.new(0, 0.5)
+	roomsPanel.Position = UDim2.new(0, 104, 0.45, 0)
+	makeTitle(roomsPanel).Text = Text.get("tip.places")
+	roomsList = Instance.new("Frame")
+	roomsList.Name = "List"
+	roomsList.BackgroundTransparency = 1
+	roomsList.AutomaticSize = Enum.AutomaticSize.XY
+	roomsList.LayoutOrder = 2
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.Padding = UDim.new(0, 6)
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Parent = roomsList
+	roomsList.Parent = roomsPanel
+
+	-- Where we are, bottom left.
+	local card = glass("RoomCard", gui)
+	card.AnchorPoint = Vector2.new(0, 1)
+	card.Position = UDim2.new(0, 8, 1, -8)
+	pad(card, 12, 8)
+	local cardList = Instance.new("UIListLayout")
+	cardList.Padding = UDim.new(0, 3)
+	cardList.SortOrder = Enum.SortOrder.LayoutOrder
+	cardList.Parent = card
+	roomLabel = makeTitle(card)
+	roomLabel.Name = "RoomName"
+	roomLabel.Text = ""
+	roomDetail = makeTitle(card)
+	roomDetail.Name = "RoomDetail"
+	roomDetail.LayoutOrder = 2
+	roomDetail.TextSize = 13
+	roomDetail.TextColor3 = LIGHT
+	roomDetail.TextTransparency = 0.25
+	roomDetail.Text = ""
+
+	-- The wallet, top right.
+	local wallet = glass("Wallet", gui)
+	wallet.AnchorPoint = Vector2.new(1, 0)
+	wallet.Position = UDim2.new(1, -8, 0, 8)
+	pad(wallet, 10, 4)
+	makeRow(wallet, 6)
+	for i, kind in ipairs({ "monies", "habloxs" }) do
+		local icon = iconButton(kind, Text.get("tip." .. kind), "below", 36, function() end)
+		icon.LayoutOrder = i * 2
+		icon.Parent = wallet
+		local amount = makeTitle(wallet)
+		amount.Name = kind
+		amount.LayoutOrder = i * 2 + 1
+		amount.TextColor3 = LIGHT
+		amount.Text = "0"
+		local shown = Instance.new("NumberValue")
+		shown.Parent = amount
+		shown.Changed:Connect(function(value)
+			local digits = tostring(math.floor(value + 0.5))
+			amount.Text = (string.gsub(string.gsub(string.reverse(digits), "(%d%d%d)", "%1,"), ",$", ""))
+			amount.Text = string.reverse(amount.Text)
+		end)
+		purses[kind] = { shown = shown, scale = icon:FindFirstChild("Icon"):FindFirstChildOfClass("UIScale"), first = true }
+	end
+	-- Hotel Level: a small chip with a bar; click it for the rewards.
+	local chip = Instance.new("TextButton")
+	chip.Name = "Level"
+	chip.LayoutOrder = 1
+	chip.Size = UDim2.fromOffset(58, 30)
+	chip.BackgroundColor3 = TILE
+	chip.BorderSizePixel = 0
+	chip.Font = Enum.Font.Arcade
+	chip.TextSize = 15
+	chip.TextColor3 = ACCENT
+	chip.Text = ""
+	chip.TextYAlignment = Enum.TextYAlignment.Top
+	pad(chip, 0, 4)
+	round(chip, 8)
+	chip.Parent = wallet
+	local track = Instance.new("Frame")
+	track.AnchorPoint = Vector2.new(0.5, 1)
+	track.Position = UDim2.new(0.5, 0, 1, 0)
+	track.Size = UDim2.new(1, -12, 0, 4)
+	track.BackgroundColor3 = DARK
+	track.BorderSizePixel = 0
+	round(track, 2)
+	track.Parent = chip
+	levelBar = Instance.new("Frame")
+	levelBar.Size = UDim2.fromScale(0, 1)
+	levelBar.BackgroundColor3 = ACCENT
+	levelBar.BorderSizePixel = 0
+	round(levelBar, 2)
+	levelBar.Parent = track
+	levelChip = chip
+	levelPanel = makePanel("LevelRoad", gui)
+	levelPanel.AnchorPoint = Vector2.new(1, 0)
+	levelPanel.Position = UDim2.new(1, -12, 0, 64)
+	levelPanel.ZIndex = 30
+	chip.Activated:Connect(function()
+		levelPanel.Visible = not levelPanel.Visible
+		if levelPanel.Visible then
+			paintLevel()
+		end
+	end)
+
+	-- Music on and off; a red cross over the speaker means off.
+	local muted = false
+	local speaker
+	speaker = iconButton("speaker", Text.get("tip.mute"), "below", 36, function()
+		muted = not muted
+		local icon = speaker:FindFirstChild("Icon") :: ImageLabel
+		icon.ImageTransparency = if muted then 0.5 else 0
+		(speaker:FindFirstChild("Off") :: ImageLabel).Visible = muted
+		speaker:SetAttribute("Tip", Text.get(if muted then "tip.unmute" else "tip.mute"))
+		hideTip(speaker)
+		callbacks.onMute(muted)
+	end)
+	speaker.LayoutOrder = 9
+	speaker.Parent = wallet
+	local off = makeIcon("cross", 18)
+	off.Name = "Off"
+	off.AnchorPoint = Vector2.new(1, 1)
+	off.Position = UDim2.fromScale(1, 1)
+	off.Visible = false
+	off.ZIndex = 2
+	off.Parent = speaker
+
+	testButton = iconButton("gift", Text.get("tip.founder"), "below", 32, function()
+		founderPanel.Visible = not founderPanel.Visible
+		if founderPanel.Visible then
+			selectionPanel.Visible = false
+			placingPanel.Visible = false
+			Hud.showDoorPick(nil)
+		end
+	end)
+	testButton.Name = "Founder"
+	testButton.LayoutOrder = 10
+	testButton.Visible = false
+	testButton.Parent = wallet
+
+	-- Smaller on small screens.
+	local function fit()
+		local size = math.clamp(math.min(gui.AbsoluteSize.X / 900, gui.AbsoluteSize.Y / 560), 0.7, 1)
+		for _, piece in ipairs({ dock, strip, card, wallet, views }) do
+			local scale = piece:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+			scale.Scale = size
+			scale.Parent = piece
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+end
+
+-- The building blocks of this look, for the other on-screen pieces (Drawer).
+Hud.kit = {
+	DARK = DARK,
+	PANEL = PANEL,
+	TILE = TILE,
+	LIGHT = LIGHT,
+	ACCENT = ACCENT,
+	BAR_HEIGHT = BAR_HEIGHT,
+	tween = tween,
+	round = round,
+	outline = outline,
+	pad = pad,
+	springy = springy,
+	makeRow = makeRow,
+	makePanel = makePanel,
+	preview = preview,
+	showTip = showTip,
+	hideTip = hideTip,
+}
+
+-- Something that only shows while editing the room.
+function Hud.addEditOnly(object: GuiObject)
+	table.insert(editOnly, object)
+	object.Visible = editButton:GetAttribute("On") == true
+end
+
+-- Opens the little box for saying something.
+function Hud.focusChat()
+	emoteTray.Visible = false
+	sayTray.Visible = true
+	task.defer(function()
+		sayBox:CaptureFocus()
+	end)
+end
+
+-- item = the selected piece (or nil to hide the panel).
+function Hud.showSelection(item)
+	if not selectionPanel then
+		return
+	end
+	if not item then
+		selectionPanel.Visible = false
+		return
+	end
+	local def = Furniture.defs[item.type]
+	selectionTitle.Text = if Rarity.ownable(item.type) then Rarity.of(item.type).name .. " " .. Rarity.title(item.type, item.finish, item.serial) else def.name
+	selectionTitle.TextColor3 = if Rarity.ownable(item.type) then Rarity.of(item.type).color else ACCENT
+	rotateButton.Visible = #def.rotations > 1
+	selectionPanel.Visible = true
+	if playerPanel then
+		playerPanel.Visible = false
+	end
+	Hud.showSuite(nil)
+end
+
+-- Shows the menu for another player (or hides it with nil).
+function Hud.showPlayer(player: Player?)
+	if not playerPanel then
+		return
+	end
+	shownPlayer = player
+	if player then
+		Hud.showSuite(nil)
+		selectionPanel.Visible = false
+		playerTitle.Text = player.DisplayName .. " (@" .. player.Name .. ")"
+		muteButton.Text = Text.get(if mutedIds[player.UserId] then "player.unmute" else "player.mute")
+	end
+	playerPanel.Visible = player ~= nil
+end
+
+-- Who we have muted (so the button says the right thing).
+function Hud.setMuted(ids: { [number]: boolean })
+	mutedIds = ids
+	if shownPlayer then
+		muteButton.Text = Text.get(if mutedIds[shownPlayer.UserId] then "player.unmute" else "player.mute")
+	end
+end
+
+-- The "what happened?" panel for reporting somebody (nil hides it).
+function Hud.showReport(player: Player?)
+	reportPlayer = player
+	if player then
+		reportTitle.Text = Text.get("report.title", { name = player.DisplayName })
+	end
+	reportPanel.Visible = player ~= nil
+end
+
+-- The furniture shelf shows while editing.
+function Hud.setEditing(on: boolean)
+	for _, object in ipairs(editOnly) do
+		object.Visible = on
+	end
+	for _, object in ipairs(playOnly) do
+		object.Visible = not on
+	end
+	emoteTray.Visible = false
+	sayTray.Visible = false
+	editButton:SetAttribute("On", on)
+	editButton.BackgroundTransparency = if on then 0.2 else 1
+	local icon = editButton:FindFirstChild("Icon") :: ImageLabel
+	icon.ImageRectOffset = IconSheet[if on then "tick" else "hammer"]
+	hideTip(editButton)
+	editButton:SetAttribute("Tip", Text.get(if on then "tip.done" else "tip.edit"))
+	local label = editButton:FindFirstChild("Label")
+	if label and label:IsA("TextLabel") then
+		label.Text = Text.get(if on then "dock.done" else "dock.edit")
+	end
+end
+
+-- Shows which room we're in. data = the server's snapshot.
+function Hud.setRoom(data)
+	editButton.Visible = data.canEdit
+	inMySuite = data.mine
+	for _, b in ipairs(ownerButtons) do
+		b.Visible = data.mine
+	end
+	if data.title then
+		roomLabel.Text = Text.get(data.title.key, data.title.args)
+		roomDetail.Text = Text.get((string.gsub(data.title.key, "^room", "card")))
+		return
+	end
+	roomLabel.Text = if data.mine then Text.get("room.mine") else Text.get("room.theirs", { name = data.ownerName })
+	local parts = {}
+	if data.address then
+		table.insert(parts, Text.get("card.suite", { n = data.address }))
+	end
+	if data.number > 1 then
+		table.insert(parts, Text.get("room.number", { n = data.number }))
+	end
+	if data.floor > 0 then
+		table.insert(parts, Text.get("floor." .. data.floor))
+	end
+	local text = table.concat(parts, ", ")
+	if not data.mine then
+		text ..= " " .. Text.get("room.visiting")
+	elseif data.saving == false then
+		text ..= " " .. Text.get("room.notSaved")
+	end
+	roomDetail.Text = text
+end
+
+-- The numbers roll to their new value, and the icon hops when you gain some.
+function Hud.setWallet(data)
+	for kind, amount in pairs({ monies = data.coins, habloxs = data.credits }) do
+		if storeAmounts[kind] then
+			storeAmounts[kind].Text = tostring(amount)
+		end
+		local purse = purses[kind]
+		if purse.first then
+			purse.first = false
+			purse.shown.Value = amount
+		elseif purse.goal ~= amount then
+			if amount > purse.goal then
+				purse.scale.Scale = 1.5
+				tween(purse.scale, 0.5, { Scale = 1 }, Enum.EasingStyle.Bounce)
+			end
+			tween(purse.shown, 0.8, { Value = amount })
+		end
+		purse.goal = amount
+	end
+	if data.level then
+		local grew = data.level > levelNow.level
+		levelNow = { level = data.level, into = data.into, need = data.need }
+		levelChip.Text = Text.get("level.chip", { n = data.level })
+		tween(levelBar, 0.6, { Size = UDim2.fromScale(if data.need > 0 then data.into / data.need else 1, 1) })
+		if grew or levelPanel.Visible then
+			paintLevel()
+		end
+	end
+	testButton.Visible = data.founder == true
+	if not data.founder then
+		founderPanel.Visible = false
+	end
+end
+
+local function makeLine(order: number): Frame
+	local line = Instance.new("Frame")
+	line.BackgroundTransparency = 1
+	line.AutomaticSize = Enum.AutomaticSize.XY
+	line.LayoutOrder = order
+	makeRow(line, 8)
+	line.Parent = suiteBody
+	return line
+end
+
+local function makeNote(order: number, text: string, color: Color3?)
+	local t = makeTitle(suiteBody)
+	t.TextSize = 15
+	t.TextColor3 = color or LIGHT
+	t.LayoutOrder = order
+	t.Text = text
+end
+
+-- A button that asks once more before spending: first click shows the price.
+local armed: TextButton? = nil
+local function disarm()
+	if armed then
+		armed.Text = armed:GetAttribute("Label")
+		armed.BackgroundColor3 = LIGHT
+		armed = nil
+	end
+	callbacks.onPreviewGrow(nil)
+end
+local function payButton(parent: Instance, order: number, name: string, text: string, price: number, onArm: (() -> ())?, onPay: () -> ())
+	local b = makeButton(text, 124)
+	b.Name = name
+	b.LayoutOrder = order
+	b:SetAttribute("Label", text)
+	b.Parent = parent
+	b.Activated:Connect(function()
+		if armed == b then
+			disarm()
+			onPay()
+		else
+			disarm()
+			armed = b
+			b.Text = Text.get("suite.sure", { n = price })
+			b.BackgroundColor3 = ACCENT
+			if onArm then
+				onArm()
+			end
+		end
+	end)
+end
+
+-- Fills the "My suite" window (or hides it with nil).
+function Hud.showSuite(data)
+	if not suitePanel then
+		return
+	end
+	disarm()
+	suiteData = data
+	suitePanel.Visible = data ~= nil
+	for _, child in ipairs(suiteBody:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	if not data then
+		return
+	end
+	selectionPanel.Visible = false
+	playerPanel.Visible = false
+	makeNote(1, Text.get("suite.info", { w = data.width, d = data.depth, floor = Text.get("floor." .. data.floor), rooms = data.rooms, max = Suites.MAX_ROOMS }))
+
+	-- Growing the room and adding rooms happen in edit mode now.
+	makeNote(7, Text.get("suite.who"), ACCENT)
+	local modes = makeLine(8)
+	for i, mode in ipairs(Access.MODES) do
+		local text = Text.get("mode." .. mode)
+		local b = makeButton(text, #text * 10 + 16)
+		b.Name = "Mode_" .. mode
+		b.LayoutOrder = i
+		b.BackgroundColor3 = if mode == data.mode then ACCENT else LIGHT
+		b.Parent = modes
+		b.Activated:Connect(function()
+			callbacks.onSetMode(mode)
+		end)
+	end
+	makeNote(9, Text.get("mode." .. data.mode .. ".help"))
+
+	if #data.people > 0 then
+		makeNote(10, Text.get("suite.people"), ACCENT)
+		local scroll = Instance.new("ScrollingFrame")
+		scroll.LayoutOrder = 11
+		scroll.BackgroundTransparency = 1
+		scroll.BorderSizePixel = 0
+		scroll.ScrollBarThickness = 6
+		scroll.Size = UDim2.fromOffset(380, math.min(#data.people, 3) * 36)
+		scroll.CanvasSize = UDim2.fromOffset(0, #data.people * 36)
+		scroll.Parent = suiteBody
+		for i, person in ipairs(data.people) do
+			local name = Instance.new("TextLabel")
+			name.BackgroundTransparency = 1
+			name.Position = UDim2.fromOffset(0, (i - 1) * 36)
+			name.Size = UDim2.fromOffset(320, 30)
+			name.Font = Enum.Font.Arcade
+			name.TextSize = 15
+			name.TextColor3 = LIGHT
+			name.TextTruncate = Enum.TextTruncate.AtEnd
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.Text = Text.get("suite." .. person.kind, { name = person.name })
+			name.Parent = scroll
+			local remove = makeButton("X", 30)
+			remove.Position = UDim2.fromOffset(330, (i - 1) * 36 + 2)
+			remove.Parent = scroll
+			remove.Activated:Connect(function()
+				callbacks.onForget(person.userId)
+			end)
+		end
+	end
+end
+
+-- The camera turned: the sides have other names now.
+function Hud.refreshSuite()
+	if suiteData then
+		Hud.showSuite(suiteData)
+	end
+end
+
+local function showBell()
+	local visitor = bells[1]
+	bellPanel.Visible = visitor ~= nil
+	if visitor then
+		(bellPanel:FindFirstChild("Title") :: TextLabel).Text = Text.get("bell.title", { name = visitor.name })
+	end
+end
+
+function Hud.addBell(visitor)
+	Hud.removeBell(visitor.userId)
+	table.insert(bells, visitor)
+	showBell()
+end
+
+function Hud.removeBell(userId: number)
+	for i = #bells, 1, -1 do
+		if bells[i].userId == userId then
+			table.remove(bells, i)
+		end
+	end
+	showBell()
+end
+
+-- Fills the room browser with the server's entries
+-- (or hides it with nil).
+function Hud.showRooms(entries: { any }?)
+	if not roomsPanel then
+		return
+	end
+	if not entries then
+		roomsPanel.Visible = false
+		return
+	end
+	for _, child in ipairs(roomsList:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for i, entry in ipairs(entries) do
+		local line = Instance.new("Frame")
+		line.BackgroundTransparency = 1
+		line.AutomaticSize = Enum.AutomaticSize.XY
+		line.LayoutOrder = i
+		makeRow(line, 10)
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Size = UDim2.fromOffset(230, 30)
+		name.Font = Enum.Font.Arcade
+		name.TextSize = 16
+		name.TextColor3 = if entry.mine then ACCENT else LIGHT
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local title = if entry.title then Text.get(entry.title.key, entry.title.args) elseif entry.mine then Text.get("room.mine") else Text.get("room.theirs", { name = entry.ownerName })
+		name.Text = string.format("%s  (%d)", title, entry.count)
+		name.LayoutOrder = 1
+		name.Parent = line
+		local go = makeButton(Text.get("go." .. (if entry.here then "here" else entry.enter)), 76)
+		go.Name = "Go_" .. entry.id
+		go.LayoutOrder = 2
+		go.AutoButtonColor = not entry.here and entry.enter ~= "closed"
+		go.Parent = line
+		if not entry.here and entry.enter ~= "closed" then
+			go.Activated:Connect(function()
+				callbacks.onEnterRoom(entry.id)
+			end)
+		end
+		line.Parent = roomsList
+	end
+	roomsPanel.Visible = true
+end
+
+-- The elevator's panel: the floors that matter to you, and a box to type any
+-- other floor (nil hides it).
+function Hud.showLift(data: any?)
+	if liftPanel then
+		liftPanel:Destroy()
+		liftPanel = nil
+	end
+	if not data then
+		return
+	end
+	local panel = makePanel("Lift", screen)
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.45)
+	makeTitle(panel).Text = Text.get("lift.title")
+	local order = 10
+	local function floorButton(floor: number, text: string)
+		local b = makeButton(text, 280)
+		b.Name = "Floor" .. floor
+		b.LayoutOrder = order
+		order += 1
+		b.TextTruncate = Enum.TextTruncate.AtEnd
+		b.Parent = panel
+		if floor == data.here then
+			b.BackgroundColor3 = ACCENT
+			b.AutoButtonColor = false
+			b.Text ..= " - " .. Text.get("go.here")
+		else
+			b.Activated:Connect(function()
+				callbacks.onLift(floor)
+			end)
+		end
+	end
+	floorButton(0, Text.get("lift.lobby"))
+	if data.mine then
+		floorButton(data.mine, Text.get("lift.mine", { n = data.mine }))
+	end
+	for i, entry in ipairs(data.floors) do
+		if i <= 6 then
+			floorButton(entry.floor, Text.get("lift.theirs", { n = entry.floor, name = table.concat(entry.names, ", ") }))
+		end
+	end
+	local line = Instance.new("Frame")
+	line.BackgroundTransparency = 1
+	line.AutomaticSize = Enum.AutomaticSize.XY
+	line.LayoutOrder = order
+	makeRow(line, 8)
+	line.Parent = panel
+	local box = Instance.new("TextBox")
+	box.Name = "FloorBox"
+	box.LayoutOrder = 1
+	box.Size = UDim2.fromOffset(196, 30)
+	box.BackgroundColor3 = DARK
+	box.BorderSizePixel = 0
+	box.Font = Enum.Font.Arcade
+	box.TextSize = 16
+	box.TextColor3 = LIGHT
+	box.PlaceholderText = Text.get("lift.type", { n = data.top })
+	box.Text = ""
+	box.ClearTextOnFocus = true
+	box.Parent = line
+	round(box, 8)
+	local go = makeButton(Text.get("go.in"), 76)
+	go.Name = "FloorGo"
+	go.LayoutOrder = 2
+	go.Parent = line
+	local function typed()
+		local floor = tonumber(box.Text)
+		if floor and floor % 1 == 0 then
+			callbacks.onLift(floor)
+		end
+	end
+	go.Activated:Connect(typed)
+	box.FocusLost:Connect(function(enter)
+		if enter then
+			typed()
+		end
+	end)
+	panel.Visible = true
+	liftPanel = panel
+end
+
+function Hud.showPlacing(typeId: string?, code: string?)
+	if not placingPanel then
+		return
+	end
+	sellCode, sellAsked = code, 0
+	local amount = Rarity.sells(code)
+	sellButton.Visible = amount ~= nil
+	if amount then
+		sellButton.Text = Text.get("edit.sell", { n = amount })
+	end
+	if typeId then
+		placingLabel.Text = Text.get("edit.placing", { name = Furniture.defs[typeId].name })
+		placingPanel.Visible = true
+		selectionPanel.Visible = false
+		Hud.showSuite(nil)
+	else
+		placingPanel.Visible = false
+	end
+end
+
+-- One offer at a time, top right: what is being bought (a door, floor
+-- tiles), a line of help, and the button that pays. ready = the button works;
+-- bad = the help line is a warning. nil hides it.
+function Hud.showOffer(data: { title: string, help: string, button: string, ready: boolean, bad: boolean? }?)
+	if not doorPanel then
+		return
+	end
+	doorPanel.Visible = data ~= nil
+	if not data then
+		return
+	end
+	selectionPanel.Visible = false
+	placingPanel.Visible = false
+	founderPanel.Visible = false
+	doorTitle.Text = data.title
+	doorHelp.Text = data.help
+	doorHelp.TextColor3 = if data.bad then Color3.fromRGB(255, 150, 130) else LIGHT
+	doorBuy.Text = data.button
+	doorBuy.Visible = data.button ~= ""
+	doorBuy.Active = data.ready
+	doorBuy.AutoButtonColor = data.ready
+	doorBuy.BackgroundColor3 = if data.ready then ACCENT else LIGHT
+	doorBuy.BackgroundTransparency = if data.ready then 0 else 0.6
+end
+
+function Hud.showDoorPick(data: { price: number, chosen: boolean, why: string?, saved: boolean? }?)
+	Hud.showOffer(if data then {
+		title = Text.get("door.title"),
+		help = if data.why then Text.get(data.why) elseif data.chosen then Text.get("door.chosen") elseif data.saved then Text.get("door.saved") else Text.get("door.help"),
+		button = Text.get("door.buy"),
+		ready = data.chosen,
+		bad = data.why ~= nil,
+	} else nil)
+end
+
+-- A small label by the pointer: the piece under it, in its rarity's colour.
+local itemTip: TextLabel? = nil
+function Hud.showItemTip(item: any?, at: Vector2)
+	local label = itemTip
+	if not item then
+		if label then
+			label.Visible = false
+		end
+		return
+	end
+	if not label then
+		label = Instance.new("TextLabel")
+		label.Name = "ItemTip"
+		label.AutomaticSize = Enum.AutomaticSize.XY
+		label.BackgroundColor3 = DARK
+		label.BorderSizePixel = 0
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 14
+		label.ZIndex = 55
+		label.Active = false
+		pad(label, 8, 5)
+		round(label, 6)
+		label.Parent = screen
+		itemTip = label
+	end
+	local tier = Rarity.of(item.type)
+	label.Text = tier.name .. " " .. Rarity.title(item.type, item.finish, item.serial)
+	label.TextColor3 = if item.finish then Rarity.FINISH[item.finish].color else tier.color
+	local inset = game:GetService("GuiService"):GetGuiInset()
+	label.Position = UDim2.fromOffset(at.X + 16, at.Y - inset.Y * (if screen.IgnoreGuiInset then 0 else 1) + 14)
+	label.Visible = true
+end
+
+-- The Hotel Level panel: where you are, how to get further, and the road
+-- of pieces that can only be earned.
+paintLevel = function()
+	for _, child in ipairs(levelPanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local title = makeTitle(levelPanel)
+	title.Text = Text.get("level.title", { n = levelNow.level })
+	local function note(order: number, value: string, color: Color3?): TextLabel
+		local t = makeTitle(levelPanel)
+		t.TextSize = 14
+		t.TextColor3 = color or LIGHT
+		t.LayoutOrder = order
+		t.Text = value
+		return t
+	end
+	note(2, if levelNow.need > 0 then Text.get("level.next", { a = levelNow.into, b = levelNow.need, n = levelNow.level + 1 }) else Text.get("level.max"))
+	local how = note(3, Text.get("level.how"))
+	how.AutomaticSize = Enum.AutomaticSize.Y
+	how.Size = UDim2.fromOffset(330, 0)
+	how.TextWrapped = true
+	note(4, Text.get("level.road"), ACCENT)
+	local road = Instance.new("ScrollingFrame")
+	road.Name = "Road"
+	road.LayoutOrder = 5
+	road.BackgroundTransparency = 1
+	road.BorderSizePixel = 0
+	road.Size = UDim2.fromOffset(330, 86)
+	road.CanvasSize = UDim2.new()
+	road.AutomaticCanvasSize = Enum.AutomaticSize.X
+	road.ScrollingDirection = Enum.ScrollingDirection.X
+	road.ScrollBarThickness = 4
+	road.ScrollBarImageColor3 = ACCENT
+	makeRow(road, 6)
+	road.Parent = levelPanel
+	for i, step in ipairs(Levels.road()) do
+		local have = levelNow.level >= step.level
+		local tier = Rarity.of(step.typeId)
+		local cell = Instance.new("Frame")
+		cell.Name = step.typeId
+		cell.LayoutOrder = i
+		cell.Size = UDim2.fromOffset(64, 78)
+		cell.BackgroundColor3 = TILE
+		cell.BackgroundTransparency = if have then 0 else 0.5
+		cell.BorderSizePixel = 0
+		round(cell, 8)
+		outline(cell, if have then tier.color else DARK, 2, 0)
+		cell.Parent = road
+		local picture = preview(step.typeId, 56)
+		picture.Size = UDim2.fromOffset(64, 56)
+		picture.Parent = cell
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromOffset(0, 58)
+		label.Size = UDim2.fromOffset(64, 16)
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 12
+		label.TextColor3 = if have then ACCENT else LIGHT
+		label.Text = if have then Text.get("level.got") else Text.get("level.at", { n = step.level })
+		label.Parent = cell
+		cell:SetAttribute("Tip", Furniture.defs[step.typeId].name)
+		cell.MouseEnter:Connect(function()
+			showTip(cell, "below")
+		end)
+		cell.MouseLeave:Connect(function()
+			hideTip(cell)
+		end)
+	end
+end
+
+-- The game table's board, for the two who are playing (nil hides it).
+-- data = { id, board, seats, names, turn, result? }; me = our userId.
+function Hud.showGame(data: any?, me: number?)
+	if gamePanel then
+		gamePanel:Destroy()
+		gamePanel = nil
+	end
+	if not data then
+		return
+	end
+	local panel = makePanel("Game", screen)
+	panel.AnchorPoint = Vector2.new(0, 0.5)
+	panel.Position = UDim2.new(0, 120, 0.5, 0)
+	gamePanel = panel
+	makeTitle(panel).Text = Text.get("game.title")
+	local mySeat = table.find(data.seats, me) or 1
+	local other = 3 - mySeat
+	local otherName = if data.seats[other] == 0 then Text.get("game.hotel") else data.names[other]
+	local status = makeTitle(panel)
+	status.TextSize = 14
+	status.TextColor3 = LIGHT
+	status.LayoutOrder = 2
+	status.AutomaticSize = Enum.AutomaticSize.Y
+	status.Size = UDim2.fromOffset(204, 0)
+	status.TextWrapped = true
+	local over = data.result ~= nil
+	status.Text = if data.result == mySeat
+		then Text.get("game.won")
+		elseif data.result == other then Text.get("game.lost", { name = otherName })
+		elseif data.result == 0 then Text.get("game.draw")
+		elseif over then Text.get("game.ended")
+		elseif data.turn == mySeat then Text.get("game.yours")
+		else Text.get("game.theirs", { name = otherName })
+	local COLORS = { Color3.fromRGB(226, 82, 72), Color3.fromRGB(63, 140, 255) }
+	local grid = Instance.new("Frame")
+	grid.Name = "Board"
+	grid.LayoutOrder = 3
+	grid.Size = UDim2.fromOffset(204, 204)
+	grid.BackgroundTransparency = 1
+	grid.Parent = panel
+	for cell = 1, 9 do
+		local b = Instance.new("TextButton")
+		b.Name = "Cell" .. cell
+		b.Position = UDim2.fromOffset((cell - 1) % 3 * 70, (cell - 1) // 3 * 70)
+		b.Size = UDim2.fromOffset(64, 64)
+		b.BackgroundColor3 = TILE
+		b.BorderSizePixel = 0
+		b.Text = ""
+		b.AutoButtonColor = data.board[cell] == 0 and not over and data.turn == mySeat
+		round(b, 8)
+		b.Parent = grid
+		local piece = data.board[cell]
+		if piece ~= 0 then
+			local dot = Instance.new("Frame")
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.fromScale(0.5, 0.5)
+			dot.Size = UDim2.fromOffset(40, 40)
+			dot.BackgroundColor3 = COLORS[piece]
+			dot.BorderSizePixel = 0
+			round(dot, if piece == 1 then 6 else 20)
+			dot.Parent = b
+		elseif not over then
+			b.Activated:Connect(function()
+				callbacks.onGameMove(data.id, cell)
+			end)
+		end
+	end
+	local you = makeTitle(panel)
+	you.TextSize = 13
+	you.LayoutOrder = 4
+	you.TextColor3 = COLORS[mySeat]
+	you.Text = if data.seats[other] == 0 and not over then Text.get("game.wait") else ""
+	you.AutomaticSize = Enum.AutomaticSize.Y
+	you.Size = UDim2.fromOffset(204, 0)
+	you.TextWrapped = true
+	you.Visible = you.Text ~= ""
+	if not over then
+		local leave = makeButton(Text.get("game.leave"), 90)
+		leave.Name = "Leave"
+		leave.LayoutOrder = 5
+		leave.Parent = panel
+		leave.Activated:Connect(function()
+			callbacks.onGameLeave(data.id)
+		end)
+	end
+	panel.Visible = true
+end
+
+-- The guide's line (nil hides it), and the dock button it points at.
+function Hud.showGuide(data: { text: string, step: number, total: number, button: string? }?)
+	if guideGlow then
+		guideGlow:Destroy()
+		guideGlow = nil
+	end
+	guidePanel.Visible = data ~= nil
+	if not data then
+		return
+	end
+	guideText.Text = data.text
+	guideDots.Text = data.step .. "/" .. data.total
+	if data.button == "edit" then
+		local glow = Instance.new("UIStroke")
+		glow.Name = "GuideGlow"
+		glow.Color = ACCENT
+		glow.Thickness = 3
+		glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		glow.Parent = editButton
+		guideGlow = glow
+		task.spawn(function()
+			while glow.Parent do
+				tween(glow, 0.5, { Transparency = 0.7 })
+				task.wait(0.5)
+				tween(glow, 0.5, { Transparency = 0 })
+				task.wait(0.5)
+			end
+		end)
+	end
+end
+
+-- What the next door costs and how many are in the bag (for the store).
+function Hud.setDoors(info: { price: number?, have: number, saved: number })
+	doorInfo = info
+	paintDoorCard()
+end
+
+-- The number on the phone button (0 hides it).
+function Hud.setPhoneBadge(n: number)
+	phoneBadge.Visible = n > 0
+	phoneBadge.Text = if n > 9 then "9+" else tostring(n)
+end
+
+-- The phone button shakes: something new arrived.
+function Hud.buzzPhone()
+	local icon = phoneButton:FindFirstChild("Icon")
+	if icon and icon:IsA("GuiObject") then
+		task.spawn(function()
+			for i = 1, 6 do
+				icon.Rotation = if i % 2 == 0 then -14 else 14
+				task.wait(0.06)
+			end
+			icon.Rotation = 0
+		end)
+	end
+end
+
+function Hud.showShop(on: boolean)
+	shopPanel.Visible = on
+	-- The room goes soft and dark behind the store; you still see yourself.
+	local blur = storeBlur
+	if not blur then
+		blur = Instance.new("BlurEffect")
+		blur.Name = "StoreBlur"
+		blur.Size = 0
+		blur.Parent = game:GetService("Lighting")
+		storeBlur = blur
+	end
+	tween(blur, 0.25, { Size = if on then 14 else 0 })
+	if on then
+		Hud.showRooms(nil)
+		Hud.showSuite(nil)
+	else
+		revealPanel.Visible = false
+	end
+end
+
+-- Shows the piece a crate gave: its picture, its name, how rare it is.
+-- reward = it came from a Hotel Level, not a crate (no "open another").
+function Hud.showReveal(code: string, reward: boolean?)
+	local typeId, finish, serial = Rarity.parse(code)
+	if not typeId then
+		return
+	end
+	if reward and revealPanel.Visible then
+		table.insert(revealQueue, code)
+		return
+	end
+	local again = revealPanel:FindFirstChild("Again", true)
+	if again and again:IsA("TextButton") then
+		again.Text = Text.get("shop.again", { n = Rarity.CRATE[lastCrate].price })
+		again.Visible = not reward
+	end
+	local tier = Rarity.of(typeId)
+	local picture = revealPanel:FindFirstChild("Picture") :: Frame
+	picture:ClearAllChildren()
+	round(picture, 10)
+	outline(picture, tier.color, 3, 0)
+	preview(typeId, 104).Parent = picture
+	local name = revealPanel:FindFirstChild("Name") :: TextLabel
+	name.Text = Rarity.title(typeId, finish, serial)
+	name.TextColor3 = if finish then Rarity.FINISH[finish].color else tier.color
+	local tierLabel = revealPanel:FindFirstChild("Tier") :: TextLabel
+	tierLabel.Text = tier.name
+	tierLabel.TextColor3 = tier.color
+	revealPanel.Visible = false
+	revealPanel.Visible = true
+end
+
+function Hud.toast(text: string)
+	if not toastLabel then
+		return
+	end
+	toastToken += 1
+	local my = toastToken
+	toastLabel.Text = text
+	toastLabel.Visible = true
+	task.delay(2.5, function()
+		if toastToken == my then
+			toastLabel.Visible = false
+		end
+	end)
+end
+
+return Hud
