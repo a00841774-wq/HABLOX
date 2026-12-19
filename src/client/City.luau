@@ -460,9 +460,24 @@ local function buildBlocks()
 	end
 end
 
+-- Where a Blender street piece stands: on the pavement at (u, v), with its
+-- front (+X in Blender) turned towards (du, dv).
+local function facing(u: number, v: number, du: number, dv: number): CFrame
+	return CFrame.new(at(u, 0.4, v)) * CFrame.Angles(0, math.atan2(-dv, du), 0)
+end
+
 local function lamp(u: number, v: number, du: number, dv: number)
 	local parent = bucket(u, v)
 	local dark = rgb(34, 44, 40)
+	local cf = facing(u, v, du, dv)
+	if piece("lampPost", parent, cf, dark) then
+		local glow = piece("lampLight", parent, cf, rgb(255, 214, 150))
+		if glow then
+			glow.Material = Enum.Material.Neon
+			table.insert(nightParts, { part = glow, on = 0 })
+		end
+		return
+	end
 	box(parent, u - 0.3, u + 0.3, v - 0.3, v + 0.3, 0.4, 13, dark, Enum.Material.Metal)
 	box(parent, math.min(u, u + du * 3) - 0.2, math.max(u, u + du * 3) + 0.2, math.min(v, v + dv * 3) - 0.2, math.max(v, v + dv * 3) + 0.2, 12.6, 13, dark, Enum.Material.Metal)
 	local head = box(parent, u + du * 3 - 0.9, u + du * 3 + 0.9, v + dv * 3 - 0.9, v + dv * 3 + 0.9, 12, 12.6, rgb(255, 214, 150), Enum.Material.Neon)
@@ -523,6 +538,11 @@ end
 
 local function hydrant(u: number, v: number)
 	local f = folder :: Folder
+	local cf = facing(u, v, 0, 1)
+	if piece("hydrantBody", f, cf, rgb(200, 50, 44)) then
+		piece("hydrantCap", f, cf, rgb(232, 190, 70))
+		return
+	end
 	box(f, u - 0.6, u + 0.6, v - 0.6, v + 0.6, 0.4, 2.4, rgb(200, 50, 44))
 	box(f, u - 0.9, u + 0.9, v - 0.35, v + 0.35, 1.5, 2, rgb(170, 40, 36))
 end
@@ -601,8 +621,15 @@ local function snow()
 end
 
 -- A food cart with a striped umbrella, and somebody selling.
-local function cart(u: number, v: number)
+local function cart(u: number, v: number, du: number?, dv: number?)
 	local f = folder :: Folder
+	local cf = facing(u, v, du or 1, dv or 0)
+	if piece("cartBody", f, cf, rgb(206, 70, 70)) then
+		piece("cartDark", f, cf, rgb(40, 40, 46))
+		piece("cartShade", f, cf, rgb(244, 240, 230))
+		piece("cartStripes", f, cf, rgb(214, 60, 56))
+		return
+	end
 	box(f, u - 3, u + 3, v - 1.6, v + 1.6, 1.4, 4.2, rgb(196, 200, 206), Enum.Material.Metal)
 	box(f, u - 3.2, u + 3.2, v - 1.8, v + 1.8, 4.2, 4.6, rgb(206, 70, 70))
 	box(f, u - 2.6, u - 1.6, v - 1.9, v + 1.9, 0.4, 2.2, rgb(30, 30, 34))
@@ -612,6 +639,28 @@ local function cart(u: number, v: number)
 	shadeDisc.Shape = Enum.PartType.Cylinder
 	shadeDisc.Orientation = Vector3.new(0, 0, 90)
 	box(f, u - 0.4, u + 0.4, v - 0.4, v + 0.4, 9.8, 10.3, rgb(244, 240, 230))
+end
+
+-- Small things that make a pavement a street: a bench to sit on, a bin
+-- beside it, a mailbox now and then. Only with the Blender pieces.
+local function bench(u: number, v: number, du: number, dv: number)
+	local parent = bucket(u, v)
+	local cf = facing(u, v, du, dv)
+	if piece("benchWood", parent, cf, rgb(150, 98, 58)) then
+		piece("benchIron", parent, cf, rgb(34, 44, 40))
+	end
+end
+
+local function bin(u: number, v: number)
+	piece("binBody", bucket(u, v), facing(u, v, 1, 0), rgb(46, 92, 66))
+end
+
+local function mailbox(u: number, v: number, du: number, dv: number)
+	local parent = bucket(u, v)
+	local cf = facing(u, v, du, dv)
+	if piece("mailBody", parent, cf, rgb(44, 86, 170)) then
+		piece("mailTrim", parent, cf, rgb(28, 54, 120))
+	end
 end
 
 ----------------------------------------------------------------------------
@@ -845,12 +894,27 @@ local function build()
 			local v = if side < 0 then -curb else D + curb
 			lamp(a, v, 0, side)
 			lamp(a + 15, if side < 0 then -far else D + far, 0, -side)
+			-- between the lamps on the hotel's curb, looking at the hotel
+			if a + 15 < W + 10 then
+				bench(a + 15, v, 0, -side)
+				bin(a + 9.5, v)
+				if (a + 10) % 60 == 0 then
+					mailbox(a + 21, v, 0, -side)
+				end
+			end
 			tree(a, if side < 0 then -far - 4 else D + far + 4)
 		end
 		for a = -10, D + 10, 30 do
 			local u = if side < 0 then -curb else W + curb
 			lamp(u, a, side, 0)
 			lamp(if side < 0 then -far else W + far, a + 15, -side, 0)
+			if a + 15 < D + 10 then
+				bench(u, a + 15, -side, 0)
+				bin(u, a + 9.5)
+				if (a + 10) % 60 == 0 then
+					mailbox(u, a + 21, -side, 0)
+				end
+			end
 			tree(if side < 0 then -far - 4 else W + far + 4, a)
 		end
 	end
@@ -874,7 +938,7 @@ local function build()
 	hydrant(-WALK - ROAD - 2, D * 0.2)
 	hydrant(W * 0.8, D + WALK - 2)
 	cart(-WALK - ROAD - 5, D * 0.55)
-	cart(W * 0.45, -WALK - ROAD - 5)
+	cart(W * 0.45, -WALK - ROAD - 5, 0, 1)
 	snow()
 	task.wait()
 	buildTraffic(f)
