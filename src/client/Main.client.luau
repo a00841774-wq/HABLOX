@@ -35,6 +35,7 @@ local Leak = require(script.Parent.Leak)
 local City = require(script.Parent.City)
 local Floor = require(script.Parent.Floor)
 local Ride = require(script.Parent.Ride)
+local Arcade = require(script.Parent.Arcade)
 local Cat = require(script.Parent.Cat)
 local Suites = require(Shared.Suites)
 local Looks = require(Shared.Looks)
@@ -621,6 +622,7 @@ function handlers.snapshot(data)
 	Vibe.set(roomId, grid, data.vibe)
 	if changed then
 		Floor.setRoom(roomId, grid, data.items)
+		Arcade.setRoom(grid, data.items)
 		Ride.arrived()
 	end
 	Leak.setRoom(roomId)
@@ -857,6 +859,24 @@ end
 function handlers.drinks()
 	Feel.play("ui")
 	Floor.showMenu()
+end
+
+-- The arcade.
+function handlers.arcade(data)
+	Feel.play("toggle")
+	Arcade.open(data)
+end
+
+function handlers.arcadeResult(data)
+	Arcade.result(data)
+end
+
+function handlers.arcadeScores(data)
+	Arcade.setScores(data)
+end
+
+function handlers.arcadeBest(data)
+	Feel.bubble(data.userId, Text.get("game.bestBy", { name = data.name, score = data.score, game = Text.get("game." .. data.game) }))
 end
 
 -- The elevator's buttons.
@@ -2201,8 +2221,19 @@ local function photoHint(on: boolean)
 	end)
 end
 
+Arcade.init(send, {
+	-- Others see who is at the beat machine dancing.
+	onPlaying = function(gameId: string?)
+		if gameId == "beat" then
+			playEmote("dance")
+		else
+			stopEmote()
+		end
+	end,
+})
+
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed then
+	if processed or Arcade.isOpen() then
 		return
 	end
 	local t = input.UserInputType

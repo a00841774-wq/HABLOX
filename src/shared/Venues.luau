@@ -8,7 +8,8 @@ local Layouts = require(script.Parent.Layouts)
 local Venues = {}
 
 -- One wall tile is made of Blender parts: { mesh, colour, material, light? }.
--- Every `every`-th tile also gets the parts of `extra` (wall lamps).
+-- `extras` are parts for every so many tiles, or only for the tiles in `on`
+-- ("x" and "z" are the two back walls): wall lamps, pictures.
 export type WallKit = { { any } }
 export type Style = {
 	height: number, -- of the walls
@@ -18,8 +19,8 @@ export type Style = {
 	lineGlows: boolean?,
 	tile: WallKit,
 	overDoor: WallKit, -- parts that also run over the elevator
-	extra: WallKit?,
-	every: number?,
+	extras: { { every: number?, from: number?, on: { [string]: { number } }?, kit: WallKit } }?,
+	floorKit: ((x: number, y: number, h: number) -> (WallKit?, number))?, -- shapes on a tile, and their turn
 	floor: (x: number, y: number, h: number) -> (number, string), -- colour and material
 	sign: { side: string, at: number, y: number, kit: WallKit }?, -- at = its middle, in tiles
 }
@@ -69,11 +70,10 @@ Venues.STYLES = {
 			{ "vwJuiceBrass", 0xe0b042, "SmoothPlastic" },
 		},
 		overDoor = {},
-		extra = {
+		extras = { { every = 3, from = 0, kit = {
 			{ "vsconceBrass", 0xe0b042, "SmoothPlastic" },
 			{ "vsconceGlobe", 0xffe2ae, "Neon", 13 },
-		},
-		every = 3,
+		} } },
 		floor = function(x, y, h)
 			if h > 0 then
 				return if (x + y) % 2 == 0 then 0x8a5632 else 0x7e4d2c, "WoodPlanks"
@@ -84,6 +84,41 @@ Venues.STYLES = {
 			{ "vsignJuiceText", 0xffc06a, "Neon" },
 			{ "vsignJuiceGlass", 0x8fe8ff, "Neon" },
 			{ "vsignJuiceFruit", 0xff9a3a, "Neon" },
+		} },
+	},
+	arcade = {
+		height = 14,
+		fill = 0x232a66,
+		trim = 0x3a2a78,
+		line = 0x46dcff,
+		lineGlows = true,
+		tile = {
+			{ "vwArcBack", 0x232a66, "SmoothPlastic" },
+			{ "vwArcPanel", 0x4a3698, "SmoothPlastic" },
+			{ "vwArcStepA", 0xff4fa8, "SmoothPlastic" },
+			{ "vwArcStepB", 0xffd23a, "Neon" },
+			{ "vwArcLine", 0x46dcff, "Neon" },
+		},
+		overDoor = { { "vwArcLine", 0x46dcff, "Neon" } },
+		extras = {
+			{ on = { x = { 7 }, z = { 0, 13 } }, kit = { { "vwArcCat", 0x46dcff, "Neon", 10 } } },
+			{ on = { x = { 11 }, z = { 2, 11 } }, kit = { { "vwArcStar", 0xffd23a, "Neon" } } },
+		},
+		floor = function()
+			return 0x40387e, "Fabric"
+		end,
+		floorKit = function(x, y)
+			local mix = (x * 7 + y * 13 + x * y) % 5
+			local kit: WallKit = if mix == 0 then { { "vfArcA", 0xff4fa8, "SmoothPlastic" }, { "vfArcB", 0x46dcff, "SmoothPlastic" } }
+				elseif mix == 1 then { { "vfArcC", 0xffd23a, "SmoothPlastic" } }
+				elseif mix == 2 then { { "vfArcB", 0xffd23a, "SmoothPlastic" }, { "vfArcC", 0xff4fa8, "SmoothPlastic" } }
+				elseif mix == 3 then { { "vfArcA", 0x46dcff, "SmoothPlastic" } }
+				else { { "vfArcC", 0x46dcff, "SmoothPlastic" }, { "vfArcA", 0xffd23a, "SmoothPlastic" } }
+			return kit, (x * 3 + y * 5) % 4
+		end,
+		sign = { side = "z", at = 8, y = 11.4, kit = {
+			{ "vsignArcadeText", 0xff6ab8, "Neon" },
+			{ "vsignArcadeFrame", 0xffd23a, "Neon" },
 		} },
 	},
 } :: { [string]: Style }
@@ -182,6 +217,47 @@ Venues.LIST = {
 			{ "chairMustard", 12, 8, 2 },
 		},
 		vibe = { mood = "lounge", song = "mix:cafe", fx = {} },
+	},
+	{
+		key = "arcade",
+		id = "venue:arcade",
+		layout = {
+			name = "Arcade",
+			heightmap = map(14, 12, 99, 99, 0),
+			door = { x = 0, y = 1 },
+			doors = { { x = 0, y = 1, wall = "x", to = 0, kind = "lift" } },
+			style = "arcade",
+		},
+		furniture = {
+			-- along the back wall
+			{ "vtowercab", 2, 0, 1 },
+			{ "vtowercab", 3, 0, 1 },
+			{ "vbeat", 4, 0, 1 },
+			{ "vbeatpad", 5, 1, 1 },
+			{ "vbeat", 8, 0, 1 },
+			{ "vbeatpad", 9, 1, 1 },
+			{ "vtowercab", 12, 0, 1 },
+			{ "vending", 13, 0, 1 },
+			-- prizes, and the score board
+			{ "vkeeper", 0, 3, 0 },
+			{ "vprize", 1, 3, 0 },
+			{ "vgum", 0, 7, 0 },
+			{ "vscores", 0, 8, 0 },
+			{ "vgum", 0, 11, 0 },
+			-- in the middle
+			{ "vbagdash", 4, 5, 0 },
+			{ "vbagdash", 4, 8, 0 },
+			{ "vbagdash", 8, 5, 0 },
+			{ "vbagdash", 8, 8, 0 },
+			-- somewhere to sit
+			{ "vtable", 12, 5, 0 },
+			{ "glowcube", 12, 4, 0 },
+			{ "glowcube", 12, 6, 0 },
+			{ "vtable", 12, 9, 0 },
+			{ "glowcube", 12, 8, 0 },
+			{ "glowcube", 12, 10, 0 },
+		},
+		vibe = { mood = "arcade", song = "mix:retro", fx = {} },
 	},
 } :: { Venue }
 

@@ -2967,6 +2967,37 @@ do
 		{ "vgrandBody", 0x24202a, "SmoothPlastic" }, { "vgrandLid", 0x2c2834, "SmoothPlastic" }, { "vgrandBrass", BRASSY, "SmoothPlastic" }, { "vgrandStrings", 0xd8c070, "SmoothPlastic" },
 		{ "vgrandKeys", WHITE, "SmoothPlastic" }, { "vgrandSharps", 0x101014, "SmoothPlastic" }, { "vgrandSheet", CREAM, "SmoothPlastic" },
 	})
+	-- The arcade's machines (client/Arcade plays the games).
+	venue("vtowercab", "Tower Machine", 1, 1, {
+		{ "vcabBody", 0x2c2c48, "SmoothPlastic" }, { "vcabSides", TEAL, "SmoothPlastic" }, { "vcabScreen", 0x1c2a66, "Neon" }, { "vcabGlow", 0xffd23a, "Neon" },
+		{ "vcabStick", RED, "SmoothPlastic" }, { "vcabButtons", 0xffd23a, "SmoothPlastic" }, { "vcabTower", RED, "SmoothPlastic" }, { "vcabTowerArt", 0xff7a4a, "Neon" },
+	}, { use = "game", useLabel = "Play", game = "tower" })
+	local mid = Vector3.new(0, 0, 2) -- two tiles of machine in the middle of three
+	venue("vbeat", "Beat Machine", 1, 3, {
+		{ "vbeatBody", 0x4a3698, "SmoothPlastic", nil, nil, nil, mid }, { "vbeatScreen", 0x1c2a66, "Neon", "screen", nil, nil, mid }, { "vbeatCones", 0x55586a, "SmoothPlastic", nil, nil, nil, mid },
+		{ "vbeatNeon", HOT, "Neon", nil, nil, nil, mid }, { "vbeatSign", ICE, "Neon", nil, nil, nil, mid },
+	}, { use = "game", useLabel = "Play", game = "beat" })
+	local pad = Vector3.new(-3.2, 0, -2)
+	venue("vbeatpad", "Beat Pad", 1, 1, {
+		{ "vbeatPad", 0x2c2c48, "SmoothPlastic", nil, nil, nil, pad }, { "vbeatArrowsA", HOT, "Neon", nil, nil, nil, pad }, { "vbeatArrowsB", ICE, "Neon", nil, nil, nil, pad },
+	}, { walkable = true, step = 2 })
+	venue("vbagdash", "Bag Dash", 1, 2, {
+		{ "vbagsBody", RED, "SmoothPlastic" }, { "vbagsTrim", 0xffd23a, "SmoothPlastic" }, { "vbagsHoles", 0x1a1a22, "SmoothPlastic" }, { "vbagsCasesA", TEAL, "SmoothPlastic", "bob" },
+		{ "vbagsCasesB", WALNUT, "SmoothPlastic" }, { "vbagsStraps", MARBLY, "SmoothPlastic" }, { "vbagsSign", 0xfff4d8, "Neon" },
+	}, { use = "game", useLabel = "Play", game = "bags" })
+	venue("vprize", "Prize Counter", 1, 4, {
+		{ "vprizeBody", 0x4a3698, "SmoothPlastic" }, { "vprizeGlass", 0xcfeeff, "Glass", "clear" }, { "vprizeNeon", HOT, "Neon" },
+	})
+	venue("vgum", "Gumball Machine", 1, 1, {
+		{ "vgumBase", RED, "SmoothPlastic" }, { "vgumGlass", 0xe6f6ff, "Glass", "clear" }, { "vgumBallsA", 0xffd23a, "SmoothPlastic" }, { "vgumBallsB", ICE, "SmoothPlastic" },
+		{ "vgumBallsC", HOT, "SmoothPlastic" }, { "vgumMetal", 0xb0b4c0, "Metal" },
+	})
+	venue("vscores", "Best Scores", 1, 3, {
+		{ "vscoreFrame", TEAL, "SmoothPlastic" }, { "vscoreBulbs", 0xffe2ae, "Neon", "twinkle" }, { "vscoreGlass", 0x14142a, "SmoothPlastic" },
+	})
+	venue("vkeeper", "Arcade Keeper", 1, 4, {
+		{ "vplushShelf", WALNUT, "Wood" }, { "vplushA", 0xff9ac0, "Fabric" }, { "vplushB", 0x7ad0ff, "Fabric" }, { "vplushC", 0xffd23a, "Fabric" }, { "vplushFaces", 0x222226, "SmoothPlastic" },
+	})
 	-- Where the staff stand (server/Crew adds the person).
 	venue("vdj", "DJ", 1, 2, {})
 	venue("vserver", "Juice Maker", 1, 5, {}, { use = "serve", useLabel = "Order a drink" })

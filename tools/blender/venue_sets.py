@@ -798,3 +798,480 @@ def _(p):
 @piece("floors1", "npcDinerBand")
 def _(p):
     p.puff(-0.47, -0.65, 0.48, 0.47, 0.65, 0.7, C, e=0.3, nu=18, nv=6)
+
+
+# =================================================================== ARCADE
+
+def side(p, pts, y0, y1):
+    """A flat shape drawn in (x, z), from y0 to y1 wide."""
+    b = bmesh.new()
+    one = [b.verts.new((x, y0, z)) for x, z in pts]
+    two = [b.verts.new((x, y1, z)) for x, z in pts]
+    b.faces.new(one)
+    b.faces.new(two[::-1])
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        b.faces.new((one[j], one[i], two[i], two[j]))
+    p._take(b, C)
+    flat(p, len(pts) + 2)
+
+
+def pixels(p, rows, x, y_mid, z_top, size, deep=0.16):
+    """A little picture of square blocks on a wall, read from the front."""
+    w = len(rows[0])
+    for r, row in enumerate(rows):
+        c = 0
+        while c < w:
+            if row[c] == "#":
+                e = c
+                while e < w and row[e] == "#":
+                    e += 1
+                # read from the front: left is +y
+                p.box(x, y_mid + (w / 2 - e) * size, z_top - (r + 1) * size, x + deep, y_mid + (w / 2 - c) * size, z_top - r * size, C, bevel=0.0)
+                c = e
+            else:
+                c += 1
+
+
+CAT = ["#.....#", "##...##", "#######", "#.###.#", "#######", "##.#.##", ".#####."]
+STAR = ["...#...", "...#...", "#######", ".#####.", "..###..", ".##.##.", ".#...#."]
+
+
+@piece("floors2", "vwArcBack")
+def _(p):
+    p.box(-0.8, 0.0, -1.2, 0.0, 4.0, TALL, C, bevel=0.0)
+    p.box(-0.8, 0.0, TALL - 0.5, 0.45, 4.0, TALL + 0.1, C, bevel=0.05)
+
+
+@piece("floors2", "vwArcPanel")
+def _(p):
+    p.box(0.0, 0.0, 0.0, 0.35, 4.0, 0.6, C, bevel=0.04)
+    for k in range(2):
+        p.box(0.0, 2 * k + 0.08, 0.75, 0.3, 2 * k + 1.92, 3.9, C, bevel=0.14)
+
+
+@piece("floors2", "vwArcStepA")
+def _(p):
+    # a staircase of blocks running along the wall
+    for k, z in enumerate((4.5, 5.0, 5.5, 5.0)):
+        p.box(0.0, k, z, 0.22, k + 1.0, z + 0.5, C, bevel=0.0)
+
+
+@piece("floors2", "vwArcStepB")
+def _(p):
+    for k, z in enumerate((5.1, 5.6, 6.1, 5.6)):
+        p.box(0.0, k, z, 0.18, k + 1.0, z + 0.25, C, bevel=0.0)
+
+
+@piece("floors2", "vwArcLine")
+def _(p):
+    p.box(0.0, 0.0, TALL - 0.75, 0.3, 4.0, TALL - 0.55, C, bevel=0.03)
+
+
+@piece("floors2", "vwArcCat")
+def _(p):
+    pixels(p, CAT, 0.0, 2.0, 10.9, 0.36)
+
+
+@piece("floors2", "vwArcStar")
+def _(p):
+    pixels(p, STAR, 0.0, 2.0, 10.9, 0.36)
+
+
+# ---- the carpet: loose shapes lying on a tile (its middle is 0, 0, 0)
+
+@piece("floors2", "vfArcA")
+def _(p):
+    for cx, cy, r, a in ((-1.1, 0.9, 0.5, 0.3), (1.2, -1.0, 0.36, 1.5)):
+        pts = [(cx + r * cos(a + 2 * pi * k / 3), cy + r * sin(a + 2 * pi * k / 3)) for k in range(3)]
+        b = bmesh.new()
+        lo = [b.verts.new((x, y, 0.0)) for x, y in pts]
+        hi = [b.verts.new((x, y, 0.03)) for x, y in pts]
+        b.faces.new(hi)
+        for i in range(3):
+            j = (i + 1) % 3
+            b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+        p._take(b, C)
+        flat(p, 4)
+
+
+@piece("floors2", "vfArcB")
+def _(p):
+    pts = [(0.2, 1.5), (0.6, 1.2), (0.3, 0.8), (0.75, 0.5), (0.45, 0.1), (0.9, -0.2)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        L = math.hypot(x1 - x0, y1 - y0)
+        m = Matrix.Translation(((x0 + x1) / 2, (y0 + y1) / 2, 0.015)) @ Matrix.Rotation(math.atan2(y1 - y0, x1 - x0), 4, "Z") @ Matrix.Diagonal((L + 0.1, 0.14, 0.03, 1))
+        b = bmesh.new()
+        bmesh.ops.create_cube(b, size=1.0)
+        p._take(b, C, m)
+        flat(p, 6)
+
+
+@piece("floors2", "vfArcC")
+def _(p):
+    for x, y, r in ((-0.9, -1.1, 0.34), (-0.1, 0.1, 0.16), (1.4, 1.3, 0.22)):
+        p.lathe(x, y, [(0, 0.0), (r, 0.0), (r, 0.03), (0, 0.03)], C, n=14)
+
+
+# ---- the cabinets: one body, three games
+
+CAB = [(0.35, 0.0), (3.1, 0.0), (3.1, 2.9), (3.55, 3.5), (3.5, 3.85), (2.5, 4.25), (1.95, 6.5), (2.9, 6.9), (2.9, 8.0), (0.35, 8.0)]
+
+
+@piece("floors2", "vcabBody")
+def _(p):
+    inner = [(0.4, 0.15), (2.9, 0.15), (2.9, 3.0), (3.3, 3.55), (2.4, 4.0), (1.8, 6.5), (2.7, 6.95), (2.7, 7.9), (0.4, 7.9)]
+    side(p, inner, 0.55, 3.45)
+    p.box(2.85, 1.2, 0.9, 2.98, 2.8, 2.4, C, bevel=0.05)
+
+
+@piece("floors2", "vcabSides")
+def _(p):
+    side(p, CAB, 0.3, 0.62)
+    side(p, CAB, 3.38, 3.7)
+
+
+@piece("floors2", "vcabScreen")
+def _(p):
+    side(p, [(2.42, 4.3), (2.46, 4.32), (1.96, 6.36), (1.9, 6.34)], 0.85, 3.15)
+
+
+@piece("floors2", "vcabGlow")
+def _(p):
+    p.box(2.7, 0.66, 7.0, 2.84, 3.34, 7.85, C, bevel=0.04)
+    for y in (0.46, 3.54):
+        bar(p, (3.12, y, 0.1), (3.12, y, 2.9), 0.05)
+
+
+@piece("floors2", "vcabStick")
+def _(p):
+    bar(p, (2.95, 2.85, 3.7), (3.0, 2.85, 4.25), 0.06)
+    ball(p, 3.0, 2.85, 4.35, 0.19)
+
+
+@piece("floors2", "vcabButtons")
+def _(p):
+    for k in range(3):
+        p.lathe(2.95, 2.0 - 0.48 * k, [(0, 3.7), (0.17, 3.7), (0.15, 3.92), (0, 3.95)], C, n=10)
+    for y in (1.65, 2.35):
+        p.box(2.95, y - 0.14, 1.6, 3.06, y + 0.14, 2.1, C, bevel=0.02)
+
+
+def marquee(name, text, size):
+    @piece("floors2", name)
+    def _(p):
+        words(p, text, size, 2.9, 2.0, 7.42, deep=0.1)
+
+
+marquee("vcabTower", "TOWER", 0.72)
+
+# the picture on the cabinet's screen: a wobbly tower of blocks
+
+
+@piece("floors2", "vcabTowerArt")
+def _(p):
+    for k, dy in enumerate((0.0, 0.06, -0.08, 0.05, 0.2)):
+        z = 4.5 + 0.36 * k
+        x = 2.47 - (z - 4.32) * 0.2451
+        p.box(x - 0.06, 1.55 + dy, z, x + 0.06, 2.45 + dy, z + 0.3, C, bevel=0.0)
+
+
+# ---- the beat machine: a screen, two speakers and a pad to dance on (2 x 2)
+
+@piece("floors2", "vbeatBody")
+def _(p):
+    side(p, [(0.3, 0.0), (2.6, 0.0), (2.6, 3.6), (2.1, 4.4), (1.8, 8.2), (2.4, 8.5), (2.4, 9.6), (0.3, 9.6)], 1.3, 6.7)
+    for y in (0.75, 7.25):
+        p.box(0.4, y - 0.6, 0.0, 2.3, y + 0.6, 7.4, C, bevel=0.15)
+
+
+@piece("floors2", "vbeatScreen")
+def _(p):
+    side(p, [(2.12, 4.6), (2.18, 4.62), (1.88, 8.0), (1.8, 8.0)], 1.8, 6.2)
+
+
+@piece("floors2", "vbeatCones")
+def _(p):
+    for y in (0.75, 7.25):
+        for z, r in ((1.6, 0.48), (3.6, 0.48), (5.6, 0.4)):
+            cone(p, y, z, r, 2.32)
+
+
+@piece("floors2", "vbeatNeon")
+def _(p):
+    for y in (1.36, 6.64):
+        bar(p, (2.66, y, 0.2), (2.66, y, 3.6), 0.08)
+    for y in (0.75, 7.25):
+        for z, r in ((1.6, 0.54), (3.6, 0.54), (5.6, 0.46)):
+            m = Matrix.Translation((2.34, 0, z)) @ Matrix.Rotation(pi / 2, 4, "Y")
+            prof = [(r + 0.05 * cos(2 * pi * k / 6), 0.05 * sin(2 * pi * k / 6)) for k in range(6)]
+            p.lathe(0, y, prof + prof[:1], C, n=20, matrix=m)
+
+
+@piece("floors2", "vbeatSign")
+def _(p):
+    words(p, "BEAT", 1.15, 2.46, 4.0, 9.05, deep=0.14)
+
+
+@piece("floors2", "vbeatPad")
+def _(p):
+    p.box(3.0, 1.3, 0.0, 7.8, 6.7, 0.35, C, bevel=0.1)
+    # the bar behind the dancer
+    p.tube([(7.4, 1.7, 0.2), (7.4, 1.7, 2.6), (7.4, 2.1, 3.0), (7.4, 5.9, 3.0), (7.4, 6.3, 2.6), (7.4, 6.3, 0.2)], 0.13, C, n=8)
+
+
+ARROWS = {"N": (0.0, (3.9, 4.0)), "S": (pi, (6.5, 4.0)), "E": (pi / 2, (5.2, 2.55)), "W": (-pi / 2, (5.2, 5.45))}
+
+
+def arrow(p, cx, cy, a, s, z0, z1):
+    pts = [(-0.55, 0.0), (0.05, 0.6), (0.05, 0.22), (0.55, 0.22), (0.55, -0.22), (0.05, -0.22), (0.05, -0.6)]
+    b = bmesh.new()
+    vs = [(cx + s * (x * cos(a) - y * sin(a)), cy + s * (x * sin(a) + y * cos(a))) for x, y in pts]
+    lo = [b.verts.new((x, y, z0)) for x, y in vs]
+    hi = [b.verts.new((x, y, z1)) for x, y in vs]
+    b.faces.new(hi)
+    b.faces.new(lo[::-1])
+    for i in range(7):
+        j = (i + 1) % 7
+        b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    p._take(b, C)
+    flat(p, 9)
+
+
+@piece("floors2", "vbeatArrowsA")
+def _(p):
+    for k in ("N", "S"):
+        a, (x, y) = ARROWS[k]
+        arrow(p, x, y, a, 1.0, 0.33, 0.43)
+
+
+@piece("floors2", "vbeatArrowsB")
+def _(p):
+    for k in ("E", "W"):
+        a, (x, y) = ARROWS[k]
+        arrow(p, x, y, a, 1.0, 0.33, 0.43)
+
+
+# ---- the suitcase game: a table with holes and cases popping out (1 x 2)
+
+@piece("floors2", "vbagsBody")
+def _(p):
+    side(p, [(0.5, 0.0), (3.1, 0.0), (3.3, 2.7), (0.5, 3.5)], 0.4, 7.6)
+    side(p, [(0.3, 0.0), (0.95, 0.0), (0.95, 7.0), (0.3, 7.0)], 0.4, 7.6)
+
+
+@piece("floors2", "vbagsTrim")
+def _(p):
+    p.box(0.2, 0.25, 6.9, 1.1, 7.75, 7.3, C, bevel=0.08)
+    for y in (0.33, 7.67):
+        side(p, [(0.35, 0.0), (3.2, 0.0), (3.45, 2.85), (0.35, 3.75)], y - 0.12, y + 0.12)
+
+
+def tabletop(x):
+    return 3.5 - (x - 0.5) * 0.8 / 2.8
+
+
+@piece("floors2", "vbagsHoles")
+def _(p):
+    for x in (1.5, 2.6):
+        for y in (1.6, 3.2, 4.8, 6.4):
+            z = tabletop(x)
+            p.lathe(x, y, [(0, z - 0.05), (0.46, z - 0.05), (0.46, z + 0.07), (0, z + 0.07)], C, n=14)
+
+
+def suitcase(p, x, y, part):
+    z = tabletop(x)
+    if part == "case":
+        p.box(x - 0.2, y - 0.4, z, x + 0.2, y + 0.4, z + 0.62, C, bevel=0.07)
+    else:
+        for s in (-0.22, 0.22):
+            p.box(x - 0.22, y + s - 0.05, z, x + 0.22, y + s + 0.05, z + 0.64, C, bevel=0.01)
+        p.tube([(x, y - 0.14, z + 0.6), (x, y - 0.14, z + 0.78), (x, y + 0.14, z + 0.78), (x, y + 0.14, z + 0.6)], 0.04, C, n=6)
+
+
+@piece("floors2", "vbagsCasesA")
+def _(p):
+    suitcase(p, 1.5, 1.6, "case")
+    suitcase(p, 2.6, 4.8, "case")
+
+
+@piece("floors2", "vbagsCasesB")
+def _(p):
+    suitcase(p, 1.5, 4.8, "case")
+    suitcase(p, 2.6, 1.6, "case")
+    suitcase(p, 1.5, 6.4, "case")
+
+
+@piece("floors2", "vbagsStraps")
+def _(p):
+    for x, y in ((1.5, 1.6), (2.6, 4.8), (1.5, 4.8), (2.6, 1.6), (1.5, 6.4)):
+        suitcase(p, x, y, "strap")
+
+
+@piece("floors2", "vbagsSign")
+def _(p):
+    words(p, "BAG DASH", 1.05, 1.0, 4.0, 5.6, deep=0.14)
+
+
+# ---- the prize counter (1 x 4) and the shelf of plush cats behind it
+
+@piece("floors2", "vprizeBody")
+def _(p):
+    p.box(0.8, 0.2, 0.0, 3.1, 15.8, 0.5, C, bevel=0.06)
+    p.box(0.7, 0.1, 2.9, 3.2, 15.9, 3.2, C, bevel=0.08)
+    for y in (0.35, 5.3, 10.7, 15.65):
+        p.box(0.8, y - 0.15, 0.5, 3.1, y + 0.15, 2.9, C, bevel=0.03)
+    p.box(0.8, 0.3, 0.5, 1.0, 15.7, 2.9, C, bevel=0.0)
+
+
+@piece("floors2", "vprizeGlass")
+def _(p):
+    p.box(2.95, 0.5, 0.5, 3.03, 15.5, 2.9, C, bevel=0.0)
+
+
+@piece("floors2", "vprizeNeon")
+def _(p):
+    p.box(3.08, 0.2, 2.72, 3.24, 15.8, 2.86, C, bevel=0.02)
+    p.box(3.08, 0.2, 0.2, 3.2, 15.8, 0.34, C, bevel=0.02)
+
+
+def plush(p, x, y, z, s, part):
+    if part == "body":
+        ball(p, x, y, z + 0.42 * s, 0.42 * s, nu=12, nv=8)
+        ball(p, x + 0.04, y, z + 1.05 * s, 0.4 * s, nu=14, nv=8)
+        for d in (-1, 1):
+            p.lathe(x, y + d * 0.24 * s, [(0.15 * s, z + 1.28 * s), (0.0, z + 1.65 * s)], C, n=6)
+            ball(p, x + 0.32 * s, y + d * 0.2 * s, z + 0.14 * s, 0.15 * s, nu=8, nv=6)
+    else:
+        for d in (-1, 1):
+            ball(p, x + 0.38 * s + 0.04, y + d * 0.15 * s, z + 1.1 * s, 0.06 * s, nu=8, nv=6)
+        ball(p, x + 0.42 * s + 0.02, y, z + 0.98 * s, 0.05 * s, nu=8, nv=6)
+
+
+SHELF_Y = [1.2 + 1.95 * k for k in range(8)]
+
+
+@piece("floors2", "vplushShelf")
+def _(p):
+    for z in (6.0, 8.6):
+        p.box(0.0, 0.2, z, 1.3, 15.8, z + 0.25, C, bevel=0.05)
+    for y in (0.2, 15.6):
+        p.box(0.0, y, 5.4, 1.1, y + 0.2, 10.6, C, bevel=0.05)
+
+
+def plush_row(name, pick, part):
+    @piece("floors2", name)
+    def _(p):
+        for k, y in enumerate(SHELF_Y):
+            for r, z in enumerate((6.25, 8.85)):
+                if part == "face" or (k + r) % 3 == pick:
+                    plush(p, 0.62, y, z, 1.0, part)
+
+
+plush_row("vplushA", 0, "body")
+plush_row("vplushB", 1, "body")
+plush_row("vplushC", 2, "body")
+plush_row("vplushFaces", 0, "face")
+
+
+# one plush on its own (the cat that jumps out in Bag Dash)
+@piece("floors2", "vcatBody")
+def _(p):
+    plush(p, 0.0, 0.0, -0.8, 1.0, "body")
+
+
+@piece("floors2", "vcatFace")
+def _(p):
+    plush(p, 0.0, 0.0, -0.8, 1.0, "face")
+
+
+@piece("floors2", "vbagCase")
+def _(p):
+    p.box(-0.35, -0.75, -0.6, 0.35, 0.75, 0.5, C, bevel=0.12)
+
+
+@piece("floors2", "vbagTrim")
+def _(p):
+    for s in (-0.42, 0.42):
+        p.box(-0.38, s - 0.09, -0.62, 0.38, s + 0.09, 0.53, C, bevel=0.02)
+    p.tube([(0, -0.25, 0.48), (0, -0.25, 0.8), (0, 0.25, 0.8), (0, 0.25, 0.48)], 0.07, C, n=8)
+
+
+# ---- a gumball machine
+
+@piece("floors2", "vgumBase")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0), (0.95, 0), (0.95, 0.2), (0.3, 0.45), (0.25, 2.2), (0.75, 2.5), (0.85, 3.5), (0.7, 3.7), (0, 3.7)], C, n=18)
+    p.lathe(2.0, 2.0, [(0, 5.75), (0.7, 5.75), (0.6, 6.05), (0.15, 6.2), (0, 6.3)], C, n=18)
+
+
+@piece("floors2", "vgumGlass")
+def _(p):
+    ball(p, 2.0, 2.0, 4.75, 1.2, nu=20, nv=12)
+
+
+def gums(name, seed):
+    @piece("floors2", name)
+    def _(p):
+        import random
+        rnd = random.Random(seed)
+        for _k in range(9):
+            a, r, z = rnd.uniform(0, 2 * pi), rnd.uniform(0.1, 0.85), rnd.uniform(3.95, 4.75)
+            r *= min(1.0, math.sqrt(max(0.05, 1.1 - (z - 4.75) ** 2)) - 0.15)
+            ball(p, 2.0 + r * cos(a), 2.0 + r * sin(a), z, 0.22, nu=8, nv=6)
+
+
+gums("vgumBallsA", 1)
+gums("vgumBallsB", 2)
+gums("vgumBallsC", 3)
+
+
+@piece("floors2", "vgumMetal")
+def _(p):
+    p.box(2.7, 1.65, 2.6, 2.95, 2.35, 3.3, C, bevel=0.05)
+    p.lathe(0, 0, [(0, -0.1), (0.2, -0.1), (0.2, 0.1), (0, 0.1)], C, n=10, matrix=Matrix.Translation((3.0, 2.0, 2.95)) @ Matrix.Rotation(pi / 2, 4, "Y"))
+
+
+# ---- the high-score board (1 x 3, hangs on the wall; text is drawn in game)
+
+@piece("floors2", "vscoreFrame")
+def _(p):
+    p.box(0.0, 0.2, 3.6, 0.5, 11.8, 12.0, C, bevel=0.14)
+
+
+@piece("floors2", "vscoreBulbs")
+def _(p):
+    for k in range(13):
+        y = 0.5 + 11.0 * k / 12
+        for z in (3.88, 11.72):
+            ball(p, 0.52, y, z, 0.15, nu=8, nv=6)
+    for k in range(1, 9):
+        z = 3.88 + 7.84 * k / 9
+        for y in (0.5, 11.5):
+            ball(p, 0.52, y, z, 0.15, nu=8, nv=6)
+
+
+@piece("floors2", "vscoreGlass")
+def _(p):
+    p.box(0.48, 0.85, 4.2, 0.6, 11.15, 11.4, C, bevel=0.0)
+
+
+# ---- the sign, and the keeper's cap
+
+@piece("floors2", "vsignArcadeText")
+def _(p):
+    words(p, "ARCADE", 2.0, 0.35, 0.0, 0.0, deep=0.2)
+
+
+@piece("floors2", "vsignArcadeFrame")
+def _(p):
+    for z in (-1.35, 1.35):
+        y = -5.0
+        for k in range(10):
+            p.box(0.1, y + k, z - 0.1 + (0.2 if k % 2 else 0), 0.3, y + k + 1.0, z + 0.1 + (0.2 if k % 2 else 0), C, bevel=0.0)
+
+
+@piece("floors2", "npcCap")
+def _(p):
+    p.puff(-0.66, -0.66, 0.28, 0.66, 0.66, 0.98, C, e=0.75, nu=18, nv=10)
+    p.puff(0.3, -0.5, 0.34, 1.15, 0.5, 0.48, C, e=0.7, nu=16, nv=6)

@@ -26,6 +26,7 @@ group.Parent = SoundService
 local sound: Sound -- the song playing now; every song gets a fresh one
 local here = false
 local muted = false
+local hushed = false -- while an arcade game plays its own song
 local started = false
 local queue: { any } = {}
 local last: any = nil
@@ -126,7 +127,7 @@ local roomAsset: string? = nil
 local parked: Sound? = nil
 
 local function fadeRoom(seconds: number)
-	TweenService:Create(roomGroup, TweenInfo.new(seconds), { Volume = if roomAsset and not muted then 1 else 0 }):Play()
+	TweenService:Create(roomGroup, TweenInfo.new(seconds), { Volume = if roomAsset and not muted and not hushed then 1 else 0 }):Play()
 end
 
 -- Where the song should be right now, for everyone.
@@ -245,6 +246,11 @@ function Music.setHere(on: boolean)
 		here = on
 		update()
 	end
+end
+
+function Music.hush(on: boolean)
+	hushed = on
+	fadeRoom(0.4)
 end
 
 function Music.isMuted(): boolean

@@ -35,6 +35,7 @@ local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
 local Crew = require(script.Parent.Crew)
 local Floors = require(script.Parent.Floors)
+local Arcade = require(script.Parent.Arcade)
 local Daily = require(script.Parent.Daily)
 local Hosting = require(script.Parent.Hosting)
 local Gifting = require(script.Parent.Gifting)
@@ -1021,6 +1022,9 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
 	Floors.moved(player, old, room)
+	if room.id == "venue:arcade" then
+		Arcade.entered(player)
+	end
 	if room.id == LOBBY_ID then
 		task.delay(1.5, conciergeDoes, "wave")
 	end
@@ -3322,6 +3326,48 @@ Floors.install(actions :: any, uses :: any, remote, notice, {
 	walking = function(player: Player): boolean
 		local walker = walkers[player.UserId]
 		return walker ~= nil and (walker.moving or #walker.path > 0)
+	end,
+})
+
+Arcade.install(actions :: any, uses :: any, remote, notice, {
+	defs = Furniture.defs,
+	giveCoins = giveCoins,
+	broadcast = broadcast,
+	walkThen = walkThen,
+	roomOf = function(player: Player): Room?
+		return avatarRoom[player.UserId]
+	end,
+	walking = function(player: Player): boolean
+		local walker = walkers[player.UserId]
+		return walker ~= nil and (walker.moving or #walker.path > 0)
+	end,
+	-- The free tile in front of a machine, the middle one first.
+	frontOf = function(room: Room, avatar: RoomRules.Avatar, item: RoomRules.Item): (number?, number?)
+		local dir = World3D.FACING[item.rot]
+		local dx, dy = math.round(dir.X), math.round(dir.Z)
+		local tiles = Furniture.tiles(Furniture.defs[item.type], item.x, item.y, item.rot)
+		local others = othersTiles(room, avatar.userId)
+		local mx, my = 0, 0
+		for _, t in ipairs(tiles) do
+			mx += t[1] / #tiles
+			my += t[2] / #tiles
+		end
+		table.sort(tiles, function(a, b)
+			return math.abs(a[1] - mx) + math.abs(a[2] - my) < math.abs(b[1] - mx) + math.abs(b[2] - my)
+		end)
+		for _, t in ipairs(tiles) do
+			local x, y = t[1] + dx, t[2] + dy
+			if not others[Pathfinder.key(x, y)] and RoomRules.isWalkable(room.state, x, y) then
+				if (x == avatar.x and y == avatar.y) or Pathfinder.find(room.state, avatar.x, avatar.y, x, y, others) then
+					return x, y
+				end
+			end
+		end
+		return nil, nil
+	end,
+	faceMachine = function(room: Room, avatar: RoomRules.Avatar, item: RoomRules.Item)
+		pose(room, avatar, "look", (avatar :: any).spot, -World3D.FACING[item.rot], 0.2)
+		syncBody(avatar)
 	end,
 })
 

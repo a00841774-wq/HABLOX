@@ -293,6 +293,7 @@ Looks.MOODS = {
 -- The light of the hotel's own floors (not one of the choices for a lounge).
 Looks.FLOOR_MOODS = {
 	{ id = "dancehall", swatch = rgb(110, 80, 190), ambient = rgb(186, 166, 236), sun = 0, tint = rgb(246, 238, 255), saturation = 0.15, contrast = 0.04, lamp = 0 },
+	{ id = "arcade", swatch = rgb(90, 110, 230), ambient = rgb(206, 196, 246), sun = 0.3, tint = rgb(250, 246, 255), saturation = 0.08, contrast = 0, lamp = 0 },
 	{ id = "lounge", swatch = rgb(230, 170, 100), ambient = rgb(232, 204, 176), sun = 0.9, tint = rgb(255, 244, 228), saturation = 0, contrast = 0, lamp = 1 },
 } :: { Mood }
 

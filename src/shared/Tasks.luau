@@ -21,6 +21,7 @@ local ALONE: { Task } = {
 	{ id = "game", need = 1 }, -- finish a game at a game table
 	{ id = "pet", need = 1 }, -- pet the hotel cat in the lobby
 	{ id = "wish", need = 1 }, -- make a wish at the lobby fountain
+	{ id = "arcade", need = 2 }, -- play games in the arcade
 }
 -- No task ever needs another player (Miguel's rule): visiting and liking
 -- suites still pay Hotel Level points, but they are never a daily task.

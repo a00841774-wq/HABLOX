@@ -49,6 +49,11 @@ local LOOKS: { [string]: Look } = {
 		},
 		between = { "wave", "laugh" },
 	},
+	vkeeper = {
+		skin = rgb(204, 146, 108), top = rgb(70, 200, 220), legs = rgb(46, 48, 78),
+		wear = { { limb = "Head", mesh = "npcCap", color = rgb(255, 79, 168), material = Enum.Material.Fabric } },
+		between = { "wave", "cheer", "laugh" },
+	},
 	vpianist = {
 		skin = rgb(120, 78, 56), top = rgb(58, 86, 140), legs = rgb(46, 48, 78), sleeves = rgb(250, 246, 236), sit = true, plays = true,
 		wear = {

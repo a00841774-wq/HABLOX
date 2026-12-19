@@ -642,9 +642,15 @@ local function venueTile(parent: Instance, side: string, far: boolean, plane: nu
 	end
 	lay(look.tile)
 	local sign = look.sign
-	local bySign = sign ~= nil and not far and sign.side == side and math.abs(i + 0.5 - sign.at) < 2.6
-	if look.extra and i % (look.every or 1) == 0 and not bySign then
-		lay(look.extra)
+	if sign and not far and sign.side == side and math.abs(i + 0.5 - sign.at) < 2.6 then
+		return -- nothing behind the neon letters
+	end
+	for _, more in ipairs(look.extras or {}) do
+		local on = more.on
+		local here = if on then not far and table.find(on[side] or {}, i) ~= nil else i % (more.every or 1) == (more.from or 0)
+		if here then
+			lay(more.kit)
+		end
 	end
 end
 
@@ -691,6 +697,17 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 			local c, m = style.venue.floor(x, y, h)
 			plate = part("Tile", Vector3.new(T - 0.06, 0.2, T - 0.06), Vector3.new(cx, top - 0.05, cz), hexColor(c), floor, materialNamed(m))
 			slab.Color = shade(hexColor(c), 0.6)
+			local kit, turn = nil, 0
+			if style.venue.floorKit then
+				kit, turn = style.venue.floorKit(x, y, h)
+			end
+			for _, k in ipairs(kit or {}) do
+				local p = Meshes.place(floor, k[1], CFrame.new(cx, top + 0.05, cz) * CFrame.Angles(0, turn * math.pi / 2, 0))
+				if p then
+					p.Color, p.Material = hexColor(k[2]), materialNamed(k[3])
+					p.CanCollide, p.CanQuery, p.CastShadow = false, false, false
+				end
+			end
 		elseif not style.plain then
 			plate = Meshes.place(floor, if h > 0 and not old then "carpetTile" else board, corner, nil, if old then Assets[board .. "Dark"] else nil)
 		end
