@@ -22,11 +22,11 @@ Levels.XP = {
 }
 
 -- Monies for coming back: day 1, 2, 3... of a row of days (then it stays).
-Levels.DAILY_MONIES = { 20, 30, 40, 50, 60, 80, 100 }
+Levels.DAILY_MONIES = { 50, 60, 70, 80, 100, 120, 200 }
 
 -- Points needed to go from `level` to the next one.
 function Levels.need(level: number): number
-	return 100 + 60 * (level - 1)
+	return 100 + 40 * (level - 1)
 end
 
 -- Level, points into it, and points it takes, for a total of points.

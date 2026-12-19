@@ -1891,7 +1891,7 @@ local function giveCoins(player: Player, amount: number)
 end
 
 -- A few Coins for hanging out: double with company, nothing when idle.
-local PAY_EVERY, PAY = 5 * 60, 10
+local PAY_EVERY, PAY = 5 * 60, 15
 task.spawn(function()
 	local played: { [Player]: number } = {}
 	while true do
