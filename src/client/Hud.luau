@@ -799,6 +799,13 @@ function Hud.build(gui: ScreenGui, cb)
 	close.Activated:Connect(function()
 		callbacks.onDeselect()
 	end)
+	local moveHint = makeTitle(selectionPanel)
+	moveHint.Name = "Hint"
+	moveHint.LayoutOrder = 3
+	moveHint.TextSize = 13
+	moveHint.TextColor3 = LIGHT
+	moveHint.TextTransparency = 0.25
+	moveHint.Text = Text.get("edit.moveHint")
 
 	-- Panel for another player you clicked on. First row: things anyone can
 	-- do. Second row: only in your own suite.
@@ -806,7 +813,7 @@ function Hud.build(gui: ScreenGui, cb)
 	playerTitle = makeTitle(playerPanel)
 	for rowIndex, menu in ipairs({
 		{ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { Text.get("give.button"), "give" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
-		{ { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban", "forever" } },
+		{ { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban for good", "forever" } },
 	}) do
 		local playerButtons = Instance.new("Frame")
 		playerButtons.Name = "Row" .. rowIndex
@@ -2840,6 +2847,7 @@ end
 -- The collection book: every piece there is, by rarity. Found ones show
 -- their name in their rarity's colour; the rest are question marks.
 local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 }, { 72, 8000 } }
+local collectionRun = 0
 function Hud.showCollection(data: { ids: { string }, count: number, paid: number })
 	for _, child in ipairs(collectionPanel:GetChildren()) do
 		if child:IsA("GuiObject") then
@@ -2902,31 +2910,69 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 		l.Parent = setsRow
 	end
 	setsRow.Parent = collectionPanel
-	local grid = Instance.new("Frame")
+	-- Every piece as a picture, rarest last. One you have not found yet is
+	-- a question mark in its rarity's colour; hover for the name.
+	local grid = Instance.new("ScrollingFrame")
+	grid.Name = "Pieces"
 	grid.BackgroundTransparency = 1
+	grid.BorderSizePixel = 0
 	grid.LayoutOrder = 3
-	grid.Size = UDim2.fromOffset(4 * 134, math.ceil(#all / 4) * 22)
+	grid.Size = UDim2.fromOffset(4 * 134, 330)
+	grid.CanvasSize = UDim2.new()
+	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	grid.ScrollingDirection = Enum.ScrollingDirection.Y
+	grid.ScrollBarThickness = 5
+	grid.ScrollBarImageColor3 = ACCENT
+	pad(grid, 3, 3)
 	local cells = Instance.new("UIGridLayout")
-	cells.CellSize = UDim2.fromOffset(130, 20)
-	cells.CellPadding = UDim2.fromOffset(4, 2)
+	cells.CellSize = UDim2.fromOffset(60, 60)
+	cells.CellPadding = UDim2.fromOffset(5, 5)
 	cells.SortOrder = Enum.SortOrder.LayoutOrder
 	cells.Parent = grid
-	for i, id in ipairs(all) do
-		local tier = Rarity.of(id)
-		local l = Instance.new("TextLabel")
-		l.LayoutOrder = i
-		l.BackgroundColor3 = TILE
-		l.BackgroundTransparency = if found[id] then 0.2 else 0.6
-		l.BorderSizePixel = 0
-		l.Font = Enum.Font.Arcade
-		l.TextSize = 12
-		l.TextTruncate = Enum.TextTruncate.AtEnd
-		l.TextColor3 = tier.color
-		l.TextTransparency = if found[id] then 0 else 0.55
-		l.Text = if found[id] then Furniture.defs[id].name else Text.get("col.unknown")
-		round(l, 5)
-		l.Parent = grid
-	end
+	collectionRun += 1
+	local run = collectionRun
+	task.spawn(function()
+		for i, id in ipairs(all) do
+			if run ~= collectionRun then
+				return
+			end
+			local tier = Rarity.of(id)
+			local cell = Instance.new("Frame")
+			cell.Name = id
+			cell.LayoutOrder = i
+			cell.BackgroundColor3 = TILE
+			cell.BackgroundTransparency = if found[id] then 0 else 0.55
+			cell.BorderSizePixel = 0
+			round(cell, 7)
+			outline(cell, tier.color, 2, if found[id] then 0.1 else 0.6)
+			if found[id] then
+				local shown = preview(id, 54)
+				shown.Size = UDim2.fromScale(1, 1)
+				shown.Parent = cell
+			else
+				local q = Instance.new("TextLabel")
+				q.BackgroundTransparency = 1
+				q.Size = UDim2.fromScale(1, 1)
+				q.Font = Enum.Font.Arcade
+				q.TextSize = 26
+				q.TextColor3 = tier.color
+				q.TextTransparency = 0.45
+				q.Text = "?"
+				q.Parent = cell
+			end
+			cell:SetAttribute("Tip", if found[id] then Furniture.defs[id].name .. " (" .. tier.name .. ")" else Text.get("col.hidden", { tier = tier.name }))
+			cell.MouseEnter:Connect(function()
+				showTip(cell, "above")
+			end)
+			cell.MouseLeave:Connect(function()
+				hideTip(cell)
+			end)
+			cell.Parent = grid
+			if i % 8 == 0 then
+				task.wait() -- a row at a time, so opening the book never stutters
+			end
+		end
+	end)
 	grid.Parent = collectionPanel
 	collectionPanel.Visible = true
 end
