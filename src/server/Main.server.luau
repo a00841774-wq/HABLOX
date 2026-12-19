@@ -963,7 +963,7 @@ local leaveGames: (userId: number) -> () = function() end
 ----------------------------------------------------------------------------
 
 local TOUR_DONE = 7
-local TOUR_MONIES, TOUR_XP = 100, 30
+local TOUR_MONIES, TOUR_XP, TOUR_CRATE = 200, 30, "silver"
 -- Pays for finishing the guide (filled in once the wallet exists, below).
 local tourReward: (player: Player) -> () = function() end
 
@@ -1705,6 +1705,10 @@ end
 
 -- Hotel Level points. Every level reached pays Monies, and some bring a
 -- piece of furniture that can't be bought.
+-- Opens a crate for nothing and shows what came out (filled in below, once
+-- crates exist).
+local freeCrate: (player: Player, crateId: string) -> () = function() end
+
 local function giveXp(player: Player, amount: number)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile or amount <= 0 then
@@ -1722,6 +1726,9 @@ local function giveXp(player: Player, amount: number)
 			table.insert(profile.data.stored, typeId)
 		end
 		remote:FireClient(player, "levelUp", { level = level, monies = monies, pieces = got })
+		task.defer(function()
+			freeCrate(player, Levels.crate(level))
+		end)
 	end
 	if now > before then
 		sendBag(player)
@@ -1746,7 +1753,13 @@ local function dailyVisit(player: Player)
 	local monies = Levels.DAILY_MONIES[math.min(streak, #Levels.DAILY_MONIES)]
 	profile.data.coins += monies
 	profile.dirty = true
-	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily })
+	local week = streak % 7 == 0
+	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily, crate = week })
+	if week then
+		task.defer(function()
+			freeCrate(player, Levels.WEEK_CRATE)
+		end)
+	end
 	giveXp(player, Levels.XP.daily)
 end
 
@@ -1766,8 +1779,8 @@ end
 -- in the hotel hears about it, and each person can open it once.
 ----------------------------------------------------------------------------
 
-local GIFT_FIRST, GIFT_EVERY, GIFT_STAYS = 180, 720, 240 -- seconds
-local GIFT_MONIES, GIFT_XP = { 15, 40 }, 10
+local GIFT_FIRST, GIFT_EVERY, GIFT_STAYS = 120, 480, 240 -- seconds
+local GIFT_MONIES, GIFT_XP = { 40, 80 }, 10
 local GIFT_SPOTS = { { 8, 7 }, { 10, 8 }, { 16, 6 }, { 11, 13 }, { 16, 13 }, { 9, 13 }, { 17, 8 }, { 15, 8 } }
 local giftItem: RoomRules.Item? = nil
 local giftOpened: { [number]: boolean } = {}
@@ -1862,6 +1875,9 @@ tourReward = function(player: Player)
 		profile.data.coins += TOUR_MONIES
 		remote:FireClient(player, "tourDone", { monies = TOUR_MONIES })
 		giveXp(player, TOUR_XP)
+		task.defer(function()
+			freeCrate(player, TOUR_CRATE)
+		end)
 	end
 end
 
@@ -1891,7 +1907,7 @@ local function giveCoins(player: Player, amount: number)
 end
 
 -- A few Coins for hanging out: double with company, nothing when idle.
-local PAY_EVERY, PAY = 5 * 60, 15
+local PAY_EVERY, PAY = 5 * 60, 40
 task.spawn(function()
 	local played: { [Player]: number } = {}
 	while true do
@@ -2793,6 +2809,33 @@ function actions.exchange(player: Player, data: any)
 	notice(player, "notice.exchanged", { n = pack.amount + pack.bonus })
 end
 
+-- Rolls a crate into the bag and shows it. reward = it was free.
+local function openCrate(player: Player, crate: Rarity.Crate, reward: boolean): boolean
+	local profile = PlayerStore.get(player.UserId)
+	if not profile then
+		return false
+	end
+	local typeId, finish = Rarity.roll(crateRandom, profile.data.dry or 0, crate.id, profile.data.dryL or 0)
+	local rank = Rarity.RANK[Rarity.of(typeId).id]
+	profile.data.dry = if rank >= Rarity.RANK.epic then 0 else (profile.data.dry or 0) + 1
+	profile.data.dryL = if rank >= Rarity.RANK.legendary then 0 else (profile.data.dryL or 0) + crate.points
+	profile.dirty = true
+	local serial: number? = nil
+	if rank >= Rarity.RANK.legendary then
+		serial = nextSerial(typeId) -- asks Roblox, so it can take a moment
+		profile = PlayerStore.get(player.UserId)
+		if not profile then
+			return false
+		end
+	end
+	local code = Rarity.code(typeId, finish, serial)
+	table.insert(profile.data.stored, code)
+	profile.dirty = true
+	sendBag(player)
+	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry, crate = crate.id, reward = reward })
+	return true
+end
+
 function actions.crate(player: Player, data: any)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile or opening[player.UserId] then
@@ -2813,27 +2856,32 @@ function actions.crate(player: Player, data: any)
 	if not pay(player, profile, crate.price) then
 		return
 	end
-	local typeId, finish = Rarity.roll(crateRandom, profile.data.dry or 0, crate.id)
-	local tier = Rarity.of(typeId)
-	profile.data.dry = if Rarity.RANK[tier.id] >= Rarity.RANK.epic then 0 else (profile.data.dry or 0) + 1
 	sendWallet(player)
-	local serial: number? = nil
-	if Rarity.RANK[tier.id] >= Rarity.RANK.legendary then
-		opening[player.UserId] = true
-		serial = nextSerial(typeId) -- asks Roblox, so it can take a moment
-		opening[player.UserId] = nil
-		profile = PlayerStore.get(player.UserId)
-		if not profile then
-			return
+	opening[player.UserId] = true
+	local ok = openCrate(player, crate, false)
+	opening[player.UserId] = nil
+	if ok then
+		giveXp(player, Levels.XP.crate)
+		local now = PlayerStore.get(player.UserId)
+		if now then
+			task.spawn(PlayerStore.save, now)
 		end
 	end
-	local code = Rarity.code(typeId, finish, serial)
-	table.insert(profile.data.stored, code)
-	profile.dirty = true
-	sendBag(player)
-	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry, crate = crate.id })
-	giveXp(player, Levels.XP.crate)
-	task.spawn(PlayerStore.save, profile)
+end
+
+freeCrate = function(player: Player, crateId: string)
+	local profile = PlayerStore.get(player.UserId)
+	local crate = Rarity.CRATE[crateId]
+	if not profile or not crate then
+		return
+	end
+	if #profile.data.stored >= Config.MAX_BAG then
+		-- No room in the bag: the crate's price instead.
+		giveCoins(player, crate.price)
+		notice(player, "notice.crateAsMonies", { n = crate.price })
+		return
+	end
+	openCrate(player, crate, true)
 end
 
 -- Walls and floor: material and colour (shared/Looks).

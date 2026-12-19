@@ -62,6 +62,7 @@ local bellPanel: Frame
 local bells: { any } = {} -- visitors waiting at our door, first come first served
 local ownerButtons: { GuiObject } = {} -- in the player menu, only in our own suite
 local placingPanel: Frame
+local revealQueue: { string } = {}
 local sellButton: TextButton
 local sellCode: string? = nil
 local sellAsked = 0
@@ -1760,6 +1761,11 @@ function Hud.build(gui: ScreenGui, cb)
 	revealClose.Parent = revealRow
 	revealClose.Activated:Connect(function()
 		revealPanel.Visible = false
+		-- Rewards that came at the same moment are shown one after another.
+		local nextCode = table.remove(revealQueue, 1)
+		if nextCode then
+			Hud.showReveal(nextCode, true)
+		end
 	end)
 
 	roomsPanel = makePanel("RoomBrowser", gui)
@@ -2691,6 +2697,10 @@ end
 function Hud.showReveal(code: string, reward: boolean?)
 	local typeId, finish, serial = Rarity.parse(code)
 	if not typeId then
+		return
+	end
+	if reward and revealPanel.Visible then
+		table.insert(revealQueue, code)
 		return
 	end
 	local again = revealPanel:FindFirstChild("Again", true)

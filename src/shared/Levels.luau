@@ -11,7 +11,7 @@ Levels.MAX = 30
 
 -- Points for the things that earn them.
 Levels.XP = {
-	minutes = 10, -- every five minutes in the hotel (double with company)
+	minutes = 15, -- every five minutes in the hotel (double with company)
 	daily = 40, -- the first visit of a day
 	buy = 5, -- a piece from the shop
 	crate = 5, -- a crate opened
@@ -22,11 +22,13 @@ Levels.XP = {
 }
 
 -- Monies for coming back: day 1, 2, 3... of a row of days (then it stays).
-Levels.DAILY_MONIES = { 50, 60, 70, 80, 100, 120, 200 }
+Levels.DAILY_MONIES = { 100, 150, 200, 250, 300, 400, 500 }
+-- Every 7th day in a row also brings this crate, free.
+Levels.WEEK_CRATE = "gold"
 
 -- Points needed to go from `level` to the next one.
 function Levels.need(level: number): number
-	return 100 + 40 * (level - 1)
+	return 60 + 30 * (level - 1)
 end
 
 -- Level, points into it, and points it takes, for a total of points.
@@ -44,7 +46,12 @@ end
 
 -- Monies for reaching a level.
 function Levels.monies(level: number): number
-	return 50 + 25 * level
+	return 100 + 50 * level
+end
+
+-- Every level also opens a free crate: a golden one every 5th level.
+function Levels.crate(level: number): string
+	return if level % 5 == 0 then "gold" else "wood"
 end
 
 -- The pieces that come with reaching a level.

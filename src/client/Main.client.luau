@@ -871,7 +871,10 @@ end
 
 function handlers.crate(data)
 	Feel.play("place")
-	Hud.showReveal(data.code)
+	if data.reward then
+		Hud.toast(Text.get("crate.free", { name = Rarity.CRATE[data.crate].name }))
+	end
+	Hud.showReveal(data.code, data.reward)
 end
 
 function handlers.undo(count)

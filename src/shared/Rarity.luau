@@ -64,11 +64,11 @@ Rarity.CRATE_PRICE = 300 -- Monies; crates are never sold for Habloxs or Robux
 -- finish is than in a wooden crate. The dearer the crate, the cheaper a
 -- Legendary is on average (about 23,000 / 20,000 / 16,700 Monies), so each
 -- crate has a reason: wooden to fill a room, golden to hunt.
-export type Crate = { id: string, name: string, price: number, weights: { [string]: number }?, finishes: number }
+export type Crate = { id: string, name: string, price: number, points: number, weights: { [string]: number }?, finishes: number }
 Rarity.CRATES = {
-	{ id = "wood", name = "Wooden Crate", price = Rarity.CRATE_PRICE, finishes = 1 },
-	{ id = "silver", name = "Silver Crate", price = 900, finishes = 1.5, weights = { uncommon = 50, rare = 35, epic = 10.5, legendary = 3.5, exotic = 0.8, mythic = 0.2 } },
-	{ id = "gold", name = "Golden Crate", price = 2500, finishes = 2, weights = { rare = 55, epic = 30, legendary = 11.5, exotic = 2.8, mythic = 0.7 } },
+	{ id = "wood", name = "Wooden Crate", price = Rarity.CRATE_PRICE, points = 1, finishes = 1 },
+	{ id = "silver", name = "Silver Crate", price = 900, points = 3, finishes = 1.5, weights = { uncommon = 50, rare = 35, epic = 10.5, legendary = 3.5, exotic = 0.8, mythic = 0.2 } },
+	{ id = "gold", name = "Golden Crate", price = 2500, points = 8, finishes = 2, weights = { rare = 55, epic = 30, legendary = 11.5, exotic = 2.8, mythic = 0.7 } },
 } :: { Crate }
 Rarity.CRATE = {} :: { [string]: Crate }
 for _, crate in ipairs(Rarity.CRATES) do
@@ -82,7 +82,11 @@ function Rarity.weight(crate: Crate, tierId: string): number
 	end
 	return Rarity.TIER[tierId].weight
 end
-Rarity.PITY = 20 -- this many crates without an Epic or better: the next one is
+Rarity.PITY = 10 -- this many crates without an Epic or better: the next one is
+-- A Legendary is promised too. Every crate without one adds its points
+-- (dearer crates add more); at this many, the next crate holds a Legendary.
+-- So nobody spends more than about 20,000 Monies without one.
+Rarity.PITY_LEGEND = 60
 
 -- The shop changes by the clock, the same for everybody on every server.
 Rarity.SHELVES = {
@@ -191,7 +195,8 @@ function Rarity.onSale(typeId: string, now: number): boolean
 end
 
 -- Opens a crate. `dry` = crates opened since the last Epic or better.
-function Rarity.roll(random: Random, dry: number, crateId: string?): (string, string?)
+-- `points` = Legendary points gathered so far.
+function Rarity.roll(random: Random, dry: number, crateId: string?, points: number?): (string, string?)
 	local crate = Rarity.CRATE[crateId or "wood"] or Rarity.CRATES[1]
 	local tierId: string? = nil
 	local at = random:NextNumber(0, 100)
@@ -209,6 +214,9 @@ function Rarity.roll(random: Random, dry: number, crateId: string?): (string, st
 	tierId = tierId or "common"
 	if dry + 1 >= Rarity.PITY and Rarity.RANK[tierId] < Rarity.RANK.epic then
 		tierId = "epic"
+	end
+	if (points or 0) + crate.points >= Rarity.PITY_LEGEND and Rarity.RANK[tierId] < Rarity.RANK.legendary then
+		tierId = "legendary"
 	end
 	local list = pool({ tierId })
 	local typeId = list[random:NextInteger(1, #list)]
