@@ -219,6 +219,26 @@ function Music.loudness(): number
 	return 0
 end
 
+-- How far into the song we are, in seconds (nil while nothing plays).
+function Music.position(): number?
+	local sound = roomSound
+	return if sound and sound.IsPlaying then sound.TimePosition else nil
+end
+
+-- From behind the elevator's doors only the bass gets through: 1 = shut,
+-- 0 = wide open.
+local wall: EqualizerSoundEffect? = nil
+function Music.muffle(amount: number, seconds: number)
+	local filter = wall
+	if not filter then
+		filter = Instance.new("EqualizerSoundEffect")
+		filter.HighGain, filter.MidGain, filter.LowGain = 0, 0, 0
+		filter.Parent = roomGroup
+		wall = filter
+	end
+	TweenService:Create(filter :: EqualizerSoundEffect, TweenInfo.new(seconds), { HighGain = -60 * amount, MidGain = -24 * amount, LowGain = 3 * amount }):Play()
+end
+
 -- Are we in the lobby?
 function Music.setHere(on: boolean)
 	if here ~= on then

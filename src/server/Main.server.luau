@@ -28,10 +28,13 @@ local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
+local Venues = require(Shared.Venues)
 local Rarity = require(Shared.Rarity)
 local Levels = require(Shared.Levels)
 local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
+local Crew = require(script.Parent.Crew)
+local Floors = require(script.Parent.Floors)
 local Daily = require(script.Parent.Daily)
 local Hosting = require(script.Parent.Hosting)
 local Gifting = require(script.Parent.Gifting)
@@ -371,139 +374,13 @@ end
 local conciergeDoes: (name: string) -> () = function() end
 
 local function addConcierge(room: Room, item: RoomRules.Item)
-	local description = Instance.new("HumanoidDescription")
-	local skin, red, navy = Color3.fromRGB(234, 184, 146), Color3.fromRGB(176, 48, 58), Color3.fromRGB(46, 48, 78)
-	description.HeadColor, description.LeftArmColor, description.RightArmColor = skin, red, red
-	description.TorsoColor, description.LeftLegColor, description.RightLegColor = red, navy, navy
-	local ok, rig = pcall(function()
-		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
-	end)
 	local model = room.models[item.id]
-	if not ok or not model or not model.Parent then
-		return
-	end
-	rig.Name = "Concierge"
-	rig:SetAttribute("ItemId", item.id)
-	local humanoid = rig:FindFirstChildOfClass("Humanoid") :: Humanoid
-	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart
-	root.Anchored = true
-	local function wear(onto: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, shape: Enum.PartType?)
-		local limb = rig:FindFirstChild(onto)
-		if limb and limb:IsA("BasePart") then
-			local p = Instance.new("Part")
-			p.Name = "Uniform"
-			p.CanCollide, p.CanTouch, p.Massless = false, false, true
-			p.Size, p.Color, p.Material = size, color, material or Enum.Material.Fabric
-			p.Shape = shape or Enum.PartType.Block
-			local weld = Instance.new("Weld") -- (follows the limb when the body is moved into place)
-			weld.Part0, weld.Part1, weld.C0 = limb, p, offset
-			weld.Parent = p
-			p.Parent = rig
-		end
-	end
-	local gold = Color3.fromRGB(224, 176, 66)
-	local upright = CFrame.Angles(0, 0, math.pi / 2)
-	wear("Head", Vector3.new(0.5, 1.05, 1.05), CFrame.new(0, 0.75, 0) * upright, red, nil, Enum.PartType.Cylinder) -- pillbox hat
-	wear("Head", Vector3.new(0.12, 1.1, 1.1), CFrame.new(0, 0.52, 0) * upright, gold, Enum.Material.Metal, Enum.PartType.Cylinder)
-	for _, x in ipairs({ -0.35, 0.35 }) do
-		for _, y in ipairs({ -0.35, 0.05, 0.45 }) do
-			wear("UpperTorso", Vector3.new(0.16, 0.16, 0.16), CFrame.new(x, y, -0.52), gold, Enum.Material.Metal, Enum.PartType.Ball)
-		end
-	end
-	local grid = room.state.grid
-	root.CFrame = Body.frame(World3D.standSpot(grid, item.x, item.y), World3D.FACING[item.rot], Body.height(rig, false))
-	rig.Parent = model
-	local animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
-	animator.Parent = humanoid
-	local idle = Instance.new("Animation")
-	idle.AnimationId = "rbxassetid://507766388"
-	pcall(function()
-		local track = animator:LoadAnimation(idle)
-		track.Looped = true
-		track:Play()
+	local does = model and Crew.add(model, item.id, "concierge", World3D.standSpot(room.state.grid, item.x, item.y), World3D.FACING[item.rot], function()
+		return next(room.state.avatars) ~= nil
 	end)
-	-- A wave for whoever walks in, and a cheer when there's a gift.
-	local moves = {}
-	for name, id in pairs({ wave = 507770239, cheer = 507770677, point = 507770453, laugh = 507770818 }) do
-		local animation = Instance.new("Animation")
-		animation.AnimationId = "rbxassetid://" .. id
-		pcall(function()
-			local track = animator:LoadAnimation(animation)
-			track.Priority = Enum.AnimationPriority.Action
-			track.Looped = false
-			moves[name] = track
-		end)
+	if does then
+		conciergeDoes = does
 	end
-	-- Their head follows whoever is nearest, so guests feel seen.
-	-- (new bodies hold the head with an AnimationConstraint between two
-	-- attachments, older ones with a Motor6D; turn whichever is there)
-	local neck = rig:FindFirstChild("Neck", true)
-	local joint: Instance? = nil
-	if neck and neck:IsA("Motor6D") then
-		joint = neck
-	elseif neck and neck:IsA("AnimationConstraint") then
-		joint = neck.Attachment0
-	end
-	if joint then
-		local rest: CFrame = if joint:IsA("Motor6D") then joint.C0 else (joint :: Attachment).CFrame
-		task.spawn(function()
-			local turn, nod = 0, 0
-			while rig.Parent do
-				local best, bestFar = nil, 90
-				for _, player in ipairs(Players:GetPlayers()) do
-					local character = player.Character
-					local body = character and character:FindFirstChild("HumanoidRootPart")
-					if body and body:IsA("BasePart") then
-						local far = (body.Position - root.Position).Magnitude
-						if far < bestFar then
-							best, bestFar = body, far
-						end
-					end
-				end
-				local wantTurn, wantNod = 0, 0
-				if best then
-					local to = root.CFrame:PointToObjectSpace(best.Position)
-					wantTurn = math.clamp(math.atan2(-to.X, -to.Z), -1.1, 1.1)
-					wantNod = math.clamp(-0.02 * (bestFar - 12), -0.2, 0.12)
-				end
-				if math.abs(wantTurn - turn) > 0.01 or math.abs(wantNod - nod) > 0.01 then
-					turn += (wantTurn - turn) * 0.3
-					nod += (wantNod - nod) * 0.3
-					local now = rest * CFrame.Angles(nod, turn, 0)
-					if joint:IsA("Motor6D") then
-						joint.C0 = now
-					else
-						(joint :: Attachment).CFrame = now
-					end
-				end
-				task.wait(0.1)
-			end
-		end)
-	end
-	local last = 0
-	conciergeDoes = function(name: string)
-		local track = moves[name]
-		if track and rig.Parent and os.clock() - last > 4 then
-			last = os.clock()
-			track:Play(0.2)
-			task.delay(2.2, function()
-				track:Stop(0.3)
-			end)
-		end
-	end
-	-- Between guests the concierge does not stand frozen: now and then they
-	-- point the way to the elevators or share a laugh, while somebody is in
-	-- the lobby to see it.
-	task.spawn(function()
-		local random = Random.new()
-		while rig.Parent do
-			task.wait(random:NextNumber(16, 30))
-			if rig.Parent and next(room.state.avatars) ~= nil then
-				conciergeDoes(if random:NextNumber() < 0.6 then "point" else "laugh")
-			end
-		end
-	end)
 end
 
 -- Copies a live room's furniture into its owner's save data.
@@ -617,6 +494,19 @@ local function getRoom(id: string): Room?
 				task.spawn(addConcierge, room, item)
 			end
 		end
+		return room
+	end
+	local venue = Venues.get(id)
+	if venue then
+		local room = createRoom(id, venue.layout)
+		room.vibe = Floors.vibe(venue)
+		for _, f in ipairs(venue.furniture) do
+			local item = addItem(room, f[1], f[2], f[3], f[4], f[5])
+			if not item then
+				warn("HABLOX: " .. id .. " furniture doesn't fit: " .. tostring(f[1]) .. " " .. f[2] .. "," .. f[3])
+			end
+		end
+		Floors.opened(room, venue)
 		return room
 	end
 	local floor = Hotel.floorOf(id)
@@ -973,6 +863,10 @@ local function roomTitle(id: string): any
 	if id == LOBBY_ID then
 		return { key = "room.lobby" }
 	end
+	local venue = Venues.get(id)
+	if venue then
+		return { key = "room." .. venue.key }
+	end
 	local floor = Hotel.floorOf(id)
 	return if floor then { key = "room.hall", args = { n = floor } } else nil
 end
@@ -1126,6 +1020,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	placeAtDoor(room, avatar, from)
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
+	Floors.moved(player, old, room)
 	if room.id == LOBBY_ID then
 		task.delay(1.5, conciergeDoes, "wave")
 	end
@@ -1284,53 +1179,6 @@ local function setState(room: Room, item: RoomRules.Item, value: number)
 	broadcast(room, "itemUpdate", item)
 end
 
--- Gives the player a drink to hold for a while.
-local function giveDrink(player: Player)
-	local character = player.Character
-	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-	if not character or not hand or not hand:IsA("BasePart") then
-		return
-	end
-	local old = character:FindFirstChild("HabloxDrink")
-	if old then
-		old:Destroy()
-	end
-	local cup = Instance.new("Part")
-	cup.Name = "HabloxDrink"
-	cup.Shape = Enum.PartType.Cylinder
-	cup.Size = Vector3.new(0.9, 0.55, 0.55)
-	cup.Color = Color3.fromRGB(220, 60, 60)
-	cup.Material = Enum.Material.SmoothPlastic
-	cup.CanCollide = false
-	cup.CanQuery = false
-	cup.Massless = true
-	local lid = Instance.new("Part")
-	lid.Name = "Lid"
-	lid.Shape = Enum.PartType.Cylinder
-	lid.Size = Vector3.new(0.08, 0.6, 0.6)
-	lid.Color = Color3.fromRGB(245, 245, 245)
-	lid.CanCollide = false
-	lid.CanQuery = false
-	lid.Massless = true
-	lid.Parent = cup
-	-- Upright in the hand.
-	local grip = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.1, -0.3) * CFrame.Angles(0, 0, math.pi / 2)
-	cup.CFrame = grip
-	lid.CFrame = grip * CFrame.new(0.47, 0, 0)
-	local w1 = Instance.new("WeldConstraint")
-	w1.Part0, w1.Part1 = hand, cup
-	w1.Parent = cup
-	local w2 = Instance.new("WeldConstraint")
-	w2.Part0, w2.Part1 = cup, lid
-	w2.Parent = lid
-	cup.Parent = character
-	task.delay(30, function()
-		if cup.Parent then
-			cup:Destroy()
-		end
-	end)
-end
-
 -- What each kind of piece does when used.
 type UseHandler = (player: Player, room: Room, avatar: RoomRules.Avatar, item: RoomRules.Item) -> ()
 local uses: { [string]: UseHandler } = {}
@@ -1386,7 +1234,7 @@ function uses.vend(player, room, avatar, item)
 		face(room, avatar, item)
 		broadcast(room, "vend", { id = item.id })
 		task.wait(0.8)
-		giveDrink(player)
+		Floors.giveDrink(player, "cola")
 		notice(player, "notice.drink")
 	end)
 end
@@ -1743,8 +1591,8 @@ local countVisit: (guest: Player, hostId: number) -> () = function() end
 -- The only way players get to choose a room. The entrance of a suite is
 -- always room 1; its other rooms are reached through the doors inside.
 local function requestEnter(player: Player, id: string)
-	if id == LOBBY_ID or Hotel.floorOf(id) then
-		if not enterRoom(player, id) then
+	if id == LOBBY_ID or Hotel.floorOf(id) or Venues.get(id) then
+		if not enterRoom(player, id, if Venues.get(id) then Hotel.LIFT else nil) then
 			notice(player, "notice.notOpen")
 		end
 		return
@@ -2314,6 +2162,7 @@ local function sendLift(player: Player, room: Room)
 		return a.floor < b.floor
 	end)
 	remote:FireClient(player, "liftPanel", {
+		venues = Floors.list(room.id),
 		here = here,
 		top = Hotel.topFloor(PlayerStore.suites),
 		mine = home and home.floor,
@@ -2326,7 +2175,7 @@ end
 function actions.lift(player: Player, data: any)
 	local room = avatarRoom[player.UserId]
 	local avatar = room and room.state.avatars[player.UserId]
-	if not room or not avatar or type(data) ~= "table" or not isInt(data.floor) then
+	if not room or not avatar or type(data) ~= "table" or not (isInt(data.floor) or Venues.get(data.venue)) then
 		return
 	end
 	local near = false
@@ -2335,7 +2184,14 @@ function actions.lift(player: Player, data: any)
 			near = true
 		end
 	end
-	if not near or Hotel.floorOf(room.id) == data.floor then
+	if not near then
+		return
+	end
+	if data.venue then
+		enterRoom(player, data.venue, Hotel.LIFT)
+		return
+	end
+	if Hotel.floorOf(room.id) == data.floor then
 		return
 	end
 	if data.floor < 0 or data.floor > Hotel.topFloor(PlayerStore.suites) then
@@ -3413,6 +3269,9 @@ function actions.rooms(player: Player)
 			})
 		end
 		add(LOBBY_ID, nil, nil, "in")
+		for _, venue in ipairs(Venues.LIST) do
+			add(venue.id, nil, nil, "in")
+		end
 		local home = homes[player.UserId]
 		if home then
 			add(Hotel.hallId(home.floor), nil, nil, "in")
@@ -3448,6 +3307,22 @@ Daily.install(actions :: any, remote, notice, {
 		return room and room.ownerId
 	end,
 	liked = Hosting.liked,
+})
+
+Floors.install(actions :: any, uses :: any, remote, notice, {
+	rooms = rooms,
+	roomOf = function(player: Player): Room?
+		return avatarRoom[player.UserId]
+	end,
+	broadcast = broadcast,
+	giveXp = giveXp,
+	walkThen = walkThen,
+	tileNextTo = tileNextTo,
+	face = face,
+	walking = function(player: Player): boolean
+		local walker = walkers[player.UserId]
+		return walker ~= nil and (walker.moving or #walker.path > 0)
+	end,
 })
 
 Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })

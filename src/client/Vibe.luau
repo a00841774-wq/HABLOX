@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Looks = require(Shared.Looks)
 local World3D = require(Shared.World3D)
+local Meshes = require(Shared.Meshes)
 local Music = require(script.Parent.Music)
 
 local Vibe = {}
@@ -67,20 +68,19 @@ function builders.disco(center, w, d)
 	local model = Instance.new("Model")
 	model.Name = "Disco"
 	local at = center + Vector3.new(0, 10, 0)
-	local ball = Instance.new("Part")
+	-- (a Blender ball of little mirrors on a cord)
+	local ball: BasePart = Meshes.place(model, "vmirrorBall", CFrame.new(at)) or ghostPart("Ball", Vector3.one, at, model)
 	ball.Name = "Ball"
-	ball.Shape = Enum.PartType.Ball
-	ball.Anchored = true
-	ball.CanCollide, ball.CanQuery, ball.CanTouch, ball.CastShadow = false, false, false, false
-	ball.Size = Vector3.new(3.2, 3.2, 3.2)
-	ball.Material = Enum.Material.Foil
-	ball.Reflectance = 0.5
-	ball.Color = Color3.fromRGB(224, 226, 240)
-	ball.Position = at
-	ball.Parent = model
-	local cord = ghostPart("Cord", Vector3.new(0.12, 5, 0.12), at + Vector3.new(0, 4, 0), model)
-	cord.Transparency = 0
-	cord.Color = Color3.fromRGB(40, 36, 44)
+	ball.Material = Enum.Material.Metal
+	ball.Reflectance = 0.45
+	ball.Color = Color3.fromRGB(232, 234, 246)
+	local core = Meshes.place(model, "vmirrorCore", CFrame.new(at))
+	if core then
+		core.Color = Color3.fromRGB(70, 66, 84)
+	end
+	for _, p in ipairs({ ball, core :: BasePart? }) do
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	end
 	local sparkle = Instance.new("PointLight")
 	sparkle.Range = 14
 	sparkle.Brightness = 0.6
@@ -101,7 +101,7 @@ function builders.disco(center, w, d)
 	return {
 		model = model,
 		update = function(t, beat)
-			ball.CFrame = CFrame.new(at) * CFrame.Angles(0, t * 0.6, 0)
+			ball:PivotTo(CFrame.new(at) * CFrame.Angles(0, t * 0.6, 0))
 			for i, spot in ipairs(spots) do
 				local angle = t * 0.7 + i * math.pi / 3
 				local r = reach * (0.45 + 0.55 * math.abs(math.sin(t * 0.37 + i)))
@@ -315,6 +315,40 @@ end
 
 local beat = 0
 local danceClock = 0
+
+-- Which beat of the song we are on (with fractions), and its beats a minute.
+-- A song whose beat we don't know counts along at an even pace.
+function Vibe.beat(): (number, number, boolean)
+	local now = workspace:GetServerTimeNow()
+	local song = Looks.track(songId, songSince, now)
+	local known = song and Looks.BEATS[song.id]
+	local at = Music.position()
+	if known and at then
+		return math.max(0, (at - known[2]) * known[1] / 60), known[1], true
+	end
+	return (now - (songSince or 0)) % 100000 * 2, 120, false
+end
+
+-- How loud the song is at this moment, 0 to 1 (falls back slowly).
+function Vibe.loud(): number
+	return beat
+end
+
+-- The colour of one square of a dance floor: patterns that run over the
+-- whole floor, however many pieces it is made of, and change every 16 beats.
+local function danceColor(at: Vector3, count: number): number
+	local x, y = math.floor(at.X / World3D.TILE), math.floor(at.Z / World3D.TILE)
+	local show, step = math.floor(count / 16) % 4, math.floor(count)
+	if show == 0 then
+		return (x + y) % 2 * 2 + step
+	elseif show == 1 then
+		return x + y - step
+	elseif show == 2 then
+		local center = if grid then World3D.roomCenter(grid) else at
+		return math.floor(math.max(math.abs(at.X - center.X), math.abs(at.Z - center.Z)) / World3D.TILE) - step
+	end
+	return (if step % 2 == 0 then x else y) % 3 * 2 + step // 2
+end
 RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
 	local k = 1 - math.exp(-dt * 5)
@@ -353,11 +387,13 @@ RunService.RenderStepped:Connect(function(dt)
 	if danceClock <= 0 then
 		danceClock = 0.06
 		local step = math.floor(t * 2)
+		local count, _, known = Vibe.beat()
+		local flash = if known then math.max(0, 0.45 - (count % 1) * 0.9) else 0.35 * beat
 		for _, square in ipairs(CollectionService:GetTagged("HabloxDance")) do
 			if square:IsA("BasePart") then
 				local phase = square:GetAttribute("Phase") or 0
-				local color = PARTY[(phase + step) % #PARTY + 1]
-				square.Color = color:Lerp(Color3.new(1, 1, 1), 0.35 * beat)
+				local color = PARTY[(if known then danceColor(square.Position, count) else phase + step) % #PARTY + 1]
+				square.Color = color:Lerp(Color3.new(1, 1, 1), flash)
 			end
 		end
 		-- Holographic furniture: a slow rainbow sweeping up through the piece.

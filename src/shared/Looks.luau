@@ -189,6 +189,34 @@ Looks.SONGS = {
 	S("latin", "chacha", "Cha Cha Bugalu", 1845400256, 0.38),
 } :: { Song }
 
+-- The beat of the songs people dance to: beats a minute, and the second the
+-- first one falls on. Measured once from the songs themselves.
+Looks.BEATS = {
+	electro = { 125, 0.192 },
+	aimhigh = { 139, 0.227 },
+	housemix = { 123.7, 0.279 },
+	latin = { 125, 0.06 },
+	explosive = { 110, 0 },
+	groove = { 129.48, 0.22 },
+	funkthe = { 112, 0.013 },
+	checkit = { 129, 0.233 },
+	playful = { 115, 0.013 },
+	fatfunk = { 115, 0.013 },
+	getgroove = { 120, 0.05 },
+	coin = { 100, 0 },
+	eiffel = { 121.92, 0.012 },
+	void = { 100, 0.21 },
+	french = { 118, 0.038 },
+	android = { 102, 0.044 },
+	upbeatpop = { 96, 0.187 },
+	euro = { 128, 0.105 },
+	stab = { 130, 0.012 },
+	stellar = { 125, 0.252 },
+	conga = { 130, 0.15 },
+	acordeon = { 156, 0.144 },
+	chacha = { 135, 0.311 },
+} :: { [string]: { number } }
+
 local byKind: { [string]: { Song } } = {}
 for _, kind in ipairs(Looks.KINDS) do
 	byKind[kind] = {}
@@ -262,10 +290,18 @@ Looks.MOODS = {
 	{ id = "lava", swatch = rgb(220, 50, 40), ambient = rgb(150, 46, 46), sun = 0, tint = rgb(255, 196, 184), saturation = 0.2, contrast = 0.1, lamp = 0 },
 } :: { Mood }
 
+-- The light of the hotel's own floors (not one of the choices for a lounge).
+Looks.FLOOR_MOODS = {
+	{ id = "dancehall", swatch = rgb(110, 80, 190), ambient = rgb(186, 166, 236), sun = 0, tint = rgb(246, 238, 255), saturation = 0.15, contrast = 0.04, lamp = 0 },
+	{ id = "lounge", swatch = rgb(230, 170, 100), ambient = rgb(232, 204, 176), sun = 0.9, tint = rgb(255, 244, 228), saturation = 0, contrast = 0, lamp = 1 },
+} :: { Mood }
+
 function Looks.mood(id: any): Mood
-	for _, mood in ipairs(Looks.MOODS) do
-		if mood.id == id then
-			return mood
+	for _, list in ipairs({ Looks.MOODS, Looks.FLOOR_MOODS }) do
+		for _, mood in ipairs(list) do
+			if mood.id == id then
+				return mood
+			end
 		end
 	end
 	return Looks.MOODS[1]

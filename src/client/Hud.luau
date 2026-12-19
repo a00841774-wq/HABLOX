@@ -3574,6 +3574,24 @@ function Hud.showLift(data: any?)
 		end
 	end
 	floorButton(0, Text.get("lift.lobby"))
+	for _, place in ipairs(data.venues or {}) do
+		-- The public floors: one press and the doors close.
+		local b = makeButton(if place.count > 0 then Text.get("lift.venue", { name = Text.get("room." .. place.key), n = place.count }) else Text.get("room." .. place.key), 280)
+		b.Name = "Venue_" .. place.key
+		b.LayoutOrder = order
+		order += 1
+		b.Parent = panel
+		if place.here then
+			b.BackgroundColor3 = ACCENT
+			b.AutoButtonColor = false
+			b.Text = Text.get("room." .. place.key) .. " - " .. Text.get("go.here")
+		else
+			b.BackgroundColor3 = Color3.fromRGB(255, 222, 190)
+			b.Activated:Connect(function()
+				callbacks.onVenue(place)
+			end)
+		end
+	end
 	if data.mine then
 		floorButton(data.mine, Text.get("lift.mine", { n = data.mine }))
 	end

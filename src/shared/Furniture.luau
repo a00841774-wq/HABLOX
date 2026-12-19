@@ -2909,6 +2909,72 @@ do
 	})
 end
 
+-- The pieces of the public floors (shared/Venues), all made in Blender.
+do
+	local BRASSY, WALNUT, WALNUT_DARK, MARBLY, HOT, ICE = 0xe0b042, 0x8a5632, 0x6a3f26, 0xf4ead8, 0xff4fa8, 0x46dcff
+	local function venue(id: string, name: string, w: number, d: number, kit: { { any } }, more: { [string]: any }?)
+		local def: any = {
+			id = id,
+			name = name,
+			footprint = { w = w, d = d },
+			rotations = { 0, 1, 2, 3 },
+			walkable = false,
+			seat = false,
+			seatHeight = 0,
+			toggle = false,
+			kit = kit,
+			boxes = function()
+				return {}
+			end,
+		}
+		for key, value in pairs(more or {}) do
+			def[key] = value
+		end
+		addHotel(def)
+	end
+
+	venue("vstage", "Stage", 1, 8, {
+		{ "vstageFrame", 0x9aa0b0, "Metal" }, { "vstageScreen", 0x15121f, "SmoothPlastic" }, { "vstageBorder", ICE, "Neon" },
+		{ "vstageLamps", 0x22222a, "SmoothPlastic" }, { "vstageLenses", 0xfff4d8, "Neon" },
+	})
+	venue("vbooth", "DJ Booth", 1, 4, {
+		{ "vboothBody", 0x221c38, "SmoothPlastic" }, { "vboothFacets", 0x4a3a80, "SmoothPlastic" }, { "vboothNeon", HOT, "Neon" }, { "vboothTop", 0x15151c, "SmoothPlastic" },
+		{ "vboothMetal", 0xb0b4c0, "Metal" }, { "vboothRecords", 0x2a2a30, "SmoothPlastic" }, { "vboothLabels", ICE, "Neon" },
+	})
+	venue("vspeaker", "Speakers", 1, 1, {
+		{ "vspeakerBox", 0x24242e, "SmoothPlastic" }, { "vspeakerCones", 0x55586a, "SmoothPlastic" }, { "vspeakerRings", ICE, "Neon" },
+	})
+	venue("vrope", "Velvet Rope", 1, 2, { { "vropePosts", BRASSY, "SmoothPlastic" }, { "vropeRope", RED_DARK, "Fabric" } })
+	venue("vseat", "Velvet Booth", 1, 3, {
+		{ "vseatBase", 0x2a1c3a, "SmoothPlastic" }, { "vseatCushion", 0x9a4fc4, "Fabric" }, { "vseatBack", 0x8238ac, "Fabric" }, { "vseatTrim", BRASSY, "SmoothPlastic" }, { "vseatGlow", HOT, "Neon" },
+	}, { walkable = true, seat = true, seatHeight = 13, seatForward = 0.3, use = "sit" })
+	venue("vseatwarm", "Mustard Booth", 1, 3, {
+		{ "vseatBase", WALNUT_DARK, "Wood" }, { "vseatCushion", 0xe0a03a, "Fabric" }, { "vseatBack", 0xc8862c, "Fabric" }, { "vseatTrim", BRASSY, "SmoothPlastic" }, { "vseatGlow", 0xffd9a0, "Neon" },
+	}, { walkable = true, seat = true, seatHeight = 13, seatForward = 0.3, use = "sit" })
+	venue("vtable", "Lamp Table", 1, 1, {
+		{ "vtableBase", BRASSY, "SmoothPlastic" }, { "vtableTop", 0x2c3350, "SmoothPlastic" }, { "vtableStand", BRASSY, "SmoothPlastic" }, { "vtableLamp", 0xffd9a0, "Neon" },
+	})
+	venue("vcounter", "Juice Counter", 1, 5, {
+		{ "vbarBody", WALNUT_DARK, "Wood" }, { "vbarFlutes", WALNUT, "Wood" }, { "vbarTop", MARBLY, "Marble" }, { "vbarBrass", BRASSY, "SmoothPlastic" }, { "vbarKnobs", RED, "SmoothPlastic" },
+		{ "vbarGlass", 0xcfeeff, "Glass", "clear" }, { "vbarCake", 0xf4b6c8, "SmoothPlastic" }, { "vbarStraws", RED, "SmoothPlastic" }, { "vbarFruit", 0xf28c38, "SmoothPlastic" }, { "vbarBowl", TEAL, "SmoothPlastic" },
+	}, { use = "serve", useLabel = "Order a drink" })
+	venue("vshelf", "Juice Shelves", 1, 5, {
+		{ "vshelfFrame", WALNUT_DARK, "Wood" }, { "vshelfTop", MARBLY, "Marble" }, { "vshelfLight", 0xffd9a0, "Neon" }, { "vshelfJarsA", 0xf28c38, "SmoothPlastic" },
+		{ "vshelfJarsB", 0xff7aa8, "SmoothPlastic" }, { "vshelfJarsC", 0xa6d94a, "SmoothPlastic" }, { "vshelfLids", BRASSY, "SmoothPlastic" },
+		{ "vshelfCups", 0xe4f6ff, "SmoothPlastic" }, { "vshelfMachine", 0xb8bcc8, "Metal" },
+	})
+	venue("vgrand", "Grand Piano", 2, 2, {
+		{ "vgrandBody", 0x24202a, "SmoothPlastic" }, { "vgrandLid", 0x2c2834, "SmoothPlastic" }, { "vgrandBrass", BRASSY, "SmoothPlastic" }, { "vgrandStrings", 0xd8c070, "SmoothPlastic" },
+		{ "vgrandKeys", WHITE, "SmoothPlastic" }, { "vgrandSharps", 0x101014, "SmoothPlastic" }, { "vgrandSheet", CREAM, "SmoothPlastic" },
+	})
+	-- Where the staff stand (server/Crew adds the person).
+	venue("vdj", "DJ", 1, 2, {})
+	venue("vserver", "Juice Maker", 1, 5, {}, { use = "serve", useLabel = "Order a drink" })
+	venue("vpianist", "Pianist", 1, 2, {
+		{ "pianostoolFrame", 0x24202a, "SmoothPlastic", nil, nil, nil, Vector3.new(0, 0, 2) }, { "pianostoolCushion", RED_DARK, "Fabric", nil, nil, nil, Vector3.new(0, 0, 2) },
+	})
+end
+
 -- Small pieces can be nudged a little off the middle of their tile, so a
 -- vase need not stand dead centre. Seats, game pieces and anything other
 -- pieces can stand on stay put.

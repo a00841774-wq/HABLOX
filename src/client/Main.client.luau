@@ -33,8 +33,11 @@ local Vibe = require(script.Parent.Vibe)
 local Drawer = require(script.Parent.Drawer)
 local Leak = require(script.Parent.Leak)
 local City = require(script.Parent.City)
+local Floor = require(script.Parent.Floor)
+local Ride = require(script.Parent.Ride)
 local Cat = require(script.Parent.Cat)
 local Suites = require(Shared.Suites)
+local Looks = require(Shared.Looks)
 local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
@@ -318,7 +321,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	-- Turned so a wall is between us and the room? Hide that wall.
 	setWallsHidden("x", direction.X < -0.05)
 	setWallsHidden("z", direction.Z < -0.05)
-	if grid.style == "lobby" then
+	if World3D.walledIn(grid.style) then
 		setWallsHidden("fx", direction.X > 0.05)
 		setWallsHidden("fz", direction.Z > 0.05)
 	end
@@ -335,6 +338,7 @@ local EMOTES = {
 local emoteTrack: AnimationTrack? = nil
 
 local function stopEmote()
+	Floor.dance(false)
 	if emoteTrack then
 		emoteTrack:Stop(0.2)
 		emoteTrack = nil
@@ -354,6 +358,10 @@ local function playEmote(name: string)
 		return
 	end
 	stopEmote()
+	if name == "dance" and Floor.dances() then
+		Floor.dance(true) -- in the dance hall everybody dances in step
+		return
+	end
 	local animation = Instance.new("Animation")
 	animation.AnimationId = "rbxassetid://" .. id
 	local track = animator:LoadAnimation(animation)
@@ -390,6 +398,8 @@ highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 local function send(action: string, data: any?)
 	remote:FireServer(action, data)
 end
+
+Floor.init(send)
 
 local function itemModel(id: number): Model?
 	local folder = currentRoom()
@@ -609,6 +619,10 @@ function handlers.snapshot(data)
 		send("guestbook")
 	end
 	Vibe.set(roomId, grid, data.vibe)
+	if changed then
+		Floor.setRoom(roomId, grid, data.items)
+		Ride.arrived()
+	end
 	Leak.setRoom(roomId)
 	Drawer.setRoom(data.layout.look or {}, data.vibe or {})
 	Music.setHere(data.title ~= nil and data.title.key == "room.lobby")
@@ -821,6 +835,28 @@ end
 
 function handlers.notice(data)
 	Hud.toast(Text.get(data.key, data.args))
+end
+
+-- The public floors: the dance hall's vote and meter, the lounge's menu.
+function handlers.floor(data)
+	Floor.update(data)
+end
+
+function handlers.floorSong(data)
+	local song = Looks.song(data.song)
+	if song then
+		Hud.toast(Text.get(if data.voted then "floor.voted" else "floor.song", { name = song.name }))
+	end
+end
+
+function handlers.floorParty()
+	Feel.play("rare")
+	Hud.celebrate(Text.get("floor.party"))
+end
+
+function handlers.drinks()
+	Feel.play("ui")
+	Floor.showMenu()
 end
 
 -- The elevator's buttons.
@@ -1815,7 +1851,20 @@ Hud.build(gui, {
 	onLift = function(floor: number)
 		Feel.play("ui")
 		Hud.showLift(nil)
+		if World3D.walledIn(grid.style) and grid.style ~= "lobby" then
+			Ride.to(Ride.name(floor), nil, nil, function()
+				send("lift", { floor = floor })
+			end)
+			return
+		end
 		send("lift", { floor = floor })
+	end,
+	onVenue = function(place: any)
+		Feel.play("ui")
+		Hud.showLift(nil)
+		Ride.to(Ride.name(place.key), place.song, place.since, function()
+			send("lift", { venue = place.id })
+		end)
 	end,
 	sideLabel = sideLabel,
 	onOpenSuite = function()
@@ -2178,6 +2227,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			send("pickup", { id = selectedId })
 		elseif input.KeyCode == Enum.KeyCode.Slash then
 			Hud.focusChat()
+		elseif input.KeyCode == Enum.KeyCode.G and not editing then
+			if Floor.dances() then
+				Floor.dance(not Floor.isDancing())
+			else
+				Floor.sip()
+			end
 		elseif input.KeyCode == Enum.KeyCode.Q then
 			turnCamera(-1)
 		elseif input.KeyCode == Enum.KeyCode.E then
