@@ -924,6 +924,45 @@ local function sendSnapshot(player: Player, room: Room)
 	})
 end
 
+----------------------------------------------------------------------------
+-- The first visit: a short guide from the lobby to a decorated room
+--   1 get your key at the desk   2 take the elevator   3 find your door
+--   4 open edit mode             5 put a piece down    6 press Done
+----------------------------------------------------------------------------
+
+local TOUR_DONE = 7
+local TOUR_MONIES, TOUR_XP = 100, 30
+-- Pays for finishing the guide (filled in once the wallet exists, below).
+local tourReward: (player: Player) -> () = function() end
+
+local function sendTour(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	local home = homes[player.UserId]
+	if profile then
+		remote:FireClient(player, "tour", {
+			step = profile.data.tour or 1,
+			number = home and Hotel.number(home),
+			floor = home and home.floor,
+			spot = home and home.spot,
+		})
+	end
+end
+
+-- Moves the guide on to `step` (never back).
+local function tourTo(player: Player, step: number, onlyFrom: number?)
+	local profile = PlayerStore.get(player.UserId)
+	local now = profile and (profile.data.tour or 1)
+	if not profile or not now or now >= TOUR_DONE or step <= now or (onlyFrom and now ~= onlyFrom) then
+		return
+	end
+	profile.data.tour = step
+	profile.dirty = true
+	if step == TOUR_DONE then
+		tourReward(player)
+	end
+	sendTour(player)
+end
+
 -- Puts a player's character by a door: the one that leads to room `from`,
 -- or the room's entrance.
 local function placeAtDoor(room: Room, avatar: any, from: number?)
@@ -976,6 +1015,12 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	placeAtDoor(room, avatar, from)
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
+	local home = homes[userId]
+	if room.ownerId == userId then
+		tourTo(player, 4)
+	elseif home and Hotel.floorOf(room.id) == home.floor then
+		tourTo(player, 3)
+	end
 	if old then
 		-- A suite's door opened: the hallway gets a burst of what's inside.
 		for _, pair in ipairs({ { old, room }, { room, old } }) do
@@ -1017,6 +1062,7 @@ local function startEditing(player: Player, room: Room)
 	broadcast(room, "leave", userId)
 	park(player)
 	remote:FireClient(player, "editing", true)
+	tourTo(player, 5)
 end
 
 -- What can be undone, per player (see actions.undo).
@@ -1044,6 +1090,7 @@ local function stopEditing(player: Player, room: Room)
 	settle(room, avatar)
 	broadcast(room, "join", avatar)
 	remote:FireClient(player, "editing", false)
+	tourTo(player, TOUR_DONE, 6)
 end
 
 ----------------------------------------------------------------------------
@@ -1240,7 +1287,10 @@ function uses.talk(player, room, avatar, item)
 		face(room, avatar, item)
 		broadcast(room, "talk", { id = item.id })
 		local home = homes[player.UserId]
-		if home then
+		local profile = PlayerStore.get(player.UserId)
+		if profile and (profile.data.tour or 1) == 1 then
+			tourTo(player, 2) -- the guide says where the suite is
+		elseif home then
 			notice(player, "notice.welcome", { n = Hotel.number(home), floor = home.floor })
 		end
 	end)
@@ -1471,6 +1521,15 @@ local function dailyVisit(player: Player)
 	profile.dirty = true
 	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily })
 	giveXp(player, Levels.XP.daily)
+end
+
+tourReward = function(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if profile then
+		profile.data.coins += TOUR_MONIES
+		remote:FireClient(player, "tourDone", { monies = TOUR_MONIES })
+		giveXp(player, TOUR_XP)
+	end
 end
 
 -- Going to see people, and having them over, counts once per pair per visit
@@ -1971,6 +2030,13 @@ function founderPowers.money(player, profile, data)
 	sendWallet(player)
 end
 
+-- Starts the first-visit guide again.
+function founderPowers.tour(player, profile)
+	profile.data.tour = 1
+	profile.dirty = true
+	sendTour(player)
+end
+
 -- Hotel Level points, to try the rewards.
 function founderPowers.xp(player, _profile, data)
 	if isInt(data.amount) and data.amount >= 1 and data.amount <= 100000 then
@@ -2018,6 +2084,17 @@ function actions.hello(player: Player)
 		sendSnapshot(player, room)
 	end
 	sendWallet(player)
+	sendTour(player)
+end
+
+-- "Skip" on the guide: it goes away for good, without the reward.
+function actions.tourSkip(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if profile and (profile.data.tour or 1) < TOUR_DONE then
+		profile.data.tour = TOUR_DONE
+		profile.dirty = true
+		sendTour(player)
+	end
 end
 
 function actions.walk(player: Player, data: any)
@@ -2110,6 +2187,7 @@ function actions.place(player: Player, data: any)
 			end
 		end
 		remember(player, { kind = "pickup", id = item.id })
+		tourTo(player, 6, 5)
 	else
 		notice(player, "notice.cantPlace")
 	end
@@ -2600,6 +2678,7 @@ local function onPlayerAdded(player: Player)
 			sendWallet(player)
 			sendBag(player)
 			paintDoorOf(player.UserId)
+			sendTour(player)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
 				notice(player, "notice.notSaving")

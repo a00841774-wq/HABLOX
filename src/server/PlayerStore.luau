@@ -35,6 +35,7 @@ export type Data = {
 	dry: number?, -- crates opened since the last Epic or better
 	kit: boolean?, -- got the starter kit
 	xp: number?, -- Hotel Level points (shared/Levels)
+	tour: number?, -- the first-visit guide: the step they are on (7 = finished)
 	day: number?, -- the last day they came in (days since 1970)
 	streak: number?, -- days in a row
 	receipts: { [string]: boolean }, -- Robux purchases already handed out

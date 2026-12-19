@@ -27,6 +27,7 @@ local Vibe = require(script.Parent.Vibe)
 local Drawer = require(script.Parent.Drawer)
 local Leak = require(script.Parent.Leak)
 local Suites = require(Shared.Suites)
+local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
 local Phone = require(script.Parent.Phone)
@@ -487,6 +488,9 @@ local inSuite = false -- in somebody's suite (the hotel's own furniture has no r
 -- Puts the floor tool down (filled in further down).
 local stopFloorTool = function() end
 
+-- Redraws the first-visit guide (filled in further down).
+local paintTour = function() end
+
 local function setEditing(on: boolean)
 	editing = on
 	Vibe.setEditing(on)
@@ -545,10 +549,12 @@ function handlers.snapshot(data)
 	Leak.setRoom(roomId)
 	Drawer.setRoom(data.layout.look or {}, data.vibe or {})
 	Music.setHere(data.title ~= nil and data.title.key == "room.lobby")
+	paintTour()
 end
 
 function handlers.editing(on)
 	setEditing(on)
+	paintTour()
 	if on then
 		Hud.toast(Text.get("notice.editHint"))
 	end
@@ -688,6 +694,84 @@ function handlers.bag(codes, doorInfo)
 	if placing and not table.find(codes, placing.code) then
 		setPlacing(nil)
 	end
+end
+
+----------------------------------------------------------------------------
+-- The first visit: a line of help at the top, and an arrow over the thing
+-- to click next (the concierge, an elevator, your own door)
+----------------------------------------------------------------------------
+
+local tour: any = nil -- { step, number, floor, spot } from the server
+local tourArrow: Part? = nil
+local tourTarget: Vector3? = nil
+
+paintTour = function()
+	local step = tour and tour.step or 7
+	tourTarget = nil
+	if step >= 7 or not grid or not state then
+		Hud.showGuide(nil)
+	else
+		local floorHere = Hotel.floorOf(roomId)
+		local where: { x: number, y: number }? = nil
+		if step <= 3 and roomId == Hotel.LOBBY and step == 1 then
+			for _, item in pairs(state.items) do
+				if item.type == "concierge" then
+					where = item
+				end
+			end
+		elseif step <= 3 and (roomId == Hotel.LOBBY or floorHere) then
+			for _, door in ipairs(grid.doors) do
+				if floorHere and floorHere == tour.floor then
+					if door.kind == "suite" and door.to == tour.spot then
+						where = door
+					end
+				elseif door.kind == "lift" and not where then
+					where = door
+				end
+			end
+		end
+		if where then
+			tourTarget = World3D.tileCenter(grid, where.x, where.y) + Vector3.new(0, 9.5, 0)
+		end
+		local shown = if step <= 3 and floorHere and floorHere == tour.floor then 3 elseif step == 3 then 2 else step
+		Hud.showGuide({
+			text = Text.get("tour." .. shown, { n = tour.number or "?", floor = tour.floor or "?" }),
+			step = math.min(step, 6),
+			total = 6,
+			button = if (step == 4 and not editing) or (step == 6 and editing) then "edit" else nil,
+		})
+	end
+	if tourTarget and not tourArrow then
+		local arrow = Instance.new("Part")
+		arrow.Name = "GuideArrow"
+		arrow.Anchored = true
+		arrow.CanCollide, arrow.CanQuery, arrow.CanTouch, arrow.CastShadow = false, false, false, false
+		arrow.Material = Enum.Material.Neon
+		arrow.Color = Color3.fromRGB(255, 206, 70)
+		arrow.Size = Vector3.new(1.5, 1.5, 1.5)
+		arrow.Parent = Workspace
+		tourArrow = arrow
+	elseif not tourTarget and tourArrow then
+		tourArrow:Destroy()
+		tourArrow = nil
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	if tourArrow and tourTarget then
+		local t = os.clock()
+		tourArrow.CFrame = CFrame.new(tourTarget + Vector3.new(0, math.sin(t * 4) * 0.7, 0)) * CFrame.Angles(math.rad(45), t * 2, math.rad(45))
+	end
+end)
+
+function handlers.tour(data)
+	tour = data
+	paintTour()
+end
+
+function handlers.tourDone(data)
+	Feel.play("place")
+	Hud.toast(Text.get("tour.done", { m = data.monies }))
 end
 
 function handlers.levelUp(data)
@@ -1252,6 +1336,10 @@ Hud.build(gui, {
 				StarterGui:SetCore("PromptSendFriendRequest", other)
 			end)
 		end
+	end,
+	onTourSkip = function()
+		Feel.play("ui")
+		send("tourSkip")
 	end,
 	onPhone = function()
 		Feel.play("ui")
