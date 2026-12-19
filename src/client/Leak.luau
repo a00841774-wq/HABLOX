@@ -17,7 +17,7 @@ local Music = require(script.Parent.Music)
 
 local Leak = {}
 
-local HEAR = 56 -- studs: further than this from a door you hear nothing
+local HEAR = 44 -- studs: further than this from a door you hear nothing
 local BURST_TIME = 1.8 -- seconds a door's burst lasts
 local PARTY = {
 	Color3.fromRGB(255, 70, 160),
@@ -289,7 +289,7 @@ RunService.RenderStepped:Connect(function(dt)
 	if nearest and not Music.isMuted() then
 		local near = 1 - nearestGap / HEAR
 		-- Through the wall: quiet, bass only. Door open: the real thing.
-		volume = near * near * (0.75 + nearest.open * 0.9)
+		volume = near * near * (1.1 + nearest.open * 0.6)
 		muffle.HighGain += (-60 * (1 - nearest.open) - muffle.HighGain) * k
 		muffle.MidGain += (-24 * (1 - nearest.open) - muffle.MidGain) * k
 	end
