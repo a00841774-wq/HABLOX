@@ -69,7 +69,7 @@ local roomW, roomD = 0, 0
 local random = Random.new(7)
 
 type Limb = { part: BasePart, joint: CFrame, swing: number }
-type Ent = { limbs: { Limb }?, s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart? }
+type Ent = { limbs: { Limb }?, s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart?, act: number?, next: number? }
 type Lane = { len: number, axis: string?, stops: { number }, ents: { Ent }, car: boolean, at: (s: number) -> (number, number, number, number) }
 local lanes: { Lane } = {}
 local buckets: { [string]: { folder: Folder, bu: number, bv: number, shown: boolean } } = {}
@@ -1211,6 +1211,35 @@ local function moveLane(lane: Lane, dt: number, t: number)
 			end
 			e.aside = e.side > 5
 		end
+		if not lane.car and e.limbs then
+			-- People have their own minds: now and then one steps aside to
+			-- wave at somebody, check a phone or look up at the buildings.
+			if e.hold > 0 then
+				e.hold -= dt
+				limit = 0
+				sideWant = 1.5
+				if e.hold <= 0 then
+					e.act = nil
+					e.next = t + random:NextNumber(18, 55)
+				end
+			elseif not e.next then
+				e.next = t + random:NextNumber(4, 50)
+			elseif t > e.next and e.v > 1 then
+				local clear = true
+				for _, stop in ipairs(lane.stops) do
+					if math.abs(stop - e.s) < 34 then
+						clear = false -- never in the middle of a crossing
+					end
+				end
+				if clear then
+					e.hold = random:NextNumber(2.5, 5.5)
+					e.act = random:NextInteger(1, 3)
+				else
+					e.next = t + 6
+				end
+			end
+			e.aside = e.side > 0.8
+		end
 		e.side += (sideWant - e.side) * math.min(1, dt * 2.5)
 		local want = math.clamp(limit * 1.4, 0, e.vmax)
 		local step = want - e.v
@@ -1235,6 +1264,19 @@ local function moveLane(lane: Lane, dt: number, t: number)
 			local y = if lane.car then -0.2 + math.sin(e.phase * 0.55) * 0.05 * math.min(1, e.v / 10) elseif e.limbs then 0.4 + (if e.v > 1 then math.abs(math.cos(t * (5 + e.vmax * 0.7) + e.phase)) * 0.14 else 0) else 0.4 + (if e.v > 1 then math.abs(math.sin(t * 9 + e.phase)) * 0.22 else 0)
 			local pos = at(u, y, v)
 			local root = CFrame.lookAt(pos, pos + Vector3.new(du, 0, dv))
+			local stood = e.act ~= nil and e.v < 0.6
+			if e.limbs and not lane.car then
+				if stood and e.act == 3 then
+					-- Looking around, head back a little.
+					root *= CFrame.Angles(0.07, math.sin(t * 1.1 + e.phase) * 0.8, 0)
+				elseif e.v < 0.4 then
+					-- Waiting: shifts from foot to foot.
+					root *= CFrame.Angles(0, math.sin(t * 0.6 + e.phase) * 0.16, math.sin(t * 0.9 + e.phase) * 0.025)
+				else
+					-- Walking: leans into it, shoulders rolling.
+					root *= CFrame.Angles(-0.05 * math.min(1, e.v / 6), 0, math.sin(t * (5 + e.vmax * 0.7) + e.phase) * 0.03)
+				end
+			end
 			e.model:PivotTo(root)
 			if e.limbs and lane.car then
 				for _, hub in ipairs(e.limbs) do
@@ -1244,7 +1286,14 @@ local function moveLane(lane: Lane, dt: number, t: number)
 				-- Walking: legs and arms swing opposite ways, faster when hurrying.
 				local stride = math.sin(t * (5 + e.vmax * 0.7) + e.phase) * 0.62 * math.min(1, e.v / 3)
 				for _, limb in ipairs(e.limbs) do
-					limb.part:PivotTo(root * limb.joint * CFrame.Angles(0, 0, stride * limb.swing))
+					local angle = stride * limb.swing
+					local arm = limb.joint.Position.Y > 3.2 and limb.joint.Position.X > 0
+					if stood and arm and e.act == 1 then
+						angle = 2.7 + math.sin(t * 9) * 0.3 -- a big wave
+					elseif stood and arm and e.act == 2 then
+						angle = 1.25 + math.sin(t * 1.3) * 0.05 -- holding a phone up
+					end
+					limb.part:PivotTo(root * limb.joint * CFrame.Angles(0, 0, angle))
 				end
 			end
 			if e.tail and night ~= nil then
