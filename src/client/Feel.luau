@@ -187,6 +187,13 @@ local soundFolder = Instance.new("Folder")
 soundFolder.Name = "HabloxSounds"
 soundFolder.Parent = SoundService
 
+-- A bubble over somebody's head that isn't chat (a ready-made phrase).
+local bubbleCount = 0
+function Feel.bubble(userId: number, text: string)
+	bubbleCount += 1
+	showBubble(userId, "phrase" .. bubbleCount, text)
+end
+
 function Feel.play(name: string, at: Vector3?)
 	local info = SOUNDS[name]
 	if not info then

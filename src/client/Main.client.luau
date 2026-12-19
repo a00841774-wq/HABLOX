@@ -549,6 +549,9 @@ function handlers.snapshot(data)
 	Leak.setRoom(roomId)
 	Drawer.setRoom(data.layout.look or {}, data.vibe or {})
 	Music.setHere(data.title ~= nil and data.title.key == "room.lobby")
+	if changed then
+		Hud.showGame(nil)
+	end
 	paintTour()
 end
 
@@ -772,6 +775,52 @@ end
 function handlers.tourDone(data)
 	Feel.play("place")
 	Hud.toast(Text.get("tour.done", { m = data.monies }))
+end
+
+-- The hotel left a present in the lobby.
+function handlers.gift(data)
+	Feel.play("place")
+	Hud.toast(Text.get(if data.here then "gift.here" else "gift.away"))
+end
+
+function handlers.giftOpen(data)
+	local item = state and state.items[data.id]
+	Feel.play("place", item and itemSpot(item) or nil)
+	Hud.toast(Text.get("gift.open", { m = data.monies }))
+end
+
+-- Somebody picked a ready-made phrase on the wheel.
+function handlers.phrase(data)
+	Feel.bubble(data.userId, Text.get("phrase." .. data.n))
+end
+
+-- The game table: our board, while we are one of the two playing.
+local gameToken = 0
+local gameLeft = false -- we pressed Leave: no need to tell us it ended
+function handlers.game(data)
+	gameToken += 1
+	local my = gameToken
+	if gameLeft and data.result == -1 then
+		gameLeft = false
+		Hud.showGame(nil)
+		return
+	end
+	gameLeft = false
+	Hud.showGame(data, Players.LocalPlayer.UserId)
+	Feel.play(if data.result then "place" else "click")
+	if data.result then
+		task.delay(3.5, function()
+			if gameToken == my then
+				Hud.showGame(nil)
+			end
+		end)
+	end
+end
+
+function handlers.gameOver(data)
+	if data.name then
+		Hud.toast(Text.get("game.room.won", { name = data.name }))
+	end
 end
 
 function handlers.levelUp(data)
@@ -1318,6 +1367,10 @@ Hud.build(gui, {
 		Feel.play("ui")
 		playEmote(name)
 	end,
+	onPhrase = function(n: number)
+		Feel.play("ui")
+		send("phrase", { n = n })
+	end,
 	onPlayerAction = function(action: string, other: Player)
 		Feel.play("ui")
 		if action == "wave" then
@@ -1336,6 +1389,15 @@ Hud.build(gui, {
 				StarterGui:SetCore("PromptSendFriendRequest", other)
 			end)
 		end
+	end,
+	onGameMove = function(id: number, cell: number)
+		send("gameMove", { id = id, cell = cell })
+	end,
+	onGameLeave = function(id: number)
+		Feel.play("ui")
+		gameLeft = true
+		Hud.showGame(nil)
+		send("gameLeave", { id = id })
 	end,
 	onTourSkip = function()
 		Feel.play("ui")

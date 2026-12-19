@@ -18,6 +18,7 @@ Levels.XP = {
 	room = 20, -- a new room opened
 	host = 5, -- somebody new came into your suite
 	visit = 5, -- you went into somebody's suite
+	game = 5, -- won at the game table against a person
 }
 
 -- Monies for coming back: day 1, 2, 3... of a row of days (then it stays).

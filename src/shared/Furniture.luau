@@ -779,6 +779,72 @@ add({
 	end,
 })
 
+-- A present the hotel leaves in the lobby now and then (never in a bag).
+add({
+	id = "giftbox",
+	category = "fun",
+	name = "Hotel Gift",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "gift",
+	useLabel = "Open",
+	boxes = function()
+		return {
+			{ 0.18, 0.18, 0, 0.82, 0.82, 9, RED, "SmoothPlastic" },
+			{ 0.14, 0.14, 9, 0.86, 0.86, 12, RED_DARK, "SmoothPlastic" },
+			{ 0.43, 0.14, 0, 0.57, 0.86, 12.4, 0xf2c14e, "SmoothPlastic" },
+			{ 0.14, 0.43, 0, 0.86, 0.57, 12.4, 0xf2c14e, "SmoothPlastic" },
+			{ 0.3, 0.42, 12.4, 0.5, 0.58, 15.5, 0xf2c14e, "SmoothPlastic" },
+			{ 0.5, 0.42, 12.4, 0.7, 0.58, 15.5, 0xf2c14e, "SmoothPlastic" },
+			{ 0.36, 0.36, 12, 0.64, 0.64, 13.5, 0xffe9a8, "Neon" },
+		}
+	end,
+})
+
+-- Three in a row, for two (or one against the hotel). The pieces on the
+-- board are its state: nine cells, each 0 (empty), 1 (red) or 2 (blue),
+-- written as one number in base 3.
+add({
+	id = "gametable",
+	category = "fun",
+	name = "Game Table",
+	footprint = { w = 2, d = 2 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	use = "play",
+	useLabel = "Play",
+	boxes = function(state: number)
+		local list: { Box } = {
+			{ 0.7, 0.7, 0, 1.3, 1.3, 2, WOOD_DARK, "Wood", "cyl" },
+			{ 0.88, 0.88, 2, 1.12, 1.12, 12, WOOD_DARK, "Wood", "cyl" },
+			{ 0.2, 0.2, 12, 1.8, 1.8, 15, WOOD, "Wood" },
+			{ 0.32, 0.32, 15, 1.68, 1.68, 15.6, CREAM, "SmoothPlastic" },
+			-- the lines of the board
+			{ 0.76, 0.32, 15.6, 0.8, 1.68, 16, DARK, "SmoothPlastic" },
+			{ 1.2, 0.32, 15.6, 1.24, 1.68, 16, DARK, "SmoothPlastic" },
+			{ 0.32, 0.76, 15.6, 1.68, 0.8, 16, DARK, "SmoothPlastic" },
+			{ 0.32, 1.2, 15.6, 1.68, 1.24, 16, DARK, "SmoothPlastic" },
+		}
+		for cell = 0, 8 do
+			local piece = state // 3 ^ cell % 3
+			local u, v = 0.34 + (cell % 3) * 0.44, 0.34 + (cell // 3) * 0.44
+			if piece == 1 then
+				table.insert(list, { u + 0.08, v + 0.08, 16, u + 0.34, v + 0.34, 21, RED, "SmoothPlastic" })
+			elseif piece == 2 then
+				table.insert(list, { u + 0.06, v + 0.06, 16, u + 0.36, v + 0.36, 20, 0x3f8cff, "SmoothPlastic", "cyl" })
+			end
+		end
+		return list
+	end,
+})
+
 -- Rewards: these only come from reaching a Hotel Level (shared/Levels).
 add({
 	id = "welcomemat",

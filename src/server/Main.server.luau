@@ -357,6 +357,9 @@ local function paintDoorOf(userId: number)
 end
 
 -- The concierge behind the reception desk: a bellhop in our colours.
+-- Makes the concierge wave or cheer (filled in once they are standing there).
+local conciergeDoes: (name: string) -> () = function() end
+
 local function addConcierge(room: Room, item: RoomRules.Item)
 	local description = Instance.new("HumanoidDescription")
 	local skin, red, navy = Color3.fromRGB(234, 184, 146), Color3.fromRGB(176, 48, 58), Color3.fromRGB(46, 48, 78)
@@ -410,6 +413,29 @@ local function addConcierge(room: Room, item: RoomRules.Item)
 		track.Looped = true
 		track:Play()
 	end)
+	-- A wave for whoever walks in, and a cheer when there's a gift.
+	local moves = {}
+	for name, id in pairs({ wave = 507770239, cheer = 507770677 }) do
+		local animation = Instance.new("Animation")
+		animation.AnimationId = "rbxassetid://" .. id
+		pcall(function()
+			local track = animator:LoadAnimation(animation)
+			track.Priority = Enum.AnimationPriority.Action
+			track.Looped = false
+			moves[name] = track
+		end)
+	end
+	local last = 0
+	conciergeDoes = function(name: string)
+		local track = moves[name]
+		if track and rig.Parent and os.clock() - last > 4 then
+			last = os.clock()
+			track:Play(0.2)
+			task.delay(2.2, function()
+				track:Stop(0.3)
+			end)
+		end
+	end
 end
 
 -- Copies a live room's furniture into its owner's save data.
@@ -505,6 +531,7 @@ for _, x in ipairs({ 17, 23 }) do
 	end
 end
 table.insert(LOBBY_FURNITURE, { "lamp", 21, 14, 0, 1 })
+table.insert(LOBBY_FURNITURE, { "gametable", 9, 5, 0 }) -- something to do together
 
 -- Gets a room, building it if nobody is in it yet.
 local function getRoom(id: string): Room?
@@ -560,7 +587,8 @@ local function getRoom(id: string): Room?
 		return (a.z or 0) < (b.z or 0)
 	end)
 	for _, s in ipairs(saved) do
-		if not addItem(room, s.type, s.x, s.y, s.rot, s.state, s.finish, s.serial) then
+		local def = Furniture.defs[s.type]
+		if not addItem(room, s.type, s.x, s.y, s.rot, if def and def.use == "play" then 0 else s.state, s.finish, s.serial) then
 			table.insert(profile.data.stored, Rarity.code(s.type, s.finish, s.serial)) -- no longer fits: back in the bag
 		end
 	end
@@ -924,6 +952,9 @@ local function sendSnapshot(player: Player, room: Room)
 	})
 end
 
+-- Ends the game table games somebody is in (filled in with the games, below).
+local leaveGames: (userId: number) -> () = function() end
+
 ----------------------------------------------------------------------------
 -- The first visit: a short guide from the lobby to a decorated room
 --   1 get your key at the desk   2 take the elevator   3 find your door
@@ -996,6 +1027,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 		old.state.avatars[userId] = nil
 		away[userId] = nil
 		broadcast(old, "leave", userId)
+		leaveGames(userId)
 	else
 		avatar = {
 			userId = userId,
@@ -1015,6 +1047,9 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	placeAtDoor(room, avatar, from)
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
+	if room.id == LOBBY_ID then
+		task.delay(1.5, conciergeDoes, "wave")
+	end
 	local home = homes[userId]
 	if room.ownerId == userId then
 		tourTo(player, 4)
@@ -1272,6 +1307,185 @@ function uses.vend(player, room, avatar, item)
 	end)
 end
 
+----------------------------------------------------------------------------
+-- The game table: three in a row. Two people play each other; somebody
+-- alone plays the hotel. The board is the table's state, so everybody in
+-- the room sees the pieces.
+----------------------------------------------------------------------------
+
+type Game = {
+	room: Room,
+	item: RoomRules.Item,
+	board: { number }, -- nine cells: 0 empty, 1 red, 2 blue
+	seats: { number }, -- userId of red and of blue (0 = the hotel)
+	turn: number, -- 1 or 2
+	over: boolean,
+	moved: number, -- when the last piece went down
+}
+local games: { [RoomRules.Item]: Game } = {}
+local GAME_LINES = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 }, { 1, 4, 7 }, { 2, 5, 8 }, { 3, 6, 9 }, { 1, 5, 9 }, { 3, 5, 7 } }
+local GAME_IDLE = 45 -- seconds without a move before the table is free again
+-- Hotel Level points for winning (filled in with the levels, below).
+local gameWon: (winner: Player, loser: number) -> () = function() end
+
+local function gameWinner(board: { number }): number?
+	for _, line in ipairs(GAME_LINES) do
+		local a = board[line[1]]
+		if a ~= 0 and a == board[line[2]] and a == board[line[3]] then
+			return a
+		end
+	end
+	for _, cell in ipairs(board) do
+		if cell == 0 then
+			return nil
+		end
+	end
+	return 0 -- full: nobody wins
+end
+
+local function gameState(board: { number }): number
+	local value = 0
+	for i, cell in ipairs(board) do
+		value += cell * 3 ^ (i - 1)
+	end
+	return value
+end
+
+-- Tells both players (and only them) how the game stands.
+local function sendGame(game: Game, result: number?)
+	local names = {}
+	for i, userId in ipairs(game.seats) do
+		local player = userId ~= 0 and Players:GetPlayerByUserId(userId)
+		names[i] = if player then player.DisplayName else ""
+	end
+	for _, userId in ipairs(game.seats) do
+		local player = userId ~= 0 and Players:GetPlayerByUserId(userId)
+		if player then
+			remote:FireClient(player, "game", { id = game.item.id, board = game.board, seats = game.seats, names = names, turn = game.turn, result = result })
+		end
+	end
+end
+
+local function endGame(game: Game, result: number?)
+	if games[game.item] ~= game then
+		return
+	end
+	game.over = true
+	sendGame(game, result or -1)
+	if result and result > 0 then
+		local winner = Players:GetPlayerByUserId(game.seats[result])
+		local name = if winner then winner.DisplayName else nil
+		broadcast(game.room, "gameOver", { id = game.item.id, name = name })
+		if winner then
+			gameWon(winner, game.seats[3 - result])
+		end
+	elseif result == 0 then
+		broadcast(game.room, "gameOver", { id = game.item.id })
+	end
+	-- The last board stays a moment, then the table is cleared.
+	task.delay(if result then 3.5 else 0, function()
+		if games[game.item] == game then
+			games[game.item] = nil
+			setState(game.room, game.item, 0)
+		end
+	end)
+end
+
+local function gamePlace(game: Game, cell: number)
+	game.board[cell] = game.turn
+	game.turn = 3 - game.turn
+	game.moved = os.clock()
+	setState(game.room, game.item, gameState(game.board))
+	local result = gameWinner(game.board)
+	if result then
+		endGame(game, result)
+		return
+	end
+	sendGame(game)
+	if game.seats[game.turn] == 0 then
+		-- The hotel plays: win if it can, block if it must, else the middle.
+		task.delay(0.9, function()
+			if games[game.item] ~= game or game.over or game.seats[game.turn] ~= 0 then
+				return
+			end
+			local me, pick = game.turn, nil
+			for _, who in ipairs({ me, 3 - me }) do
+				for _, line in ipairs(GAME_LINES) do
+					local mine, free = 0, nil
+					for _, c in ipairs(line) do
+						if game.board[c] == who then
+							mine += 1
+						elseif game.board[c] == 0 then
+							free = c
+						end
+					end
+					if mine == 2 and free and not pick then
+						pick = free
+					end
+				end
+			end
+			if not pick and game.board[5] == 0 and math.random() < 0.7 then
+				pick = 5
+			end
+			if not pick then
+				local free = {}
+				for c = 1, 9 do
+					if game.board[c] == 0 then
+						table.insert(free, c)
+					end
+				end
+				pick = free[math.random(1, #free)]
+			end
+			gamePlace(game, pick)
+		end)
+	end
+end
+
+leaveGames = function(userId: number)
+	for _, game in pairs(games) do
+		if not game.over and table.find(game.seats, userId) then
+			endGame(game)
+		end
+	end
+end
+
+function uses.play(player, room, avatar, item)
+	local x, y = tileNextTo(room, avatar, item)
+	if not x or not y then
+		notice(player, "notice.noWay")
+		return
+	end
+	walkThen(room, avatar, x, y, function()
+		if room.state.items[item.id] ~= item then
+			return
+		end
+		face(room, avatar, item)
+		local game = games[item]
+		if game and not game.over and os.clock() - game.moved > GAME_IDLE then
+			endGame(game)
+			game = nil
+		end
+		if game and not game.over then
+			if table.find(game.seats, player.UserId) then
+				sendGame(game) -- shows the board again
+			elseif game.seats[2] == 0 then
+				game.seats[2] = player.UserId -- takes over from the hotel
+				game.moved = os.clock()
+				sendGame(game)
+			else
+				notice(player, "notice.gameBusy")
+			end
+			return
+		elseif game then
+			return -- just finished: the table clears in a moment
+		end
+		local new: Game = { room = room, item = item, board = table.create(9, 0), seats = { player.UserId, 0 }, turn = 1, over = false, moved = os.clock() }
+		games[item] = new
+		setState(room, item, 0)
+		sendGame(new)
+	end)
+end
+
 function uses.talk(player, room, avatar, item)
 	if item.type == "concierge" then
 		-- Guests talk to the concierge across the desk.
@@ -1522,6 +1736,112 @@ local function dailyVisit(player: Player)
 	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily })
 	giveXp(player, Levels.XP.daily)
 end
+
+-- Beating a person at the game table: points, but not over and over
+-- against the same one.
+local lastWin: { [string]: number } = {}
+gameWon = function(winner: Player, loser: number)
+	local key = winner.UserId .. ">" .. loser
+	if loser ~= 0 and os.clock() - (lastWin[key] or -math.huge) > 300 then
+		lastWin[key] = os.clock()
+		giveXp(winner, Levels.XP.game)
+	end
+end
+
+----------------------------------------------------------------------------
+-- Lobby life: now and then the hotel leaves a present in the lobby. Everyone
+-- in the hotel hears about it, and each person can open it once.
+----------------------------------------------------------------------------
+
+local GIFT_FIRST, GIFT_EVERY, GIFT_STAYS = 180, 720, 240 -- seconds
+local GIFT_MONIES, GIFT_XP = { 15, 40 }, 10
+local GIFT_SPOTS = { { 8, 7 }, { 10, 8 }, { 16, 6 }, { 11, 13 }, { 16, 13 }, { 9, 13 }, { 17, 8 }, { 15, 8 } }
+local giftItem: RoomRules.Item? = nil
+local giftOpened: { [number]: boolean } = {}
+
+local function clearGift()
+	local room, item = rooms[LOBBY_ID], giftItem
+	giftItem = nil
+	if room and item and room.state.items[item.id] == item then
+		room.state.items[item.id] = nil
+		if room.models[item.id] then
+			room.models[item.id]:Destroy()
+			room.models[item.id] = nil
+		end
+		broadcast(room, "itemRemove", item.id)
+	end
+end
+
+-- Leaves a present (false if the lobby isn't there or it's too full).
+local function dropGift(): boolean
+	local room = rooms[LOBBY_ID]
+	if not room or giftItem then
+		return false
+	end
+	local start = math.random(1, #GIFT_SPOTS)
+	for i = 0, #GIFT_SPOTS - 1 do
+		local spot = GIFT_SPOTS[(start + i - 1) % #GIFT_SPOTS + 1]
+		local taken = false
+		for _, avatar in pairs(room.state.avatars) do
+			taken = taken or (avatar.x == spot[1] and avatar.y == spot[2])
+		end
+		local item = not taken and addItem(room, "giftbox", spot[1], spot[2], 0)
+		if item then
+			giftItem = item
+			giftOpened = {}
+			broadcast(room, "itemAdd", item)
+			conciergeDoes("cheer")
+			for _, player in ipairs(Players:GetPlayers()) do
+				remote:FireClient(player, "gift", { here = avatarRoom[player.UserId] == room })
+			end
+			task.delay(GIFT_STAYS, function()
+				if giftItem == item then
+					clearGift()
+				end
+			end)
+			return true
+		end
+	end
+	return false
+end
+
+function uses.gift(player, room, avatar, item)
+	local x, y = tileNextTo(room, avatar, item)
+	if not x or not y then
+		notice(player, "notice.noWay")
+		return
+	end
+	walkThen(room, avatar, x, y, function()
+		if giftItem ~= item then
+			return -- it has gone
+		end
+		face(room, avatar, item)
+		local profile = PlayerStore.get(player.UserId)
+		if not profile then
+			return
+		end
+		if giftOpened[player.UserId] then
+			notice(player, "notice.giftDone")
+			return
+		end
+		giftOpened[player.UserId] = true
+		local monies = math.random(GIFT_MONIES[1], GIFT_MONIES[2])
+		profile.data.coins += monies
+		profile.dirty = true
+		remote:FireClient(player, "giftOpen", { monies = monies, id = item.id })
+		giveXp(player, GIFT_XP)
+	end)
+end
+
+task.spawn(function()
+	task.wait(GIFT_FIRST)
+	while true do
+		if #Players:GetPlayers() > 0 then
+			dropGift()
+		end
+		task.wait(GIFT_EVERY)
+	end
+end)
 
 tourReward = function(player: Player)
 	local profile = PlayerStore.get(player.UserId)
@@ -2030,6 +2350,14 @@ function founderPowers.money(player, profile, data)
 	sendWallet(player)
 end
 
+-- Leaves a present right now.
+function founderPowers.gift(player)
+	clearGift()
+	if not dropGift() then
+		notice(player, "notice.cantPlace")
+	end
+end
+
 -- Starts the first-visit guide again.
 function founderPowers.tour(player, profile)
 	profile.data.tour = 1
@@ -2264,6 +2592,10 @@ function actions.pickup(player: Player, data: any)
 		return
 	end
 	room.state.items[item.id] = nil
+	if games[item] then
+		endGame(games[item])
+		games[item] = nil
+	end
 	if room.models[item.id] then
 		room.models[item.id]:Destroy()
 		room.models[item.id] = nil
@@ -2554,6 +2886,46 @@ local phoneHooks = {
 	end,
 }
 
+-- A ready-made phrase from the wheel: a bubble for everyone in the room.
+-- (The words are ours, picked by number, so there is nothing to filter.)
+local PHRASES = 8
+local lastPhrase: { [number]: number } = {}
+function actions.phrase(player: Player, data: any)
+	local room = avatarRoom[player.UserId]
+	if not room or type(data) ~= "table" or not isInt(data.n) or data.n < 1 or data.n > PHRASES then
+		return
+	end
+	if os.clock() - (lastPhrase[player.UserId] or 0) < 1.2 then
+		return
+	end
+	lastPhrase[player.UserId] = os.clock()
+	broadcast(room, "phrase", { userId = player.UserId, n = data.n })
+end
+
+-- A piece on the game table.
+function actions.gameMove(player: Player, data: any)
+	local room = avatarRoom[player.UserId]
+	local item = room and itemFrom(room, data)
+	local game = item and games[item]
+	if not game or game.over or type(data) ~= "table" or not isInt(data.cell) or data.cell < 1 or data.cell > 9 then
+		return
+	end
+	if game.seats[game.turn] ~= player.UserId or game.board[data.cell] ~= 0 then
+		return
+	end
+	gamePlace(game, data.cell)
+end
+
+-- Getting up from the game table.
+function actions.gameLeave(player: Player, data: any)
+	local room = avatarRoom[player.UserId]
+	local item = room and itemFrom(room, data)
+	local game = item and games[item]
+	if game and not game.over and table.find(game.seats, player.UserId) then
+		endGame(game)
+	end
+end
+
 function actions.use(player: Player, data: any)
 	local room = avatarRoom[player.UserId]
 	local item = room and itemFrom(room, data)
@@ -2702,6 +3074,8 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	local userId = player.UserId
+	lastPhrase[userId] = nil
+	leaveGames(userId)
 	Phone.leave(player)
 	local room = avatarRoom[userId]
 	avatarRoom[userId] = nil

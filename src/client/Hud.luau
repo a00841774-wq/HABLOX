@@ -61,6 +61,7 @@ local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
 local guidePanel: Frame
+local gamePanel: Frame? = nil
 local guideText: TextLabel
 local guideDots: TextLabel
 local guideGlow: UIStroke? = nil
@@ -422,15 +423,56 @@ function Hud.build(gui: ScreenGui, cb)
 		b.Parent = views
 	end
 
-	emoteTray = makeTray("Emotes")
+	-- The wheel: emotes in the middle, ready-made phrases around them (for
+	-- anyone who can't or doesn't want to type).
+	local PHRASES = 8
+	emoteTray = Instance.new("Frame")
+	emoteTray.Name = "Wheel"
+	emoteTray.AnchorPoint = Vector2.new(0.5, 1)
+	emoteTray.Position = UDim2.new(0.5, 0, 1, -BAR_HEIGHT - 10)
+	emoteTray.Size = UDim2.fromOffset(390, 330)
+	emoteTray.BackgroundTransparency = 1
+	emoteTray.ZIndex = 20
+	emoteTray.Visible = false
+	emoteTray.Parent = gui
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.fromOffset(300, 300)
+	disc.BackgroundColor3 = PANEL
+	disc.BackgroundTransparency = GLASS
+	disc.BorderSizePixel = 0
+	disc.Active = true
+	disc.ZIndex = 20
+	round(disc, 150)
+	outline(disc, Color3.fromRGB(255, 226, 180), 1, 0.8)
+	disc.Parent = emoteTray
 	for i, info in ipairs({ { "wave", "wave" }, { "dance", "dance" }, { "laugh", "smile" }, { "cheer", "star" } }) do
-		local b = iconButton(info[2], Text.get("tip." .. info[1]), "above", 52, function()
+		local b = iconButton(info[2], Text.get("tip." .. info[1]), "above", 50, function()
 			emoteTray.Visible = false
 			callbacks.onEmote(info[1])
 		end)
 		b.Name = "Emote_" .. info[1]
-		b.LayoutOrder = i
+		local angle = (i - 1) * math.pi / 2 - math.pi / 2
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 44, 0.5, math.sin(angle) * 44)
+		b.ZIndex = 22
 		b.Parent = emoteTray
+	end
+	for n = 1, PHRASES do
+		local b = makeButton(Text.get("phrase." .. n), 104)
+		b.Name = "Phrase_" .. n
+		local angle = (n - 1) * 2 * math.pi / PHRASES - math.pi / 2
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 138, 0.5, math.sin(angle) * 132)
+		b.TextSize = 13
+		b.ZIndex = 22
+		b.Parent = emoteTray
+		b.Activated:Connect(function()
+			emoteTray.Visible = false
+			callbacks.onPhrase(n)
+		end)
 	end
 
 	-- Talking: only a bubble over your head, no chat window.
@@ -706,6 +748,13 @@ function Hud.build(gui: ScreenGui, cb)
 	points.Parent = tryRow
 	points.Activated:Connect(function()
 		callbacks.onFounder({ power = "xp", amount = 200 })
+	end)
+	local gift = makeButton(Text.get("founder.gift"), 176)
+	gift.Name = "Gift"
+	gift.LayoutOrder = 10
+	gift.Parent = founderPanel
+	gift.Activated:Connect(function()
+		callbacks.onFounder({ power = "gift" })
 	end)
 	local finishRow = Instance.new("Frame")
 	finishRow.BackgroundTransparency = 1
@@ -2112,6 +2161,94 @@ paintLevel = function()
 			hideTip(cell)
 		end)
 	end
+end
+
+-- The game table's board, for the two who are playing (nil hides it).
+-- data = { id, board, seats, names, turn, result? }; me = our userId.
+function Hud.showGame(data: any?, me: number?)
+	if gamePanel then
+		gamePanel:Destroy()
+		gamePanel = nil
+	end
+	if not data then
+		return
+	end
+	local panel = makePanel("Game", screen)
+	panel.AnchorPoint = Vector2.new(0, 0.5)
+	panel.Position = UDim2.new(0, 120, 0.5, 0)
+	gamePanel = panel
+	makeTitle(panel).Text = Text.get("game.title")
+	local mySeat = table.find(data.seats, me) or 1
+	local other = 3 - mySeat
+	local otherName = if data.seats[other] == 0 then Text.get("game.hotel") else data.names[other]
+	local status = makeTitle(panel)
+	status.TextSize = 14
+	status.TextColor3 = LIGHT
+	status.LayoutOrder = 2
+	status.AutomaticSize = Enum.AutomaticSize.Y
+	status.Size = UDim2.fromOffset(204, 0)
+	status.TextWrapped = true
+	local over = data.result ~= nil
+	status.Text = if data.result == mySeat
+		then Text.get("game.won")
+		elseif data.result == other then Text.get("game.lost", { name = otherName })
+		elseif data.result == 0 then Text.get("game.draw")
+		elseif over then Text.get("game.ended")
+		elseif data.turn == mySeat then Text.get("game.yours")
+		else Text.get("game.theirs", { name = otherName })
+	local COLORS = { Color3.fromRGB(226, 82, 72), Color3.fromRGB(63, 140, 255) }
+	local grid = Instance.new("Frame")
+	grid.Name = "Board"
+	grid.LayoutOrder = 3
+	grid.Size = UDim2.fromOffset(204, 204)
+	grid.BackgroundTransparency = 1
+	grid.Parent = panel
+	for cell = 1, 9 do
+		local b = Instance.new("TextButton")
+		b.Name = "Cell" .. cell
+		b.Position = UDim2.fromOffset((cell - 1) % 3 * 70, (cell - 1) // 3 * 70)
+		b.Size = UDim2.fromOffset(64, 64)
+		b.BackgroundColor3 = TILE
+		b.BorderSizePixel = 0
+		b.Text = ""
+		b.AutoButtonColor = data.board[cell] == 0 and not over and data.turn == mySeat
+		round(b, 8)
+		b.Parent = grid
+		local piece = data.board[cell]
+		if piece ~= 0 then
+			local dot = Instance.new("Frame")
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.fromScale(0.5, 0.5)
+			dot.Size = UDim2.fromOffset(40, 40)
+			dot.BackgroundColor3 = COLORS[piece]
+			dot.BorderSizePixel = 0
+			round(dot, if piece == 1 then 6 else 20)
+			dot.Parent = b
+		elseif not over then
+			b.Activated:Connect(function()
+				callbacks.onGameMove(data.id, cell)
+			end)
+		end
+	end
+	local you = makeTitle(panel)
+	you.TextSize = 13
+	you.LayoutOrder = 4
+	you.TextColor3 = COLORS[mySeat]
+	you.Text = if data.seats[other] == 0 and not over then Text.get("game.wait") else ""
+	you.AutomaticSize = Enum.AutomaticSize.Y
+	you.Size = UDim2.fromOffset(204, 0)
+	you.TextWrapped = true
+	you.Visible = you.Text ~= ""
+	if not over then
+		local leave = makeButton(Text.get("game.leave"), 90)
+		leave.Name = "Leave"
+		leave.LayoutOrder = 5
+		leave.Parent = panel
+		leave.Activated:Connect(function()
+			callbacks.onGameLeave(data.id)
+		end)
+	end
+	panel.Visible = true
 end
 
 -- The guide's line (nil hides it), and the dock button it points at.
