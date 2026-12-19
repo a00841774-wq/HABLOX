@@ -2754,6 +2754,22 @@ local phoneHooks = {
 	end,
 }
 
+-- A ready-made phrase from the wheel: a bubble for everyone in the room.
+-- (The words are ours, picked by number, so there is nothing to filter.)
+local PHRASES = 8
+local lastPhrase: { [number]: number } = {}
+function actions.phrase(player: Player, data: any)
+	local room = avatarRoom[player.UserId]
+	if not room or type(data) ~= "table" or not isInt(data.n) or data.n < 1 or data.n > PHRASES then
+		return
+	end
+	if os.clock() - (lastPhrase[player.UserId] or 0) < 1.2 then
+		return
+	end
+	lastPhrase[player.UserId] = os.clock()
+	broadcast(room, "phrase", { userId = player.UserId, n = data.n })
+end
+
 -- A piece on the game table.
 function actions.gameMove(player: Player, data: any)
 	local room = avatarRoom[player.UserId]
@@ -2926,6 +2942,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	local userId = player.UserId
+	lastPhrase[userId] = nil
 	leaveGames(userId)
 	Phone.leave(player)
 	local room = avatarRoom[userId]

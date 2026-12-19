@@ -423,15 +423,56 @@ function Hud.build(gui: ScreenGui, cb)
 		b.Parent = views
 	end
 
-	emoteTray = makeTray("Emotes")
+	-- The wheel: emotes in the middle, ready-made phrases around them (for
+	-- anyone who can't or doesn't want to type).
+	local PHRASES = 8
+	emoteTray = Instance.new("Frame")
+	emoteTray.Name = "Wheel"
+	emoteTray.AnchorPoint = Vector2.new(0.5, 1)
+	emoteTray.Position = UDim2.new(0.5, 0, 1, -BAR_HEIGHT - 10)
+	emoteTray.Size = UDim2.fromOffset(390, 330)
+	emoteTray.BackgroundTransparency = 1
+	emoteTray.ZIndex = 20
+	emoteTray.Visible = false
+	emoteTray.Parent = gui
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	disc.AnchorPoint = Vector2.new(0.5, 0.5)
+	disc.Position = UDim2.fromScale(0.5, 0.5)
+	disc.Size = UDim2.fromOffset(300, 300)
+	disc.BackgroundColor3 = PANEL
+	disc.BackgroundTransparency = GLASS
+	disc.BorderSizePixel = 0
+	disc.Active = true
+	disc.ZIndex = 20
+	round(disc, 150)
+	outline(disc, Color3.fromRGB(255, 226, 180), 1, 0.8)
+	disc.Parent = emoteTray
 	for i, info in ipairs({ { "wave", "wave" }, { "dance", "dance" }, { "laugh", "smile" }, { "cheer", "star" } }) do
-		local b = iconButton(info[2], Text.get("tip." .. info[1]), "above", 52, function()
+		local b = iconButton(info[2], Text.get("tip." .. info[1]), "above", 50, function()
 			emoteTray.Visible = false
 			callbacks.onEmote(info[1])
 		end)
 		b.Name = "Emote_" .. info[1]
-		b.LayoutOrder = i
+		local angle = (i - 1) * math.pi / 2 - math.pi / 2
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 44, 0.5, math.sin(angle) * 44)
+		b.ZIndex = 22
 		b.Parent = emoteTray
+	end
+	for n = 1, PHRASES do
+		local b = makeButton(Text.get("phrase." .. n), 104)
+		b.Name = "Phrase_" .. n
+		local angle = (n - 1) * 2 * math.pi / PHRASES - math.pi / 2
+		b.AnchorPoint = Vector2.new(0.5, 0.5)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 138, 0.5, math.sin(angle) * 132)
+		b.TextSize = 13
+		b.ZIndex = 22
+		b.Parent = emoteTray
+		b.Activated:Connect(function()
+			emoteTray.Visible = false
+			callbacks.onPhrase(n)
+		end)
 	end
 
 	-- Talking: only a bubble over your head, no chat window.

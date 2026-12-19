@@ -777,6 +777,11 @@ function handlers.tourDone(data)
 	Hud.toast(Text.get("tour.done", { m = data.monies }))
 end
 
+-- Somebody picked a ready-made phrase on the wheel.
+function handlers.phrase(data)
+	Feel.bubble(data.userId, Text.get("phrase." .. data.n))
+end
+
 -- The game table: our board, while we are one of the two playing.
 local gameToken = 0
 local gameLeft = false -- we pressed Leave: no need to tell us it ended
@@ -1349,6 +1354,10 @@ Hud.build(gui, {
 	onEmote = function(name: string)
 		Feel.play("ui")
 		playEmote(name)
+	end,
+	onPhrase = function(n: number)
+		Feel.play("ui")
+		send("phrase", { n = n })
 	end,
 	onPlayerAction = function(action: string, other: Player)
 		Feel.play("ui")
