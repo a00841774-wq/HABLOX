@@ -1762,13 +1762,19 @@ local function dailyVisit(player: Player)
 	if last == today then
 		return
 	end
-	local streak = if last == today - 1 then (profile.data.streak or 1) + 1 else 1
+	-- A safety net: one missed day a week does not break the streak.
+	local data = profile.data :: any
+	local saved = last == today - 2 and (data.streak or 1) > 1 and (type(data.saver) ~= "number" or data.saver <= today - 7)
+	if saved then
+		data.saver = today
+	end
+	local streak = if last == today - 1 or saved then (profile.data.streak or 1) + 1 else 1
 	profile.data.day, profile.data.streak = today, streak
 	local monies = Levels.DAILY_MONIES[math.min(streak, #Levels.DAILY_MONIES)]
 	profile.data.coins += monies
 	profile.dirty = true
 	local week = streak % 7 == 0
-	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily, crate = week })
+	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily, crate = week, saved = saved })
 	Daily.send(player)
 	if week then
 		task.defer(function()

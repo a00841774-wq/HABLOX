@@ -3448,26 +3448,45 @@ function Hud.setGiftClock(wait: number, out: boolean)
 	end)
 end
 
+-- Messages wait their turn, so two that come together are both read. With
+-- more waiting, each one stays a little shorter.
+local toastQueue: { { text: string, color: Color3? } } = {}
+local toasting = false
 function Hud.toast(text: string, color: Color3?)
 	if not toastLabel then
 		return
 	end
-	toastLabel.TextColor3 = color or ACCENT
-	toastToken += 1
-	local my = toastToken
-	toastLabel.Text = text
-	toastLabel.Visible = true
-	toastLabel.Position = UDim2.new(0.5, 0, 0, -30)
-	toastLabel.TextTransparency, toastLabel.BackgroundTransparency = 0, 0
-	tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, 20) }, Enum.EasingStyle.Back)
-	task.delay(2.5, function()
-		if toastToken == my then
-			tween(toastLabel, 0.25, { Position = UDim2.new(0.5, 0, 0, -30), TextTransparency = 1, BackgroundTransparency = 1 })
-			task.wait(0.26)
-			if toastToken == my then
-				toastLabel.Visible = false
+	local last = toastQueue[#toastQueue]
+	if last and last.text == text then
+		return -- the same thing twice in a row says nothing new
+	end
+	table.insert(toastQueue, { text = text, color = color })
+	while #toastQueue > 5 do
+		table.remove(toastQueue, 1)
+	end
+	if toasting then
+		return
+	end
+	toasting = true
+	task.spawn(function()
+		while #toastQueue > 0 do
+			local now = table.remove(toastQueue, 1) :: { text: string, color: Color3? }
+			toastLabel.TextColor3 = now.color or ACCENT
+			toastLabel.Text = now.text
+			toastLabel.Visible = true
+			toastLabel.Position = UDim2.new(0.5, 0, 0, -30)
+			toastLabel.TextTransparency, toastLabel.BackgroundTransparency = 0, 0
+			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, 20) }, Enum.EasingStyle.Back)
+			local shown = os.clock()
+			-- Long enough to read; shorter once others are waiting.
+			while os.clock() - shown < (if #toastQueue > 0 then 1.7 else 2.6) do
+				task.wait(0.1)
 			end
+			tween(toastLabel, 0.25, { Position = UDim2.new(0.5, 0, 0, -30), TextTransparency = 1, BackgroundTransparency = 1 })
+			task.wait(0.28)
 		end
+		toastLabel.Visible = false
+		toasting = false
 	end)
 end
 

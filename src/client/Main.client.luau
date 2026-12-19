@@ -989,7 +989,7 @@ function handlers.levelUp(data)
 end
 
 function handlers.daily(data)
-	Hud.toast(Text.get(if data.streak > 1 then "daily.row" else "daily.one", { d = data.streak, m = data.monies }))
+	Hud.toast(Text.get(if data.saved then "daily.saved" elseif data.streak > 1 then "daily.row" else "daily.one", { d = data.streak, m = data.monies }))
 end
 
 function handlers.giftClock(data)
