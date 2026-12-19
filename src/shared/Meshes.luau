@@ -51,6 +51,9 @@ function Meshes.glow(p: BasePart, color: Color3, lightColor: Color3, range: numb
 	if flicker then
 		light:SetAttribute("Flicker", brightness) -- the client makes it dance
 		light:AddTag("HabloxFlicker")
+	else
+		light:SetAttribute("Breath", brightness) -- a lamp's glow swells and settles, very gently
+		light:AddTag("HabloxBreath")
 	end
 end
 

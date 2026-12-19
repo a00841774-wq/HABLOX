@@ -1,5 +1,5 @@
 --!strict
--- Makes firelight dance a little (only on this screen).
+-- Makes firelight dance a little and lamps breathe (only on this screen).
 
 local CollectionService = game:GetService("CollectionService")
 
@@ -10,6 +10,12 @@ while true do
 		local base = light:GetAttribute("Flicker")
 		if light:IsA("PointLight") and type(base) == "number" then
 			light.Brightness = base * (0.88 + 0.35 * math.noise(clock * 2.2, i * 7.3))
+		end
+	end
+	for i, light in ipairs(CollectionService:GetTagged("HabloxBreath")) do
+		local base = light:GetAttribute("Breath")
+		if light:IsA("PointLight") and type(base) == "number" then
+			light.Brightness = base * (0.95 + 0.07 * math.sin(clock * 0.9 + i * 1.7))
 		end
 	end
 end

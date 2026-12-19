@@ -430,6 +430,52 @@ local function addConcierge(room: Room, item: RoomRules.Item)
 			moves[name] = track
 		end)
 	end
+	-- Their head follows whoever is nearest, so guests feel seen.
+	-- (new bodies hold the head with an AnimationConstraint between two
+	-- attachments, older ones with a Motor6D; turn whichever is there)
+	local neck = rig:FindFirstChild("Neck", true)
+	local joint: Instance? = nil
+	if neck and neck:IsA("Motor6D") then
+		joint = neck
+	elseif neck and neck:IsA("AnimationConstraint") then
+		joint = neck.Attachment0
+	end
+	if joint then
+		local rest: CFrame = if joint:IsA("Motor6D") then joint.C0 else (joint :: Attachment).CFrame
+		task.spawn(function()
+			local turn, nod = 0, 0
+			while rig.Parent do
+				local best, bestFar = nil, 90
+				for _, player in ipairs(Players:GetPlayers()) do
+					local character = player.Character
+					local body = character and character:FindFirstChild("HumanoidRootPart")
+					if body and body:IsA("BasePart") then
+						local far = (body.Position - root.Position).Magnitude
+						if far < bestFar then
+							best, bestFar = body, far
+						end
+					end
+				end
+				local wantTurn, wantNod = 0, 0
+				if best then
+					local to = root.CFrame:PointToObjectSpace(best.Position)
+					wantTurn = math.clamp(math.atan2(-to.X, -to.Z), -1.1, 1.1)
+					wantNod = math.clamp(-0.02 * (bestFar - 12), -0.2, 0.12)
+				end
+				if math.abs(wantTurn - turn) > 0.01 or math.abs(wantNod - nod) > 0.01 then
+					turn += (wantTurn - turn) * 0.3
+					nod += (wantNod - nod) * 0.3
+					local now = rest * CFrame.Angles(nod, turn, 0)
+					if joint:IsA("Motor6D") then
+						joint.C0 = now
+					else
+						(joint :: Attachment).CFrame = now
+					end
+				end
+				task.wait(0.1)
+			end
+		end)
+	end
 	local last = 0
 	conciergeDoes = function(name: string)
 		local track = moves[name]
