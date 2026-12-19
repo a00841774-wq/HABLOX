@@ -289,8 +289,6 @@ DRAW.crate_silver = function(c)
 end
 DRAW.crate_gold = function(c)
 	crate(c, "y", "o", "r")
-	R(c, 12, 3, 13, 5, "w")
-	R(c, 18, 2, 19, 4, "w")
 end
 DRAW.crate_soon = function(c)
 	crate(c, "x", "d", "d")

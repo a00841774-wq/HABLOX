@@ -161,12 +161,20 @@ local function personButtons(parent: Instance, userId: number, here: boolean)
 	end)
 end
 
+-- Where somebody is, as the server sends it: { key, args } for shared/Text.
+local function place(where: any): string
+	if type(where) == "table" and type(where.key) == "string" then
+		return Text.get(where.key, where.args)
+	end
+	return if where then tostring(where) else ""
+end
+
 local paint: { [string]: () -> () } = {}
 
 function paint.players()
 	for _, info in ipairs(last.players) do
 		local r = row()
-		label(r, string.format("%s (@%s)   %s", info.display, info.name, info.where), 15)
+		label(r, string.format("%s (@%s)   %s", info.display, info.name, place(info.where)), 15)
 		personButtons(r, info.userId, true)
 	end
 	local r = row()
@@ -231,11 +239,11 @@ local function paintInbox(kind: string, list: { any })
 		local r = row()
 		if kind == "report" then
 			label(r, string.format("@%s: %s", tostring(entry.aboutName), Text.get("report.reason." .. tostring(entry.reason))), 15, ACCENT)
-			label(r, string.format("from @%s   %s   %s", tostring(entry.fromName), tostring(entry.where), when(entry.at or 0)), 12)
+			label(r, string.format("from @%s   %s   %s", tostring(entry.fromName), place(entry.where), when(entry.at or 0)), 12)
 			personButtons(r, entry.about, false)
 		else
 			label(r, tostring(entry.text), 15)
-			label(r, string.format("from @%s   %s   v%s   %s   %s", tostring(entry.fromName), tostring(entry.where), tostring(entry.version), tostring(entry.device or ""), when(entry.at or 0)), 12)
+			label(r, string.format("from @%s   %s   v%s   %s   %s", tostring(entry.fromName), place(entry.where), tostring(entry.version), tostring(entry.device or ""), when(entry.at or 0)), 12)
 		end
 		button(buttonRow(r), Text.get("staff.done"), GOOD).Activated:Connect(function()
 			send("done", { key = entry.key })

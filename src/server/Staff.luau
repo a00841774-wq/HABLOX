@@ -82,14 +82,20 @@ local REASONS = 4 -- report.reason.1 .. 4 in shared/Text
 local BUG_LENGTH = 300
 local PAGE = 20
 
--- Newest first: keys count down as time goes up.
-local function inboxKey(kind: string): string
-	return string.format("%s/%010d_%s", kind, 9999999999 - os.time(), string.sub(HttpService:GenerateGUID(false), 1, 8))
-end
-
-local function post(kind: string, entry: any, userIds: { number }): boolean
+-- One list per kind ("report", "bug"), newest first, under one key. (Roblox
+-- is slow to list fresh keys, so the notes don't get a key each.)
+local KEEP = 60
+local function post(kind: string, entry: any, _userIds: { number }): boolean
+	entry.key = kind .. "/" .. string.sub(HttpService:GenerateGUID(false), 1, 8)
 	local ok, err = pcall(function()
-		DataStoreService:GetDataStore(INBOX_STORE):SetAsync(inboxKey(kind), entry, userIds)
+		DataStoreService:GetDataStore(INBOX_STORE):UpdateAsync(kind, function(old: any)
+			local list = if type(old) == "table" then old else {}
+			table.insert(list, 1, entry)
+			while #list > KEEP do
+				table.remove(list)
+			end
+			return list
+		end)
 	end)
 	if not ok then
 		warn("[HABLOX] Inbox: " .. tostring(err))
@@ -100,7 +106,7 @@ end
 -- What a player typed, made safe to show to this reader.
 local function filtered(text: string, authorId: number, readerId: number): string
 	local ok, result = pcall(function()
-		return TextService:FilterStringAsync(text, authorId, Enum.TextFilterContextType.PrivateChat):GetNonChatStringForUserAsync(readerId)
+		return TextService:FilterStringAsync(text, authorId, Enum.TextFilterContext.PrivateChat):GetNonChatStringForUserAsync(readerId)
 	end)
 	return if ok and type(result) == "string" then result else "(Roblox could not show this text)"
 end
@@ -108,12 +114,12 @@ end
 local function readInbox(kind: string, readerId: number): { any }
 	local list = {}
 	local ok, err = pcall(function()
-		local store = DataStoreService:GetDataStore(INBOX_STORE)
-		local pages = store:ListKeysAsync(kind .. "/", PAGE)
-		for _, info in ipairs(pages:GetCurrentPage()) do
-			local entry = store:GetAsync(info.KeyName)
+		local saved = DataStoreService:GetDataStore(INBOX_STORE):GetAsync(kind)
+		for i, entry in ipairs(if type(saved) == "table" then saved else {}) do
+			if i > PAGE then
+				break
+			end
 			if type(entry) == "table" then
-				entry.key = info.KeyName
 				if type(entry.text) == "string" and type(entry.from) == "number" then
 					entry.text = filtered(entry.text, entry.from, readerId)
 				end
@@ -273,8 +279,20 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		if type(data.key) ~= "string" or #data.key > 60 or not (string.find(data.key, "^report/") or string.find(data.key, "^bug/")) then
 			return
 		end
+		local box = if string.find(data.key, "^bug/") then "bug" else "report"
 		pcall(function()
-			DataStoreService:GetDataStore(INBOX_STORE):RemoveAsync(data.key)
+			DataStoreService:GetDataStore(INBOX_STORE):UpdateAsync(box, function(old: any)
+				if type(old) ~= "table" then
+					return nil
+				end
+				for i, entry in ipairs(old) do
+					if type(entry) == "table" and entry.key == data.key then
+						table.remove(old, i)
+						break
+					end
+				end
+				return old
+			end)
 		end)
 		staff.inbox(player, { box = if string.find(data.key, "^bug/") then "bug" else "report" })
 	end
