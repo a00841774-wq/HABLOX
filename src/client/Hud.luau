@@ -659,6 +659,28 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 		purses[kind] = { shown = shown, scale = icon:FindFirstChild("Icon"):FindFirstChildOfClass("UIScale"), first = true }
 	end
+	-- Music on and off; a red cross over the speaker means off.
+	local muted = false
+	local speaker
+	speaker = iconButton("speaker", Text.get("tip.mute"), "below", 36, function()
+		muted = not muted
+		local icon = speaker:FindFirstChild("Icon") :: ImageLabel
+		icon.ImageTransparency = if muted then 0.5 else 0
+		(speaker:FindFirstChild("Off") :: ImageLabel).Visible = muted
+		speaker:SetAttribute("Tip", Text.get(if muted then "tip.unmute" else "tip.mute"))
+		hideTip(speaker)
+		callbacks.onMute(muted)
+	end)
+	speaker.LayoutOrder = 9
+	speaker.Parent = wallet
+	local off = makeIcon("cross", 18)
+	off.Name = "Off"
+	off.AnchorPoint = Vector2.new(1, 1)
+	off.Position = UDim2.fromScale(1, 1)
+	off.Visible = false
+	off.ZIndex = 2
+	off.Parent = speaker
+
 	testButton = iconButton("gift", Text.get("tip.test"), "below", 32, function()
 		callbacks.onTestCoins()
 	end)

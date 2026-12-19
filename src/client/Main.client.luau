@@ -22,6 +22,7 @@ local Text = require(Shared.Text)
 local Hud = require(script.Parent.Hud)
 local Feel = require(script.Parent.Feel)
 local Walk = require(script.Parent.Walk)
+local Music = require(script.Parent.Music)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -447,6 +448,7 @@ function handlers.snapshot(data)
 	Feel.hover(nil, nil)
 	Feel.init(grid)
 	Hud.setRoom(data)
+	Music.setHere(data.title ~= nil and data.title.key == "room.lobby")
 end
 
 function handlers.editing(on)
@@ -798,6 +800,10 @@ Hud.build(gui, {
 	onTurn = function(step: number)
 		Feel.play("ui")
 		turnCamera(step)
+	end,
+	onMute = function(on: boolean)
+		Feel.play("ui")
+		Music.setMuted(on)
 	end,
 })
 

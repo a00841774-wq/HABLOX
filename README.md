@@ -36,6 +36,8 @@ Everything (names, art, rooms) is original.
 - **Your door, your rules**: Ask me (visitors ring the bell), Friends,
   Everyone, or Pass holders only. Click a guest to send them out or ban them.
 - **Saving**: your suite, Monies, passes and bans are saved between visits.
+- **Lobby music**: four jazz songs in a shuffled loop, only in the lobby. The
+  speaker button at the top right turns it off (songs: `src/client/Music.luau`).
 
 ## Cosy furniture from Blender
 
