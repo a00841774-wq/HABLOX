@@ -813,7 +813,7 @@ function World3D.dress(model: Model, tier: any, finish: any?)
 					d.Material = Enum.Material.Glass
 					d.Transparency = 0.35
 					d.Reflectance = 0.4
-					d:AddTag("HabloxHolo") -- marked so it can shimmer later
+					d:AddTag("HabloxHolo") -- a rainbow moves through it (client/Vibe)
 				end
 			end
 		end

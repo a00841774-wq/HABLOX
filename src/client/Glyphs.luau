@@ -253,6 +253,17 @@ DRAW.undo = function(c)
 	end
 	P(c, { 2, 14, 13, 11, 10, 22 }, "y")
 end
+DRAW.phone = function(c)
+	-- A handset standing up: dark body, bright screen, three little apps.
+	R(c, 9, 2, 22, 29, "d")
+	R(c, 11, 5, 20, 25, "b")
+	R(c, 14, 3, 17, 3, "k")
+	R(c, 12, 7, 14, 9, "y")
+	R(c, 16, 7, 18, 9, "p")
+	R(c, 12, 11, 14, 13, "g")
+	R(c, 12, 21, 19, 23, "w")
+	R(c, 14, 27, 17, 27, "k")
+end
 DRAW.disco = DRAW.party
 
 local function shade(color: Color3, by: number): Color3

@@ -29,6 +29,7 @@ local Leak = require(script.Parent.Leak)
 local Suites = require(Shared.Suites)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
+local Phone = require(script.Parent.Phone)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -700,11 +701,11 @@ end
 
 function handlers.bell(visitor)
 	Feel.play("ui")
-	Hud.addBell(visitor)
+	Phone.addBell(visitor)
 end
 
 function handlers.bellGone(userId)
-	Hud.removeBell(userId)
+	Phone.removeBell(userId)
 end
 
 function handlers.roll(data)
@@ -1231,6 +1232,10 @@ Hud.build(gui, {
 			end)
 		end
 	end,
+	onPhone = function()
+		Feel.play("ui")
+		Phone.toggle()
+	end,
 	onOpenRooms = function()
 		Feel.play("ui")
 		send("rooms")
@@ -1316,6 +1321,20 @@ Hud.build(gui, {
 	onMute = function(on: boolean)
 		Feel.play("ui")
 		Music.setMuted(on)
+	end,
+})
+
+-- The phone: the chats and the social apps. Its button is in the dock.
+Phone.build(gui, {
+	onBadge = function(n: number)
+		Hud.setPhoneBadge(n)
+	end,
+	onBuzz = function()
+		Hud.buzzPhone()
+		Feel.play("ui")
+	end,
+	onCamera = function(on: boolean)
+		gui.Enabled = not on
 	end,
 })
 
