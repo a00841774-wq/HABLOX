@@ -64,6 +64,8 @@ local OF: { [string]: string } = {
 	bausofa = "uncommon", bauarmchair = "uncommon", bautable = "uncommon", baushelf = "uncommon", baucabinet = "rare",
 	-- Art Deco (chair, coffee table, rug, palm and lamp are Common; cabinet and bookcase are Rare).
 	decosofa = "uncommon", decotub = "uncommon", decotable = "uncommon", decovanity = "uncommon", decocabinet = "rare", decoshelf = "rare",
+	-- Traditional (chair, coffee table, rug, fern and lamp are Common; the clock is Rare).
+	tradsofa = "uncommon", tradwing = "uncommon", tradtable = "uncommon", tradcase = "uncommon", tradboard = "uncommon", tradclock = "rare",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

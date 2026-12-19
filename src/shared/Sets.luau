@@ -15,6 +15,7 @@ Sets.LIST = {
 	{ id = "indus", name = "Industrial", pieces = { "indussofa", "indusarmchair", "induschair", "industable", "induscart", "induslamp", "indusshelf", "indusrug", "indusplant", "induslocker", "induschest" } },
 	{ id = "bau", name = "Bauhaus", pieces = { "bausofa", "bauarmchair", "bauchair", "baustool", "bautable", "baucoffee", "baulamp", "baushelf", "baurug", "bauplant", "baucabinet" } },
 	{ id = "deco", name = "Art Deco", pieces = { "decosofa", "decotub", "decochair", "decotable", "decocoffee", "decolamp", "decoshelf", "decorug", "decopalm", "decocabinet", "decovanity" } },
+	{ id = "trad", name = "Traditional", pieces = { "tradsofa", "tradwing", "tradchair", "tradtable", "tradcoffee", "tradlamp", "tradcase", "tradrug", "tradfern", "tradboard", "tradclock" } },
 	{ id = "greenhouse", name = "Greenhouse", pieces = { "cactus", "monstera", "fernstand", "terrarium", "wicker", "planterbench", "birdbath" } },
 	{ id = "neon", name = "Neon Night", pieces = { "neonheart", "lavalamp", "glowcube", "neonpalm", "neonsign" } },
 	{ id = "snow", name = "Snow Days", pieces = { "snowman", "pinetree", "giftpile", "sled", "cocoa", "icelantern" } },

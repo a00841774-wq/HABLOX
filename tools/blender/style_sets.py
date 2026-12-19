@@ -2161,6 +2161,357 @@ def _(p):
         ball(p, 2.25, y, 2.2, 0.14)
 
 
+# ============================================================== TRADITIONAL
+# From the style sheet: dark polished wood, rolled arms, an arched camel
+# back, curved and turned legs, cornices and raised panels, one patterned rug.
+
+def wall(p, pts, x0, x1):
+    """A flat shape drawn in (y, z), from x0 to x1 thick."""
+    b = bmesh.new()
+    front = [b.verts.new((x1, y, z)) for y, z in pts]
+    back = [b.verts.new((x0, y, z)) for y, z in pts]
+    b.faces.new(front)
+    b.faces.new(back[::-1])
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        b.faces.new((front[i], front[j], back[j], back[i]))
+    p._take(b, C)
+
+
+def arch(y0, y1, z0, z1, peak, n=12):
+    """An outline with a flat bottom and a top that rises in the middle."""
+    return [(y0, z0)] + [(y0 + (y1 - y0) * i / n, z1 + peak * sin(pi * i / n)) for i in range(n + 1)] + [(y1, z0)]
+
+
+def roll(p, x0, x1, y, z, r):
+    """A fat roll lying along x, for scroll arms."""
+    h = (x1 - x0) / 2
+    p.lathe(0, 0, [(0, -h), (r * 0.8, -h), (r, -h + 0.12), (r, h - 0.12), (r * 0.8, h), (0, h)], C, n=14,
+            matrix=Matrix.Translation(((x0 + x1) / 2, y, z)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+
+
+def turned(p, x, y, z0, z1, r):
+    """A turned leg: ring, vase, ring."""
+    h = z1 - z0
+    p.lathe(x, y, [(0, z0), (r * 0.7, z0), (r * 0.75, z0 + 0.08 * h), (r * 1.25, z0 + 0.16 * h), (r * 0.6, z0 + 0.3 * h),
+                   (r, z0 + 0.62 * h), (r * 0.7, z0 + 0.78 * h), (r * 1.3, z0 + 0.86 * h), (r * 1.15, z1), (0, z1)], C, n=10)
+
+
+def cabriole(p, x, y, dx, dy, z1, r=0.15):
+    """A curved leg: out at the knee, in at the ankle, a pad foot."""
+    pts = [(x, y, z1), (x + 0.2 * dx, y + 0.2 * dy, z1 * 0.74), (x + 0.02 * dx, y + 0.02 * dy, z1 * 0.3), (x + 0.14 * dx, y + 0.14 * dy, 0.1)]
+    p.tube(pts, r, C, n=8)
+    ball(p, x + 0.02 * dx, y + 0.02 * dy, z1 - 0.05, r * 1.5, nu=8, nv=6)
+    ball(p, x + 0.2 * dx, y + 0.2 * dy, 0.12, r * 1.5, squash=0.6, nu=8, nv=6)
+
+
+# ---- camelback sofa (two tiles long)
+
+@piece("trad", "tradSofaFabric")
+def _(p):
+    p.box(0.5, 0.45, 0.3, 3.5, 7.55, 1.3, C, bevel=0.1, seg=2)
+    wall(p, arch(0.85, 7.15, 1.0, 3.2, 1.0), 0.4, 1.15)
+    for y in (0.72, 7.28):
+        p.box(0.5, y - 0.38, 1.2, 3.4, y + 0.38, 2.5, C, bevel=0.12, seg=2)
+        roll(p, 0.55, 3.5, y, 2.55, 0.5)
+    for i in range(3):
+        y0 = 1.2 + i * 1.87
+        p.puff(1.1, y0, 1.2, 3.6, y0 + 1.84, 1.95, C, e=0.45, nu=18, nv=8)
+
+
+@piece("trad", "tradSofaPillow")
+def _(p):
+    p.puff(1.15, 1.25, 1.9, 1.75, 2.55, 3.2, C, e=0.55, rot=("Y", -14), nu=14, nv=8)
+    p.puff(1.15, 5.45, 1.9, 1.75, 6.75, 3.2, C, e=0.55, rot=("Y", -14), nu=14, nv=8)
+
+
+@piece("trad", "tradSofaWood")
+def _(p):
+    for x, y in ((0.85, 0.8), (3.15, 0.8), (0.85, 7.2), (3.15, 7.2)):
+        ball(p, x, y, 0.2, 0.3, squash=0.75, nu=10, nv=6)
+    for y in (0.72, 7.28):  # scroll rosettes on the arm fronts
+        p.lathe(0, 0, [(0, -0.05), (0.26, -0.05), (0.3, 0.0), (0.2, 0.08), (0, 0.1)], C, n=12,
+                matrix=Matrix.Translation((3.5, y, 2.55)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+    p.box(3.44, 0.5, 0.3, 3.56, 7.5, 0.48, C, bevel=0.03)
+
+
+# ---- wingback chair
+
+@piece("trad", "tradWingFabric")
+def _(p):
+    p.box(0.6, 0.5, 0.9, 3.4, 3.5, 1.75, C, bevel=0.1, seg=2)
+    wall(p, arch(0.75, 3.25, 1.5, 4.7, 0.5), 0.45, 1.1)
+    for y0, y1 in ((0.4, 0.85), (3.15, 3.6)):
+        p.box(0.9, y0, 2.5, 2.05, y1, 4.8, C, bevel=0.2, seg=3)
+    for y in (0.72, 3.28):
+        p.box(0.7, y - 0.3, 1.6, 3.3, y + 0.3, 2.5, C, bevel=0.1, seg=2)
+        roll(p, 0.9, 3.4, y, 2.58, 0.42)
+
+
+@piece("trad", "tradWingCushion")
+def _(p):
+    p.puff(1.05, 1.05, 1.65, 3.5, 2.95, 2.3, C, e=0.45, nu=18, nv=8)
+    p.puff(1.05, 1.3, 2.25, 1.5, 2.7, 3.4, C, e=0.55, rot=("Y", -10), nu=14, nv=8)
+
+
+@piece("trad", "tradWingWood")
+def _(p):
+    cabriole(p, 3.1, 0.8, 1, -0.4, 0.95)
+    cabriole(p, 3.1, 3.2, 1, 0.4, 0.95)
+    for y in (0.8, 3.2):
+        p.tube([(0.85, y, 0.95), (0.65, y, 0.0)], 0.13, C, n=6)
+
+
+# ---- dining chair: arched rail, vase splat, curved front legs
+
+@piece("trad", "tradChairWood")
+def _(p):
+    cabriole(p, 2.85, 1.2, 1, -0.5, 2.15, r=0.13)
+    cabriole(p, 2.85, 2.8, 1, 0.5, 2.15, r=0.13)
+    for y in (1.15, 2.85):
+        p.tube([(1.15, y, 0.0), (1.1, y, 2.3), (0.9, y, 5.2)], 0.12, C, n=6)
+    p.tube([(0.9, 1.15 + 1.7 * i / 8, 5.2 + 0.35 * sin(pi * i / 8)) for i in range(9)], 0.14, C, n=6)
+    wall(p, [(1.75, 2.4), (2.25, 2.4), (2.42, 3.3), (2.15, 4.0), (2.45, 4.7), (2.3, 5.4), (1.7, 5.4), (1.55, 4.7), (1.85, 4.0), (1.58, 3.3)], 0.92, 1.04)
+    p.box(1.0, 1.05, 2.1, 3.0, 2.95, 2.36, C, bevel=0.05)
+
+
+@piece("trad", "tradChairFabric")
+def _(p):
+    p.puff(1.05, 1.1, 2.25, 3.02, 2.9, 2.78, C, e=0.4, nu=16, nv=8)
+
+
+# ---- dining table (two tiles long) on turned legs
+
+@piece("trad", "tradTableWood")
+def _(p):
+    plate(p, roundrect(0.4, 0.3, 3.6, 7.7, 0.5), 3.78, 4.0)
+    plate(p, roundrect(0.48, 0.38, 3.52, 7.62, 0.46), 3.68, 3.78)
+    p.box(0.8, 0.8, 3.25, 3.2, 7.2, 3.7, C, bevel=0.05)
+    for x, y in ((0.95, 0.95), (3.05, 0.95), (0.95, 7.05), (3.05, 7.05)):
+        turned(p, x, y, 0.0, 3.3, 0.2)
+
+
+@piece("trad", "tradTableBrass")
+def _(p):
+    for y in (3.1, 4.9):
+        p.lathe(2.0, y, [(0, 4.04), (0.3, 4.04), (0.32, 4.12), (0.1, 4.2), (0.14, 4.5), (0.07, 4.8), (0.2, 4.95), (0.2, 5.02), (0, 5.02)], C, n=12)
+
+
+@piece("trad", "tradTableLinen")
+def _(p):
+    p.box(1.35, 1.0, 3.98, 2.65, 7.0, 4.05, C, bevel=0.02)
+    for y in (3.1, 4.9):
+        p.lathe(2.0, y, [(0, 5.0), (0.09, 5.0), (0.09, 5.75), (0, 5.8)], C, n=8)
+    p.lathe(2.0, 4.0, [(0, 4.05), (0.35, 4.05), (0.6, 4.25), (0.65, 4.4), (0.55, 4.4), (0, 4.15)], C, n=16)
+
+
+# ---- two-tier coffee table
+
+@piece("trad", "tradCoffeeWood")
+def _(p):
+    plate(p, roundrect(0.55, 0.55, 3.45, 3.45, 0.35), 1.62, 1.82)
+    plate(p, roundrect(0.65, 0.65, 3.35, 3.35, 0.3), 1.52, 1.62)
+    p.box(0.95, 0.95, 0.55, 3.05, 3.05, 0.7, C, bevel=0.04)
+    for x, y in ((0.95, 0.95), (3.05, 0.95), (0.95, 3.05), (3.05, 3.05)):
+        turned(p, x, y, 0.0, 1.55, 0.16)
+
+
+@piece("trad", "tradCoffeeBooks")
+def _(p):
+    p.box(1.3, 1.2, 0.7, 2.5, 2.1, 0.92, C, bevel=0.03)
+    p.box(1.4, 1.3, 0.92, 2.4, 2.0, 1.1, C, bevel=0.03)
+    p.box(1.2, 1.9, 1.82, 2.3, 2.9, 2.0, C, bevel=0.03, rot=("Z", 12))
+
+
+@piece("trad", "tradCoffeeChina")
+def _(p):
+    p.lathe(2.6, 1.5, [(0, 1.82), (0.2, 1.82), (0.3, 2.05), (0.34, 2.2), (0.28, 2.2), (0, 1.9)], C, n=12)
+    p.lathe(2.6, 1.5, [(0, 1.82), (0.45, 1.82), (0.5, 1.87), (0, 1.87)], C, n=14)
+
+
+# ---- floor lamp: turned brass column, cream shade
+
+@piece("trad", "tradLampWood")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.85, 0.0), (0.9, 0.14), (0.55, 0.3), (0.3, 0.42), (0, 0.42)], C, n=18)
+
+
+@piece("trad", "tradLampBrass")
+def _(p):
+    turned(p, 2.0, 2.0, 0.4, 2.9, 0.2)
+    turned(p, 2.0, 2.0, 2.9, 5.3, 0.16)
+    ball(p, 2.0, 2.0, 6.85, 0.14)
+
+
+@piece("trad", "tradLampShade")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 5.2), (1.25, 5.2), (1.25, 5.3), (0.6, 6.7), (0, 6.75)], C, n=20)
+
+
+# ---- bookcase: cornice, open shelves, panelled doors, bun feet
+
+@piece("trad", "tradCaseWood")
+def _(p):
+    for x, y in ((0.75, 0.75), (1.9, 0.75), (0.75, 3.25), (1.9, 3.25)):
+        ball(p, x, y, 0.18, 0.3, squash=0.7, nu=10, nv=6)
+    p.box(0.4, 0.4, 0.3, 2.2, 3.6, 3.0, C, bevel=0.05)
+    p.box(0.34, 0.34, 2.95, 2.3, 3.66, 3.15, C, bevel=0.04)
+    case(p, 0.5, 0.5, 3.15, 2.0, 3.5, 7.6)
+    p.box(0.55, 0.6, 5.3, 1.95, 3.4, 5.45, C, bevel=0.02)
+    p.box(0.4, 0.4, 7.6, 2.15, 3.6, 7.82, C, bevel=0.04)
+    p.box(0.3, 0.3, 7.82, 2.32, 3.7, 8.05, C, bevel=0.05)
+
+
+@piece("trad", "tradCasePanel")
+def _(p):
+    for y0, y1 in ((0.6, 1.92), (2.08, 3.4)):
+        p.box(2.18, y0, 0.55, 2.26, y1, 2.75, C, bevel=0.03)
+        p.box(2.24, y0 + 0.22, 0.8, 2.31, y1 - 0.22, 2.5, C, bevel=0.03)
+    p.box(0.5, 0.6, 3.3, 0.62, 3.4, 7.5, C, bevel=0.01)
+
+
+@piece("trad", "tradCaseBooks")
+def _(p):
+    books(p, 0.75, 3.15, [1.6, 1.75, 1.5, 1.7, 1.6, 1.75, 1.5])
+    books(p, 1.3, 5.25, [1.7, 1.55, 1.8, 1.6])
+
+
+@piece("trad", "tradCaseBrass")
+def _(p):
+    for y in (1.75, 2.25):
+        ball(p, 2.34, y, 1.7, 0.1)
+    p.lathe(1.25, 1.0, [(0, 5.45), (0.25, 5.45), (0.1, 5.6), (0.3, 6.1), (0.2, 6.5), (0, 6.5)], C, n=12)
+    books(p, 2.75, 3.15, [1.3, 1.45])
+
+
+# ---- rug (two by two tiles): red field, navy border, cream medallion
+
+@piece("trad", "tradRugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.14, C, bevel=0.05)
+
+
+@piece("trad", "tradRugNavy")
+def _(p):
+    outline(p, 0.6, 0.6, 7.4, 7.4, 0.55, z=0.18)
+    diamond(p, 4.0, 4.0, 1.5, z=0.215)
+
+
+@piece("trad", "tradRugCream")
+def _(p):
+    diamond(p, 4.0, 4.0, 2.7, z=0.185)
+    outline(p, 0.78, 0.78, 7.22, 7.22, 0.1, z=0.205)
+    for cx, cy in ((1.9, 1.9), (6.1, 1.9), (1.9, 6.1), (6.1, 6.1)):
+        diamond(p, cx, cy, 0.6, z=0.19)
+
+
+@piece("trad", "tradRugGold")
+def _(p):
+    diamond(p, 4.0, 4.0, 0.7, z=0.24)
+    for cx, cy in ((4.0, 1.75), (4.0, 6.25), (1.6, 4.0), (6.4, 4.0)):
+        diamond(p, cx, cy, 0.35, z=0.19)
+    outline(p, 1.25, 1.25, 6.75, 6.75, 0.07, z=0.18)
+
+
+# ---- fern in an urn on a stand
+
+@piece("trad", "tradFernStand")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.75, 0.0), (0.78, 0.15), (0.3, 0.3), (0, 0.3)], C, n=16)
+    turned(p, 2.0, 2.0, 0.28, 2.0, 0.2)
+    p.lathe(2.0, 2.0, [(0, 2.0), (0.7, 2.0), (0.75, 2.1), (0.7, 2.2), (0, 2.2)], C, n=16)
+
+
+@piece("trad", "tradFernUrn")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 2.2), (0.4, 2.2), (0.42, 2.35), (0.3, 2.45), (0.75, 2.9), (0.85, 3.3), (0.9, 3.45), (0.78, 3.45), (0, 3.3)], C, n=18)
+
+
+@piece("trad", "tradFernBlue")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.8, 3.12), (0.9, 3.15), (0.92, 3.32), (0.83, 3.34), (0.8, 3.12)], C, n=18)
+    p.lathe(2.0, 2.0, [(0.38, 2.24), (0.46, 2.24), (0.46, 2.34), (0.38, 2.34), (0.38, 2.24)], C, n=18)
+
+
+@piece("trad", "tradFernLeaf")
+def _(p):
+    for k in range(13):
+        a = k * 2.4
+        p.leaf((2.0 + 0.2 * cos(a), 2.0 + 0.2 * sin(a), 3.3), a, 1.55, 0.6, 1.5 + 0.4 * (k % 3), 2.3, C)
+    for k in range(5):
+        a = k * 1.26 + 0.4
+        p.leaf((2.0, 2.0, 3.3), a, 0.6, 0.5, 2.0, 0.5, C)
+
+
+# ---- sideboard (two tiles long) on turned legs with a marble top
+
+@piece("trad", "tradBoardWood")
+def _(p):
+    p.box(0.5, 0.4, 1.0, 2.4, 7.6, 3.5, C, bevel=0.06)
+    for x, y in ((0.72, 0.62), (2.18, 0.62), (0.72, 7.38), (2.18, 7.38)):
+        turned(p, x, y, 0.0, 1.02, 0.17)
+
+
+@piece("trad", "tradBoardPanel")
+def _(p):
+    for y0 in (0.6, 2.9, 5.2):
+        p.box(2.38, y0, 2.78, 2.46, y0 + 2.2, 3.36, C, bevel=0.03)
+    for y0, y1 in ((0.6, 3.95), (4.05, 7.4)):
+        p.box(2.38, y0, 1.18, 2.46, y1, 2.66, C, bevel=0.03)
+        p.box(2.44, y0 + 0.3, 1.42, 2.51, y1 - 0.3, 2.42, C, bevel=0.03)
+
+
+@piece("trad", "tradBoardBrass")
+def _(p):
+    for y in (1.7, 4.0, 6.3):
+        ball(p, 2.52, y, 3.07, 0.1)
+    for y in (3.7, 4.3):
+        ball(p, 2.55, y, 1.92, 0.1)
+    p.lathe(1.45, 6.4, [(0, 3.72), (0.3, 3.72), (0.32, 3.8), (0.1, 3.9), (0.14, 4.3), (0.07, 4.7), (0.22, 4.9), (0.22, 4.97), (0, 4.97)], C, n=12)
+
+
+@piece("trad", "tradBoardStone")
+def _(p):
+    p.box(0.4, 0.3, 3.5, 2.5, 7.7, 3.72, C, bevel=0.05)
+    p.lathe(1.45, 2.0, [(0, 3.72), (0.3, 3.72), (0.34, 3.8), (0.22, 3.9), (0.55, 4.4), (0.5, 4.9), (0.3, 5.1), (0.36, 5.25), (0, 5.25)], C, n=16)
+    p.lathe(1.45, 6.4, [(0, 4.95), (0.09, 4.95), (0.09, 5.7), (0, 5.75)], C, n=8)
+
+
+# ---- tall case clock
+
+@piece("trad", "tradClockWood")
+def _(p):
+    p.box(0.9, 1.1, 0.0, 2.5, 2.9, 0.35, C, bevel=0.04)
+    p.box(1.0, 1.2, 0.3, 2.4, 2.8, 1.9, C, bevel=0.05)
+    p.box(1.15, 1.4, 1.85, 2.25, 2.6, 5.7, C, bevel=0.04)
+    p.box(1.0, 1.2, 5.6, 2.4, 2.8, 5.8, C, bevel=0.04)
+    p.box(0.95, 1.15, 5.75, 2.45, 2.85, 7.6, C, bevel=0.05)
+    wall(p, arch(1.1, 2.9, 7.55, 7.6, 0.75), 0.9, 2.5)
+
+
+@piece("trad", "tradClockPanel")
+def _(p):
+    p.box(2.23, 1.6, 2.2, 2.3, 2.4, 5.3, C, bevel=0.02)
+    p.box(2.38, 1.5, 0.6, 2.45, 2.5, 1.6, C, bevel=0.03)
+
+
+@piece("trad", "tradClockFace")
+def _(p):
+    p.lathe(0, 0, [(0, -0.04), (0.62, -0.04), (0.62, 0.04), (0, 0.04)], C, n=24, matrix=Matrix.Translation((2.47, 2.0, 6.75)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+
+
+@piece("trad", "tradClockBrass")
+def _(p):
+    p.lathe(0, 0, [(0.6, -0.06), (0.72, -0.06), (0.72, 0.06), (0.6, 0.06), (0.6, -0.06)], C, n=24, matrix=Matrix.Translation((2.47, 2.0, 6.75)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+    ray(p, 2.5, 2.56, 2.0, 6.75, 90, 0.0, 0.5, 0.07)
+    ray(p, 2.5, 2.56, 2.0, 6.75, 20, 0.0, 0.36, 0.08)
+    ball(p, 2.53, 2.0, 6.75, 0.08)
+    p.box(2.3, 1.97, 3.2, 2.35, 2.03, 5.1, C, bevel=0.01)  # the pendulum
+    p.lathe(0, 0, [(0, -0.04), (0.28, -0.04), (0.28, 0.04), (0, 0.04)], C, n=16, matrix=Matrix.Translation((2.34, 2.0, 3.1)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+    for y in (1.25, 2.75):
+        p.lathe(1.7, y, [(0, 7.6), (0.1, 7.6), (0.14, 7.8), (0.04, 8.0), (0, 8.1)], C, n=8)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -2205,3 +2556,4 @@ if __name__ == "__main__":
     run("indus")
     run("bau")
     run("deco")
+    run("trad")

@@ -2464,6 +2464,47 @@ styled("decovanity", "Fan Console", "decor", 1, 1, 27, 0, {
 	{ "decoVanityLacquer", LACQUER, "SmoothPlastic" }, { "decoVanityStone", MARBLE, "Marble" }, { "decoVanityMirror", SMOKEMIRROR, "Metal" }, { "decoVanityBrass", DECOBRASS, "SmoothPlastic" },
 })
 
+-- Traditional ----------------------------------------------------------------
+-- Dark polished wood, rolled arms, a camel back, turned and curved legs.
+
+do
+	local MAHOGANY, CHERRYWOOD, DAMASK, WARMCREAM, FOREST, DEEPNAVY, OLDBRASS, GOLDEN, CREAMSTONE = 0x5a2e1b, 0x8b4a2b, 0x6b1e2a, 0xede3cc, 0x2f4a34, 0x1f2e4a, 0xb8964e, 0xc9a23a, 0xe6ddcb
+
+	styled("tradsofa", "Camelback Sofa", "seats", 1, 2, 21, 1, {
+		{ "tradSofaFabric", DAMASK, "Fabric" }, { "tradSofaPillow", WARMCREAM, "Fabric" }, { "tradSofaWood", MAHOGANY, "Wood" },
+	}, sofaSeat(10, 0.6))
+	styled("tradwing", "Wingback Chair", "seats", 1, 1, 26, 1, {
+		{ "tradWingFabric", FOREST, "Fabric" }, { "tradWingCushion", WARMCREAM, "Fabric" }, { "tradWingWood", MAHOGANY, "Wood" },
+	}, sofaSeat(11, 0.4))
+	styled("tradchair", "Splat Back Chair", "seats", 1, 1, 28, 2, {
+		{ "tradChairWood", MAHOGANY, "Wood" }, { "tradChairFabric", GOLDEN, "Fabric" },
+	}, sofaSeat(14, 0.3))
+	styled("tradtable", "Turned Leg Table", "tables", 1, 2, 20, 0, {
+		{ "tradTableWood", MAHOGANY, "Wood" }, { "tradTableBrass", OLDBRASS, "SmoothPlastic" }, { "tradTableLinen", WARMCREAM, "Fabric" },
+	}, { top = 20 })
+	styled("tradcoffee", "Two Tier Table", "tables", 1, 1, 9, 2, {
+		{ "tradCoffeeWood", MAHOGANY, "Wood" }, { "tradCoffeeBooks", DEEPNAVY, "SmoothPlastic" }, { "tradCoffeeChina", WARMCREAM, "SmoothPlastic" },
+	})
+	styled("tradlamp", "Brass Column Lamp", "lights", 1, 1, 35, 0, {
+		{ "tradLampWood", MAHOGANY, "Wood" }, { "tradLampBrass", OLDBRASS, "SmoothPlastic" }, { "tradLampShade", 0xfff0cf, "Neon" },
+	})
+	styled("tradcase", "Cornice Bookcase", "decor", 1, 1, 41, 3, {
+		{ "tradCaseWood", MAHOGANY, "Wood" }, { "tradCasePanel", CHERRYWOOD, "Wood" }, { "tradCaseBooks", FOREST, "SmoothPlastic" }, { "tradCaseBrass", OLDBRASS, "SmoothPlastic" },
+	})
+	styled("tradrug", "Medallion Rug", "decor", 2, 2, 1, 1, {
+		{ "tradRugBase", 0x8a2a2a, "Fabric" }, { "tradRugNavy", DEEPNAVY, "Fabric" }, { "tradRugCream", WARMCREAM, "Fabric" }, { "tradRugGold", GOLDEN, "Fabric" },
+	}, { walkable = true, top = 1 })
+	styled("tradfern", "Fern on a Stand", "decor", 1, 1, 26, 3, {
+		{ "tradFernStand", MAHOGANY, "Wood" }, { "tradFernUrn", 0xf4f1ea, "SmoothPlastic" }, { "tradFernBlue", 0x2e4f8a, "SmoothPlastic" }, { "tradFernLeaf", 0x4c8a46, "SmoothPlastic" },
+	})
+	styled("tradboard", "Marble Top Sideboard", "tables", 1, 2, 19, 0, {
+		{ "tradBoardWood", MAHOGANY, "Wood" }, { "tradBoardPanel", CHERRYWOOD, "Wood" }, { "tradBoardBrass", OLDBRASS, "SmoothPlastic" }, { "tradBoardStone", CREAMSTONE, "Marble" },
+	})
+	styled("tradclock", "Tall Case Clock", "decor", 1, 1, 42, 0, {
+		{ "tradClockWood", MAHOGANY, "Wood" }, { "tradClockPanel", CHERRYWOOD, "Wood" }, { "tradClockFace", WARMCREAM, "SmoothPlastic" }, { "tradClockBrass", OLDBRASS, "SmoothPlastic" },
+	})
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }
