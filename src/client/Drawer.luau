@@ -239,11 +239,28 @@ local function furniturePage(parent: Instance): Frame
 		local words = string.lower(Furniture.defs[typeId].name .. " " .. (if set then set.name else "") .. " " .. Rarity.of(typeId).name)
 		return string.find(words, wanted, 1, true) ~= nil
 	end
+	local lastPlacing: string? = nil
 	local function filter()
 		local shown = 0
+		-- Goes with this: while a piece is in hand, the rest of its style
+		-- comes to the front of the shelf with a small mark.
+		local hand = if placingType then Sets.of(typeOf(placingType)) else nil
+		if placingType ~= lastPlacing then
+			lastPlacing = placingType
+			if hand then
+				shelf.CanvasPosition = Vector2.zero
+			end
+		end
 		for code, tile in pairs(tiles) do
 			tile.Visible = (category == "all" or Furniture.defs[typeOf(code)].category == category) and matches(code)
 			tile.BackgroundColor3 = if placingType == code then kit.ACCENT else kit.TILE
+			local goes = hand ~= nil and code ~= "door" and Sets.of(typeOf(code)) == hand
+			local base = tile:GetAttribute("Order") or 0
+			tile.LayoutOrder = if placingType == code then -30000 elseif goes then base - 20000 else base
+			local mark = tile:FindFirstChild("Goes")
+			if mark and mark:IsA("GuiObject") then
+				mark.Visible = goes and placingType ~= code
+			end
 			if tile.Visible then
 				shown += 1
 			end
@@ -338,8 +355,20 @@ local function furniturePage(parent: Instance): Frame
 			b.BorderSizePixel = 0
 			b.Text = ""
 			b.AutoButtonColor = true
+			b:SetAttribute("Order", b.LayoutOrder)
 			kit.round(b, 8)
 			kit.preview(typeId, 54, finish, tint).Parent = b
+			local goes = Instance.new("Frame")
+			goes.Name = "Goes"
+			goes.AnchorPoint = Vector2.new(0.5, 1)
+			goes.Position = UDim2.new(0.5, 0, 1, -2)
+			goes.Size = UDim2.fromOffset(22, 4)
+			goes.BackgroundColor3 = kit.ACCENT
+			goes.BorderSizePixel = 0
+			goes.ZIndex = 5
+			goes.Visible = false
+			kit.round(goes, 2)
+			goes.Parent = b
 			if code ~= "door" then
 				local tier = Rarity.of(typeId)
 				kit.outline(b, if finish then Rarity.FINISH[finish].color else tier.color, 2, 0)
