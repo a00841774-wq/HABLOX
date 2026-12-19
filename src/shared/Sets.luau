@@ -10,6 +10,7 @@ export type Set = { id: string, name: string, pieces: { string } }
 Sets.LIST = {
 	{ id = "modern", name = "Modern", pieces = { "modernsofa", "modernarmchair", "modernchair", "moderntable", "moderncoffee", "modernlamp", "modernshelf", "modernrug", "modernplant", "modernsideboard", "modernmirror" } },
 	{ id = "scandi", name = "Scandinavian", pieces = { "scandisofa", "scandichair", "scandistool", "scandibench", "scanditable", "scandilamp", "scandishelf", "scandirug", "scandiplant", "scandidresser" } },
+	{ id = "mcm", name = "Mid-Century", pieces = { "mcmsofa", "mcmarmchair", "mcmchair", "mcmpod", "mcmtable", "mcmcoffee", "mcmlamp", "mcmcredenza", "mcmrug", "mcmplant", "mcmcart" } },
 	{ id = "greenhouse", name = "Greenhouse", pieces = { "cactus", "monstera", "fernstand", "terrarium", "wicker", "planterbench", "birdbath" } },
 	{ id = "neon", name = "Neon Night", pieces = { "neonheart", "lavalamp", "glowcube", "neonpalm", "neonsign" } },
 	{ id = "snow", name = "Snow Days", pieces = { "snowman", "pinetree", "giftpile", "sled", "cocoa", "icelantern" } },

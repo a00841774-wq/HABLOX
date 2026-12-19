@@ -633,6 +633,348 @@ def _(p):
     p.lathe(1.3, 1.8, [(0, 4.52), (0.28, 4.52), (0.1, 4.62), (0.08, 5.3), (0.16, 5.36), (0, 5.36)], C, n=12)
 
 
+# ======================================================= MID-CENTURY MODERN
+# From tools/blender/style-sheets.md: everything floats on splayed tapered
+# peg legs with brass caps, so the floor shows underneath; warm teak; kidney
+# and shell shapes; mustard, burnt orange and teal.
+
+def peg(p, x, y, top, dx=0.0, dy=0.0, thick=0.13):
+    """A tapered wooden peg leg leaning by (dx, dy), down to the brass cap."""
+    p.tube([(x, y, top), (x + dx * 0.5, y + dy * 0.5, top * 0.5)], thick, C, n=8)
+    p.tube([(x + dx * 0.45, y + dy * 0.45, top * 0.55), (x + dx * 0.88, y + dy * 0.88, top * 0.12)], thick * 0.72, C, n=8)
+
+
+def cap(p, x, y, top, dx=0.0, dy=0.0, thick=0.13):
+    p.tube([(x + dx * 0.86, y + dy * 0.86, top * 0.14), (x + dx, y + dy, 0.0)], thick * 0.6, C, n=8)
+
+
+def plate(p, pts, z0, z1):
+    """A flat shape drawn in (x, y), from z0 to z1 thick."""
+    b = bmesh.new()
+    top = [b.verts.new((x, y, z1)) for x, y in pts]
+    bot = [b.verts.new((x, y, z0)) for x, y in pts]
+    b.faces.new(top)
+    b.faces.new(bot[::-1])
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        b.faces.new((top[i], top[j], bot[j], bot[i]))
+    p._take(b, C)
+
+
+def tilt(axis, deg, zc):
+    return Matrix.Translation((0, 0, zc)) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation((0, 0, -zc))
+
+
+def four(fn, p, pts, top, splay, mid, **kw):
+    for x, y in pts:
+        dx, dy = x - mid[0], y - mid[1]
+        n = math.hypot(dx, dy) or 1.0
+        fn(p, x, y, top, dx / n * splay, dy / n * splay, **kw)
+
+
+# ---- sofa (two tiles long): long, low and lifted on six legs
+
+MCM_SOFA_LEGS = [(0.85, 0.8), (3.1, 0.8), (0.85, 4.0), (3.1, 4.0), (0.85, 7.2), (3.1, 7.2)]
+
+
+@piece("mcm", "mcmSofaWood")
+def _(p):
+    p.box(0.5, 0.4, 1.5, 3.45, 7.6, 1.85, C, bevel=0.1)
+    four(peg, p, MCM_SOFA_LEGS, 1.55, 0.4, (2.0, 4.0))
+    for y in (0.4, 7.42):  # thin wooden arm rails
+        p.box(0.6, y, 3.15, 3.4, y + 0.18, 3.38, C, bevel=0.07)
+        p.tube([(3.2, y + 0.09, 1.8), (3.25, y + 0.09, 3.2)], 0.08, C, n=6)
+        p.tube([(0.8, y + 0.09, 1.8), (0.7, y + 0.09, 3.2)], 0.08, C, n=6)
+
+
+@piece("mcm", "mcmSofaMetal")
+def _(p):
+    four(cap, p, MCM_SOFA_LEGS, 1.55, 0.4, (2.0, 4.0))
+
+
+@piece("mcm", "mcmSofaFabric")
+def _(p):
+    for y0 in (0.68, 2.92, 5.16):  # three tight cushions
+        p.box(1.0, y0, 1.8, 3.5, y0 + 2.16, 2.55, C, bevel=0.14, seg=3)
+        p.box(0.45, y0, 2.35, 1.1, y0 + 2.16, 4.5, C, bevel=0.14, seg=3, rot=("Y", -9))
+
+
+@piece("mcm", "mcmSofaButtons")
+def _(p):
+    for y0 in (0.68, 2.92, 5.16):
+        for dy in (0.6, 1.56):
+            ball(p, 1.08, y0 + dy, 3.75, 0.1, nu=8, nv=5)
+    p.puff(1.2, 6.0, 2.5, 1.8, 7.2, 3.7, C, e=0.6, rot=("Y", -15), nu=14, nv=8)  # a bolster pillow
+
+
+# ---- open-arm lounge chair
+
+MCM_CHAIR_LEGS = [(1.0, 0.85), (3.1, 0.85), (1.0, 3.15), (3.1, 3.15)]
+
+
+@piece("mcm", "mcmArmchairWood")
+def _(p):
+    four(peg, p, MCM_CHAIR_LEGS, 1.6, 0.4, (2.0, 2.0), thick=0.12)
+    for y in (0.72, 3.28):  # the floating arm frames
+        p.tube([(3.15, y, 1.5), (3.3, y, 3.0), (2.9, y, 3.25), (1.0, y, 3.1), (0.55, y, 2.6), (0.85, y, 1.5)], 0.11, C, n=8)
+    p.box(0.85, 0.75, 1.45, 3.3, 3.25, 1.7, C, bevel=0.08)
+    p.tube([(0.55, 0.72, 2.6), (0.2, 0.9, 4.9)], 0.09, C, n=6)
+    p.tube([(0.55, 3.28, 2.6), (0.2, 3.1, 4.9)], 0.09, C, n=6)
+
+
+@piece("mcm", "mcmArmchairMetal")
+def _(p):
+    four(cap, p, MCM_CHAIR_LEGS, 1.6, 0.4, (2.0, 2.0), thick=0.12)
+
+
+@piece("mcm", "mcmArmchairFabric")
+def _(p):
+    p.box(0.95, 0.95, 1.65, 3.45, 3.05, 2.4, C, bevel=0.16, seg=3, rot=("Y", 4))
+    p.box(0.25, 0.95, 2.2, 0.95, 3.05, 5.0, C, bevel=0.16, seg=3, rot=("Y", -14))
+
+
+# ---- shell chair
+
+@piece("mcm", "mcmChairShell")
+def _(p):
+    p.puff(1.0, 0.9, 2.35, 3.25, 3.1, 2.85, C, e=0.75, nu=20, nv=8)
+    p.puff(0.6, 0.95, 2.6, 1.25, 3.05, 5.3, C, e=0.75, rot=("Y", -10), nu=20, nv=8)
+    p.puff(0.8, 1.1, 2.4, 1.5, 2.9, 3.2, C, e=0.9, rot=("Y", -30), nu=14, nv=8)  # the curve that joins them
+
+
+@piece("mcm", "mcmChairLegs")
+def _(p):
+    four(peg, p, [(1.45, 1.35), (2.75, 1.35), (1.45, 2.65), (2.75, 2.65)], 2.45, 0.55, (2.1, 2.0), thick=0.1)
+    p.tube([(1.45, 1.35, 2.3), (2.75, 2.65, 2.3)], 0.05, C, n=5)
+    p.tube([(2.75, 1.35, 2.3), (1.45, 2.65, 2.3)], 0.05, C, n=5)
+
+
+# ---- pod chair: a wide open bowl on a star base
+
+@piece("mcm", "mcmPodShell")
+def _(p):
+    prof = [(0.0, 0.0), (0.7, 0.08), (1.25, 0.4), (1.6, 0.95), (1.68, 1.6), (1.6, 1.62), (1.5, 1.0), (1.15, 0.52), (0.65, 0.24), (0.0, 0.16)]
+    p.lathe(1.9, 2.0, [(r, z + 2.3) for r, z in prof], C, n=28, matrix=tilt("Y", -38, 3.2))
+
+
+@piece("mcm", "mcmPodFabric")
+def _(p):
+    p.puff(1.2, 1.05, 2.2, 3.1, 2.95, 2.95, C, e=0.9, nu=18, nv=8)
+    p.puff(0.75, 1.15, 2.7, 1.6, 2.85, 4.4, C, e=0.9, rot=("Y", -22), nu=18, nv=8)
+
+
+@piece("mcm", "mcmPodBase")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.0, 0.5), (0.14, 0.5), (0.12, 2.1), (0.3, 2.25), (0.0, 2.25)], C, n=12)
+    for k in range(4):
+        a = pi / 4 + k * pi / 2
+        p.tube([(2.0, 2.0, 0.55), (2.0 + 1.2 * cos(a), 2.0 + 1.2 * sin(a), 0.1)], 0.09, C, n=6)
+        ball(p, 2.0 + 1.2 * cos(a), 2.0 + 1.2 * sin(a), 0.1, 0.12, nu=8, nv=5)
+
+
+# ---- tulip table: a round top on one flared foot
+
+@piece("mcm", "mcmTableTop")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 4.05), (1.7, 4.05), (1.85, 4.2), (1.7, 4.3), (0, 4.3)], C, n=32)
+
+
+@piece("mcm", "mcmTableFoot")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0), (1.15, 0), (1.2, 0.08), (0.7, 0.35), (0.3, 0.9), (0.2, 2.2), (0.28, 3.4), (0.7, 3.95), (1.0, 4.05), (0, 4.05)], C, n=28)
+
+
+@piece("mcm", "mcmTableDecor")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 4.3), (0.55, 4.3), (0.75, 4.5), (0.8, 4.75), (0.72, 4.75), (0.66, 4.55), (0, 4.42)], C, n=18)  # a fruit bowl
+    for dx, dy in ((0.0, 0.15), (0.3, -0.15), (-0.25, -0.1)):
+        ball(p, 2.0 + dx, 2.0 + dy, 4.72, 0.22, nu=10, nv=6)
+
+
+# ---- kidney coffee table
+
+def kidney(cx, cy, n=36):
+    pts = []
+    for i in range(n):
+        a = 2 * pi * i / n
+        r = 1.0 + 0.32 * cos(a) - 0.22 * cos(2 * a)
+        pts.append((cx + 0.95 * r * sin(a) * 1.0, cy + 1.45 * r * cos(a) - 0.3))
+    return pts
+
+
+@piece("mcm", "mcmCoffeeTop")
+def _(p):
+    plate(p, kidney(2.0, 2.0), 1.75, 1.98)
+
+
+@piece("mcm", "mcmCoffeeLegs")
+def _(p):
+    four(peg, p, [(1.6, 1.0), (2.5, 1.2), (2.4, 3.0), (1.5, 2.9)], 1.78, 0.4, (2.0, 2.0), thick=0.1)
+    # a magazine and a little dish on top
+    p.box(1.5, 1.2, 1.98, 2.3, 1.85, 2.05, C, bevel=0.02, rot=("Z", 14))
+    p.lathe(2.1, 2.7, [(0, 1.98), (0.3, 1.98), (0.4, 2.12), (0.32, 2.12), (0, 2.04)], C, n=12)
+
+
+# ---- cone lamp on a brass stem
+
+@piece("mcm", "mcmLampStem")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0), (0.75, 0), (0.8, 0.08), (0.3, 0.3), (0.08, 0.5), (0.07, 6.4), (0, 6.4)], C, n=18)
+    p.tube([(2.0, 2.0, 6.3), (2.5, 2.0, 7.1)], 0.06, C, n=6)
+    p.tube([(2.0, 2.0, 5.2), (1.55, 2.0, 5.9)], 0.06, C, n=6)
+
+
+@piece("mcm", "mcmLampShadeA")
+def _(p):
+    p.lathe(0, 0, [(0.12, 0.9), (0.8, 0.0), (0.72, 0.0), (0.1, 0.8)], C, n=20, matrix=Matrix.Translation((2.75, 2.0, 6.7)) @ Matrix.Rotation(math.radians(35), 4, "Y"))
+
+
+@piece("mcm", "mcmLampShadeB")
+def _(p):
+    p.lathe(0, 0, [(0.1, 0.75), (0.65, 0.0), (0.58, 0.0), (0.08, 0.66)], C, n=20, matrix=Matrix.Translation((1.3, 2.0, 5.6)) @ Matrix.Rotation(math.radians(-40), 4, "Y"))
+
+
+@piece("mcm", "mcmLampGlow")
+def _(p):
+    ball(p, 2.95, 2.0, 6.95, 0.3, nu=10, nv=6)
+    ball(p, 1.12, 2.0, 5.85, 0.26, nu=10, nv=6)
+
+
+# ---- credenza with a record player (two tiles long)
+
+MCM_CRED_LEGS = [(0.8, 0.9), (2.0, 0.9), (0.8, 7.1), (2.0, 7.1)]
+
+
+@piece("mcm", "mcmCredenzaWood")
+def _(p):
+    p.box(0.4, 0.35, 1.7, 2.4, 7.65, 4.3, C, bevel=0.1, seg=2)
+    four(peg, p, MCM_CRED_LEGS, 1.75, 0.35, (1.4, 4.0))
+    p.box(0.7, 0.9, 4.3, 2.1, 2.7, 4.5, C, bevel=0.05)  # the record player's plinth
+
+
+@piece("mcm", "mcmCredenzaDoorA")
+def _(p):
+    p.box(2.36, 2.95, 1.95, 2.5, 5.2, 4.05, C, bevel=0.04)
+
+
+@piece("mcm", "mcmCredenzaDoorB")
+def _(p):
+    p.box(2.36, 5.3, 1.95, 2.5, 7.4, 4.05, C, bevel=0.04)
+    for i in range(5):  # records standing in the open nook
+        p.box(1.0, 0.75 + i * 0.36, 1.95, 2.3, 0.95 + i * 0.36, 3.5 + 0.12 * (i % 2), C, bevel=0.02)
+
+
+@piece("mcm", "mcmCredenzaDark")
+def _(p):
+    p.box(2.3, 0.6, 1.9, 2.36, 2.85, 4.1, C, bevel=0.01)  # the shadow of the open nook
+    p.lathe(1.4, 1.8, [(0, 4.5), (0.6, 4.5), (0.6, 4.56), (0, 4.56)], C, n=20)  # a record
+    p.box(2.5, 3.9, 2.85, 2.56, 4.25, 3.15, C, bevel=0.02)  # the cut-out pulls
+    p.box(2.5, 6.2, 2.85, 2.56, 6.55, 3.15, C, bevel=0.02)
+
+
+@piece("mcm", "mcmCredenzaMetal")
+def _(p):
+    four(cap, p, MCM_CRED_LEGS, 1.75, 0.35, (1.4, 4.0))
+    p.tube([(1.95, 2.5, 4.55), (1.5, 2.0, 4.62)], 0.035, C, n=5)  # the tone arm
+    ball(p, 1.95, 2.5, 4.58, 0.09, nu=8, nv=5)
+    p.lathe(1.4, 1.8, [(0, 4.56), (0.16, 4.56), (0.16, 4.6), (0, 4.6)], C, n=10)
+    # a small vase of brass on the right
+    p.lathe(1.4, 6.3, [(0, 4.3), (0.25, 4.3), (0.38, 4.7), (0.14, 5.3), (0.2, 5.5), (0, 5.5)], C, n=12)
+
+
+# ---- atomic rug (two by two tiles)
+
+@piece("mcm", "mcmRugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.16, C, bevel=0.07)
+
+
+def diamond(p, cx, cy, r, z=0.2):
+    plate(p, [(cx + r, cy), (cx, cy + r * 0.62), (cx - r, cy), (cx, cy - r * 0.62)], 0.05, z)
+
+
+@piece("mcm", "mcmRugShapesA")
+def _(p):
+    for cx, cy in ((2.0, 2.2), (6.0, 2.2), (4.0, 5.8)):
+        diamond(p, cx, cy, 1.5)
+
+
+@piece("mcm", "mcmRugShapesB")
+def _(p):
+    for cx, cy in ((4.0, 2.2), (2.0, 5.8), (6.0, 5.8)):
+        diamond(p, cx, cy, 1.5)
+    for cx, cy in ((2.0, 2.2), (6.0, 2.2), (4.0, 5.8)):
+        p.lathe(cx, cy, [(0, 0.05), (0.34, 0.05), (0.34, 0.24), (0, 0.24)], C, n=12)
+
+
+# ---- snake plant in a planter on legs
+
+@piece("mcm", "mcmPlantWood")
+def _(p):
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.5
+        peg(p, 2.0 + 0.6 * cos(a), 2.0 + 0.6 * sin(a), 1.9, 0.5 * cos(a), 0.5 * sin(a), thick=0.1)
+    p.lathe(2.0, 2.0, [(0.72, 1.3), (0.84, 1.3), (0.84, 1.45), (0.72, 1.45), (0.72, 1.3)], C, n=18)
+
+
+@piece("mcm", "mcmPlantPot")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 1.4), (0.55, 1.4), (0.8, 1.9), (0.95, 3.1), (0.85, 3.1), (0.8, 2.95), (0, 2.95)], C, n=22)
+
+
+@piece("mcm", "mcmPlantLeaf")
+def _(p):
+    for k in range(9):
+        a = k * 2.4
+        r = 0.15 + 0.07 * (k % 4)
+        tall = 2.6 + 0.55 * (k % 3)
+        p.leaf((2.0 + r * cos(a), 2.0 + r * sin(a), 2.9), a, 0.45, 0.42, tall, -0.1, C)
+
+
+# ---- bar cart with boomerang shelves
+
+def boomerang(cx, cy, n=30):
+    pts = []
+    for i in range(n):
+        a = 2 * pi * i / n
+        r = 1.0 - 0.3 * cos(2 * a) + 0.18 * cos(a)
+        pts.append((cx + 0.85 * r * sin(a), cy + 1.35 * r * cos(a)))
+    return pts
+
+
+@piece("mcm", "mcmCartWood")
+def _(p):
+    plate(p, boomerang(2.0, 2.0), 1.1, 1.28)
+    plate(p, boomerang(2.0, 2.0), 3.2, 3.38)
+
+
+@piece("mcm", "mcmCartMetal")
+def _(p):
+    for x, y in ((1.5, 1.0), (2.5, 1.0), (1.5, 3.0), (2.5, 3.0)):
+        p.tube([(x, y, 0.35), (x, y, 3.6)], 0.06, C, n=6)
+    p.tube([(1.5, 3.0, 3.6), (1.5, 3.45, 3.9), (2.5, 3.45, 3.9), (2.5, 3.0, 3.6)], 0.06, C, n=6)  # the handle
+    for x in (1.5, 2.5):
+        p.lathe(0, 0, [(0, -0.06), (0.36, -0.06), (0.36, 0.06), (0, 0.06)], C, n=14, matrix=Matrix.Translation((x, 1.0, 0.36)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+        ball(p, x, 3.0, 0.14, 0.14, nu=8, nv=5)
+    p.tube([(1.5, 3.0, 0.3), (1.5, 3.0, 0.1)], 0.05, C, n=5)
+    p.tube([(2.5, 3.0, 0.3), (2.5, 3.0, 0.1)], 0.05, C, n=5)
+
+
+@piece("mcm", "mcmCartGlass")
+def _(p):
+    # a juice jug, two glasses and a bowl of oranges
+    p.lathe(1.9, 1.6, [(0, 3.38), (0.3, 3.38), (0.34, 4.2), (0.2, 4.5), (0.22, 4.7), (0, 4.7)], C, n=12)
+    for dy in (0.0, 0.5):
+        p.lathe(2.3, 2.3 + dy, [(0, 3.38), (0.14, 3.38), (0.17, 3.85), (0, 3.85)], C, n=10)
+    p.lathe(2.0, 2.0, [(0, 1.28), (0.5, 1.28), (0.66, 1.6), (0.58, 1.6), (0, 1.4)], C, n=14)
+
+
+@piece("mcm", "mcmCartFruit")
+def _(p):
+    for dx, dy in ((0.0, 0.18), (0.25, -0.12), (-0.22, -0.1)):
+        ball(p, 2.0 + dx, 2.0 + dy, 1.62, 0.2, nu=10, nv=6)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -672,3 +1014,4 @@ def run(style):
 if __name__ == "__main__":
     run("modern")
     run("scandi")
+    run("mcm")

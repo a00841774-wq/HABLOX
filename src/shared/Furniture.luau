@@ -2263,6 +2263,47 @@ styled("scandidresser", "Nordic Dresser", "tables", 1, 2, 23, 1, {
 	{ "scandiDresserBody", CHALK, "SmoothPlastic" }, { "scandiDresserWood", BIRCH, "Wood" },
 }, { top = 23 })
 
+-- Mid-Century Modern --------------------------------------------------------
+-- Warm teak lifted on splayed peg legs with brass caps; kidney and shell
+-- shapes; mustard, burnt orange and teal.
+
+local TEAK, OCHRE, BURNT, ATOMIC, CAPS, SHELL, TWEED = 0x9a5b2e, 0xd4a12a, 0xd0652b, 0x2f7f7e, 0xc9a24a, 0xefe6d2, 0x3b3a38
+
+styled("mcmsofa", "Lounge Sofa", "seats", 1, 2, 23, 3, {
+	{ "mcmSofaWood", TEAK, "Wood" }, { "mcmSofaMetal", CAPS, "Metal" }, { "mcmSofaFabric", OCHRE, "Fabric" }, { "mcmSofaButtons", ATOMIC, "Fabric" },
+}, sofaSeat(14, 0.6))
+styled("mcmarmchair", "Open-Arm Lounger", "seats", 1, 1, 25, 3, {
+	{ "mcmArmchairWood", TEAK, "Wood" }, { "mcmArmchairMetal", CAPS, "Metal" }, { "mcmArmchairFabric", ATOMIC, "Fabric" },
+}, sofaSeat(13, 0.55))
+styled("mcmchair", "Shell Chair", "seats", 1, 1, 27, 1, {
+	{ "mcmChairShell", BURNT, "SmoothPlastic" }, { "mcmChairLegs", TEAK, "Wood" },
+}, sofaSeat(14, 0.3))
+styled("mcmpod", "Pod Chair", "seats", 1, 1, 26, 2, {
+	{ "mcmPodShell", SHELL, "SmoothPlastic" }, { "mcmPodFabric", BURNT, "Fabric" }, { "mcmPodBase", CAPS, "Metal" },
+}, sofaSeat(14, 0.4))
+styled("mcmtable", "Pedestal Table", "tables", 1, 1, 22, 1, {
+	{ "mcmTableTop", SHELL, "SmoothPlastic" }, { "mcmTableFoot", SHELL, "SmoothPlastic" }, { "mcmTableDecor", BURNT, "SmoothPlastic" },
+})
+styled("mcmcoffee", "Kidney Table", "tables", 1, 1, 10, 0, {
+	{ "mcmCoffeeTop", TEAK, "Wood" }, { "mcmCoffeeLegs", TWEED, "Metal" },
+})
+styled("mcmlamp", "Twin Cone Lamp", "lights", 1, 1, 38, 2, {
+	{ "mcmLampStem", CAPS, "Metal" }, { "mcmLampShadeA", ATOMIC, "SmoothPlastic" }, { "mcmLampShadeB", BURNT, "SmoothPlastic" }, { "mcmLampGlow", 0xffe9b0, "Neon" },
+})
+styled("mcmcredenza", "Record Credenza", "tables", 1, 2, 23, 2, {
+	{ "mcmCredenzaWood", TEAK, "Wood" }, { "mcmCredenzaDoorA", OCHRE, "SmoothPlastic" }, { "mcmCredenzaDoorB", ATOMIC, "SmoothPlastic" },
+	{ "mcmCredenzaDark", TWEED, "SmoothPlastic" }, { "mcmCredenzaMetal", CAPS, "Metal" },
+}, { top = 23 })
+styled("mcmrug", "Atomic Rug", "decor", 2, 2, 1, 1, {
+	{ "mcmRugBase", SHELL, "Fabric" }, { "mcmRugShapesA", BURNT, "Fabric" }, { "mcmRugShapesB", ATOMIC, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("mcmplant", "Snake Plant", "decor", 1, 1, 32, 2, {
+	{ "mcmPlantWood", TEAK, "Wood" }, { "mcmPlantPot", SHELL, "SmoothPlastic" }, { "mcmPlantLeaf", LEAF, "SmoothPlastic" },
+})
+styled("mcmcart", "Boomerang Cart", "decor", 1, 1, 24, 0, {
+	{ "mcmCartWood", TEAK, "Wood" }, { "mcmCartMetal", CAPS, "Metal" }, { "mcmCartGlass", 0xbfe3ee, "Glass" }, { "mcmCartFruit", BURNT, "SmoothPlastic" },
+})
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

@@ -54,6 +54,8 @@ local OF: { [string]: string } = {
 	modernsofa = "uncommon", modernarmchair = "uncommon", moderntable = "uncommon", modernlamp = "uncommon", modernshelf = "uncommon", modernsideboard = "uncommon",
 	-- Scandinavian (chair, stool, rug, plant and lamp are Common).
 	scandisofa = "uncommon", scandibench = "uncommon", scanditable = "uncommon", scandishelf = "uncommon", scandidresser = "uncommon",
+	-- Mid-Century (shell chair, kidney table, rug, plant and lamp are Common; the pod chair is Rare).
+	mcmsofa = "uncommon", mcmarmchair = "uncommon", mcmtable = "uncommon", mcmcredenza = "uncommon", mcmcart = "uncommon", mcmpod = "rare",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",
