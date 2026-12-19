@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local World3D = require(Shared.World3D)
 local Config = require(Shared.Config)
+local Text = require(Shared.Text)
 
 local City = {}
 
@@ -37,6 +38,14 @@ local SIDE = 30
 
 local rgb = Color3.fromRGB
 local BRICKS = { rgb(142, 74, 60), rgb(120, 62, 54), rgb(170, 120, 92), rgb(96, 88, 92), rgb(188, 172, 150), rgb(110, 84, 70), rgb(150, 96, 78), rgb(84, 92, 110) }
+-- Rooftop billboards: a line from Text, the board's colour, the ink.
+local BOARDS: { { any } } = {
+	{ "city.ad.1", rgb(34, 60, 54), rgb(255, 214, 120) },
+	{ "city.ad.2", rgb(238, 224, 196), rgb(150, 40, 46) },
+	{ "city.ad.3", rgb(42, 74, 140), rgb(244, 240, 230) },
+	{ "city.ad.4", rgb(214, 160, 48), rgb(40, 30, 24) },
+	{ "city.ad.5", rgb(120, 60, 130), rgb(250, 236, 200) },
+}
 local AWNINGS = { rgb(186, 52, 52), rgb(40, 110, 96), rgb(42, 74, 140), rgb(214, 160, 48), rgb(120, 60, 130) }
 local PAINTS = { rgb(196, 54, 48), rgb(44, 92, 168), rgb(226, 226, 222), rgb(40, 42, 50), rgb(60, 130, 96), rgb(150, 154, 160), rgb(120, 60, 130), rgb(228, 132, 44) }
 local CAB = rgb(246, 196, 38)
@@ -100,6 +109,12 @@ end
 
 local function at(u: number, y: number, v: number): Vector3
 	return Vector3.new(origin.X + u, origin.Y + y, origin.Z + v)
+end
+
+-- Where a Blender piece stands: at (u, v), on the pavement unless `y` says
+-- higher, with its front (+X in Blender) turned towards (du, dv).
+local function facing(u: number, v: number, du: number, dv: number, y: number?): CFrame
+	return CFrame.new(at(u, y or 0.4, v)) * CFrame.Angles(0, math.atan2(-dv, du), 0)
 end
 
 local function P(parent: Instance, size: Vector3, pos: Vector3, color: Color3, material: Enum.Material?): Part
@@ -230,6 +245,21 @@ local function building(u0: number, u1: number, v0: number, v1: number, high: nu
 			windowsOn(body, face[2] :: Enum.NormalId, face[3] :: number, high - 0.4)
 			local edge = face[4] :: number
 			local out = if face[2] == Enum.NormalId.Right or face[2] == Enum.NormalId.Back then 1 else -1
+			-- An iron fire escape zig-zags up most walls, landing by landing.
+			local floors = math.min(6, math.floor((high - 16.4) / 8) - 1)
+			if floors >= 1 and random:NextNumber() < 0.75 then
+				local iron = rgb(30, 32, 36):Lerp(color, 0.12)
+				local along = if face[5] then random:NextNumber(v0 + 9, v1 - 9) else random:NextNumber(u0 + 9, u1 - 9)
+				for r = 0, floors - 1 do
+					local cf = if face[5] then facing(edge, along, out, 0, 12.9 + r * 8) else facing(along, edge, 0, out, 12.9 + r * 8)
+					if not piece("escape", parent, cf, iron) then
+						break
+					end
+					if r == 0 then
+						piece("escapeLadder", parent, cf, iron)
+					end
+				end
+			end
 			if face[5] then
 				box(parent, math.min(edge, edge + out * 3.5), math.max(edge, edge + out * 3.5), v0 + 3, v1 - 3, 9.2, 10, awning)
 				local glass = box(parent, math.min(edge, edge + out * 0.5), math.max(edge, edge + out * 0.5), v0 + 4, v1 - 4, 1.4, 8.4, rgb(255, 214, 150))
@@ -243,17 +273,98 @@ local function building(u0: number, u1: number, v0: number, v1: number, high: nu
 			end
 		end
 	end
+	local roof = high + 1.2
+	local function spin(u: number, v: number): CFrame
+		return CFrame.new(at(u, roof, v)) * CFrame.Angles(0, random:NextInteger(0, 3) * math.pi / 2, 0)
+	end
+	-- Roof machines: every roof hums a little.
+	local metal = rgb(168, 172, 178)
+	for _ = 1, random:NextInteger(1, 2) do
+		local cf = spin(cu + random:NextNumber(-11, -5), cv + random:NextNumber(5, 11))
+		if piece("acBody", parent, cf, metal) then
+			piece("acDark", parent, cf, rgb(44, 46, 52))
+		else
+			box(parent, cu - 12, cu - 6, cv + 6, cv + 11, roof, high + 4, rgb(150, 152, 158), Enum.Material.Metal)
+			break
+		end
+	end
+	for _ = 1, random:NextInteger(1, 3) do
+		piece("roofVent", parent, spin(cu + random:NextNumber(4, 11), cv + random:NextNumber(-11, 11)), metal)
+	end
+	if random:NextNumber() < 0.6 then
+		local c = piece("chimney", parent, spin(cu + random:NextNumber(-11, 11), cv + random:NextNumber(-11, -6)), color:Lerp(Color3.new(0, 0, 0), 0.2))
+		if c then
+			c.Material = Enum.Material.Brick
+			tint(c)
+		end
+	end
 	if high < 50 then
 		-- A wooden water tank on the roof.
 		local tu, tv = cu + random:NextNumber(-8, 8), cv + random:NextNumber(-8, 8)
-		box(parent, tu - 2.6, tu + 2.6, tv - 2.6, tv + 2.6, high + 1.2, high + 5, rgb(50, 50, 56))
-		local tank = P(parent, Vector3.new(8, 7, 7), at(tu, high + 9, tv), rgb(128, 84, 54), Enum.Material.WoodPlanks)
-		tank.Shape = Enum.PartType.Cylinder
-		tank.Orientation = Vector3.new(0, 0, 90)
-		local cap = P(parent, Vector3.new(1.2, 7.8, 7.8), at(tu, high + 13.4, tv), rgb(70, 56, 50))
-		cap.Shape = Enum.PartType.Cylinder
-		cap.Orientation = Vector3.new(0, 0, 90)
-		box(parent, cu - 12, cu - 6, cv + 6, cv + 11, high + 1.2, high + 4, rgb(150, 152, 158), Enum.Material.Metal)
+		local cf = spin(tu, tv)
+		local wood = piece("tankWood", parent, cf, rgb(128, 84, 54):Lerp(rgb(96, 70, 52), random:NextNumber()))
+		if wood then
+			wood.Material = Enum.Material.Wood
+			tint(wood)
+			piece("tankIron", parent, cf, rgb(40, 40, 46))
+			piece("tankRoof", parent, cf, rgb(70, 56, 50))
+		else
+			box(parent, tu - 2.6, tu + 2.6, tv - 2.6, tv + 2.6, roof, high + 5, rgb(50, 50, 56))
+			local tank = P(parent, Vector3.new(8, 7, 7), at(tu, high + 9, tv), rgb(128, 84, 54), Enum.Material.WoodPlanks)
+			tank.Shape = Enum.PartType.Cylinder
+			tank.Orientation = Vector3.new(0, 0, 90)
+			local cap = P(parent, Vector3.new(1.2, 7.8, 7.8), at(tu, high + 13.4, tv), rgb(70, 56, 50))
+			cap.Shape = Enum.PartType.Cylinder
+			cap.Orientation = Vector3.new(0, 0, 90)
+		end
+		-- Some low roofs carry a billboard that looks at the hotel.
+		if random:NextNumber() < 0.45 and math.min(u1 - u0, v1 - v0) >= 24 then
+			local du, dv = 0, 0
+			local bu, bv = cu, cv
+			if cu < 0 then
+				du, bu = 1, u1 - 2.5
+			elseif cu > W then
+				du, bu = -1, u0 + 2.5
+			elseif cv < 0 then
+				dv, bv = 1, v1 - 2.5
+			else
+				dv, bv = -1, v0 + 2.5
+			end
+			local cf = facing(bu, bv, du, dv, roof)
+			if piece("boardFrame", parent, cf, rgb(40, 40, 46)) then
+				local ad = BOARDS[random:NextInteger(1, #BOARDS)]
+				local face = P(parent, Vector3.new(0.25, 8.2, 20), Vector3.zero, ad[2])
+				face.CFrame = cf * CFrame.new(-0.325, 8.3, 0)
+				local gui = Instance.new("SurfaceGui")
+				gui.Face = Enum.NormalId.Right
+				gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+				gui.CanvasSize = Vector2.new(400, 164)
+				gui.LightInfluence = 0
+				gui.Parent = face
+				-- The paint is on the picture, not the part, so the board
+				-- keeps its colours at night without glaring.
+				local paint = Instance.new("Frame")
+				paint.BorderSizePixel = 0
+				paint.Size = UDim2.fromScale(1, 1)
+				paint.BackgroundColor3 = ad[2]
+				paint.Parent = gui
+				local edge = Instance.new("UIStroke")
+				edge.Thickness = 5
+				edge.Color = ad[3]
+				edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+				edge.Parent = paint
+				local label = Instance.new("TextLabel")
+				label.BackgroundTransparency = 1
+				label.Size = UDim2.new(1, -36, 1, -28)
+				label.Position = UDim2.fromOffset(18, 14)
+				label.Font = Enum.Font.Arcade
+				label.TextScaled = true
+				label.TextColor3 = ad[3]
+				label.Text = Text.get(ad[1])
+				label.Parent = paint
+				piece("boardLamps", parent, cf, rgb(40, 40, 46))
+			end
+		end
 	end
 end
 
@@ -460,12 +571,6 @@ local function buildBlocks()
 	end
 end
 
--- Where a Blender street piece stands: on the pavement at (u, v), with its
--- front (+X in Blender) turned towards (du, dv).
-local function facing(u: number, v: number, du: number, dv: number): CFrame
-	return CFrame.new(at(u, 0.4, v)) * CFrame.Angles(0, math.atan2(-dv, du), 0)
-end
-
 local function lamp(u: number, v: number, du: number, dv: number)
 	local parent = bucket(u, v)
 	local dark = rgb(34, 44, 40)
@@ -642,9 +747,10 @@ local function cart(u: number, v: number, du: number?, dv: number?)
 end
 
 -- Small things that make a pavement a street: a bench to sit on, a bin
--- beside it, a mailbox now and then. Only with the Blender pieces.
+-- beside it, a mailbox now and then. Only with the Blender pieces. They are
+-- low, so they stay out even on the camera's side of the hotel.
 local function bench(u: number, v: number, du: number, dv: number)
-	local parent = bucket(u, v)
+	local parent = folder :: Folder
 	local cf = facing(u, v, du, dv)
 	if piece("benchWood", parent, cf, rgb(150, 98, 58)) then
 		piece("benchIron", parent, cf, rgb(34, 44, 40))
@@ -652,15 +758,47 @@ local function bench(u: number, v: number, du: number, dv: number)
 end
 
 local function bin(u: number, v: number)
-	piece("binBody", bucket(u, v), facing(u, v, 1, 0), rgb(46, 92, 66))
+	piece("binBody", folder :: Folder, facing(u, v, 1, 0), rgb(46, 92, 66))
 end
 
 local function mailbox(u: number, v: number, du: number, dv: number)
-	local parent = bucket(u, v)
+	local parent = folder :: Folder
 	local cf = facing(u, v, du, dv)
 	if piece("mailBody", parent, cf, rgb(44, 86, 170)) then
 		piece("mailTrim", parent, cf, rgb(28, 54, 120))
 	end
+end
+
+-- A bus shelter with a lit poster, open towards the road.
+local function shelter(u: number, v: number, du: number, dv: number)
+	local parent = folder :: Folder
+	local cf = facing(u, v, du, dv)
+	if piece("shelterFrame", parent, cf, rgb(34, 44, 40)) then
+		local glass = piece("shelterGlass", parent, cf, rgb(170, 200, 214))
+		if glass then
+			glass.Transparency = 0.6
+		end
+		piece("shelterSeat", parent, cf, rgb(150, 98, 58))
+		local sign = piece("shelterSign", parent, cf, rgb(255, 226, 150))
+		if sign then
+			table.insert(nightParts, { part = sign, on = 0 })
+		end
+	end
+end
+
+-- A news kiosk: green booth, striped awning, papers on the counter.
+local function kiosk(u: number, v: number, du: number, dv: number)
+	local parent = folder :: Folder
+	local cf = facing(u, v, du, dv)
+	if piece("kioskBody", parent, cf, rgb(40, 92, 70)) then
+		piece("kioskRoof", parent, cf, rgb(176, 52, 52))
+		piece("kioskPapers", parent, cf, rgb(240, 236, 224))
+	end
+end
+
+-- The nearest free spot along a far pavement, between a lamp and a tree.
+local function slot(a: number): number
+	return math.round((a + 2.5) / 15) * 15 - 2.5
 end
 
 ----------------------------------------------------------------------------
@@ -939,6 +1077,10 @@ local function build()
 	hydrant(W * 0.8, D + WALK - 2)
 	cart(-WALK - ROAD - 5, D * 0.55)
 	cart(W * 0.45, -WALK - ROAD - 5, 0, 1)
+	shelter(W + far + 2.5, slot(D * 0.3), -1, 0)
+	shelter(slot(W * 0.7), D + far + 2.5, 0, -1)
+	kiosk(-far - 4, slot(D * 0.55 + 18), 1, 0)
+	kiosk(slot(W * 0.45 + 18), -far - 4, 0, 1)
 	snow()
 	task.wait()
 	buildTraffic(f)
