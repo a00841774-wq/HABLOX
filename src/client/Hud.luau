@@ -11,6 +11,7 @@ local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
 local Glyphs = require(script.Parent.Glyphs)
+local Feel = require(script.Parent.Feel)
 local Tasks = require(Shared.Tasks)
 local Levels = require(Shared.Levels)
 local Pricing = require(Shared.Pricing)
@@ -3667,6 +3668,7 @@ end
 
 -- Shows the piece a crate gave: its picture, its name, how rare it is.
 -- reward = it came from a Hotel Level, not a crate (no "open another").
+local revealRun = 0
 function Hud.showReveal(code: string, reward: boolean?)
 	local typeId, finish, serial = Rarity.parse(code)
 	if not typeId then
@@ -3695,6 +3697,117 @@ function Hud.showReveal(code: string, reward: boolean?)
 	tierLabel.TextColor3 = tier.color
 	revealPanel.Visible = false
 	revealPanel.Visible = true
+
+	-- The moment itself: the crate shakes while its glow climbs from Common
+	-- up to what is really inside (never past it), then the piece pops out.
+	-- Rarer pieces climb for longer, so the wait itself says "this is good".
+	revealRun += 1
+	local run = revealRun
+	local stroke = picture:FindFirstChildOfClass("UIStroke")
+	local piece = picture:FindFirstChildWhichIsA("GuiObject")
+	if not stroke or not piece then
+		return
+	end
+	local rank = Rarity.RANK[tier.id]
+	local finalName, finalTier = name.Text, tierLabel.Text
+	local finalNameColor = name.TextColor3
+	piece.Visible = false
+	name.Text, tierLabel.Text = Text.get("reveal.opening"), ""
+	name.TextColor3 = LIGHT
+	if again and again:IsA("TextButton") then
+		again.Visible = false
+	end
+	local box = Instance.new("TextLabel")
+	box.Name = "Crate"
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.Size = UDim2.fromOffset(78, 78)
+	box.BackgroundColor3 = Color3.fromRGB(176, 122, 68)
+	box.BorderSizePixel = 0
+	box.Font = Enum.Font.Arcade
+	box.TextSize = 44
+	box.TextColor3 = Color3.fromRGB(255, 236, 190)
+	box.Text = "?"
+	round(box, 8)
+	outline(box, Color3.fromRGB(104, 66, 34), 3, 0)
+	box.Parent = picture
+	task.spawn(function()
+		for step = 1, rank do
+			if run ~= revealRun or not revealPanel.Visible then
+				break
+			end
+			local color = Rarity.TIERS[step].color
+			stroke.Color = color
+			box.TextColor3 = color
+			Feel.play("ui")
+			-- a shake that gets harder with every tier it climbs
+			local swing = 5 + step * 2
+			for _ = 1, 3 do
+				box.Rotation = swing
+				task.wait(0.045)
+				box.Rotation = -swing
+				task.wait(0.045)
+			end
+			box.Rotation = 0
+			task.wait(0.07 + step * 0.03)
+		end
+		if run ~= revealRun then
+			box:Destroy()
+			return
+		end
+		box:Destroy()
+		stroke.Color = tier.color
+		piece.Visible = true
+		name.Text, tierLabel.Text = finalName, finalTier
+		name.TextColor3 = finalNameColor
+		if again and again:IsA("TextButton") then
+			again.Visible = not reward
+		end
+		Feel.play("place")
+		-- the piece pops, a flash fades, and good pulls throw confetti
+		local scale = picture:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+		scale.Parent = picture
+		scale.Scale = 1.35
+		tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		local flash = Instance.new("Frame")
+		flash.Size = UDim2.fromScale(1, 1)
+		flash.BackgroundColor3 = tier.color
+		flash.BackgroundTransparency = 0.25
+		flash.BorderSizePixel = 0
+		flash.ZIndex = 5
+		round(flash, 10)
+		flash.Parent = picture
+		tween(flash, 0.5, { BackgroundTransparency = 1 })
+		task.delay(0.55, function()
+			flash:Destroy()
+		end)
+		if rank >= Rarity.RANK.rare or finish then
+			local from = picture.AbsolutePosition + picture.AbsoluteSize / 2
+			local count = 8 + rank * 5
+			local colors = { tier.color, ACCENT, Color3.fromRGB(255, 255, 255), if finish then Rarity.FINISH[finish].color else tier.color }
+			for i = 1, count do
+				local bit = Instance.new("Frame")
+				bit.AnchorPoint = Vector2.new(0.5, 0.5)
+				bit.Size = UDim2.fromOffset(7, 7)
+				bit.Position = UDim2.fromOffset(from.X, from.Y)
+				bit.Rotation = (i * 37) % 90
+				bit.BackgroundColor3 = colors[i % #colors + 1]
+				bit.BorderSizePixel = 0
+				bit.ZIndex = 60
+				bit.Parent = layer()
+				local angle = (i / count) * math.pi * 2 + (i % 3) * 0.2
+				local far = 90 + (i * 53) % 110 + rank * 12
+				tween(bit, 0.75 + (i % 4) * 0.08, {
+					Position = UDim2.fromOffset(from.X + math.cos(angle) * far, from.Y + math.sin(angle) * far + 50),
+					Rotation = bit.Rotation + 220,
+					BackgroundTransparency = 1,
+				}, Enum.EasingStyle.Quad)
+				task.delay(1.1, function()
+					bit:Destroy()
+				end)
+			end
+		end
+	end)
 end
 
 -- A small chip under the wallet for the next lobby gift. It only shows in

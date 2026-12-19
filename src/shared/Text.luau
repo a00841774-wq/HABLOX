@@ -173,6 +173,7 @@ local EN: { [string]: string } = {
 	["task.line"] = "{text}  {a}/{b}",
 	["task.done"] = "Done: {text}",
 	["task.tick"] = "Done",
+	["reveal.opening"] = "Opening...",
 	["task.all"] = "All three: a free {name}",
 	["task.allDone"] = "All three done. New ones tomorrow!",
 	["task.toast"] = "Task done! +{m} Monies",
