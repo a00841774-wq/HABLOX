@@ -230,7 +230,10 @@ local function grandTile(parent: Instance, side: string, plane: number, a0: numb
 	end
 	if kind == "tall" then
 		local sill, lintel = floorTop + 6.2, wallTop - 2.2
-		wallPiece(parent, side, plane - 0.45, a0, a1, sill, lintel, 0.3, 0, Color3.fromRGB(126, 170, 190), nil, "Pane").Material = Enum.Material.Neon
+		-- See-through: the city is outside.
+		local pane = wallPiece(parent, side, plane - 0.45, a0, a1, sill, lintel, 0.2, 0, Color3.fromRGB(190, 220, 235), Enum.Material.SmoothPlastic, "Pane")
+		pane.Transparency = 0.82
+		pane.CanQuery = false
 		wallPiece(parent, side, plane, a0, a1, sill - 0.4, sill, 0.8, 0.7, OLD_WOOD, Enum.Material.Wood, "Sill")
 		wallPiece(parent, side, plane, a0, a1, lintel, lintel + 0.4, 0.8, 0.3, OLD_WOOD, Enum.Material.Wood, "Frame")
 		local steel = Color3.fromRGB(40, 36, 42)
@@ -471,6 +474,51 @@ end
 
 -- The floor tiles and the two back walls. Each wall side is its own
 -- folder (WallsX / WallsZ) so the camera can hide the one in front of it.
+-- One tile of a wall on the far edge of the floor (the room is on the low
+-- side of `plane`). Simpler than the two main walls: panels, paper, and a
+-- big see-through window on some tiles.
+local function farTile(parent: Instance, side: string, plane: number, a0: number, floorTop: number, bottom: number, wallTop: number, window: boolean)
+	local a1 = a0 + World3D.TILE
+	local function piece(b0: number, b1: number, y0: number, y1: number, thick: number, out: number, color: Color3, material: Enum.Material?, name: string?): Part
+		local depth = thick + out
+		local mid = plane + (thick - out) / 2
+		local p = if side == "x"
+			then part(name or "Wall", Vector3.new(depth, y1 - y0, b1 - b0), Vector3.new(mid, (y0 + y1) / 2, (b0 + b1) / 2), color, parent, material)
+			else part(name or "Wall", Vector3.new(b1 - b0, y1 - y0, depth), Vector3.new((b0 + b1) / 2, (y0 + y1) / 2, mid), color, parent, material)
+		p.CanQuery = false
+		return p
+	end
+	piece(a0, a1, bottom, floorTop, 0.8, 0, SLAB_COLOR)
+	local panelTop = floorTop + 6.4
+	piece(a0, a1, floorTop, panelTop, 0.8, 0.1, OLD_WOOD, Enum.Material.WoodPlanks, "Panel")
+	local paperFrom = panelTop
+	if window then
+		local sill, lintel = panelTop, wallTop - 2.2
+		local pane = piece(a0, a1, sill, lintel, 0.5, -0.3, Color3.fromRGB(190, 220, 235), Enum.Material.SmoothPlastic, "Pane")
+		pane.Transparency = 0.82
+		piece(a0, a1, sill - 0.4, sill, 0.8, 0.7, OLD_WOOD, Enum.Material.Wood, "Sill")
+		piece(a0, a1, lintel, lintel + 0.4, 0.8, 0.3, OLD_WOOD, Enum.Material.Wood, "Frame")
+		local steel = Color3.fromRGB(40, 36, 42)
+		for j = 0, 2 do
+			local a = a0 + j * World3D.TILE / 2
+			piece(math.max(a0, a - 0.1), math.min(a1, a + 0.1), sill, lintel, 0.4, 0, steel, nil, "Bar")
+		end
+		for j = 1, 3 do
+			local y = sill + (lintel - sill) * j / 4
+			piece(a0, a1, y - 0.08, y + 0.08, 0.4, 0, steel, nil, "Bar")
+		end
+		paperFrom = lintel + 0.4
+	end
+	local p = piece(a0, a1, paperFrom, wallTop, 0.8, 0, Color3.fromRGB(62, 110, 112), nil, "Paper")
+	local picture = Instance.new("Texture")
+	picture.Texture = Assets.wallpaper
+	picture.Face = if side == "x" then Enum.NormalId.Left else Enum.NormalId.Front
+	picture.StudsPerTileU, picture.StudsPerTileV = 8, 8
+	picture.Color3 = Color3.fromRGB(176, 176, 184)
+	picture.Parent = p
+	piece(a0, a1, wallTop - 0.6, wallTop + 0.4, 0.8, 0.5, OLD_WOOD, Enum.Material.Wood, "Trim")
+end
+
 function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	style = STYLES[grid.style or ""] or COSY
 	local T = World3D.TILE
@@ -611,6 +659,62 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 			end
 		end
 	end
+	-- The lobby is a whole room: it has all four walls. The ones nearest the
+	-- camera are hidden on each screen, and a low wall shows where they stand.
+	if grid.style == "lobby" then
+		local W, D = grid.width, grid.depth
+		local farX = Instance.new("Folder")
+		farX.Name = "WallsFX"
+		farX.Parent = model
+		local farZ = Instance.new("Folder")
+		farZ.Name = "WallsFZ"
+		farZ.Parent = model
+		for y = 0, D - 1 do
+			farTile(farX, "x", O.X + W * T, O.Z + y * T, World3D.tileTop(grid, W - 1, y), bottom, wallTop, y % 4 == 1 or y % 4 == 2)
+		end
+		for x = 0, W - 1 do
+			farTile(farZ, "z", O.Z + D * T, O.X + x * T, World3D.tileTop(grid, x, D - 1), bottom, wallTop, x % 4 == 1 or x % 4 == 2)
+		end
+		for _, at in ipairs({ { W, 0, farX }, { 0, D, farZ }, { W, D, farX }, { W, D, farZ } }) do
+			part("Post", Vector3.new(1.1, wallTop + 0.45 - bottom, 1.1), Vector3.new(O.X + at[1] * T + (if at[1] > 0 then 0.4 else -0.4), (wallTop + 0.45 + bottom) / 2, O.Z + at[2] * T + (if at[2] > 0 then 0.4 else -0.4)), OLD_WOOD, at[3], Enum.Material.Wood).CanQuery = false
+		end
+		local low = Instance.new("Folder")
+		low.Name = "LowWalls"
+		low.Parent = model
+		-- (runs of tiles at one height share one piece)
+		local function lowRun(side: string, far: boolean, n: number, topAt: (number) -> number?)
+			local from, h = 0, topAt(0)
+			for i = 1, n do
+				local now = if i < n then topAt(i) else nil
+				if i == n or now ~= h then
+					if h then
+						local plane = if side == "x" then O.X + (if far then W * T + 0.4 else -0.4) else O.Z + (if far then D * T + 0.4 else -0.4)
+						local base = if side == "x" then O.Z else O.X
+						for _, bit in ipairs({ { bottom, h + 2.2, 0.6, OLD_WOOD, Enum.Material.Wood }, { h + 2.2, h + 2.45, 0.8, BRASS, Enum.Material.Metal } }) do
+							local size = if side == "x" then Vector3.new(bit[3], bit[2] - bit[1], (i - from) * T) else Vector3.new((i - from) * T, bit[2] - bit[1], bit[3])
+							local mid = base + (from + i) / 2 * T
+							local center = if side == "x" then Vector3.new(plane, (bit[1] + bit[2]) / 2, mid) else Vector3.new(mid, (bit[1] + bit[2]) / 2, plane)
+							part("Low", size, center, bit[4], low, bit[5]).CanQuery = false
+						end
+					end
+					from, h = i, now
+				end
+			end
+		end
+		lowRun("x", false, D, function(y)
+			return if doorIn("x", 0, y) then nil else World3D.tileTop(grid, 0, y)
+		end)
+		lowRun("z", false, W, function(x)
+			return if doorIn("z", x, 0) then nil else World3D.tileTop(grid, x, 0)
+		end)
+		lowRun("x", true, D, function(y)
+			return World3D.tileTop(grid, W - 1, y)
+		end)
+		lowRun("z", true, W, function(x)
+			return World3D.tileTop(grid, x, D - 1)
+		end)
+	end
+
 	-- Doors in the two open front sides stand by themselves on the edge of
 	-- the floor, facing into the room.
 	local front = Instance.new("Folder")

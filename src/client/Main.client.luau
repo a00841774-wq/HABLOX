@@ -26,6 +26,7 @@ local Music = require(script.Parent.Music)
 local Vibe = require(script.Parent.Vibe)
 local Drawer = require(script.Parent.Drawer)
 local Leak = require(script.Parent.Leak)
+local City = require(script.Parent.City)
 local Suites = require(Shared.Suites)
 local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
@@ -299,13 +300,20 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	for _, sign in ipairs(signs:GetChildren()) do
 		if sign:IsA("BillboardGui") and sign.Adornee and root then
 			local gap = (sign.Adornee :: BasePart).Position - (root :: BasePart).Position
-			sign.Enabled = Vector2.new(gap.X, gap.Z).Magnitude > 6
+			sign.Enabled = Vector2.new(gap.X, gap.Z).Magnitude > 6 and (sign.Adornee :: BasePart).LocalTransparencyModifier < 0.5
 		end
 	end
-	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + 70 + (grid.width + grid.depth) * 2))
+	-- The lobby looks out on the city: there the sheet is the far-off haze.
+	local lobby = grid.style == "lobby"
+	void.Color = if lobby then City.haze() else Color3.new(0, 0, 0)
+	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + (if lobby then 700 else 70 + (grid.width + grid.depth) * 2)))
 	-- Turned so a wall is between us and the room? Hide that wall.
 	setWallsHidden("x", direction.X < -0.05)
 	setWallsHidden("z", direction.Z < -0.05)
+	if grid.style == "lobby" then
+		setWallsHidden("fx", direction.X > 0.05)
+		setWallsHidden("fz", direction.Z > 0.05)
+	end
 end)
 
 ----------------------------------------------------------------------------
@@ -520,6 +528,8 @@ function handlers.snapshot(data)
 	grid = newGrid
 	roomId = data.roomId
 	roomCenter = World3D.roomCenter(grid)
+	City.show(if grid.style == "lobby" then grid else nil)
+	City.setMuted(Music.isMuted())
 	state = { grid = grid, items = {}, avatars = {} }
 	for _, item in ipairs(data.items) do
 		state.items[item.id] = item
@@ -1580,6 +1590,7 @@ Hud.build(gui, {
 	onMute = function(on: boolean)
 		Feel.play("ui")
 		Music.setMuted(on)
+		City.setMuted(on)
 	end,
 })
 
