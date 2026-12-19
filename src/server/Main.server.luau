@@ -1534,7 +1534,10 @@ function uses.read(player, room, avatar, item)
 	if x and y then
 		walkThen(room, avatar, x, y, function()
 			face(room, avatar, item)
-			notice(player, "notice.board")
+			-- The hotel's news: the season, what is new, and how busy it is.
+			local month = tonumber(os.date("!%m")) or 6
+			local snow = if Config.SNOW == "auto" then month == 12 or month <= 2 else Config.SNOW == "on"
+			remote:FireClient(player, "news", { snow = snow, guests = #Players:GetPlayers() })
 		end)
 	end
 end

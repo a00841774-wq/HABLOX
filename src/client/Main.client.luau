@@ -782,6 +782,11 @@ function handlers.likes(data)
 	Hud.setLikes(data)
 end
 
+function handlers.news(data)
+	Feel.play("ui")
+	Hud.showNews(data)
+end
+
 function handlers.catPet()
 	Cat.purr()
 end

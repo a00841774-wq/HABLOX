@@ -85,6 +85,7 @@ local levelPanel: Frame
 local todayNow: any = nil -- today's tasks, the row of days, my likes
 local likeButton: TextButton
 local collectionPanel: Frame
+local newsPanel: Frame
 local givePanel: Frame
 local givePlayer: Player? = nil
 local bookButton: TextButton
@@ -479,7 +480,7 @@ end
 -- A window that pops open (bottom right, unless it is moved).
 -- Windows the player opens on purpose. Only one is ever on screen: opening
 -- one puts the others away, so the room never fills up with panels.
-local ONE_AT_A_TIME = { Collection = true, Give = true, Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
+local ONE_AT_A_TIME = { News = true, Collection = true, Give = true, Guestbook = true, Away = true, Player = true, Report = true, Bug = true, Suite = true, Founder = true, RoomBrowser = true, LevelRoad = true, Lift = true }
 local windows: { Frame } = {}
 local function closeWindows(except: Frame?)
 	for _, other in ipairs(windows) do
@@ -2085,6 +2086,9 @@ function Hud.build(gui: ScreenGui, cb)
 	bookButton.Activated:Connect(function()
 		bookPanel.Visible = not bookPanel.Visible
 	end)
+	newsPanel = makePanel("News", gui)
+	newsPanel.AnchorPoint = Vector2.new(0.5, 0)
+	newsPanel.Position = UDim2.new(0.5, 0, 0, 70)
 	awayPanel = makePanel("Away", gui)
 	awayPanel.AnchorPoint = Vector2.new(0.5, 0)
 	awayPanel.Position = UDim2.new(0.5, 0, 0, 70)
@@ -2836,6 +2840,46 @@ function Hud.showAway(data: { visits: number, likes: number, stamps: number, tip
 	awayPanel.Visible = true
 	local at = layer().AbsoluteSize
 	confetti(Vector2.new(at.X / 2, 90), 30)
+end
+
+-- The lobby's notice board, read up close.
+function Hud.showNews(data: { snow: boolean, guests: number })
+	for _, child in ipairs(newsPanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local order = 1
+	local function line(text: string, color: Color3?, size: number?)
+		order += 1
+		local l = makeTitle(newsPanel)
+		l.LayoutOrder = order
+		l.TextSize = size or 14
+		l.TextColor3 = color or LIGHT
+		l.AutomaticSize = Enum.AutomaticSize.Y
+		l.Size = UDim2.fromOffset(520, 0)
+		l.TextWrapped = true
+		l.Text = text
+	end
+	makeTitle(newsPanel).Text = Text.get("news.title")
+	line(Text.get("news.beta"))
+	if data.snow then
+		line(Text.get("news.snow"), Color3.fromRGB(170, 220, 255))
+	end
+	line(Text.get("news.new"), ACCENT, 16)
+	for i = 1, 5 do
+		line("- " .. Text.get("news." .. i))
+	end
+	line(Text.get("news.guests", { n = data.guests }), ACCENT)
+	line(Text.get("news.keys"), Color3.fromRGB(190, 184, 200), 13)
+	local ok = makeButton(Text.get("news.ok"), 150)
+	ok.LayoutOrder = 99
+	ok.BackgroundColor3 = ACCENT
+	ok.Parent = newsPanel
+	ok.Activated:Connect(function()
+		newsPanel.Visible = false
+	end)
+	newsPanel.Visible = true
 end
 
 -- The most liked suites of the whole hotel, in the Places window.
