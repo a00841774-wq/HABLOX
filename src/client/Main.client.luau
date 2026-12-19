@@ -21,6 +21,10 @@ local World3D = require(Shared.World3D)
 local Layouts = require(Shared.Layouts)
 local Text = require(Shared.Text)
 
+-- The title card goes up first, before anything heavy is loaded.
+local Intro = require(script.Parent.Intro)
+Intro.show()
+
 local Hud = require(script.Parent.Hud)
 local Feel = require(script.Parent.Feel)
 local Walk = require(script.Parent.Walk)
@@ -553,6 +557,7 @@ function handlers.snapshot(data)
 		state.avatars[avatar.userId] = avatar
 		Walk.set(avatar)
 	end
+	Intro.done() -- (only the first time does anything)
 	-- The hotel cat lives in the lobby.
 	if grid.style == "lobby" then
 		Cat.show(state, function()
