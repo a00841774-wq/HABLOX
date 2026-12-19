@@ -718,9 +718,10 @@ function Hud.build(gui: ScreenGui, cb)
 			callbacks.onEmote(info[1])
 		end)
 		b.Name = "Emote_" .. info[1]
+		labelled(b, Text.get("tip." .. info[1]), 58) -- the word under the picture
 		local angle = (i - 1) * math.pi / 2 - math.pi / 2
 		b.AnchorPoint = Vector2.new(0.5, 0.5)
-		b.Position = UDim2.new(0.5, math.cos(angle) * 44, 0.5, math.sin(angle) * 44)
+		b.Position = UDim2.new(0.5, math.cos(angle) * 54, 0.5, math.sin(angle) * 50)
 		b.ZIndex = 22
 		b.Parent = emoteTray
 	end
