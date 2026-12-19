@@ -346,6 +346,13 @@ RunService.RenderStepped:Connect(function(dt)
 				square.Color = color:Lerp(Color3.new(1, 1, 1), 0.35 * beat)
 			end
 		end
+		-- Holographic furniture: a slow rainbow sweeping up through the piece.
+		for _, part in ipairs(CollectionService:GetTagged("HabloxHolo")) do
+			if part:IsA("BasePart") then
+				local at = part.Position
+				part.Color = Color3.fromHSV((t * 0.22 + at.Y * 0.09 + (at.X + at.Z) * 0.03) % 1, 0.5, 1)
+			end
+		end
 	end
 end)
 
