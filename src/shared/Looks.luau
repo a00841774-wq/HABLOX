@@ -124,7 +124,7 @@ end
 export type Song = { id: string, name: string, asset: string, volume: number, kind: string, mix: boolean? }
 -- The moods of the jukebox, in the order the picker shows them. Every mood
 -- is also a playlist ("mix:chill") that plays its songs one after another.
-Looks.KINDS = { "chill", "cosy", "cafe", "party", "disco", "retro", "winter" }
+Looks.KINDS = { "chill", "cosy", "cafe", "classical", "pop", "party", "disco", "retro", "rock", "latin", "winter" }
 Looks.MIX_SECONDS = 105 -- how long a playlist stays on one song
 local function S(kind: string, id: string, name: string, asset: number, volume: number): Song
 	return { id = id, name = name, asset = "rbxassetid://" .. asset, volume = volume, kind = kind }
@@ -166,6 +166,27 @@ Looks.SONGS = {
 	S("winter", "candle", "Candle Jazz", 82970954377375, 0.35),
 	S("winter", "wonder", "Winter Cafe", 118791882166983, 0.35),
 	S("winter", "citynights", "City Lights & Jazz", 128166660619681, 0.35),
+	S("classical", "gymnopedie", "Gymnopedie No. 1", 9045766377, 0.4),
+	S("classical", "spring", "Spring", 9045766074, 0.4),
+	S("classical", "nocturne", "Nocturne Op. 9", 9045765634, 0.4),
+	S("classical", "furelise", "Fur Elise", 1836283178, 0.4),
+	S("classical", "danube", "The Blue Danube", 9045765295, 0.4),
+	S("classical", "arabesque", "Arabesque No. 1", 9045764969, 0.4),
+	S("classical", "entertainer", "The Entertainer", 9045765625, 0.4),
+	S("pop", "upbeatpop", "Upbeat Pop", 1839763279, 0.38),
+	S("pop", "euro", "Euro Millions", 1839915338, 0.38),
+	S("pop", "stab", "Stab in the Dark", 1839915176, 0.38),
+	S("pop", "stellar", "Stellar Blue", 1840736018, 0.38),
+	S("disco", "getgroove", "Get The Groove On", 1837863782, 0.4),
+	S("rock", "roadtrip", "Road Trip Reflections", 105133453668404, 0.36),
+	S("rock", "highway", "Midnight Highway", 127127354604218, 0.36),
+	S("rock", "horizons", "Quiet Horizons", 91119752584500, 0.36),
+	S("rock", "miles", "Miles Without Words", 130749551719607, 0.36),
+	S("rock", "rocknrule", "Rock 'n' Rule", 1842217974, 0.36),
+	S("rock", "rockcafe", "Indie Rock Cafe", 1839157597, 0.36),
+	S("latin", "conga", "Technoconga", 1845401360, 0.38),
+	S("latin", "acordeon", "Tonada Acordeon", 1845401602, 0.38),
+	S("latin", "chacha", "Cha Cha Bugalu", 1845400256, 0.38),
 } :: { Song }
 
 local byKind: { [string]: { Song } } = {}
