@@ -245,6 +245,14 @@ local DRAW: { [string]: (Canvas) -> () } = {
 		R(c, 26, 26, 28, 28, "y")
 	end,
 }
+DRAW.undo = function(c)
+	-- An arrow curling back to the left.
+	for a = -80, 170, 4 do
+		local r = math.rad(a)
+		R(c, 17 + math.cos(r) * 9 - 1, 17 - math.sin(r) * 9 - 1, 17 + math.cos(r) * 9 + 1, 17 - math.sin(r) * 9 + 1, "y")
+	end
+	P(c, { 2, 14, 13, 11, 10, 22 }, "y")
+end
 DRAW.disco = DRAW.party
 
 local function shade(color: Color3, by: number): Color3

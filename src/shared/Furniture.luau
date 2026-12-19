@@ -716,6 +716,68 @@ add({
 
 -- The shelves of the edit drawer, in order.
 -- The door comes first on the shelf: it is how a suite gets more rooms.
+-- Showpieces: the rarest things a room can have.
+add({
+	id = "arcade",
+	category = "fun",
+	name = "Arcade Machine",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	useLabel = "Play",
+	boxes = function(state: number)
+		local screen = if state == 1 then PINK else CYAN
+		return {
+			{ 0.14, 0.12, 0, 0.86, 0.88, 22, PURPLE_DARK, "SmoothPlastic" },
+			{ 0.14, 0.12, 22, 0.7, 0.88, 42, PURPLE, "SmoothPlastic" },
+			{ 0.7, 0.12, 22, 0.96, 0.88, 25, DARK, "Metal" },
+			{ 0.78, 0.3, 25, 0.84, 0.36, 29, RED, "Neon", "cyl" },
+			{ 0.8, 0.52, 25, 0.88, 0.6, 26.5, YELLOW, "Neon", "cyl" },
+			{ 0.8, 0.66, 25, 0.88, 0.74, 26.5, CYAN, "Neon", "cyl" },
+			{ 0.7, 0.2, 27, 0.73, 0.8, 40, screen, "Neon" },
+			{ 0.14, 0.12, 42, 0.8, 0.88, 50, PURPLE_DARK, "SmoothPlastic" },
+			{ 0.8, 0.18, 43, 0.83, 0.82, 49, YELLOW, "Neon" },
+			{ 0.12, 0.1, 0, 0.88, 0.14, 50, GOLD, "Metal" },
+			{ 0.12, 0.86, 0, 0.88, 0.9, 50, GOLD, "Metal" },
+		}
+	end,
+})
+
+add({
+	id = "throne",
+	category = "seats",
+	name = "Royal Throne",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = true,
+	seat = true,
+	seatHeight = 15,
+	seatForward = 0.3,
+	toggle = false,
+	use = "sit",
+	boxes = function()
+		return {
+			{ 0.1, 0.1, 0, 0.9, 0.9, 3, GOLD, "Metal" },
+			{ 0.16, 0.16, 3, 0.84, 0.84, 11, 0x8e1c2c, "Fabric" },
+			{ 0.26, 0.2, 11, 0.84, 0.8, 14.5, RED, "Fabric" },
+			{ 0.14, 0.14, 11, 0.28, 0.86, 44, GOLD, "Metal" },
+			{ 0.26, 0.24, 16, 0.3, 0.76, 40, RED, "Fabric" },
+			{ 0.28, 0.1, 11, 0.8, 0.2, 22, GOLD, "Metal" },
+			{ 0.28, 0.8, 11, 0.8, 0.9, 22, GOLD, "Metal" },
+			{ 0.72, 0.09, 22, 0.82, 0.21, 25, CYAN, "Neon", "ball" },
+			{ 0.72, 0.79, 22, 0.82, 0.91, 25, CYAN, "Neon", "ball" },
+			{ 0.14, 0.14, 44, 0.28, 0.26, 52, GOLD, "Metal" },
+			{ 0.14, 0.44, 44, 0.28, 0.56, 56, GOLD, "Metal" },
+			{ 0.14, 0.74, 44, 0.28, 0.86, 52, GOLD, "Metal" },
+			{ 0.16, 0.45, 56, 0.26, 0.55, 60, PINK, "Neon", "ball" },
+		}
+	end,
+})
+
 table.remove(Furniture.order, table.find(Furniture.order, "door") :: number)
 table.insert(Furniture.order, 1, "door")
 
