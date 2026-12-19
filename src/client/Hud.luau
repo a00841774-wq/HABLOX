@@ -9,6 +9,7 @@ local PixelSprite = require(script.Parent.PixelSprite)
 local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
+local Glyphs = require(script.Parent.Glyphs)
 local Pricing = require(Shared.Pricing)
 local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
@@ -58,6 +59,8 @@ local doorHelp: TextLabel
 local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
+local phoneBadge: TextLabel
+local phoneButton: GuiObject
 local shopPanel: Frame
 local storeAmounts: { [string]: TextLabel } = {}
 local storeBlur: BlurEffect? = nil
@@ -352,9 +355,37 @@ function Hud.build(gui: ScreenGui, cb)
 	local say = dockButton("say", "tip.say", function()
 		Hud.focusChat()
 	end)
+	-- The phone: drawn in pixels here, smooth once it is in your hand.
+	local phone = dockButton("say", "tip.phone", function()
+		callbacks.onPhone()
+	end)
+	phone.Name = "PhoneButton"
+	local sheetIcon = phone:FindFirstChild("Icon")
+	if sheetIcon then
+		sheetIcon:Destroy()
+	end
+	local pixelPhone = Glyphs.make("phone", 1)
+	pixelPhone.Name = "Icon"
+	pixelPhone.Parent = phone
+	phoneBadge = Instance.new("TextLabel")
+	phoneBadge.Name = "Badge"
+	phoneBadge.AnchorPoint = Vector2.new(1, 0)
+	phoneBadge.Position = UDim2.new(1, -10, 0, 2)
+	phoneBadge.Size = UDim2.fromOffset(18, 16)
+	phoneBadge.BackgroundColor3 = Color3.fromRGB(236, 76, 76)
+	phoneBadge.BorderSizePixel = 0
+	phoneBadge.Font = Enum.Font.Arcade
+	phoneBadge.TextSize = 13
+	phoneBadge.TextColor3 = LIGHT
+	phoneBadge.Visible = false
+	phoneBadge.ZIndex = 5
+	round(phoneBadge, 4)
+	phoneBadge.Parent = phone
+	phoneButton = phone
 	playOnly = { emotes, say } -- their trays sit where the furniture shelf is
 	labelled(emotes, Text.get("dock.emotes"), 72)
 	labelled(say, Text.get("dock.say"), 72)
+	labelled(phone, Text.get("dock.phone"), 72)
 	-- The camera buttons are small and out of the way, on the right edge
 	-- (the mouse wheel and Q / E do the same).
 	local views = glass("Camera", gui)
@@ -1851,6 +1882,26 @@ function Hud.showItemTip(item: any?, at: Vector2)
 	local inset = game:GetService("GuiService"):GetGuiInset()
 	label.Position = UDim2.fromOffset(at.X + 16, at.Y - inset.Y * (if screen.IgnoreGuiInset then 0 else 1) + 14)
 	label.Visible = true
+end
+
+-- The number on the phone button (0 hides it).
+function Hud.setPhoneBadge(n: number)
+	phoneBadge.Visible = n > 0
+	phoneBadge.Text = if n > 9 then "9+" else tostring(n)
+end
+
+-- The phone button shakes: something new arrived.
+function Hud.buzzPhone()
+	local icon = phoneButton:FindFirstChild("Icon")
+	if icon and icon:IsA("GuiObject") then
+		task.spawn(function()
+			for i = 1, 6 do
+				icon.Rotation = if i % 2 == 0 then -14 else 14
+				task.wait(0.06)
+			end
+			icon.Rotation = 0
+		end)
+	end
 end
 
 function Hud.showShop(on: boolean)

@@ -27,6 +27,7 @@ local hotel: TextChannel? = nil
 local dms: { [string]: TextChannel } = {}
 local groups: { [number]: Group } = {}
 local nextGroup = 0
+local hooks: any = nil
 
 local function channelsFolder(): Instance?
 	if not folder then
@@ -116,8 +117,56 @@ local function dmKey(a: number, b: number): string
 	return math.min(a, b) .. "_" .. math.max(a, b)
 end
 
-function Phone.install(actions: { [string]: (Player, any) -> () }, theRemote: RemoteEvent, notice: (Player, string, { [string]: any }?) -> ())
+function Phone.install(actions: { [string]: (Player, any) -> () }, theRemote: RemoteEvent, notice: (Player, string, { [string]: any }?) -> (), theHooks: any)
 	remote = theRemote
+	hooks = theHooks
+
+	-- Contacts: everybody in the hotel, where they are, and who is a friend.
+	actions.phoneWho = function(player: Player)
+		local list = {}
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player then
+				local place, enterId = hooks.whereIs(other)
+				table.insert(list, { userId = other.UserId, place = place, enterId = enterId, friend = hooks.areFriends(player, other) })
+			end
+		end
+		if player.Parent == Players then
+			tell(player, { kind = "who", list = list })
+		end
+	end
+
+	-- A postcard: "come to my suite".
+	actions.phoneCome = function(player: Player, data: any)
+		local other = type(data) == "table" and isUserId(data.userId) and Players:GetPlayerByUserId(data.userId)
+		if not other or other == player then
+			return
+		end
+		local suite = hooks.invite(player, other)
+		if not suite then
+			notice(player, "phone.cardWait")
+			return
+		end
+		tell(other, { kind = "postcard", from = player.UserId, suite = suite })
+		notice(player, "phone.cardSent", { name = other.DisplayName })
+	end
+
+	-- The guest taps the postcard.
+	actions.phoneGo = function(player: Player, data: any)
+		if type(data) == "table" and isUserId(data.userId) then
+			hooks.accept(player, data.userId)
+		end
+	end
+
+	-- Music: what plays in my room, and changing it.
+	actions.phoneMusic = function(player: Player)
+		tell(player, { kind = "song", song = hooks.songOf(player) })
+	end
+	actions.phoneSong = function(player: Player, data: any)
+		if type(data) == "table" and type(data.song) == "string" and #data.song <= 40 then
+			hooks.setSong(player, data.song)
+			tell(player, { kind = "song", song = hooks.songOf(player) })
+		end
+	end
 
 	-- Opens (or finds) the private chat with one other player.
 	actions.phoneDm = function(player: Player, data: any)
@@ -245,6 +294,9 @@ end
 -- A player left: out of every conversation.
 function Phone.leave(player: Player)
 	local userId = player.UserId
+	if hooks then
+		hooks.forget(userId)
+	end
 	for _, group in pairs(groups) do
 		group.invited[userId] = nil
 		leaveGroup(group, userId)

@@ -2217,12 +2217,10 @@ end
 
 -- Music, lighting and party effects (shared/Looks). Everyone in the room
 -- sees and hears them; each screen draws them itself (client/Vibe).
-function actions.vibe(player: Player, data: any)
-	local room = editableRoom(player)
-	if not room or not room.data then
+local function applyVibe(room: Room, vibe: Looks.Vibe)
+	if not room.data then
 		return
 	end
-	local vibe = Looks.cleanVibe(data)
 	local before = room.vibe
 	vibe.since = if before and before.song == vibe.song and before.since then before.since else Workspace:GetServerTimeNow()
 	room.vibe = vibe
@@ -2234,6 +2232,78 @@ function actions.vibe(player: Player, data: any)
 		paintDoorOf(room.ownerId)
 	end
 end
+
+function actions.vibe(player: Player, data: any)
+	local room = editableRoom(player)
+	if room and room.data then
+		applyVibe(room, Looks.cleanVibe(data))
+	end
+end
+
+-- What the phone needs to know about the hotel (see server/Phone).
+local postcards: { [number]: { [number]: number } } = {} -- guest -> host -> when
+local phoneHooks = {
+	-- Where somebody is, in words, and the room to ask for to go there.
+	whereIs = function(player: Player): (string, string?)
+		local room = avatarRoom[player.UserId]
+		if not room then
+			return "", nil
+		end
+		if room.ownerId then
+			local home = homes[room.ownerId]
+			local number = if home then tostring(Hotel.number(home)) else ""
+			return "suite:" .. number, homeId(room.ownerId)
+		end
+		return roomTitle(room.id), room.id
+	end,
+	areFriends = function(a: Player, b: Player): boolean
+		return areFriends(a, b.UserId)
+	end,
+	-- The owner asks a guest over: for five minutes the guest may walk in.
+	invite = function(host: Player, guest: Player): number?
+		local home = homes[host.UserId]
+		if not home or not PlayerStore.get(host.UserId) then
+			return nil
+		end
+		local list = postcards[guest.UserId] or {}
+		postcards[guest.UserId] = list
+		if list[host.UserId] and os.clock() - list[host.UserId] < 20 then
+			return nil
+		end
+		list[host.UserId] = os.clock()
+		return Hotel.number(home)
+	end,
+	accept = function(guest: Player, hostId: number)
+		local list = postcards[guest.UserId]
+		local at = list and list[hostId]
+		if not at or os.clock() - at > 300 or not Players:GetPlayerByUserId(hostId) then
+			notice(guest, "phone.cardOld")
+			return
+		end
+		list[hostId] = nil
+		endRing(guest.UserId)
+		if not enterRoom(guest, homeId(hostId)) then
+			notice(guest, "notice.notOpen")
+		end
+	end,
+	-- The song of the suite room you are standing in, if it is yours.
+	songOf = function(player: Player): string?
+		local room = mySuite(player)
+		return if room then (if room.vibe then room.vibe.song else "") else nil
+	end,
+	setSong = function(player: Player, song: string): boolean
+		local room = mySuite(player)
+		if not room then
+			return false
+		end
+		local now = room.vibe
+		applyVibe(room, Looks.cleanVibe({ song = song, mood = now and now.mood, fx = now and now.fx }))
+		return true
+	end,
+	forget = function(userId: number)
+		postcards[userId] = nil
+	end,
+}
 
 function actions.use(player: Player, data: any)
 	local room = avatarRoom[player.UserId]
@@ -2295,7 +2365,7 @@ function actions.enter(player: Player, data: any)
 	end
 end
 
-Phone.install(actions :: any, remote, notice)
+Phone.install(actions :: any, remote, notice, phoneHooks)
 
 remote.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 	if type(action) ~= "string" then

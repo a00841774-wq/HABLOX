@@ -701,11 +701,11 @@ end
 
 function handlers.bell(visitor)
 	Feel.play("ui")
-	Hud.addBell(visitor)
+	Phone.addBell(visitor)
 end
 
 function handlers.bellGone(userId)
-	Hud.removeBell(userId)
+	Phone.removeBell(userId)
 end
 
 function handlers.roll(data)
@@ -1232,6 +1232,10 @@ Hud.build(gui, {
 			end)
 		end
 	end,
+	onPhone = function()
+		Feel.play("ui")
+		Phone.toggle()
+	end,
 	onOpenRooms = function()
 		Feel.play("ui")
 		send("rooms")
@@ -1320,16 +1324,17 @@ Hud.build(gui, {
 	end,
 })
 
--- The phone, bottom right: the chats and a few shortcuts.
+-- The phone: the chats and the social apps. Its button is in the dock.
 Phone.build(gui, {
-	onShop = function()
-		Hud.showShop(true)
+	onBadge = function(n: number)
+		Hud.setPhoneBadge(n)
 	end,
-	onHome = function()
-		send("enter", { id = "home:" .. player.UserId .. ":1" })
+	onBuzz = function()
+		Hud.buzzPhone()
+		Feel.play("ui")
 	end,
-	onPlaces = function()
-		send("rooms")
+	onCamera = function(on: boolean)
+		gui.Enabled = not on
 	end,
 })
 

@@ -10,6 +10,7 @@ local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Text"))
+local Looks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Looks"))
 
 local Phone = {}
 
@@ -47,10 +48,16 @@ local seen: { [string]: boolean } = {}
 local page = "home" -- "home", "chats", "groups", "chat", "invite"
 local openKey: string? = nil
 local opened = false
+local who: { any } = {} -- everybody in the hotel, as the server last told us
+local person: any = nil -- the contact whose card is open
+local cards: { [number]: number } = {} -- postcards: host -> suite number
+local bells: { { userId: number, name: string } } = {} -- visitors at our door
+local song: string? = nil -- nil = not in our own suite
+local hooks: { [string]: any } = {}
+local notify: (app: string, text: string) -> () = function() end
 
 local body: Frame
 local pages: { [string]: Frame } = {}
-local badge: TextLabel
 local listHolder: ScrollingFrame
 local listTitle: TextLabel
 local listAction: TextButton
@@ -177,38 +184,58 @@ local ICONS: { [string]: { top: Color3, bottom: Color3, draw: (Frame) -> () } } 
 			shape(f, 24, 33, 18, 14, 6)
 		end,
 	},
-	shop = {
-		top = Color3.fromRGB(255, 120, 170),
-		bottom = Color3.fromRGB(226, 60, 120),
-		draw = function(f)
-			-- A shopping bag.
-			local handle = shape(f, 24, 16, 14, 14, 7, Color3.fromRGB(226, 60, 120))
-			local ring = Instance.new("UIStroke")
-			ring.Thickness = 3
-			ring.Color = WHITE
-			ring.Parent = handle
-			handle.BackgroundTransparency = 1
-			shape(f, 24, 29, 26, 20, 5)
-		end,
-	},
-	suite = {
+	contacts = {
 		top = Color3.fromRGB(110, 180, 255),
 		bottom = Color3.fromRGB(48, 110, 230),
 		draw = function(f)
-			-- A little house.
-			shape(f, 24, 19, 20, 20, 3, nil, 45)
-			shape(f, 24, 30, 24, 16, 3)
-			shape(f, 24, 33, 7, 10, 2, Color3.fromRGB(48, 110, 230))
+			-- A person on a card.
+			shape(f, 24, 24, 30, 34, 5)
+			shape(f, 24, 19, 11, 11, 6, Color3.fromRGB(48, 110, 230))
+			shape(f, 24, 33, 18, 10, 5, Color3.fromRGB(48, 110, 230))
 		end,
 	},
-	places = {
-		top = Color3.fromRGB(120, 128, 150),
-		bottom = Color3.fromRGB(62, 68, 88),
+	invites = {
+		top = Color3.fromRGB(255, 120, 170),
+		bottom = Color3.fromRGB(226, 60, 120),
 		draw = function(f)
-			-- Lift doors with an arrow light above.
-			shape(f, 17, 28, 12, 22, 2)
-			shape(f, 31, 28, 12, 22, 2)
-			shape(f, 24, 11, 8, 4, 2, Color3.fromRGB(255, 214, 90))
+			-- A postcard with a stamp and two lines.
+			shape(f, 24, 24, 34, 24, 4)
+			shape(f, 33, 19, 8, 9, 2, Color3.fromRGB(226, 60, 120))
+			shape(f, 18, 22, 14, 3, 1, Color3.fromRGB(240, 160, 190))
+			shape(f, 16, 29, 10, 3, 1, Color3.fromRGB(240, 160, 190))
+		end,
+	},
+	camera = {
+		top = Color3.fromRGB(150, 156, 172),
+		bottom = Color3.fromRGB(70, 76, 96),
+		draw = function(f)
+			shape(f, 24, 26, 34, 22, 6)
+			shape(f, 17, 14, 12, 6, 2)
+			shape(f, 24, 26, 15, 15, 8, Color3.fromRGB(70, 76, 96))
+			shape(f, 24, 26, 8, 8, 4, Color3.fromRGB(150, 200, 255))
+		end,
+	},
+	music = {
+		top = Color3.fromRGB(255, 110, 110),
+		bottom = Color3.fromRGB(214, 50, 90),
+		draw = function(f)
+			-- Two joined notes.
+			shape(f, 17, 33, 11, 9, 5)
+			shape(f, 33, 30, 11, 9, 5)
+			shape(f, 21, 23, 3, 20, 1)
+			shape(f, 37, 20, 3, 20, 1)
+			shape(f, 29, 12, 19, 5, 1)
+		end,
+	},
+	bell = {
+		top = Color3.fromRGB(255, 214, 90),
+		bottom = Color3.fromRGB(236, 150, 40),
+		draw = function(f)
+			shape(f, 24, 21, 22, 22, 11)
+			shape(f, 24, 28, 22, 10, 2)
+			shape(f, 24, 33, 30, 5, 2)
+			shape(f, 24, 39, 7, 7, 4)
+			shape(f, 24, 9, 5, 5, 3)
 		end,
 	},
 }
@@ -272,8 +299,21 @@ local function unreadOf(kind: string?): number
 	return n
 end
 
+local function count(list: { [any]: any }): number
+	local n = 0
+	for _ in pairs(list) do
+		n += 1
+	end
+	return n
+end
+
 local function paintBadges()
-	setBadge(badge, unreadOf(nil))
+	local total = unreadOf(nil) + count(cards) + #bells
+	if hooks.onBadge then
+		hooks.onBadge(total)
+	end
+	setBadge(dockBadges.invites, count(cards))
+	setBadge(dockBadges.bell, #bells)
 	setBadge(dockBadges.hotel, unreadOf("hotel"))
 	setBadge(dockBadges.chats, unreadOf("dm"))
 	setBadge(dockBadges.groups, unreadOf("group"))
@@ -335,6 +375,7 @@ local function push(conv: Conv, message: Message)
 	else
 		if message.from and message.from ~= me.UserId then
 			conv.unread += 1
+			notify(if conv.kind == "hotel" then "hotel" elseif conv.kind == "dm" then "chats" else "groups", message.name .. ": " .. message.text)
 		end
 		paintBadges()
 		if opened and (page == "chats" or page == "groups") then
@@ -378,10 +419,12 @@ end
 -- Pages
 ----------------------------------------------------------------------------
 
+local LISTS = { chats = true, groups = true, invite = true, contacts = true, person = true, invites = true, pick = true, music = true, bell = true }
+
 local function show(name: string)
 	page = name
 	for id, p in pairs(pages) do
-		p.Visible = id == (if name == "chats" or name == "groups" or name == "invite" then "list" else name)
+		p.Visible = id == (if LISTS[name] then "list" else name)
 	end
 	render()
 end
@@ -442,17 +485,27 @@ local function emptyNote(text: string)
 	t.TextWrapped = true
 end
 
+-- "suite:101" from the server becomes "Suite 101".
+local function placeText(place: string): string
+	local number = string.match(place, "^suite:(.*)$")
+	if number then
+		return Text.get("phone.inSuite", { n = number })
+	end
+	return if place == "" then Text.get("phone.somewhere") else place
+end
+
 render = function()
 	if not body then
 		return
 	end
-	if page == "chats" or page == "groups" or page == "invite" then
+	if LISTS[page] then
 		for _, child in ipairs(listHolder:GetChildren()) do
 			if child:IsA("GuiObject") then
 				child:Destroy()
 			end
 		end
-		listAction.Visible = page == "groups"
+		listAction.Visible = page == "groups" or page == "invites"
+		listAction.Text = Text.get(if page == "invites" then "phone.send" else "phone.newGroup")
 		if page == "chats" then
 			listTitle.Text = Text.get("phone.chats")
 			local n = 0
@@ -507,6 +560,151 @@ render = function()
 			if n == 0 then
 				emptyNote(Text.get("phone.noGroups"))
 			end
+		elseif page == "contacts" or page == "pick" then
+			-- Everybody here, friends first. "pick" = choose who gets a postcard.
+			listTitle.Text = Text.get(if page == "pick" then "phone.sendCard" else "phone.contacts")
+			table.sort(who, function(x, y)
+				if x.friend ~= y.friend then
+					return x.friend
+				end
+				return nameOf(x.userId) < nameOf(y.userId)
+			end)
+			local n = 0
+			for _, entry in ipairs(who) do
+				if Players:GetPlayerByUserId(entry.userId) then
+					n += 1
+					local b = row(n, entry.userId, nameOf(entry.userId), placeText(entry.place), 0, function()
+						if page == "pick" then
+							remote:FireServer("phoneCome", { userId = entry.userId })
+							show("invites")
+						else
+							person = entry
+							show("person")
+						end
+					end)
+					if entry.friend then
+						local star = label(b, BOLD, 11, Color3.fromRGB(255, 214, 90), Text.get("phone.friend"))
+						star.AnchorPoint = Vector2.new(1, 0.5)
+						star.Position = UDim2.new(1, -12, 0.5, 0)
+						star.Size = UDim2.fromOffset(44, 18)
+					end
+				end
+			end
+			if n == 0 then
+				emptyNote(Text.get("phone.nobody"))
+			end
+		elseif page == "person" then
+			-- One contact: what you can do with them.
+			local entry = person
+			if not entry or not Players:GetPlayerByUserId(entry.userId) then
+				show("contacts")
+				return
+			end
+			listTitle.Text = nameOf(entry.userId)
+			local card = frame(listHolder, GREY, 0.35)
+			card.Size = UDim2.new(1, 0, 0, 132)
+			card.LayoutOrder = 1
+			corner(card, 18)
+			local image = face(card, entry.userId, 72)
+			image.AnchorPoint = Vector2.new(0.5, 0)
+			image.Position = UDim2.new(0.5, 0, 0, 12)
+			local where = label(card, MEDIUM, 13, SOFT, placeText(entry.place) .. (if entry.friend then "  ·  " .. Text.get("phone.friend") else ""))
+			where.Position = UDim2.fromOffset(0, 94)
+			where.Size = UDim2.new(1, 0, 0, 18)
+			local function action(order: number, text: string, color: Color3, onClick: () -> ())
+				local b = button(listHolder, color)
+				b.Size = UDim2.new(1, 0, 0, 40)
+				b.LayoutOrder = order
+				b.FontFace = BOLD
+				b.TextSize = 14
+				b.TextColor3 = WHITE
+				b.Text = text
+				corner(b, 14)
+				b.Activated:Connect(onClick)
+			end
+			action(2, Text.get("phone.message"), BLUE, function()
+				local conv = convs["dm:" .. entry.userId]
+				if conv then
+					openChat(conv.key)
+				else
+					remote:FireServer("phoneDm", { userId = entry.userId })
+				end
+			end)
+			if entry.enterId then
+				action(3, Text.get("phone.visit"), GREY, function()
+					remote:FireServer("enter", { id = entry.enterId })
+					Phone.show(false)
+				end)
+			end
+			action(4, Text.get("phone.askOver"), GREY, function()
+				remote:FireServer("phoneCome", { userId = entry.userId })
+			end)
+		elseif page == "invites" then
+			-- Postcards people sent us.
+			listTitle.Text = Text.get("phone.app.invites")
+			local n = 0
+			for hostId, suite in pairs(cards) do
+				n += 1
+				row(n, hostId, nameOf(hostId), Text.get("phone.cardText", { n = suite }), 0, function()
+					cards[hostId] = nil
+					remote:FireServer("phoneGo", { userId = hostId })
+					paintBadges()
+					Phone.show(false)
+				end)
+			end
+			if n == 0 then
+				emptyNote(Text.get("phone.noCards"))
+			end
+		elseif page == "bell" then
+			-- Who is ringing at our door.
+			listTitle.Text = Text.get("phone.app.bell")
+			for i, visitor in ipairs(bells) do
+				local b = row(i, visitor.userId, visitor.name, Text.get("phone.atDoor"), 0, function() end)
+				for k, reply in ipairs({ "in", "no" }) do
+					local pick = button(b, if reply == "in" then BLUE else GREY)
+					pick.Name = "Answer_" .. reply
+					pick.AnchorPoint = Vector2.new(1, 0.5)
+					pick.Position = UDim2.new(1, -8 - (k - 1) * 62, 0.5, 0)
+					pick.Size = UDim2.fromOffset(if reply == "in" then 56 else 64, 30)
+					pick.FontFace = BOLD
+					pick.TextSize = 12
+					pick.TextColor3 = WHITE
+					pick.Text = Text.get(if reply == "in" then "phone.letIn" else "phone.notNow")
+					corner(pick, 15)
+					pick.Activated:Connect(function()
+						remote:FireServer("answer", { userId = visitor.userId, reply = reply })
+						Phone.removeBell(visitor.userId)
+					end)
+				end
+			end
+			if #bells == 0 then
+				emptyNote(Text.get("phone.noBell"))
+			end
+		elseif page == "music" then
+			-- The song in our own room.
+			listTitle.Text = Text.get("phone.app.music")
+			if song == nil then
+				emptyNote(Text.get("phone.musicElsewhere"))
+			else
+				local function tune(order: number, id: string, name: string)
+					local on = song == id
+					local b = button(listHolder, if on then BLUE else GREY, if on then 0 else 0.35)
+					b.Size = UDim2.new(1, 0, 0, 38)
+					b.LayoutOrder = order
+					b.FontFace = MEDIUM
+					b.TextSize = 14
+					b.TextColor3 = WHITE
+					b.Text = (if on then "♪  " else "") .. name
+					corner(b, 12)
+					b.Activated:Connect(function()
+						remote:FireServer("phoneSong", { song = id })
+					end)
+				end
+				tune(0, "", Text.get("phone.noMusic"))
+				for i, info in ipairs(Looks.SONGS) do
+					tune(i, info.id, info.name)
+				end
+			end
 		else
 			-- Who to ask into the open group.
 			listTitle.Text = Text.get("phone.invite")
@@ -556,6 +754,10 @@ local function back()
 		show("groups")
 	elseif page == "invite" then
 		show("chat")
+	elseif page == "person" then
+		show("contacts")
+	elseif page == "pick" then
+		show("invites")
 	else
 		show("home")
 	end
@@ -625,31 +827,10 @@ local function pill(parent: Instance, text: string, color: Color3, width: number
 	return b
 end
 
--- callbacks: onShop, onHome, onPlaces (the shortcut apps).
-function Phone.build(gui: ScreenGui, callbacks: { [string]: () -> () })
-	-- The button that takes the phone out, bottom right.
-	local toggle = button(gui, INK)
-	toggle.Name = "PhoneButton"
-	toggle.AnchorPoint = Vector2.new(1, 1)
-	toggle.Position = UDim2.new(1, -12, 1, -12)
-	toggle.Size = UDim2.fromOffset(54, 54)
-	corner(toggle, 16)
-	local rim = Instance.new("UIStroke")
-	rim.Color = Color3.fromRGB(90, 96, 116)
-	rim.Thickness = 2
-	rim.Parent = toggle
-	local mini = frame(toggle, Color3.fromRGB(70, 110, 220))
-	mini.AnchorPoint = Vector2.new(0.5, 0.5)
-	mini.Position = UDim2.fromScale(0.5, 0.5)
-	mini.Size = UDim2.fromOffset(22, 36)
-	corner(mini, 6)
-	gradient(mini, Color3.fromRGB(120, 170, 255), Color3.fromRGB(150, 80, 200), 60)
-	local miniRim = Instance.new("UIStroke")
-	miniRim.Color = Color3.fromRGB(8, 8, 12)
-	miniRim.Thickness = 2
-	miniRim.Parent = mini
-	shape(mini, 11, 5, 8, 3, 2, Color3.fromRGB(8, 8, 12))
-	badge = makeBadge(toggle)
+-- callbacks: onBadge(n) paints the number on the HUD's phone button,
+-- onBuzz() shakes it, onCamera(on) hides or shows the HUD.
+function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
+	hooks = callbacks
 
 	-- The handset.
 	body = frame(gui, Color3.fromRGB(8, 8, 12))
@@ -668,7 +849,7 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: () -> () })
 	local fit = Instance.new("UIScale")
 	fit.Parent = body
 	local function refit()
-		fit.Scale = math.clamp((gui.AbsoluteSize.Y - 90) / H, 0.5, 1.15)
+		fit.Scale = math.clamp((gui.AbsoluteSize.Y - 80) / H, 0.5, 1.15)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
 	refit()
@@ -769,15 +950,29 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: () -> () })
 		b.Activated:Connect(onClick)
 		return b
 	end
-	local function closeThen(action: () -> ()): () -> ()
-		return function()
-			Phone.show(false)
-			action()
-		end
+	local function gridApp(name: string, slot: number, onClick: () -> ())
+		local b = app(home, name, 6 + (slot % 4) * 61, 116 + (slot // 4) * 78, onClick)
+		dockBadges[name] = makeBadge(b)
 	end
-	app(home, "shop", 6, 116, closeThen(callbacks.onShop))
-	app(home, "suite", 67, 116, closeThen(callbacks.onHome))
-	app(home, "places", 128, 116, closeThen(callbacks.onPlaces))
+	gridApp("contacts", 0, function()
+		remote:FireServer("phoneWho")
+		show("contacts")
+	end)
+	gridApp("invites", 1, function()
+		show("invites")
+	end)
+	gridApp("bell", 2, function()
+		show("bell")
+	end)
+	gridApp("music", 3, function()
+		song = nil
+		remote:FireServer("phoneMusic")
+		show("music")
+	end)
+	gridApp("camera", 4, function()
+		Phone.show(false)
+		Phone.camera(true)
+	end)
 	local dock = frame(home, WHITE, 0.72)
 	dock.AnchorPoint = Vector2.new(0.5, 1)
 	dock.Position = UDim2.new(0.5, 0, 1, 0)
@@ -803,7 +998,12 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: () -> () })
 	listTitle, right = header(list)
 	listAction = pill(right, Text.get("phone.newGroup"), BLUE, 64)
 	listAction.Activated:Connect(function()
-		remote:FireServer("phoneGroup")
+		if page == "invites" then
+			remote:FireServer("phoneWho")
+			show("pick")
+		else
+			remote:FireServer("phoneGroup")
+		end
 	end)
 	listHolder = Instance.new("ScrollingFrame")
 	listHolder.BackgroundTransparency = 1
@@ -902,8 +1102,62 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: () -> () })
 		show("home")
 	end)
 
-	toggle.Activated:Connect(function()
-		Phone.show(not opened)
+	-- A notification: a small card that drops in when the phone is away.
+	local banner = button(gui, SHEET, 0.05)
+	banner.Name = "PhoneBanner"
+	banner.AnchorPoint = Vector2.new(1, 0)
+	banner.Position = UDim2.new(1, -12, 0, -80)
+	banner.Size = UDim2.fromOffset(250, 52)
+	banner.ZIndex = 26
+	banner.Visible = false
+	corner(banner, 16)
+	local bannerStroke = Instance.new("UIStroke")
+	bannerStroke.Color = Color3.fromRGB(70, 74, 90)
+	bannerStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	bannerStroke.Parent = banner
+	local bannerIcon = frame(banner, WHITE, 1)
+	bannerIcon.Position = UDim2.fromOffset(8, 8)
+	bannerIcon.Size = UDim2.fromOffset(36, 36)
+	local bannerText = label(banner, MEDIUM, 13, WHITE, "")
+	bannerText.Position = UDim2.fromOffset(52, 6)
+	bannerText.Size = UDim2.new(1, -62, 1, -12)
+	bannerText.TextWrapped = true
+	bannerText.TextXAlignment = Enum.TextXAlignment.Left
+	bannerText.TextTruncate = Enum.TextTruncate.AtEnd
+	local bannerApp = "home"
+	local bannerTurn = 0
+	notify = function(appName: string, text: string)
+		if hooks.onBuzz then
+			hooks.onBuzz()
+		end
+		if opened then
+			return
+		end
+		bannerTurn += 1
+		local turn = bannerTurn
+		bannerApp = appName
+		bannerIcon:ClearAllChildren()
+		local icon = appIcon(bannerIcon, appName, 36)
+		icon.Active = false
+		icon.ZIndex = 27
+		bannerText.Text = text
+		banner.Visible = true
+		TweenService:Create(banner, TweenInfo.new(0.3, Enum.EasingStyle.Quint), { Position = UDim2.new(1, -12, 0, 64) }):Play()
+		task.delay(5, function()
+			if bannerTurn == turn then
+				TweenService:Create(banner, TweenInfo.new(0.3, Enum.EasingStyle.Quint), { Position = UDim2.new(1, -12, 0, -80) }):Play()
+			end
+		end)
+	end
+	banner.Activated:Connect(function()
+		bannerTurn += 1
+		banner.Position = UDim2.new(1, -12, 0, -80)
+		Phone.show(true)
+		if bannerApp == "hotel" then
+			openChat("hotel")
+		else
+			show(bannerApp)
+		end
 	end)
 
 	task.spawn(function()
@@ -958,8 +1212,16 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: () -> () })
 			if openKey == key and (page == "chat" or page == "invite") then
 				show("groups")
 			end
+		elseif data.kind == "who" then
+			who = data.list
+		elseif data.kind == "postcard" then
+			cards[data.from] = data.suite
+			notify("invites", Text.get("phone.cardFrom", { name = nameOf(data.from), n = data.suite }))
+		elseif data.kind == "song" then
+			song = data.song
 		elseif data.kind == "invite" then
 			invites[data.id] = { from = data.from, members = data.members }
+			notify("groups", Text.get("phone.inviteFrom", { name = nameOf(data.from) }))
 		elseif data.kind == "inviteGone" then
 			invites[data.id] = nil
 		end
@@ -986,7 +1248,7 @@ function Phone.show(on: boolean)
 		chatBox:ReleaseFocus()
 	end
 	local tween = TweenService:Create(body, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-		Position = UDim2.new(1, -12, 1, if on then -76 else 700),
+		Position = UDim2.new(1, -12, 1, if on then -12 else 700),
 	})
 	tween:Play()
 	if not on then
@@ -995,6 +1257,146 @@ function Phone.show(on: boolean)
 				body.Visible = false
 			end
 		end)
+	end
+end
+
+function Phone.toggle()
+	Phone.show(not opened)
+end
+
+-- Somebody rang at our door.
+function Phone.addBell(visitor: { userId: number, name: string })
+	Phone.removeBell(visitor.userId)
+	table.insert(bells, visitor)
+	notify("bell", Text.get("phone.rings", { name = visitor.name }))
+	paintBadges()
+	render()
+end
+
+function Phone.removeBell(userId: number)
+	for i, visitor in ipairs(bells) do
+		if visitor.userId == userId then
+			table.remove(bells, i)
+			break
+		end
+	end
+	paintBadges()
+	if page == "bell" then
+		render()
+	end
+end
+
+-- The camera: the HUD goes away for a clean picture. A small bar at the
+-- bottom chooses a filter, takes the photo, and closes the camera.
+local FILTERS = {
+	{ name = "phone.filter.none" },
+	{ name = "phone.filter.warm", tint = Color3.fromRGB(255, 232, 200), saturation = 0.15, contrast = 0.05 },
+	{ name = "phone.filter.cool", tint = Color3.fromRGB(205, 228, 255), saturation = -0.05, contrast = 0.1 },
+	{ name = "phone.filter.noir", tint = Color3.new(1, 1, 1), saturation = -1, contrast = 0.25 },
+	{ name = "phone.filter.dream", tint = Color3.fromRGB(255, 214, 240), saturation = 0.35, contrast = -0.05, brightness = 0.05 },
+}
+local cameraGui: ScreenGui? = nil
+local cameraFilter = 1
+
+function Phone.camera(on: boolean)
+	local Lighting = game:GetService("Lighting")
+	local effect = Lighting:FindFirstChild("PhoneFilter") :: ColorCorrectionEffect?
+	if not effect then
+		effect = Instance.new("ColorCorrectionEffect")
+		effect.Name = "PhoneFilter"
+		effect.Enabled = false
+		effect.Parent = Lighting
+	end
+	local view = cameraGui
+	if not view then
+		view = Instance.new("ScreenGui")
+		view.Name = "HabloxCamera"
+		view.ResetOnSpawn = false
+		view.IgnoreGuiInset = true
+		view.DisplayOrder = 5
+		view.Enabled = false
+		view.Parent = me:WaitForChild("PlayerGui")
+		cameraGui = view
+		local bar = frame(view, SHEET, 0.1)
+		bar.Name = "Bar"
+		bar.AnchorPoint = Vector2.new(0.5, 1)
+		bar.Position = UDim2.new(0.5, 0, 1, -16)
+		bar.Size = UDim2.fromOffset(340, 64)
+		corner(bar, 32)
+		local function round(name: string, x: number, size: number, color: Color3, text: string): TextButton
+			local b = button(bar, color)
+			b.Name = name
+			b.AnchorPoint = Vector2.new(0.5, 0.5)
+			b.Position = UDim2.new(0, x, 0.5, 0)
+			b.Size = UDim2.fromOffset(size, size)
+			b.FontFace = BOLD
+			b.TextSize = 18
+			b.TextColor3 = WHITE
+			b.Text = text
+			corner(b, size)
+			return b
+		end
+		local filterName = label(bar, MEDIUM, 13, WHITE, "")
+		filterName.Position = UDim2.fromOffset(46, 0)
+		filterName.Size = UDim2.fromOffset(84, 64)
+		local function paint()
+			local filter = FILTERS[cameraFilter]
+			filterName.Text = Text.get(filter.name)
+			local fx = effect :: ColorCorrectionEffect
+			fx.Enabled = (view :: ScreenGui).Enabled and filter.tint ~= nil
+			fx.TintColor = filter.tint or Color3.new(1, 1, 1)
+			fx.Saturation = filter.saturation or 0
+			fx.Contrast = filter.contrast or 0
+			fx.Brightness = filter.brightness or 0
+		end
+		round("Before", 28, 32, GREY, "‹").Activated:Connect(function()
+			cameraFilter = (cameraFilter - 2) % #FILTERS + 1
+			paint()
+		end)
+		round("After", 148, 32, GREY, "›").Activated:Connect(function()
+			cameraFilter = cameraFilter % #FILTERS + 1
+			paint()
+		end)
+		local shutter = round("Shutter", 208, 48, WHITE, "")
+		local ring = Instance.new("UIStroke")
+		ring.Color = SOFT
+		ring.Thickness = 3
+		ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ring.Parent = shutter
+		shutter.Activated:Connect(function()
+			-- Roblox takes the picture without any buttons in it, then asks
+			-- the player whether to keep it.
+			local ok = pcall(function()
+				local CaptureService = game:GetService("CaptureService")
+				CaptureService:TakeScreenshotCaptureAsync(function(first: any, second: any)
+					local capture = second or first
+					if capture then
+						pcall(function()
+							CaptureService:PromptSaveCapturesToGallery({ capture }, function() end)
+						end)
+					end
+				end)
+			end)
+			if not ok then
+				filterName.Text = Text.get("phone.noPhoto")
+			end
+		end)
+		local done = round("Done", 290, 40, BLUE, "✓")
+		done.Activated:Connect(function()
+			Phone.camera(false)
+		end)
+		view:SetAttribute("Painter", true)
+		view:GetPropertyChangedSignal("Enabled"):Connect(paint)
+	end
+	if on then
+		cameraFilter = 1
+	end
+	(view :: ScreenGui).Enabled = on
+	if not on then
+		(effect :: ColorCorrectionEffect).Enabled = false
+	end
+	if hooks.onCamera then
+		hooks.onCamera(on)
 	end
 end
 
