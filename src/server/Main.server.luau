@@ -391,15 +391,6 @@ local function homeId(userId: number, number: number?): string
 	return string.format("home:%d:%d", userId, number or 1)
 end
 
-local STARTER = {
-	{ "rug", 3, 3, 0 },
-	{ "sofa", 2, 2, 1 },
-	{ "lamp", 7, 0, 0, 1 },
-	{ "fireplace", 3, 0, 1, 1 },
-	{ "bookshelf", 0, 5, 0 },
-	{ "plant", 0, 0, 0 },
-}
-
 local LOBBY_FURNITURE = {
 	-- reception, at the end of the walkway
 	{ "desk", 10, 2, 1 },
@@ -499,16 +490,9 @@ local function getRoom(id: string): Room?
 		return nil
 	end
 	local room = createRoom(id, Suites.layout(profile.data.suite, data), owner, data)
-	if number == 1 and not profile.data.furnished then
-		profile.data.furnished = true
-		for _, s in ipairs(STARTER) do
-			addItem(room, s[1] :: any, s[2] :: any, s[3] :: any, s[4] :: any, s[5] :: any)
-		end
-	else
-		for _, s in ipairs(data.items) do
-			if not addItem(room, s.type, s.x, s.y, s.rot, s.state) then
-				table.insert(profile.data.stored, s.type) -- no longer fits: keep it for the bag
-			end
+	for _, s in ipairs(data.items) do
+		if not addItem(room, s.type, s.x, s.y, s.rot, s.state) then
+			table.insert(profile.data.stored, s.type) -- no longer fits: keep it for the bag
 		end
 	end
 	profile.dirty = true

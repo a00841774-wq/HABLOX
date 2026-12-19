@@ -34,7 +34,6 @@ export type Data = {
 	stored: { string }, -- furniture that no longer fits anywhere (goes to the bag)
 	receipts: { [string]: boolean }, -- Robux purchases already handed out
 	home: Hotel.Home?, -- their permanent floor and door (nil only if Roblox couldn't give one)
-	furnished: boolean, -- has room 1 had its starter furniture?
 }
 export type Profile = {
 	userId: number,
@@ -65,7 +64,6 @@ local function newData(): Data
 		access = Access.new(),
 		stored = {},
 		receipts = {},
-		furnished = false,
 	}
 end
 
@@ -172,7 +170,6 @@ function PlayerStore.load(userId: number, stillHere: () -> boolean): Profile?
 				if oldOk then
 					if items then
 						profile.data.suite.rooms[1].items = items
-						profile.data.furnished = true
 					end
 					profile.canSave = true
 					profile.dirty = true

@@ -37,7 +37,7 @@ local BRASS = Color3.fromRGB(206, 160, 76)
 
 -- The hotel's own rooms share one look: dark panels, flowered paper, old
 -- floorboards. Only the suites differ, because players make those.
-type Style = { garland: boolean, floor: string, grand: boolean?, height: number?, walls: ((side: string, i: number) -> string?)?, chandeliers: { [string]: { number } }? }
+type Style = { garland: boolean, floor: string, plain: boolean?, grand: boolean?, height: number?, walls: ((side: string, i: number) -> string?)?, chandeliers: { [string]: { number } }? }
 local COSY: Style = { garland = true, floor = "wood" }
 local LOBBY_WALLS: { [string]: { [number]: string } } = {
 	x = { [2] = "tall", [3] = "tall", [5] = "tall", [6] = "tall", [9] = "sconce", [12] = "sconce", [16] = "sconce", [20] = "sconce" },
@@ -50,7 +50,13 @@ local STYLES: { [string]: Style } = {
 	hall = { garland = false, floor = "dark", grand = true, height = 13, walls = function(_side, i)
 		return if i >= 4 and i % 4 == 0 then "sconce" elseif i == 2 then nil elseif i > 4 and i % 4 == 2 then "pictureB" else nil
 	end },
+	-- A suite before its owner decorates it: bare walls, one floor, no lamps.
+	plain = { garland = false, floor = "plain", plain = true, walls = function()
+		return nil
+	end },
 }
+local PLAIN_WALL, PLAIN_TRIM = Color3.fromRGB(226, 220, 210), Color3.fromRGB(250, 246, 238)
+local PLAIN_FLOOR = { color = Color3.fromRGB(196, 170, 138), alt = Color3.fromRGB(190, 164, 132), material = Enum.Material.SmoothPlastic }
 local style = COSY -- of the room being built right now
 
 local function hexColor(c: number): Color3
@@ -153,6 +159,10 @@ end
 
 -- Painted boards across one tile of wall, every other one a touch deeper.
 local function wallBoards(parent: Instance, side: string, plane: number, a0: number, y0: number, y1: number, thick: number)
+	if style.plain then
+		wallPiece(parent, side, plane, a0, a0 + World3D.TILE, y0, y1, thick, 0, PLAIN_WALL)
+		return
+	end
 	local w = World3D.TILE / 4
 	for i = 0, 3 do
 		local even = i % 2 == 0
@@ -369,6 +379,10 @@ local function wallTile(parent: Instance, side: string, plane: number, a0: numbe
 			wallPiece(parent, side, plane, a0, a1, doorTop, doorTop + 0.4, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
 		end
 		wallBoards(parent, side, plane, a0, doorTop + 0.4, wallTop, thick)
+	elseif style.plain then
+		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
+		wallPiece(parent, side, plane, a0, a1, floorTop, floorTop + 0.7, thick, 0.15, PLAIN_TRIM, nil, "Skirting")
+		wallBoards(parent, side, plane, a0, floorTop + 0.7, wallTop, thick)
 	else
 		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
 		if not Meshes.place(parent, "wallPanel", frame) then
@@ -417,7 +431,7 @@ local function wallTile(parent: Instance, side: string, plane: number, a0: numbe
 			light.Parent = shadePart
 		end
 	end
-	wallPiece(parent, side, plane, a0, a1, wallTop - 0.4, wallTop + 0.4, thick, 0.45, TRIM, Enum.Material.Wood, "Trim")
+	wallPiece(parent, side, plane, a0, a1, wallTop - 0.4, wallTop + 0.4, thick, 0.45, if style.plain then PLAIN_TRIM else TRIM, if style.plain then Enum.Material.SmoothPlastic else Enum.Material.Wood, "Trim")
 	if not style.garland then
 		return
 	end
@@ -451,7 +465,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 
 	RoomGrid.forEachTile(grid, function(x, y, h)
 		local top = World3D.tileTop(grid, x, y)
-		local level = FLOOR_STYLE[h] or FLOOR_STYLE[0]
+		local level = if style.plain then PLAIN_FLOOR else FLOOR_STYLE[h] or FLOOR_STYLE[0]
 		local color = if (x + y) % 2 == 0 then level.color else level.alt
 		local cx, cz = O.X + (x + 0.5) * T, O.Z + (y + 0.5) * T
 		-- A darker slab with a slightly smaller top plate makes the tile grid.
@@ -465,7 +479,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		if old and h > 1 then
 			-- The cafe has its own tiled floor.
 			plate = part("Tile", Vector3.new(T - 0.06, 0.2, T - 0.06), Vector3.new(cx, top - 0.05, cz), if (x + y) % 2 == 0 then Color3.fromRGB(196, 172, 140) else Color3.fromRGB(112, 62, 48), floor, Enum.Material.Marble)
-		else
+		elseif not style.plain then
 			plate = Meshes.place(floor, if h > 0 and not old then "carpetTile" else board, corner, nil, if old then Assets[board .. "Dark"] else nil)
 		end
 		if plate then
@@ -580,7 +594,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	for _, rug in ipairs(grid.rugs) do
 		layRug(floor, grid, rug)
 	end
-	local corner = part("Corner", Vector3.new(1.1, wallTop + 0.45 - bottom, 1.1), Vector3.new(O.X - 0.4, (wallTop + 0.45 + bottom) / 2, O.Z - 0.4), if style.grand then OLD_WOOD else TRIM, model, Enum.Material.Wood)
+	local corner = part("Corner", Vector3.new(1.1, wallTop + 0.45 - bottom, 1.1), Vector3.new(O.X - 0.4, (wallTop + 0.45 + bottom) / 2, O.Z - 0.4), if style.grand then OLD_WOOD elseif style.plain then PLAIN_TRIM else TRIM, model, if style.plain then Enum.Material.SmoothPlastic else Enum.Material.Wood)
 	corner:SetAttribute("Corner", true)
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") and not p:IsDescendantOf(floor) then

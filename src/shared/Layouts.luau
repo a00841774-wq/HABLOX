@@ -22,7 +22,7 @@ export type Layout = {
 	door: { x: number, y: number },
 	doors: { Door }?,
 	rugs: { Rug }?,
-	style: string?, -- how floor and walls look: "lobby", "hall", or nil for a cosy room
+	style: string?, -- how floor and walls look: "lobby", "hall", "plain", or nil for a cosy room
 }
 
 local Layouts: { [string]: Layout } = {}
@@ -67,12 +67,12 @@ Layouts.lobby = {
 	style = "lobby",
 }
 
--- Every player's own room starts with this shape.
+-- Every player's own room starts with this shape: flat and empty.
 Layouts.home = {
 	name = "Home",
 	heightmap = {
-		"11000000",
-		"11000000",
+		"00000000",
+		"00000000",
 		"00000000",
 		"00000000",
 		"00000000",
