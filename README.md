@@ -88,8 +88,10 @@ press Connect next time.
 | --- | --- |
 | Walk | Click / tap a floor tile |
 | Chat | Roblox's chat (press `/` or click the chat icon) |
-| Place furniture | Click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
-| Use furniture | Click it: a panel shows Sit / Turn on / Rotate / Pick up |
+| Edit the room | **Edit room** button (bottom left); your avatar steps out until you click **Done** |
+| Place furniture | In edit mode: click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
+| Move furniture | In edit mode: click it, then Rotate / Pick up |
+| Use furniture | While playing: click it to sit, switch it on, roll, get a drink... |
 | See a name | Hover over (or tap) a person |
 | Zoom / turn | Mouse wheel or `+` `-`, and `Q` `E` (or the buttons top right) |
 | Emotes | Buttons in the bottom bar |

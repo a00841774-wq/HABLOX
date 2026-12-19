@@ -11,6 +11,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Body = require(Shared:WaitForChild("Body"))
 
 local Walk = {}
+Walk.SEAT_STEP = 0.4 -- how far towards a seat we walk before sitting (0 to 1)
 Walk.onStart = nil :: (() -> ())? -- called when our own avatar sets off
 
 export type Step = {
@@ -76,11 +77,23 @@ local function advance(w: Walker, dt: number)
 		leg.t += used
 		left -= used
 		local p = leg.t / leg.time
-		if leg.mode == "walk" or leg.mode == "sit" then
+		if leg.mode == "sit" then
+			-- Step up to the seat, then be on it at once, already facing its way.
 			w.still = 0
 			local flat = (leg.spot - from) * Vector3.new(1, 0, 1)
-			local hop = leg.mode == "sit" or leg.fromSit > 0.01
-			w.goalLook = if leg.mode == "sit" and p > 0.35 then leg.look elseif flat.Magnitude > 0.1 then flat.Unit else leg.look
+			if leg.t >= leg.time - 1e-4 or w.sit > 0.5 or flat.Magnitude < 1 then
+				leg.t = leg.time
+				w.sit = 1
+				w.look, w.goalLook = leg.look, leg.look
+			else
+				w.goalLook = flat.Unit
+				w.pos = from + flat * (p * Walk.SEAT_STEP)
+			end
+		elseif leg.mode == "walk" then
+			w.still = 0
+			local flat = (leg.spot - from) * Vector3.new(1, 0, 1)
+			local hop = leg.fromSit > 0.01
+			w.goalLook = if flat.Magnitude > 0.1 then flat.Unit else leg.look
 			local rise
 			if hop then
 				rise = smooth(0, 0.8, p)
@@ -91,8 +104,7 @@ local function advance(w: Walker, dt: number)
 			end
 			local y = from.Y + (leg.spot.Y - from.Y) * rise + (if hop then math.sin(p * math.pi) * 0.5 else 0)
 			w.pos = Vector3.new(from.X + flat.X * p, y, from.Z + flat.Z * p)
-			local sitGoal = if leg.mode == "sit" then 1 else 0
-			w.sit = leg.fromSit + (sitGoal - leg.fromSit) * smooth(0.2, 0.9, p)
+			w.sit = leg.fromSit * (1 - smooth(0.2, 0.9, p))
 		else
 			w.goalLook = leg.look
 		end
@@ -112,10 +124,12 @@ local FALLBACK = {
 local tracks: { [string]: AnimationTrack } = {}
 local tracksFor: Model? = nil
 
-local function trackNamed(character: Model, name: string): AnimationTrack?
+local trackNamed: (character: Model, name: string) -> AnimationTrack?
+function trackNamed(character: Model, name: string): AnimationTrack?
 	if tracksFor ~= character then
 		tracksFor = character
 		tracks = {}
+		trackNamed(character, "sit") -- load it now, so the first sit isn't late
 	end
 	if tracks[name] then
 		return tracks[name]
@@ -140,13 +154,13 @@ local function trackNamed(character: Model, name: string): AnimationTrack?
 	return track
 end
 
-local function animate(character: Model, name: string, on: boolean)
+local function animate(character: Model, name: string, on: boolean, fade: number)
 	local track = trackNamed(character, name)
 	if track and track.IsPlaying ~= on then
 		if on then
-			track:Play(0.15)
+			track:Play(fade)
 		else
-			track:Stop(0.2)
+			track:Stop(fade)
 		end
 	end
 end
@@ -156,25 +170,25 @@ RunService:BindToRenderStep("HabloxWalk", Enum.RenderPriority.Character.Value, f
 	for userId, w in pairs(walkers) do
 		w.still += dt
 		advance(w, dt)
-		local turn = w.look:Lerp(w.goalLook, 1 - math.exp(-dt * 14))
-		if turn.Magnitude < 0.05 then
-			turn = w.look + w.look:Cross(Vector3.yAxis) * 0.3 -- turning right round
-		end
-		w.look = turn.Unit
+		-- Turn by angle, so turning right round is as quick as any other turn.
+		local yaw, goal = math.atan2(w.look.X, w.look.Z), math.atan2(w.goalLook.X, w.goalLook.Z)
+		local turn = (goal - yaw + math.pi) % (2 * math.pi) - math.pi
+		yaw += turn * (1 - math.exp(-dt * 18))
+		w.look = Vector3.new(math.sin(yaw), 0, math.cos(yaw))
 		local player = Players:GetPlayerByUserId(userId)
 		local character = player and player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		if character and root and root:IsA("BasePart") then
 			local stand, seated = Body.height(character, false), Body.height(character, true)
 			root.CFrame = Body.frame(w.pos, w.look, stand + (seated - stand) * w.sit)
-			local leg = w.queue[1]
-			local walking = w.still < 0.1 and w.sit < 0.5 and not (leg and leg.mode == "sit" and leg.t / leg.time > 0.5)
+			local walking = w.still < 0.1 and w.sit < 0.5
 			if character:GetAttribute("Walking") ~= walking then
 				character:SetAttribute("Walking", walking) -- for the dust puffs
 			end
 			if player == Players.LocalPlayer then
-				animate(character, "walk", walking)
-				animate(character, "sit", w.sit >= 0.5)
+				local seatedNow = w.sit >= 0.5
+				animate(character, "walk", walking, if seatedNow then 0 else 0.15)
+				animate(character, "sit", seatedNow, if seatedNow then 0 else 0.15)
 				if walking and not wasWalking and Walk.onStart then
 					Walk.onStart()
 				end

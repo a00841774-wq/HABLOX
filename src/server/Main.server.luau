@@ -149,6 +149,7 @@ type Room = {
 
 local rooms: { [string]: Room } = {}
 local avatarRoom: { [number]: Room } = {} -- userId -> the room they're in
+local away: { [number]: RoomRules.Avatar } = {} -- people in edit mode: their avatar, out of the room
 local usedSlots: { [number]: boolean } = {}
 
 local function freeSlot(): number
@@ -176,10 +177,20 @@ local function countOf(map: { [any]: any }): number
 	return n
 end
 
--- Sends a message to everyone in one room.
+-- Nobody here, not even someone editing?
+local function isEmpty(room: Room): boolean
+	for _, theirs in pairs(avatarRoom) do
+		if theirs == room then
+			return false
+		end
+	end
+	return true
+end
+
+-- Sends a message to everyone in one room (also those editing it).
 local function broadcast(room: Room, kind: string, data: any)
-	for userId in pairs(room.state.avatars) do
-		local player = Players:GetPlayerByUserId(userId)
+	for userId, theirs in pairs(avatarRoom) do
+		local player = theirs == room and Players:GetPlayerByUserId(userId)
 		if player then
 			remote:FireClient(player, kind, data)
 		end
@@ -329,11 +340,11 @@ end
 
 -- Nobody left in a room: save it and take it down (the lounge stays).
 local function maybeUnload(room: Room)
-	if rooms[room.id] ~= room or room.id == LOUNGE_ID or next(room.state.avatars) ~= nil then
+	if rooms[room.id] ~= room or room.id == LOUNGE_ID or not isEmpty(room) then
 		return
 	end
 	saveRoom(room)
-	if rooms[room.id] ~= room or next(room.state.avatars) ~= nil then
+	if rooms[room.id] ~= room or not isEmpty(room) then
 		return -- someone came in (or it closed) while we were saving
 	end
 	rooms[room.id] = nil
@@ -479,7 +490,7 @@ end
 local function settle(room: Room, avatar: any)
 	local mode, spot, look = spotAt(room, avatar, avatar.x, avatar.y)
 	if not avatar.spot or (avatar.spot - spot).Magnitude > 0.01 or avatar.sit ~= (mode == "sit") or (mode == "sit" and avatar.look ~= look) then
-		pose(room, avatar, mode, spot, look, 0.35)
+		pose(room, avatar, mode, spot, look, if mode == "sit" then 0 else 0.35)
 	end
 	local seat, def = RoomRules.seatAt(room.state, avatar.x, avatar.y)
 	avatar.seatZ = if seat and def then def.seatHeight else 0
@@ -594,7 +605,9 @@ RunService.Heartbeat:Connect(function()
 						end
 						-- The same speed in every direction, so diagonals take longer.
 						local time = math.sqrt(dx * dx + dy * dy) * World3D.TILE / WALK_SPEED
-						if mode == "sit" or wasSitting then
+						if mode == "sit" then
+							time *= 0.4 -- a step towards the seat, then straight onto it
+						elseif wasSitting then
 							time = math.max(time, 0.45)
 						end
 						walker.endAt = math.max(walker.endAt, now) + time
@@ -655,8 +668,9 @@ local function enterRoom(player: Player, roomId: string): boolean
 	end
 	local avatar: RoomRules.Avatar
 	if old then
-		avatar = old.state.avatars[userId]
+		avatar = old.state.avatars[userId] or away[userId]
 		old.state.avatars[userId] = nil
+		away[userId] = nil
 		broadcast(old, "leave", userId)
 	else
 		avatar = {
@@ -685,6 +699,55 @@ local function enterRoom(player: Player, roomId: string): boolean
 		remote:FireClient(player, "notice", "Saving is off until the game is published (see README)")
 	end
 	return true
+end
+
+----------------------------------------------------------------------------
+-- Edit mode: your avatar leaves the room while you move furniture around
+----------------------------------------------------------------------------
+
+-- Keeps a character out of sight, deep below the room.
+local function park(player: Player)
+	local _, root = humanoidOf(player.UserId)
+	local avatar: any = away[player.UserId]
+	if root and avatar and avatar.spot then
+		root.Anchored = true
+		root.CFrame = CFrame.new(avatar.spot - Vector3.new(0, 250, 0))
+	end
+end
+
+local function startEditing(player: Player, room: Room)
+	local userId = player.UserId
+	local avatar = room.state.avatars[userId]
+	if not avatar then
+		return
+	end
+	walkers[userId] = newWalker() -- forget any walk we were on
+	room.state.avatars[userId] = nil
+	away[userId] = avatar
+	broadcast(room, "leave", userId)
+	park(player)
+	remote:FireClient(player, "editing", true)
+end
+
+local function stopEditing(player: Player, room: Room)
+	local userId = player.UserId
+	local avatar: any = away[userId]
+	if not avatar then
+		return
+	end
+	away[userId] = nil
+	-- Back where we were, or at the door if something is there now.
+	if not RoomRules.isWalkable(room.state, avatar.x, avatar.y) or RoomRules.avatarOn(room.state, avatar.x, avatar.y) then
+		local door = room.state.grid.door
+		avatar.x, avatar.y, avatar.dir, avatar.look = door.x, door.y, 0, World3D.FACING[0]
+	end
+	local mode, spot, look = spotAt(room, avatar, avatar.x, avatar.y)
+	avatar.spot, avatar.look, avatar.sit = spot, look, mode == "sit"
+	room.state.avatars[userId] = avatar
+	walkers[userId] = newWalker()
+	settle(room, avatar)
+	broadcast(room, "join", avatar)
+	remote:FireClient(player, "editing", false)
 end
 
 ----------------------------------------------------------------------------
@@ -932,7 +995,7 @@ function actions.walk(player: Player, data: any)
 end
 
 -- The room the player is in, if they may change its furniture.
-local function editableRoom(player: Player): Room?
+local function ownRoom(player: Player): Room?
 	local room = avatarRoom[player.UserId]
 	if not room then
 		return nil
@@ -942,6 +1005,25 @@ local function editableRoom(player: Player): Room?
 		return nil
 	end
 	return room
+end
+
+-- The same, but only while they are in edit mode.
+local function editableRoom(player: Player): Room?
+	return if away[player.UserId] then ownRoom(player) else nil
+end
+
+function actions.edit(player: Player, data: any)
+	if type(data) ~= "table" then
+		return
+	end
+	if data.on == true then
+		local room = ownRoom(player)
+		if room then
+			startEditing(player, room)
+		end
+	elseif avatarRoom[player.UserId] then
+		stopEditing(player, avatarRoom[player.UserId])
+	end
 end
 
 function actions.place(player: Player, data: any)
@@ -1088,6 +1170,8 @@ local function onCharacterAdded(player: Player, character: Model)
 	if avatar then
 		walkers[player.UserId] = newWalker()
 		placeAtDoor(room, avatar)
+	else
+		park(player) -- still editing
 	end
 end
 
@@ -1114,6 +1198,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local room = avatarRoom[userId]
 	avatarRoom[userId] = nil
 	walkers[userId] = nil
+	away[userId] = nil
 	buckets[player] = nil
 	if room then
 		room.state.avatars[userId] = nil

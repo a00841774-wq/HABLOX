@@ -18,7 +18,9 @@ local callbacks
 local chatBox: TextBox
 local selectionPanel: Frame
 local selectionTitle: TextLabel
-local useButton: TextButton
+local editButton: TextButton
+local editOnly: { GuiObject } = {} -- shown in the bar while editing the room
+local playOnly: { GuiObject } = {} -- shown in the bar while playing
 local rotateButton: TextButton
 local playerPanel: Frame
 local playerTitle: TextLabel
@@ -186,7 +188,17 @@ function Hud.build(gui: ScreenGui, cb)
 		chatBox.Parent = row
 	end
 
-	-- Furniture buttons.
+	-- Switches edit mode on and off (only where you may change the room).
+	editButton = makeButton("Edit room", 112)
+	editButton.Name = "EditRoom"
+	editButton.LayoutOrder = 1
+	editButton.Visible = false
+	editButton.Parent = row
+	editButton.Activated:Connect(function()
+		callbacks.onToggleEdit()
+	end)
+
+	-- Furniture buttons (edit mode only).
 	local label = Instance.new("TextLabel")
 	label.LayoutOrder = 2
 	label.BackgroundTransparency = 1
@@ -197,6 +209,7 @@ function Hud.build(gui: ScreenGui, cb)
 	label.TextColor3 = LIGHT
 	label.Text = "Furniture:"
 	label.Parent = row
+	table.insert(editOnly, label)
 	for i, typeId in ipairs(Furniture.order) do
 		local b = Instance.new("TextButton")
 		b.Name = typeId
@@ -212,16 +225,13 @@ function Hud.build(gui: ScreenGui, cb)
 			callbacks.onPickFurniture(typeId)
 		end)
 		b.Parent = row
+		table.insert(editOnly, b)
 	end
 
-	-- Emote buttons (after the furniture).
+	-- Emote buttons (while playing).
 	if callbacks.onEmote then
-		local spacer = Instance.new("Frame")
-		spacer.BackgroundTransparency = 1
-		spacer.Size = UDim2.fromOffset(12, 10)
-		spacer.LayoutOrder = 99
-		spacer.Parent = row
 		local emoteLabel = label:Clone()
+		table.insert(playOnly, emoteLabel)
 		emoteLabel.Text = "Emotes:"
 		emoteLabel.LayoutOrder = 100
 		emoteLabel.Parent = row
@@ -230,13 +240,16 @@ function Hud.build(gui: ScreenGui, cb)
 			b.Name = "Emote" .. emote
 			b.LayoutOrder = 100 + i
 			b.Parent = row
+			table.insert(playOnly, b)
 			b.Activated:Connect(function()
 				callbacks.onEmote(string.lower(emote))
 			end)
 		end
 	end
 
-	-- Panel for a selected piece.
+	Hud.setEditing(false)
+
+	-- Panel for a selected piece (edit mode).
 	selectionPanel = makePanel("Selection", gui)
 	selectionTitle = makeTitle(selectionPanel)
 	local buttons = Instance.new("Frame")
@@ -245,12 +258,6 @@ function Hud.build(gui: ScreenGui, cb)
 	buttons.LayoutOrder = 2
 	makeRow(buttons, 8)
 	buttons.Parent = selectionPanel
-	useButton = makeButton("Use", 70)
-	useButton.LayoutOrder = 1
-	useButton.Parent = buttons
-	useButton.Activated:Connect(function()
-		callbacks.onUse()
-	end)
 	rotateButton = makeButton("Rotate", 80)
 	rotateButton.LayoutOrder = 2
 	rotateButton.Parent = buttons
@@ -448,10 +455,6 @@ function Hud.showSelection(item)
 	end
 	local def = Furniture.defs[item.type]
 	selectionTitle.Text = def.name
-	local use = def.use or (if def.seat then "sit" elseif def.toggle then "toggle" else nil)
-	useButton.Visible = use ~= nil
-	useButton.Text = if use == "sit" then "Sit" elseif use == "toggle" then (if item.state == 1 then "Turn off" else "Turn on") else (def.useLabel or "Use")
-	useButton.Size = UDim2.fromOffset(math.max(60, #useButton.Text * 11 + 16), 30)
 	rotateButton.Visible = #def.rotations > 1
 	selectionPanel.Visible = true
 	if playerPanel then
@@ -472,8 +475,21 @@ function Hud.showPlayer(player: Player?)
 	playerPanel.Visible = player ~= nil
 end
 
+-- Furniture buttons while editing, emotes while playing.
+function Hud.setEditing(on: boolean)
+	for _, object in ipairs(editOnly) do
+		object.Visible = on
+	end
+	for _, object in ipairs(playOnly) do
+		object.Visible = not on
+	end
+	editButton.Text = if on then "Done" else "Edit room"
+	editButton.BackgroundColor3 = if on then ACCENT else LIGHT
+end
+
 -- Shows which room we're in.
 function Hud.setRoom(name: string, canEdit: boolean, mine: boolean, saving: boolean?)
+	editButton.Visible = canEdit
 	if not roomLabel then
 		return
 	end

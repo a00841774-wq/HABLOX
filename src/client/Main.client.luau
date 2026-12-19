@@ -68,6 +68,7 @@ void.Parent = Workspace
 
 local zoomLevel = 2
 local turn = 0 -- quarter turns around the room (0-3)
+local editing = false -- edit mode: move furniture, our avatar is out of the room
 local camAngle = 0 -- current (smoothed) angle in radians
 local camDistance = ZOOM_DISTANCES[zoomLevel]
 local camFocus = roomCenter
@@ -119,7 +120,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	local target = roomCenter
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") and zoomLevel > 1 then
+	if root and root:IsA("BasePart") and zoomLevel > 1 and not editing then
 		local pull = if zoomLevel == 2 then 0.35 else 0.7
 		local p = root.Position
 		target = roomCenter:Lerp(Vector3.new(p.X, roomCenter.Y, p.Z), pull)
@@ -243,6 +244,17 @@ local function setPlacing(typeId: string?)
 	Hud.showPlacing(typeId)
 end
 
+-- Switches between playing (walk, sit, use things) and editing the room.
+local function setEditing(on: boolean)
+	editing = on
+	stopEmote()
+	setPlacing(nil)
+	selectItem(nil)
+	Hud.showPlayer(nil)
+	Hud.setEditing(on)
+	Feel.hover(nil, nil)
+end
+
 ----------------------------------------------------------------------------
 -- Messages from the server
 ----------------------------------------------------------------------------
@@ -269,13 +281,17 @@ function handlers.snapshot(data)
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
 		hiddenSides = {}
-		setPlacing(nil)
-		selectItem(nil)
-		Hud.showPlayer(nil)
 		Feel.init(grid)
-		Feel.hover(nil, nil)
+		setEditing(false)
 	end
 	Hud.setRoom(data.name, data.canEdit, data.mine, data.saving)
+end
+
+function handlers.editing(on)
+	setEditing(on)
+	if on then
+		Hud.toast("Edit mode: pick a piece below, or click one in the room")
+	end
 end
 
 function handlers.roomList(entries)
@@ -483,10 +499,9 @@ Hud.build(gui, {
 	onCancelPlacing = function()
 		setPlacing(nil)
 	end,
-	onUse = function()
-		if selectedId then
-			send("use", { id = selectedId })
-		end
+	onToggleEdit = function()
+		Feel.play("ui")
+		send("edit", { on = not editing })
 	end,
 	onRotate = function()
 		if selectedId then
@@ -565,7 +580,7 @@ local function onClick(point: Vector2)
 	if not state then
 		return
 	end
-	if not placing then
+	if not editing then
 		local other = pickPlayer(point)
 		if other and other ~= player then
 			selectItem(nil)
@@ -589,28 +604,29 @@ local function onClick(point: Vector2)
 		end
 		return
 	end
-	if itemId and state.items[itemId] then
-		local item = state.items[itemId]
-		selectItem(itemId)
+	local item = itemId and state.items[itemId]
+	if editing then
+		selectItem(if item then item.id else nil)
+		if item then
+			Feel.play("ui")
+		end
+		return
+	end
+	-- Playing: furniture does its thing straight away, floor means walk there.
+	local def = item and Furniture.defs[item.type]
+	if item and def and def.use then
+		stopEmote()
 		Feel.play("ui")
-		local def = Furniture.defs[item.type]
-		if def.walkable then
-			if tx and ty and RoomRules.itemCovers(item, tx, ty) then
-				send("walk", { x = tx, y = ty })
-			else
-				send("walk", { x = item.x, y = item.y })
-			end
+		if def.use == "sit" and tx and ty and RoomRules.itemCovers(item, tx, ty) then
+			send("walk", { x = tx, y = ty }) -- the cushion we clicked
+		else
+			send("use", { id = item.id })
 		end
-	else
-		selectItem(nil)
-		if tx and ty then
-			stopEmote()
-			send("walk", { x = tx, y = ty })
-			if RoomRules.isWalkable(state, tx, ty) then
-				Feel.flash(tx, ty)
-				Feel.play("click")
-			end
-		end
+	elseif tx and ty and RoomRules.isWalkable(state, tx, ty) then
+		stopEmote()
+		send("walk", { x = tx, y = ty })
+		Feel.flash(tx, ty)
+		Feel.play("click")
 	end
 end
 
@@ -652,7 +668,7 @@ UserInputService.InputChanged:Connect(function(input, processed)
 		if placing then
 			Feel.hover(nil, nil)
 			showGhost(tx, ty)
-		elseif state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
+		elseif not editing and state and tx and ty and RoomRules.isWalkable(state, tx, ty) then
 			Feel.hover(tx, ty)
 		else
 			Feel.hover(nil, nil)
