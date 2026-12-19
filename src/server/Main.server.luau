@@ -29,6 +29,7 @@ local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
 local Rarity = require(Shared.Rarity)
+local Levels = require(Shared.Levels)
 local Phone = require(script.Parent.Phone)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
@@ -1373,6 +1374,9 @@ local function ringBell(visitor: Player, owner: Player)
 	end)
 end
 
+-- Hotel Level points for going to see people (filled in with the levels, below).
+local countVisit: (guest: Player, hostId: number) -> () = function() end
+
 -- The only way players get to choose a room. The entrance of a suite is
 -- always room 1; its other rooms are reached through the doors inside.
 local function requestEnter(player: Player, id: string)
@@ -1393,6 +1397,8 @@ local function requestEnter(player: Player, id: string)
 		endRing(player.UserId)
 		if not enterRoom(player, homeId(ownerId)) then
 			notice(player, "notice.notOpen")
+		else
+			countVisit(player, ownerId)
 		end
 	elseif answer == "ring" then
 		ringBell(player, owner)
@@ -1415,7 +1421,71 @@ end
 local function sendWallet(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if profile then
-		remote:FireClient(player, "wallet", { coins = profile.data.coins, credits = profile.data.credits, founder = Founder.is(player) })
+		local level, into, need = Levels.at(profile.data.xp or 0)
+		remote:FireClient(player, "wallet", { coins = profile.data.coins, credits = profile.data.credits, founder = Founder.is(player), level = level, into = into, need = need })
+	end
+end
+
+-- Hotel Level points. Every level reached pays Monies, and some bring a
+-- piece of furniture that can't be bought.
+local function giveXp(player: Player, amount: number)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile or amount <= 0 then
+		return
+	end
+	local before = Levels.at(profile.data.xp or 0)
+	profile.data.xp = (profile.data.xp or 0) + amount
+	profile.dirty = true
+	local now = Levels.at(profile.data.xp)
+	for level = before + 1, now do
+		local monies = Levels.monies(level)
+		profile.data.coins += monies
+		local got = Levels.pieces(level)
+		for _, typeId in ipairs(got) do
+			table.insert(profile.data.stored, typeId)
+		end
+		remote:FireClient(player, "levelUp", { level = level, monies = monies, pieces = got })
+	end
+	if now > before then
+		sendBag(player)
+	end
+	sendWallet(player)
+end
+
+-- The first visit of a day: points, and Monies that grow for every day in
+-- a row (it starts again after a day missed).
+local function dailyVisit(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile then
+		return
+	end
+	local today = os.time() // 86400
+	local last = profile.data.day
+	if last == today then
+		return
+	end
+	local streak = if last == today - 1 then (profile.data.streak or 1) + 1 else 1
+	profile.data.day, profile.data.streak = today, streak
+	local monies = Levels.DAILY_MONIES[math.min(streak, #Levels.DAILY_MONIES)]
+	profile.data.coins += monies
+	profile.dirty = true
+	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily })
+	giveXp(player, Levels.XP.daily)
+end
+
+-- Going to see people, and having them over, counts once per pair per visit
+-- to the hotel.
+local met: { [string]: boolean } = {}
+countVisit = function(guest: Player, hostId: number)
+	local key = guest.UserId .. ">" .. hostId
+	if guest.UserId == hostId or met[key] then
+		return
+	end
+	met[key] = true
+	giveXp(guest, Levels.XP.visit)
+	local host = Players:GetPlayerByUserId(hostId)
+	if host then
+		giveXp(host, Levels.XP.host)
 	end
 end
 
@@ -1447,6 +1517,7 @@ task.spawn(function()
 					played[player] = 0
 					local amount = if countOf(room.state.avatars) >= 3 then PAY * 2 else PAY
 					giveCoins(player, amount)
+					giveXp(player, if amount > PAY then Levels.XP.minutes * 2 else Levels.XP.minutes)
 					notice(player, "notice.earned", { n = amount })
 				end
 			end
@@ -1612,6 +1683,9 @@ function actions.addRoom(player: Player, data: any)
 	end
 	reshape(room, suite, 0, 0)
 	notice(player, if waiting then "notice.roomBack" else "notice.newRoom")
+	if not waiting then
+		giveXp(player, Levels.XP.room)
+	end
 	task.spawn(PlayerStore.save, profile)
 end
 
@@ -1836,7 +1910,9 @@ function actions.answer(player: Player, data: any)
 				notice(player, "notice.passesFull")
 			end
 		end
-		enterRoom(visitor, homeId(player.UserId))
+		if enterRoom(visitor, homeId(player.UserId)) then
+			countVisit(visitor, player.UserId)
+		end
 	else
 		endRing(visitor.UserId, "notice.saidNo")
 	end
@@ -1893,6 +1969,13 @@ function founderPowers.money(player, profile, data)
 	end
 	profile.dirty = true
 	sendWallet(player)
+end
+
+-- Hotel Level points, to try the rewards.
+function founderPowers.xp(player, _profile, data)
+	if isInt(data.amount) and data.amount >= 1 and data.amount <= 100000 then
+		giveXp(player, data.amount)
+	end
 end
 
 -- Furniture straight into the bag.
@@ -2201,6 +2284,7 @@ function actions.buy(player: Player, data: any)
 		sendWallet(player)
 		sendBag(player)
 		notice(player, "notice.bought", { name = Furniture.defs[typeId].name })
+		giveXp(player, Levels.XP.buy)
 	end
 end
 
@@ -2278,6 +2362,7 @@ function actions.crate(player: Player)
 	profile.dirty = true
 	sendBag(player)
 	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry })
+	giveXp(player, Levels.XP.crate)
 	task.spawn(PlayerStore.save, profile)
 end
 
@@ -2368,6 +2453,8 @@ local phoneHooks = {
 		endRing(guest.UserId)
 		if not enterRoom(guest, homeId(hostId)) then
 			notice(guest, "notice.notOpen")
+		else
+			countVisit(guest, hostId)
 		end
 	end,
 	-- The song of the suite room you are standing in, if it is yours.
@@ -2513,6 +2600,7 @@ local function onPlayerAdded(player: Player)
 			sendWallet(player)
 			sendBag(player)
 			paintDoorOf(player.UserId)
+			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
 				notice(player, "notice.notSaving")
 			end
