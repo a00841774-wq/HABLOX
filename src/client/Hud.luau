@@ -591,15 +591,22 @@ end
 -- room, so what you see in the bag, the shop and the book is what you get.
 local PICTURE_GRID: any = { width = 1, depth = 1, heights = {}, door = { x = 0, y = 0 }, doors = {}, name = "", rugs = {}, origin = Vector3.zero }
 local PICTURE_FROM = Vector3.new(1, 0.8, 1).Unit
-local function preview(typeId: string, size: number): Frame
+-- `finish` and `tint` are the piece's own special finish and paint, so a
+-- gold or repainted piece shows gold or repainted. A piece that lights up
+-- is shown lit, which is how it looks at its best in a room.
+local function preview(typeId: string, size: number, finish: string?, tint: number?): Frame
 	local def = Furniture.defs[typeId]
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.Size = UDim2.fromScale(1, 1)
-	local ok, model = pcall(World3D.buildItem, PICTURE_GRID, typeId, 0, 0, def.rotations[1], 0)
+	local shownState = if def.toggle or typeId == "dice" or typeId == "glowtube" then 1 else 0
+	local ok, model = pcall(World3D.buildItem, PICTURE_GRID, typeId, 0, 0, def.rotations[1], shownState, nil, tint)
 	if not ok or not model then
 		pixelPreview(typeId, size, holder)
 		return holder
+	end
+	if finish and Rarity.FINISH[finish] then
+		pcall(World3D.dress, model, Rarity.of(typeId), Rarity.FINISH[finish], typeId)
 	end
 	for _, d in ipairs(model:GetDescendants()) do
 		-- A picture stands still: nothing in it sways, twinkles or sparks.
@@ -4022,7 +4029,7 @@ function Hud.showReveal(code: string, reward: boolean?)
 	picture:ClearAllChildren()
 	round(picture, 10)
 	outline(picture, tier.color, 3, 0)
-	preview(typeId, 104).Parent = picture
+	preview(typeId, 104, finish, select(4, Rarity.parse(code))).Parent = picture
 	local name = revealPanel:FindFirstChild("Name") :: TextLabel
 	name.Text = Rarity.title(typeId, finish, serial)
 	name.TextColor3 = if finish then Rarity.FINISH[finish].color else tier.color

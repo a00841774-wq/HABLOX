@@ -328,7 +328,7 @@ local function furniturePage(parent: Instance): Frame
 		end
 		empty.Visible = #order == 1
 		for _, code in ipairs(order) do
-			local typeId, finish, serial = Rarity.parse(code)
+			local typeId, finish, serial, tint = Rarity.parse(code)
 			typeId = typeId or "door"
 			local b = Instance.new("TextButton")
 			b.Name = code
@@ -339,7 +339,7 @@ local function furniturePage(parent: Instance): Frame
 			b.Text = ""
 			b.AutoButtonColor = true
 			kit.round(b, 8)
-			kit.preview(typeId, 54).Parent = b
+			kit.preview(typeId, 54, finish, tint).Parent = b
 			if code ~= "door" then
 				local tier = Rarity.of(typeId)
 				kit.outline(b, if finish then Rarity.FINISH[finish].color else tier.color, 2, 0)
