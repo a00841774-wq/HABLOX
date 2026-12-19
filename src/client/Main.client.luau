@@ -1967,6 +1967,13 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
 		local point = screenPoint(input)
+		if photo then
+			-- Any click ends photo mode, so nobody is left without their buttons.
+			photo = false
+			gui.Enabled = true
+			photoHint(false)
+			return
+		end
 		-- The hotel cat comes first: a press on it is a pat, not a walk.
 		if editing or not Cat.press(point) then
 			onClick(point)
