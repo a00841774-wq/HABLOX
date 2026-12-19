@@ -5,6 +5,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local IsoRaster = require(Shared.IsoRaster)
+local World3D = require(Shared.World3D)
 local PixelSprite = require(script.Parent.PixelSprite)
 local Text = require(Shared.Text)
 local Config = require(Shared.Config)
@@ -570,12 +571,11 @@ local function labelled(b: GuiObject, text: string, width: number)
 end
 
 -- A small picture of a furniture piece for its button.
-local function preview(typeId: string, size: number): Frame
+-- The old picture of a piece: its simple blocks drawn in pixels. Still used
+-- if the real model cannot be built.
+local function pixelPreview(typeId: string, size: number, holder: Frame)
 	local def = Furniture.defs[typeId]
 	local grid = IsoRaster.render(Furniture.boxes(def, def.rotations[1], 0), { outline = 0x22181c })
-	local holder = Instance.new("Frame")
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromScale(1, 1)
 	local sprite = PixelSprite.fromGrid(grid, 1)
 	sprite.AnchorPoint = Vector2.new(0.5, 0.5)
 	sprite.Position = UDim2.fromScale(0.5, 0.5)
@@ -583,6 +583,49 @@ local function preview(typeId: string, size: number): Frame
 	scale.Scale = math.max(0.5, math.min(2, (size - 8) / math.max(grid.width, grid.height)))
 	scale.Parent = sprite
 	sprite.Parent = holder
+end
+
+-- A picture of a piece: the real model, seen from the same side as in a
+-- room, so what you see in the bag, the shop and the book is what you get.
+local PICTURE_GRID: any = { width = 1, depth = 1, heights = {}, door = { x = 0, y = 0 }, doors = {}, name = "", rugs = {}, origin = Vector3.zero }
+local PICTURE_FROM = Vector3.new(1, 0.8, 1).Unit
+local function preview(typeId: string, size: number): Frame
+	local def = Furniture.defs[typeId]
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromScale(1, 1)
+	local ok, model = pcall(World3D.buildItem, PICTURE_GRID, typeId, 0, 0, def.rotations[1], 0)
+	if not ok or not model then
+		pixelPreview(typeId, size, holder)
+		return holder
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		-- A picture stands still: nothing in it sways, twinkles or sparks.
+		for _, tag in ipairs(d:GetTags()) do
+			d:RemoveTag(tag)
+		end
+		if d:IsA("Light") or d:IsA("ParticleEmitter") or d:IsA("Sound") then
+			d:Destroy()
+		end
+	end
+	local view = Instance.new("ViewportFrame")
+	view.Name = "Picture"
+	view.BackgroundTransparency = 1
+	view.AnchorPoint = Vector2.new(0.5, 0.5)
+	view.Position = UDim2.fromScale(0.5, 0.5)
+	view.Size = UDim2.fromOffset(size, size)
+	view.Ambient = Color3.fromRGB(205, 198, 190)
+	view.LightColor = Color3.fromRGB(255, 244, 228)
+	view.LightDirection = Vector3.new(-0.5, -1, -0.9)
+	local at, box = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 18
+	local reach = (box.Magnitude / 2) / math.sin(math.rad(camera.FieldOfView / 2)) * 0.9
+	camera.CFrame = CFrame.lookAt(at.Position + PICTURE_FROM * reach, at.Position)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	model.Parent = view
+	view.Parent = holder
 	return holder
 end
 
