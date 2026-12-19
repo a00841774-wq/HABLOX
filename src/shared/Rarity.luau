@@ -50,6 +50,8 @@ local OF: { [string]: string } = {
 	globe = "uncommon", bankerlamp = "uncommon", guitarstand = "uncommon", ladder = "uncommon",
 	readingchair = "rare", writingdesk = "rare", recordplayer = "rare",
 	piano = "epic", drumkit = "epic",
+	-- Modern (chair, coffee table, rug, plant and mirror are Common).
+	modernsofa = "uncommon", modernarmchair = "uncommon", moderntable = "uncommon", modernlamp = "uncommon", modernshelf = "uncommon", modernsideboard = "uncommon",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

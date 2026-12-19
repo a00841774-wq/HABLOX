@@ -2167,6 +2167,63 @@ thing("musicstand", "Music Stand", "decor", 1, 1, function()
 	}
 end)
 
+-- Modern ------------------------------------------------------------------
+-- The first of the furniture styles. Every piece is a Blender model cut into
+-- plain parts (tools/blender/style_sets.py) that are painted here; the one
+-- block below each piece only tells the game how big it is.
+
+local WALNUT, STEEL, LINEN, MUSTARD, CHALK, BRASS, DEEPTEAL = 0x8a5a3c, 0x2e3138, 0xe4ddd0, 0xe0a83a, 0xf4f1ea, 0xd9a441, 0x3e8e8a
+local function size(u0: number, v0: number, u1: number, v1: number, tall: number): () -> { Box }
+	return function()
+		return { { u0, v0, 0, u1, v1, tall, LINEN, "Fabric" } }
+	end
+end
+local function styled(id: string, name: string, category: string, w: number, d: number, tall: number, kit: { { any } }, more: { [string]: any }?)
+	local extra = table.clone(more or {})
+	extra.kit = kit
+	thing(id, name, category, w, d, size(0.1, 0.1, w - 0.1, d - 0.1, tall), extra)
+end
+local function sofaSeat(height: number, forward: number): { [string]: any }
+	local out = seat(height)
+	out.seatForward = forward
+	return out
+end
+
+styled("modernsofa", "Modern Sofa", "seats", 1, 2, 25, {
+	{ "modernSofaBase", WALNUT, "Wood" }, { "modernSofaLegs", STEEL, "Metal" }, { "modernSofaFabric", LINEN, "Fabric" }, { "modernSofaPillow", MUSTARD, "Fabric" },
+}, sofaSeat(13, 0.6))
+styled("modernarmchair", "Modern Armchair", "seats", 1, 1, 26, {
+	{ "modernArmchairLegs", WALNUT, "Wood" }, { "modernArmchairFabric", DEEPTEAL, "Fabric" }, { "modernArmchairPillow", LINEN, "Fabric" },
+}, sofaSeat(13, 0.55))
+styled("modernchair", "Modern Chair", "seats", 1, 1, 28, {
+	{ "modernChairLegs", WALNUT, "Wood" }, { "modernChairShell", MUSTARD, "Fabric" },
+}, sofaSeat(13, 0.3))
+styled("moderntable", "Modern Dining Table", "tables", 1, 2, 22, {
+	{ "modernTableTop", WALNUT, "Wood" }, { "modernTableLegs", STEEL, "Metal" },
+}, { top = 22 })
+styled("moderncoffee", "Modern Coffee Table", "tables", 1, 1, 11, {
+	{ "modernCoffeeTop", WALNUT, "Wood" }, { "modernCoffeeLegs", STEEL, "Metal" }, { "modernCoffeeDecor", CHALK, "SmoothPlastic" },
+})
+styled("modernlamp", "Arc Lamp", "lights", 1, 1, 44, {
+	{ "modernLampBase", CHALK, "Marble" }, { "modernLampArm", BRASS, "Metal" }, { "modernLampShade", STEEL, "Metal" }, { "modernLampGlow", 0xffe9b0, "Neon" },
+})
+styled("modernshelf", "Open Shelf", "decor", 1, 2, 54, {
+	{ "modernShelfFrame", STEEL, "Metal" }, { "modernShelfBoards", WALNUT, "Wood" }, { "modernShelfBooksA", MUSTARD, "SmoothPlastic" },
+	{ "modernShelfBooksB", DEEPTEAL, "SmoothPlastic" }, { "modernShelfDecor", CHALK, "SmoothPlastic" }, { "modernShelfLeaf", LEAF, "SmoothPlastic" },
+}, { rotations = { 0, 1, 2, 3 } })
+styled("modernrug", "Modern Rug", "decor", 2, 2, 1, {
+	{ "modernRugBase", LINEN, "Fabric" }, { "modernRugLinesA", STEEL, "Fabric" }, { "modernRugLinesB", MUSTARD, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("modernplant", "Fiddle Leaf Plant", "decor", 1, 1, 44, {
+	{ "modernPlantStand", WALNUT, "Wood" }, { "modernPlantPot", CHALK, "SmoothPlastic" }, { "modernPlantLeaf", LEAF, "SmoothPlastic" },
+})
+styled("modernsideboard", "Modern Sideboard", "tables", 1, 2, 19, {
+	{ "modernSideboardBody", WALNUT, "Wood" }, { "modernSideboardDoors", CHALK, "SmoothPlastic" }, { "modernSideboardMetal", BRASS, "Metal" },
+}, { top = 19 })
+styled("modernmirror", "Arch Mirror", "decor", 1, 1, 36, {
+	{ "modernMirrorFrame", BRASS, "Metal" }, { "modernMirrorGlass", 0xbfe3ee, "Glass" },
+})
+
 -- All tiles a piece covers when its corner is at (x, y).
 function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }
 	local w, d = Furniture.footprint(def, rot)

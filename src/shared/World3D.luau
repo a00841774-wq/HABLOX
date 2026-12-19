@@ -1145,6 +1145,9 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 			end
 		end
 	end
+	if def.walkable then
+		return true
+	end
 	-- One plain block to bump into, so nobody walks through it.
 	local size = Vector3.new(w * T - 0.6, 3, d * T - 0.6)
 	local solid = part("Solid", size, base + Vector3.new(w * T / 2, 1.5, d * T / 2), Color3.new(), model, Enum.Material.SmoothPlastic)
