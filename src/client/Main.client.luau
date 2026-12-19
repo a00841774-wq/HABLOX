@@ -902,6 +902,7 @@ function handlers.levelUp(data)
 	else
 		Hud.toast(Text.get("level.up", { n = data.level, m = data.monies }))
 	end
+	Hud.celebrate(Text.get("level.banner", { n = data.level }), Text.get("level.bannerSub", { m = data.monies }))
 end
 
 function handlers.daily(data)

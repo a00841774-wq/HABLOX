@@ -18,6 +18,8 @@ local Access = require(Shared.Access)
 local Assets = require(Shared.Assets)
 local IconSheet = require(Shared.IconSheet)
 local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local UserInputService = game:GetService("UserInputService")
 
 local Hud = {}
 
@@ -168,6 +170,161 @@ local function makeIcon(name: string, size: number): ImageLabel
 	image.ResampleMode = Enum.ResamplerMode.Pixelated
 	image.Size = UDim2.fromOffset(size, size)
 	return image
+end
+
+----------------------------------------------------------------------------
+-- Life: things that fly, float, burst and bounce, so every gain is felt.
+----------------------------------------------------------------------------
+
+local lastClick = Vector2.new(0, 0) -- where the player pressed last
+local juiceLayer: Frame? = nil
+
+local function layer(): Frame
+	local l = juiceLayer
+	if not l then
+		l = Instance.new("Frame")
+		l.Name = "Life"
+		l.Size = UDim2.fromScale(1, 1)
+		l.BackgroundTransparency = 1
+		l.ZIndex = 60
+		l.Active = false
+		l.Parent = screen
+		juiceLayer = l
+	end
+	return l
+end
+
+local function ding(id: string, volume: number, pitch: number)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Volume = volume
+	sound.PlaybackSpeed = pitch
+	sound.Parent = screen
+	sound:Play()
+	Debris:AddItem(sound, 3)
+end
+
+-- A few coins (or gems) fly from one spot on the screen into a button.
+local function flyTo(icon: string, count: number, from: Vector2, target: GuiObject)
+	local goal = target.AbsolutePosition + target.AbsoluteSize / 2
+	for i = 1, count do
+		local coin = makeIcon(icon, 26)
+		coin.AnchorPoint = Vector2.new(0.5, 0.5)
+		coin.Position = UDim2.fromOffset(from.X, from.Y)
+		coin.ZIndex = 61
+		coin.Parent = layer()
+		local burst = from + Vector2.new(math.random(-60, 60), math.random(-70, 10))
+		task.delay((i - 1) * 0.05, function()
+			tween(coin, 0.22, { Position = UDim2.fromOffset(burst.X, burst.Y), Rotation = math.random(-40, 40) })
+			task.wait(0.24)
+			TweenService:Create(coin, TweenInfo.new(0.42, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(goal.X, goal.Y), Size = UDim2.fromOffset(16, 16), Rotation = 0 }):Play()
+			task.wait(0.42)
+			coin:Destroy()
+			ding("rbxasset://sounds/electronicpingshort.wav", 0.12, 1.5 + i * 0.08)
+		end)
+	end
+end
+
+-- "+120" drifts up from a spot and fades.
+local function floatText(text: string, at: Vector2, color: Color3)
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromOffset(at.X, at.Y)
+	label.Size = UDim2.fromOffset(120, 22)
+	label.Font = Enum.Font.Arcade
+	label.TextSize = 20
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.ZIndex = 62
+	label.Parent = layer()
+	tween(label, 1.1, { Position = UDim2.fromOffset(at.X, at.Y + 34), TextTransparency = 1, TextStrokeTransparency = 1 })
+	Debris:AddItem(label, 1.2)
+end
+
+-- Paper squares rain from a spot.
+local CONFETTI = { Color3.fromRGB(255, 196, 92), Color3.fromRGB(240, 96, 110), Color3.fromRGB(110, 200, 255), Color3.fromRGB(130, 230, 150), Color3.fromRGB(200, 140, 255), Color3.fromRGB(255, 255, 255) }
+local function confetti(at: Vector2, count: number)
+	for _ = 1, count do
+		local bit = Instance.new("Frame")
+		bit.BorderSizePixel = 0
+		bit.BackgroundColor3 = CONFETTI[math.random(1, #CONFETTI)]
+		bit.Size = UDim2.fromOffset(math.random(5, 9), math.random(5, 9))
+		bit.AnchorPoint = Vector2.new(0.5, 0.5)
+		bit.Position = UDim2.fromOffset(at.X, at.Y)
+		bit.Rotation = math.random(0, 360)
+		bit.ZIndex = 61
+		bit.Parent = layer()
+		local angle, reach = math.rad(math.random(200, 340)), math.random(80, 260)
+		local up = at + Vector2.new(math.cos(angle) * reach, math.sin(angle) * reach)
+		local life = 0.9 + math.random() * 0.7
+		tween(bit, 0.35, { Position = UDim2.fromOffset(up.X, up.Y), Rotation = bit.Rotation + math.random(-200, 200) })
+		task.delay(0.35, function()
+			TweenService:Create(bit, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromOffset(up.X + math.random(-40, 40), up.Y + 420), Rotation = bit.Rotation + math.random(-400, 400), BackgroundTransparency = 1 }):Play()
+		end)
+		Debris:AddItem(bit, life + 0.5)
+	end
+end
+
+-- A big line across the middle for the best moments ("Level 6!").
+local bannerNow: Frame? = nil
+local function banner(text: string, small: string?)
+	local at = layer().AbsoluteSize
+	if bannerNow then
+		bannerNow:Destroy() -- two levels at once: only the newest shows
+	end
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.16)
+	holder.Size = UDim2.fromOffset(700, 110)
+	holder.ZIndex = 62
+	holder.Parent = layer()
+	bannerNow = holder
+	local scale = Instance.new("UIScale")
+	scale.Scale = 0.2
+	scale.Parent = holder
+	local big = Instance.new("TextLabel")
+	big.BackgroundTransparency = 1
+	big.Size = UDim2.new(1, 0, 0, 70)
+	big.Font = Enum.Font.Arcade
+	big.TextSize = 64
+	big.TextColor3 = ACCENT
+	big.TextStrokeTransparency = 0
+	big.TextStrokeColor3 = Color3.fromRGB(40, 22, 16)
+	big.Text = text
+	big.ZIndex = 62
+	big.Parent = holder
+	local sub = Instance.new("TextLabel")
+	sub.BackgroundTransparency = 1
+	sub.Position = UDim2.fromOffset(0, 72)
+	sub.Size = UDim2.new(1, 0, 0, 30)
+	sub.Font = Enum.Font.Arcade
+	sub.TextSize = 24
+	sub.TextColor3 = LIGHT
+	sub.TextStrokeTransparency = 0.2
+	sub.Text = small or ""
+	sub.ZIndex = 62
+	sub.Parent = holder
+	tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	confetti(Vector2.new(at.X / 2, at.Y * 0.16), 70)
+	ding("rbxasset://sounds/electronicpingshort.wav", 0.35, 0.8)
+	task.delay(0.12, ding, "rbxasset://sounds/electronicpingshort.wav", 0.35, 1.0)
+	task.delay(0.24, ding, "rbxasset://sounds/electronicpingshort.wav", 0.35, 1.2)
+	task.delay(2.2, function()
+		if not holder.Parent then
+			return
+		end
+		tween(scale, 0.3, { Scale = 0.6 })
+		tween(big, 0.3, { TextTransparency = 1, TextStrokeTransparency = 1 })
+		tween(sub, 0.3, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	end)
+	Debris:AddItem(holder, 2.6)
+end
+
+function Hud.celebrate(text: string, small: string?)
+	banner(text, small)
 end
 
 -- The little name that shows next to the picture button under the mouse. One
@@ -1033,6 +1190,12 @@ function Hud.build(gui: ScreenGui, cb)
 					sellButton.Text = Text.get("edit.sell", { n = amount })
 				end
 			end)
+		end
+	end)
+
+	UserInputService.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			lastClick = Vector2.new(input.Position.X, input.Position.Y)
 		end
 	end)
 
@@ -2107,16 +2270,41 @@ function Hud.setWallet(data)
 			purse.first = false
 			purse.shown.Value = amount
 		elseif purse.goal ~= amount then
-			if amount > purse.goal then
-				purse.scale.Scale = 1.5
-				tween(purse.scale, 0.5, { Scale = 1 }, Enum.EasingStyle.Bounce)
+			local gain = amount - purse.goal
+			local label = purse.shown.Parent :: GuiObject
+			local under = label.AbsolutePosition + Vector2.new(label.AbsoluteSize.X / 2, label.AbsoluteSize.Y + 2)
+			if gain > 0 then
+				-- Coins fly in from where the player last pressed, then the number rolls.
+				local from = if lastClick.Magnitude > 0 then lastClick else layer().AbsoluteSize / 2
+				flyTo(kind, math.clamp(math.ceil(gain / 40), 3, 9), from, label)
+				floatText("+" .. gain, under, if kind == "monies" then ACCENT else Color3.fromRGB(230, 150, 255))
+				task.delay(0.6, function()
+					purse.scale.Scale = 1.5
+					tween(purse.scale, 0.5, { Scale = 1 }, Enum.EasingStyle.Bounce)
+				end)
+			else
+				floatText(tostring(gain), under, Color3.fromRGB(255, 130, 120))
 			end
-			tween(purse.shown, 0.8, { Value = amount })
+			tween(purse.shown, 0.9, { Value = amount })
 		end
 		purse.goal = amount
 	end
 	if data.level then
 		local grew = data.level > levelNow.level
+		local more = data.level > levelNow.level or (data.level == levelNow.level and data.into > levelNow.into)
+		if more and levelNow.need > 0 and levelBar.Parent then
+			-- The bar flashes when it grows.
+			local track = levelBar.Parent :: GuiObject
+			local shine = Instance.new("Frame")
+			shine.BorderSizePixel = 0
+			shine.BackgroundColor3 = Color3.new(1, 1, 1)
+			shine.BackgroundTransparency = 0.2
+			shine.Size = UDim2.fromScale(1, 1)
+			shine.ZIndex = levelBar.ZIndex + 1
+			shine.Parent = track
+			tween(shine, 0.7, { BackgroundTransparency = 1 })
+			Debris:AddItem(shine, 0.8)
+		end
 		levelNow = { level = data.level, into = data.into, need = data.need }
 		levelChip.Text = Text.get("level.chip", { n = data.level })
 		tween(levelBar, 0.6, { Size = UDim2.fromScale(if data.need > 0 then data.into / data.need else 1, 1) })
@@ -2855,9 +3043,16 @@ function Hud.toast(text: string)
 	local my = toastToken
 	toastLabel.Text = text
 	toastLabel.Visible = true
+	toastLabel.Position = UDim2.new(0.5, 0, 0, -30)
+	toastLabel.TextTransparency, toastLabel.BackgroundTransparency = 0, 0
+	tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, 20) }, Enum.EasingStyle.Back)
 	task.delay(2.5, function()
 		if toastToken == my then
-			toastLabel.Visible = false
+			tween(toastLabel, 0.25, { Position = UDim2.new(0.5, 0, 0, -30), TextTransparency = 1, BackgroundTransparency = 1 })
+			task.wait(0.26)
+			if toastToken == my then
+				toastLabel.Visible = false
+			end
 		end
 	end)
 end
