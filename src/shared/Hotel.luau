@@ -1,5 +1,5 @@
 --!strict
--- The hotel around the suites: a lobby, the Sunset Lounge, and hallways.
+-- The hotel around the suites: a lobby and hallways.
 -- When a player first gets their suite, the hotel gives them the next free
 -- address for good: 12 to a floor, numbered floor x 100 + door, so 1207 is the
 -- 7th door on floor 12. The elevator is a floor picker that links them all.
@@ -11,7 +11,6 @@ local Hotel = {}
 Hotel.DOORS = 12 -- suites on each floor
 Hotel.LIFT = 0 -- "to" of every elevator door
 Hotel.LOBBY = "lobby"
-Hotel.LOUNGE = "lounge"
 
 export type Home = { floor: number, spot: number }
 
@@ -60,7 +59,9 @@ function Hotel.hallLayout(floor: number): Layouts.Layout
 		end
 	end
 	return { name = "Floor " .. floor, heightmap = rows, door = { x = 0, y = 1 }, doors = doors, rugs = {
-		{ x = 0, y = 0.3, w = LENGTH, d = 2.4, kind = "runner" },
+		-- one carpet: a corner piece, and a leg along each wall
+		{ x = 0.3, y = 0.3, w = 2.4, d = 2.4, kind = "runnerCorner" },
+		{ x = 2.7, y = 0.3, w = LENGTH - 2.7, d = 2.4, kind = "runner" },
 		{ x = 0.3, y = 2.7, w = 2.4, d = LENGTH - 2.7, kind = "runner" },
 	}, style = "hall" }
 end

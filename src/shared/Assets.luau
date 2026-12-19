@@ -13,6 +13,7 @@ local Assets = {
 	rugBlue = "rbxassetid://89177103174841",
 	rugChecker = "rbxassetid://139285563858454",
 	runner = "rbxassetid://134485389095725",
+	runnerCorner = "rbxassetid://125733043292518",
 
 	-- Other colours for the Blender pieces.
 	sofaLeather = "rbxassetid://105781266740739",
