@@ -2155,10 +2155,6 @@ function actions.tiles(player: Player, data: any)
 		return
 	end
 	local roomData = room.data :: Suites.RoomData
-	if roomData.balcony then
-		notice(player, "notice.balconyFixed")
-		return
-	end
 	local function blocked(x: number, y: number): boolean
 		return RoomRules.itemAt(room.state, x, y) ~= nil or RoomRules.avatarOn(room.state, x, y)
 	end
@@ -2235,7 +2231,7 @@ function actions.addRoom(player: Player, data: any)
 		Suites.addRoom(suite, roomData, data.kind, wall, x, y)
 	end
 	reshape(room, suite, 0, 0)
-	notice(player, if Suites.isBalconySpot(roomData, wall) then (if waiting then "notice.balconyBack" else "notice.newBalcony") elseif waiting then "notice.roomBack" else "notice.newRoom")
+	notice(player, if waiting then "notice.roomBack" else "notice.newRoom")
 	if not waiting then
 		giveXp(player, Levels.XP.room)
 	end

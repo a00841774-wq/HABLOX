@@ -555,12 +555,9 @@ function handlers.snapshot(data)
 	grid = newGrid
 	roomId = data.roomId
 	roomCenter = World3D.roomCenter(grid)
-	-- The lobby and balconies look out on the city. A balcony's view is from
-	-- its floor of the hotel.
+	-- The lobby looks out on the city.
 	if grid.style == "lobby" then
 		City.show(grid)
-	elseif grid.style == "balcony" then
-		City.show(grid, 26 + 16 * ((if type(data.address) == "number" then data.address // 100 else 1) - 1) + 14 * (data.floor or 0))
 	elseif grid.style == "hall" then
 		-- Hallways look down on the street from their own floor.
 		City.show(grid, 26 + 16 * ((tonumber(string.match(tostring(data.roomId), "^hall:(%d+)")) or 1) - 1))

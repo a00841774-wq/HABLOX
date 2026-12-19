@@ -178,6 +178,12 @@ local function check(data: any): { string }
 		return false
 	end
 	for _, room in ipairs(data.suite.rooms) do
+		if type(room) == "table" and room.balcony then
+			-- Balconies were taken out: it is a normal room now, with
+			-- everything that stood on it still in place.
+			room.balcony = nil
+			table.insert(fixed, "balcony made a room")
+		end
 		if type(room) == "table" and type(room.items) == "table" then
 			for i = #room.items, 1, -1 do
 				local item = room.items[i]

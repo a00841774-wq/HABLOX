@@ -45,7 +45,7 @@ export type RoomData = {
 	items: { SavedItem },
 	look: any?, -- walls and floor (shared/Looks); nil = a new room's plain look
 	vibe: any?, -- music, lighting and party effects (shared/Looks)
-	balcony: boolean?, -- outdoors: a fixed floor with a railing, over the city
+	balcony: boolean?, -- (old saves only: cleared on load, balconies are gone)
 	closed: string?, -- its door was taken away: the wall it was on. The room waits, saved.
 }
 export type Suite = { rooms: { RoomData } }
@@ -110,30 +110,19 @@ function Suites.openCount(suite: Suite): number
 	return n
 end
 
--- The wall across from the main room's entrance is the outside of the
--- building: a door there opens onto the balcony.
-Suites.BALCONY_WALL = "fx"
-function Suites.isBalconySpot(from: RoomData, wall: string): boolean
-	return from.parent == Suites.OUT and wall == Suites.BALCONY_WALL
-end
-
--- The suite's balcony, if it has one (open or put away).
-function Suites.balcony(suite: Suite): RoomData?
-	for _, room in ipairs(suite.rooms) do
-		if room.balcony then
-			return room
-		end
-	end
-	return nil
+-- There are no balconies any more: every room is inside the building, and
+-- a door on any wall opens a normal room. (Saved balconies become normal
+-- rooms when a player's data loads; see PlayerStore.)
+function Suites.isBalconySpot(_from: RoomData, _wall: string): boolean
+	return false
 end
 
 -- A saved room waiting for a door in `from`: the one that was on this wall
 -- if there is one, else the one put away last.
 function Suites.waiting(suite: Suite, from: RoomData, wall: string?): RoomData?
 	local found: RoomData? = nil
-	local outside = wall ~= nil and Suites.isBalconySpot(from, wall)
 	for _, room in ipairs(suite.rooms) do
-		if room.closed and room.parent == from.id and (room.balcony == true) == outside and (not found or room.closed == wall or found.closed ~= wall) then
+		if room.closed and room.parent == from.id and (not found or room.closed == wall or found.closed ~= wall) then
 			found = room
 		end
 	end
@@ -213,7 +202,7 @@ function Suites.layout(suite: Suite, room: RoomData): Layouts.Layout
 			kind = kindOf(d.to),
 		})
 	end
-	return { name = "Suite", heightmap = room.heights, door = { x = room.entranceX or 0, y = room.entrance }, doors = doors, style = if room.balcony then "balcony" else "plain", look = room.look }
+	return { name = "Suite", heightmap = room.heights, door = { x = room.entranceX or 0, y = room.entrance }, doors = doors, style = "plain", look = room.look }
 end
 
 -- Sides are named after the grid: "+x", "-x", "+y", "-y".
@@ -352,15 +341,8 @@ function Suites.whyNoDoor(suite: Suite, room: RoomData, wall: any, x: any, y: an
 	if type(wall) ~= "string" or type(x) ~= "number" or type(y) ~= "number" or x % 1 ~= 0 or y % 1 ~= 0 then
 		return "notice.cantDo"
 	end
-	if room.balcony then
-		return "notice.balconyDoor"
-	end
 	if not table.find(Suites.openSides(room, x, y), wall) then
 		return "notice.doorCorner"
-	end
-	local balcony = Suites.balcony(suite)
-	if Suites.isBalconySpot(room, wall) and balcony and not balcony.closed then
-		return "notice.oneBalcony"
 	end
 	if blocked(x, y) then
 		return "notice.doorBlocked"
@@ -532,10 +514,9 @@ function Suites.addRoom(suite: Suite, from: RoomData, kind: string, wall: string
 	for _, room in ipairs(suite.rooms) do
 		id = math.max(id, room.id + 1)
 	end
-	local outside = Suites.isBalconySpot(from, wall)
 	local room: RoomData = {
 		id = id,
-		floor = from.floor + (if kind == "up" and not outside then 1 else 0),
+		floor = from.floor + (if kind == "up" then 1 else 0),
 		parent = from.id,
 		steps = 0,
 		heights = flat(Suites.START_SIZE),
@@ -543,18 +524,6 @@ function Suites.addRoom(suite: Suite, from: RoomData, kind: string, wall: string
 		doors = {},
 		items = {},
 	}
-	if outside then
-		-- As big as the main room is today, and it stays that size.
-		local w, d = Suites.size(from)
-		w, d = math.max(w, 6), math.max(d, 6)
-		local rows = {}
-		for _ = 1, d do
-			table.insert(rows, string.rep("0", w))
-		end
-		room.heights = rows
-		room.entrance = d // 2
-		room.balcony = true
-	end
 	table.insert(suite.rooms, room)
 	table.insert(from.doors, { wall = wall, at = if wall == "z" or wall == "fz" then x else y, to = id, x = x, y = y })
 	return room
