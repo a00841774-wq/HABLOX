@@ -66,8 +66,9 @@ local Lighting = game:GetService("Lighting")
 local DAY_LENGTH = 8 * 60 -- seconds for one full day and night
 
 local function ensure(className: string, name: string): any
-	local existing = Lighting:FindFirstChild(name)
-	if existing and existing.ClassName == className then
+	-- Reuse what the place already has: two of the same effect would fight.
+	local existing = Lighting:FindFirstChildOfClass(className)
+	if existing then
 		return existing
 	end
 	local inst = Instance.new(className)
@@ -77,7 +78,7 @@ local function ensure(className: string, name: string): any
 end
 
 Lighting.ClockTime = 17.2 -- start at sunset
-Lighting.Brightness = 2
+Lighting.Brightness = 1.5
 Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.EnvironmentSpecularScale = 0.5
 Lighting.ShadowSoftness = 0.6
@@ -102,8 +103,8 @@ grade.Contrast = 0.06
 local function lerpColor(a: Color3, b: Color3, t: number): Color3
 	return a:Lerp(b, math.clamp(t, 0, 1))
 end
-local NIGHT_AMBIENT = Color3.fromRGB(78, 70, 110)
-local DAY_AMBIENT = Color3.fromRGB(120, 112, 104)
+local NIGHT_AMBIENT = Color3.fromRGB(104, 92, 104)
+local DAY_AMBIENT = Color3.fromRGB(122, 112, 104)
 local NIGHT_HAZE = Color3.fromRGB(40, 36, 80)
 local DUSK_HAZE = Color3.fromRGB(255, 150, 110)
 local DAY_HAZE = Color3.fromRGB(190, 215, 240)
@@ -113,12 +114,12 @@ local function applyTimeOfDay(clock: number)
 	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
 	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
 	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
-	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(100, 92, 150), Color3.fromRGB(150, 150, 150), day)
+	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(96, 84, 112), Color3.fromRGB(138, 130, 120), day)
 	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
 	haze = lerpColor(haze, DUSK_HAZE, dusk)
 	atmosphere.Color = haze
 	atmosphere.Decay = lerpColor(Color3.fromRGB(30, 24, 60), Color3.fromRGB(120, 110, 140), day)
-	grade.TintColor = lerpColor(Color3.fromRGB(235, 225, 255), Color3.fromRGB(255, 246, 236), day)
+	grade.TintColor = lerpColor(Color3.fromRGB(255, 238, 226), Color3.fromRGB(255, 246, 234), day)
 end
 
 task.spawn(function()
@@ -286,12 +287,15 @@ local function getRoom(id: string): Room?
 		addItem(room, "sofa", 4, 4, 1)
 		addItem(room, "table", 6, 4, 0)
 		addItem(room, "chair", 7, 4, 1)
-		addItem(room, "lamp", 9, 3, 0)
+		addItem(room, "lamp", 9, 3, 0, 1)
 		addItem(room, "plant", 0, 3, 0)
 		addItem(room, "plant", 3, 0, 0)
 		addItem(room, "chair", 1, 1, 0)
 		addItem(room, "chair", 2, 1, 2)
-		addItem(room, "jukebox", 6, 0, 1)
+		addItem(room, "fireplace", 4, 0, 1, 1)
+		addItem(room, "logbasket", 6, 0, 0)
+		addItem(room, "bookshelf", 0, 4, 0)
+		addItem(room, "jukebox", 0, 7, 0)
 		addItem(room, "vending", 8, 0, 1)
 		addItem(room, "dice", 8, 6, 0)
 		addItem(room, "teleporter", 0, 9, 0)
@@ -317,7 +321,9 @@ local function getRoom(id: string): Room?
 	else
 		addItem(room, "rug", 3, 3, 0)
 		addItem(room, "sofa", 2, 2, 1)
-		addItem(room, "lamp", 7, 0, 0)
+		addItem(room, "lamp", 7, 0, 0, 1)
+		addItem(room, "fireplace", 3, 0, 1, 1)
+		addItem(room, "bookshelf", 0, 5, 0)
 		addItem(room, "plant", 0, 0, 0)
 	end
 	return room

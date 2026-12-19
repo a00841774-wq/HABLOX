@@ -29,6 +29,16 @@ Everything (names, art, rooms) is original.
   and the rooms of everyone in the server. Only the owner can change a room.
   Your room is **saved** between visits once the game is published (below).
 
+## Cosy furniture from Blender
+
+The detailed pieces (sofa, chair, table, lamp, plant, rug, fireplace,
+bookshelf, log basket, windows, door, wall panels, floor) are made by a script,
+`tools/blender/cosy_assets.py`, and uploaded to Roblox as one model. They are
+kept **in the place file**, in `ReplicatedStorage > FurnitureModels`, so save
+the place in Studio. If they go missing, run
+`tools/studio/import_cosy_set.luau` in Studio's Command Bar. Without them the
+game draws simple blocks instead.
+
 ## Switching between 2D and 3D
 
 Rojo follows whatever branch VS Code has checked out, so switching is one

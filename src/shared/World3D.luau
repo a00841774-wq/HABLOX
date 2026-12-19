@@ -9,6 +9,7 @@
 local RoomGrid = require(script.Parent.RoomGrid)
 local Furniture = require(script.Parent.Furniture)
 local Config = require(script.Parent.Config)
+local Meshes = require(script.Parent.Meshes)
 
 local World3D = {}
 
@@ -20,15 +21,15 @@ World3D.WALL_HEIGHT = 14
 
 -- Room look. Level 0 is a warm wooden floor, raised levels are carpet.
 local FLOOR_STYLE: { [number]: { color: Color3, alt: Color3, material: Enum.Material } } = {
-	[0] = { color = Color3.fromRGB(196, 138, 88), alt = Color3.fromRGB(184, 126, 78), material = Enum.Material.WoodPlanks },
-	[1] = { color = Color3.fromRGB(128, 82, 168), alt = Color3.fromRGB(118, 74, 158), material = Enum.Material.Fabric },
+	[0] = { color = Color3.fromRGB(186, 124, 76), alt = Color3.fromRGB(178, 116, 70), material = Enum.Material.WoodPlanks },
+	[1] = { color = Color3.fromRGB(142, 59, 78), alt = Color3.fromRGB(134, 54, 72), material = Enum.Material.Fabric },
 	[2] = { color = Color3.fromRGB(82, 156, 128), alt = Color3.fromRGB(74, 146, 118), material = Enum.Material.Fabric },
 }
 local SLAB_COLOR = Color3.fromRGB(92, 64, 52)
-local PAPER_A = Color3.fromRGB(242, 214, 170) -- wallpaper stripes
-local PAPER_B = Color3.fromRGB(230, 196, 150)
+local PAPER_A = Color3.fromRGB(112, 140, 118) -- painted wall boards (sage green)
+local PAPER_B = Color3.fromRGB(102, 130, 110)
 local PANEL = Color3.fromRGB(120, 72, 44) -- lower wooden panels
-local TRIM = Color3.fromRGB(250, 238, 214)
+local TRIM = Color3.fromRGB(150, 98, 60) -- wooden rails and the cap on top
 local FRAME = Color3.fromRGB(250, 246, 236)
 local DOOR_COLOR = Color3.fromRGB(26, 20, 36)
 
@@ -106,8 +107,9 @@ end
 
 -- Where windows and wall lamps go, by wall side and tile along the wall.
 -- (Picked for the lounge; other rooms can list their own later.)
-local WINDOWS = { x = { [3] = true, [8] = true }, z = { [5] = true, [7] = true } }
+local WINDOWS = { x = { [3] = true, [8] = true }, z = { [7] = true } }
 local SCONCES = { x = { [1] = true, [9] = true }, z = { [2] = true, [9] = true } }
+local PICTURES = { x = { [2] = "pictureB" }, z = { [1] = "pictureB", [3] = "pictureA", [6] = "pictureA" } }
 
 -- Adds one piece to a wall. side "x" = the wall running along Z at world
 -- X = plane; side "z" = the wall running along X at world Z = plane.
@@ -123,54 +125,78 @@ local function wallPiece(parent: Instance, side: string, plane: number, a0: numb
 	end
 end
 
--- One tile-wide stretch of wall: wooden panels, a rail, striped wallpaper,
--- a top trim, and maybe a window, a doorway or a wall lamp.
-local function wallTile(parent: Instance, side: string, plane: number, a0: number, floorTop: number, bottom: number, wallTop: number, kind: string?)
+-- Painted boards across one tile of wall, every other one a touch deeper.
+local function wallBoards(parent: Instance, side: string, plane: number, a0: number, y0: number, y1: number, thick: number)
+	local w = World3D.TILE / 4
+	for i = 0, 3 do
+		local even = i % 2 == 0
+		wallPiece(parent, side, plane, a0 + i * w, a0 + (i + 1) * w, y0, y1, thick, if even then 0 else -0.06, if even then PAPER_A else PAPER_B, Enum.Material.Wood)
+	end
+end
+
+-- Where a Blender wall piece goes: its back on the wall, facing the room.
+local function wallFrame(side: string, plane: number, a0: number, y: number): CFrame
+	if side == "x" then
+		return CFrame.new(plane, y, a0)
+	end
+	return CFrame.new(a0 + World3D.TILE, y, plane) * CFrame.Angles(0, -math.pi / 2, 0)
+end
+
+-- One tile-wide stretch of wall: wooden panels, a rail, painted boards, a
+-- top cap with a string of lights, and maybe a window, a doorway, a wall
+-- lamp or a picture.
+local function wallTile(parent: Instance, side: string, plane: number, a0: number, floorTop: number, bottom: number, wallTop: number, kind: string?, picture: string?)
 	local T = World3D.TILE
 	local a1 = a0 + T
 	local thick = 0.8
 	local panelTop = floorTop + 3.4
+	local frame = wallFrame(side, plane, a0, floorTop)
 	-- Under the floor and the doorway.
 	if kind == "door" then
 		local doorTop = floorTop + 7.5
 		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
-		wallPiece(parent, side, plane, a0, a1, floorTop, doorTop, thick, 0, DOOR_COLOR, nil, "Doorway")
-		wallPiece(parent, side, plane, a0, a0 + 0.3, floorTop, doorTop, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
-		wallPiece(parent, side, plane, a1 - 0.3, a1, floorTop, doorTop, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
-		wallPiece(parent, side, plane, a0, a1, doorTop, doorTop + 0.4, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
-		for i = 0, 1 do
-			wallPiece(parent, side, plane, a0 + i * T / 2, a0 + (i + 1) * T / 2, doorTop + 0.4, wallTop, thick, 0, if i == 0 then PAPER_A else PAPER_B)
+		if not Meshes.place(parent, "door", frame) then
+			wallPiece(parent, side, plane, a0, a1, floorTop, doorTop, thick, 0, DOOR_COLOR, nil, "Doorway")
+			wallPiece(parent, side, plane, a0, a0 + 0.3, floorTop, doorTop, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
+			wallPiece(parent, side, plane, a1 - 0.3, a1, floorTop, doorTop, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
+			wallPiece(parent, side, plane, a0, a1, doorTop, doorTop + 0.4, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
 		end
+		wallBoards(parent, side, plane, a0, doorTop + 0.4, wallTop, thick)
 	else
 		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
-		wallPiece(parent, side, plane, a0, a1, floorTop, floorTop + 0.6, thick, 0.2, PANEL, Enum.Material.Wood, "Skirting")
-		wallPiece(parent, side, plane, a0, a1, floorTop + 0.6, panelTop, thick, 0.05, shade(PANEL, 1.12), Enum.Material.WoodPlanks, "Panel")
-		wallPiece(parent, side, plane, a0, a1, panelTop, panelTop + 0.35, thick, 0.25, TRIM, Enum.Material.Wood, "Rail")
+		if not Meshes.place(parent, "wallPanel", frame) then
+			wallPiece(parent, side, plane, a0, a1, floorTop, floorTop + 0.6, thick, 0.2, PANEL, Enum.Material.Wood, "Skirting")
+			wallPiece(parent, side, plane, a0, a1, floorTop + 0.6, panelTop, thick, 0.05, shade(PANEL, 1.12), Enum.Material.WoodPlanks, "Panel")
+			wallPiece(parent, side, plane, a0, a1, panelTop, panelTop + 0.35, thick, 0.25, TRIM, Enum.Material.Wood, "Rail")
+		end
 		local y0 = panelTop + 0.35
 		if kind == "window" then
 			local sill, lintel = floorTop + 5.5, floorTop + 11.5
-			for i = 0, 1 do
-				local s0, s1 = a0 + i * T / 2, a0 + (i + 1) * T / 2
-				local c = if i == 0 then PAPER_A else PAPER_B
-				wallPiece(parent, side, plane, s0, s1, y0, sill, thick, 0, c)
-				wallPiece(parent, side, plane, s0, s1, lintel, wallTop, thick, 0, c)
-			end
+			wallBoards(parent, side, plane, a0, y0, sill, thick)
+			wallBoards(parent, side, plane, a0, lintel, wallTop, thick)
 			-- Frame, cross bars and a see-through pane: the city shows behind it.
-			wallPiece(parent, side, plane, a0, a1, sill - 0.3, sill, thick, 0.45, FRAME, Enum.Material.Wood, "Sill")
-			wallPiece(parent, side, plane, a0, a1, lintel, lintel + 0.3, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
-			wallPiece(parent, side, plane, a0, a0 + 0.3, sill, lintel, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
-			wallPiece(parent, side, plane, a1 - 0.3, a1, sill, lintel, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
-			wallPiece(parent, side, plane, a0 + T / 2 - 0.1, a0 + T / 2 + 0.1, sill, lintel, thick, 0.1, FRAME, Enum.Material.Wood, "Frame")
-			wallPiece(parent, side, plane, a0, a1, (sill + lintel) / 2 - 0.1, (sill + lintel) / 2 + 0.1, thick, 0.1, FRAME, Enum.Material.Wood, "Frame")
+			if not Meshes.place(parent, "window", frame) then
+				wallPiece(parent, side, plane, a0, a1, sill - 0.3, sill, thick, 0.45, FRAME, Enum.Material.Wood, "Sill")
+				wallPiece(parent, side, plane, a0, a1, lintel, lintel + 0.3, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a0, a0 + 0.3, sill, lintel, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a1 - 0.3, a1, sill, lintel, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a0 + T / 2 - 0.1, a0 + T / 2 + 0.1, sill, lintel, thick, 0.1, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a0, a1, (sill + lintel) / 2 - 0.1, (sill + lintel) / 2 + 0.1, thick, 0.1, FRAME, Enum.Material.Wood, "Frame")
+			end
 			local glass = wallPiece(parent, side, plane - 0.3, a0 + 0.3, a1 - 0.3, sill, lintel, 0.1, 0, Color3.fromRGB(170, 210, 255), Enum.Material.Glass, "Glass")
 			glass.Transparency = 0.75
 			glass.CastShadow = false
 		else
-			for i = 0, 1 do
-				wallPiece(parent, side, plane, a0 + i * T / 2, a0 + (i + 1) * T / 2, y0, wallTop, thick, 0, if i == 0 then PAPER_A else PAPER_B)
+			wallBoards(parent, side, plane, a0, y0, wallTop, thick)
+			if picture then
+				Meshes.place(parent, picture, frame)
 			end
 		end
-		if kind == "sconce" then
+		local sconceGlow = kind == "sconce" and Meshes.place(parent, "sconceGlow", frame)
+		if sconceGlow then
+			Meshes.place(parent, "sconce", frame)
+			Meshes.glow(sconceGlow, Color3.fromRGB(255, 196, 112), Color3.fromRGB(255, 214, 170), 13, 0.4)
+		elseif kind == "sconce" then
 			-- A small brass wall lamp with a warm glow.
 			local am = a0 + T / 2
 			local h = floorTop + 8.5
@@ -184,7 +210,14 @@ local function wallTile(parent: Instance, side: string, plane: number, a0: numbe
 			light.Parent = shadePart
 		end
 	end
-	wallPiece(parent, side, plane, a0, a1, wallTop - 0.5, wallTop, thick, 0.3, TRIM, Enum.Material.Wood, "Trim")
+	wallPiece(parent, side, plane, a0, a1, wallTop - 0.4, wallTop + 0.4, thick, 0.45, TRIM, Enum.Material.Wood, "Trim")
+	-- A leafy string of little bulbs just under the cap.
+	local lights = wallFrame(side, plane, a0, wallTop - 14)
+	Meshes.place(parent, "garland", lights)
+	local bulbs = Meshes.place(parent, "garlandGlow", lights)
+	if bulbs then
+		Meshes.glow(bulbs, Color3.fromRGB(255, 200, 110), Color3.fromRGB(255, 220, 180), 8, 0.14)
+	end
 end
 
 -- The floor tiles and the two back walls. Each wall side is its own
@@ -212,8 +245,16 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		local cx, cz = O.X + (x + 0.5) * T, O.Z + (y + 0.5) * T
 		-- A darker slab with a slightly smaller top plate makes the tile grid.
 		local slab = part("Slab", Vector3.new(T, top - bottom, T), Vector3.new(cx, (top + bottom) / 2, cz), shade(color, 0.62), floor)
-		local plate = part("Tile", Vector3.new(T - 0.18, 0.2, T - 0.18), Vector3.new(cx, top - 0.05, cz), color, floor, style.material)
-		for _, p in ipairs({ slab, plate }) do
+		-- Real planks downstairs, patterned carpet on the raised parts.
+		local turned = (x * 7 + y * 3) % 4 < 2
+		local corner = CFrame.new(cx, top - 0.15, cz) * CFrame.Angles(0, if turned then math.pi else 0, 0) * CFrame.new(-T / 2, 0, -T / 2)
+		local plate: BasePart? = Meshes.place(floor, if h > 0 then "carpetTile" elseif (x + y) % 2 == 0 then "floorA" else "floorB", corner)
+		if plate then
+			plate.Name = "Tile"
+		else
+			plate = part("Tile", Vector3.new(T - 0.18, 0.2, T - 0.18), Vector3.new(cx, top - 0.05, cz), color, floor, style.material)
+		end
+		for _, p in ipairs({ slab, plate :: BasePart }) do
 			p:SetAttribute("TileX", x)
 			p:SetAttribute("TileY", y)
 		end
@@ -221,7 +262,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		local function edge(nx: number, ny: number, size: Vector3, offset: Vector3)
 			local nh = RoomGrid.height(grid, nx, ny)
 			if nh and nh < h then
-				local e = part("Edge", size, Vector3.new(cx, top - 0.1, cz) + offset, Color3.fromRGB(240, 200, 90), floor, Enum.Material.Metal)
+				local e = part("Edge", size, Vector3.new(cx, top - 0.1, cz) + offset, Color3.fromRGB(150, 98, 60), floor, Enum.Material.Wood)
 				e:SetAttribute("TileX", x)
 				e:SetAttribute("TileY", y)
 			end
@@ -246,7 +287,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 					elseif WINDOWS.x[y] then "window"
 					elseif SCONCES.x[y] then "sconce"
 					else nil
-				wallTile(wallsX, "x", O.X + x * T, O.Z + y * T, World3D.tileTop(grid, x, y), bottom, wallTop, kind)
+				wallTile(wallsX, "x", O.X + x * T, O.Z + y * T, World3D.tileTop(grid, x, y), bottom, wallTop, kind, PICTURES.x[y])
 				break
 			end
 		end
@@ -255,12 +296,12 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		for y = 0, grid.depth - 1 do
 			if RoomGrid.exists(grid, x, y) then
 				local kind = if WINDOWS.z[x] then "window" elseif SCONCES.z[x] then "sconce" else nil
-				wallTile(wallsZ, "z", O.Z + y * T, O.X + x * T, World3D.tileTop(grid, x, y), bottom, wallTop, kind)
+				wallTile(wallsZ, "z", O.Z + y * T, O.X + x * T, World3D.tileTop(grid, x, y), bottom, wallTop, kind, PICTURES.z[x])
 				break
 			end
 		end
 	end
-	local corner = part("Corner", Vector3.new(1.1, wallTop - bottom, 1.1), Vector3.new(O.X - 0.4, (wallTop + bottom) / 2, O.Z - 0.4), TRIM, model, Enum.Material.Wood)
+	local corner = part("Corner", Vector3.new(1.1, wallTop + 0.45 - bottom, 1.1), Vector3.new(O.X - 0.4, (wallTop + 0.45 + bottom) / 2, O.Z - 0.4), TRIM, model, Enum.Material.Wood)
 	corner:SetAttribute("Corner", true)
 	for _, p in ipairs(model:GetDescendants()) do
 		if p:IsA("BasePart") and not p:IsDescendantOf(floor) then
@@ -275,9 +316,9 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	glow.CanQuery = false
 	glow.CanTouch = false
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 214, 170)
-	light.Range = 40
-	light.Brightness = 0.8
+	light.Color = Color3.fromRGB(255, 232, 212)
+	light.Range = 44
+	light.Brightness = 0.2
 	light.Parent = glow
 	return model
 end
@@ -323,7 +364,8 @@ function World3D.buildCity(grid: RoomGrid.Grid): Model
 				local h = rng:NextNumber(18, hMax) * (0.75 + 0.25 * math.min(dist, 6) / 6)
 				local body = part("Building", Vector3.new(w, h, d), Vector3.new(cx, 2 + h / 2, cz), bodyColors[rng:NextInteger(1, #bodyColors)], model, Enum.Material.Concrete)
 				body.CanQuery = false
-				local lc = lightColors[rng:NextInteger(1, #lightColors)]
+				-- Dimmed, so the room is the brightest thing on screen.
+				local lc = lightColors[rng:NextInteger(1, #lightColors)]:Lerp(Color3.fromRGB(60, 44, 50), 0.62)
 				local floors = rng:NextInteger(2, 4)
 				for i = 1, floors do
 					local yy = 2 + h * (i / (floors + 1))
@@ -352,6 +394,51 @@ local FACING = {
 }
 World3D.FACING = FACING
 
+-- The Blender version of a piece, if there is one. Some have a second mesh
+-- that glows when the piece is on (the lamp's shade, the fire).
+local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, rot: number, state: number): boolean
+	if not Meshes.has(def.id) then
+		return false
+	end
+	local T = World3D.TILE
+	local w, d = Furniture.footprint(def, rot)
+	local at = CFrame.new(base + Vector3.new(w * T / 2, 0, d * T / 2))
+		* CFrame.Angles(0, -rot * math.pi / 2, 0)
+		* CFrame.new(-def.footprint.w * T / 2, 0, -def.footprint.d * T / 2)
+	local body = Meshes.place(model, def.id, at) :: MeshPart
+	body.CanCollide = not def.walkable
+	if def.id == "lamp" then
+		local shadePart = Meshes.place(model, "lampGlow", at)
+		if shadePart then
+			shadePart.CanCollide = false
+			shadePart.Color = Color3.fromRGB(241, 227, 196)
+			if state == 1 then
+				Meshes.glow(shadePart, Color3.fromRGB(255, 200, 120), Color3.fromRGB(255, 216, 172), 19, 0.6)
+			end
+		end
+	elseif def.id == "fireplace" and state == 1 then
+		local flames = Meshes.place(model, "fireplaceGlow", at)
+		if flames then
+			flames.CanCollide = false
+			Meshes.glow(flames, Color3.fromRGB(255, 150, 50), Color3.fromRGB(255, 190, 140), 22, 0.75, true)
+			local hearth = Instance.new("Attachment")
+			hearth.Parent = flames
+			hearth.WorldPosition = (at * CFrame.new(1.7, 1.5, 4)).Position
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparks.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 90, 40))
+			sparks.LightEmission = 1
+			sparks.Size = NumberSequence.new(0.22, 0)
+			sparks.Lifetime = NumberRange.new(0.8, 1.6)
+			sparks.Rate = 7
+			sparks.Speed = NumberRange.new(1.5, 3)
+			sparks.SpreadAngle = Vector2.new(18, 18)
+			sparks.Parent = hearth
+		end
+	end
+	return true
+end
+
 -- Builds a furniture piece at tile (x, y). Seats get an invisible Seat part.
 function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number): Model
 	local def = Furniture.defs[typeId]
@@ -360,7 +447,8 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y), O.Z + y * T)
 	local model = Instance.new("Model")
 	model.Name = def.name
-	for _, b in ipairs(Furniture.boxes(def, rot, state)) do
+	local boxes = if buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
+	for _, b in ipairs(boxes) do
 		local u0, v0, z0, u1, v1, z1 = b[1], b[2], b[3], b[4], b[5], b[6]
 		local height = math.max((z1 - z0) * P, 0.1)
 		local size = Vector3.new((u1 - u0) * T, height, (v1 - v0) * T)
@@ -460,6 +548,9 @@ function World3D.ghostify(model: Model, bad: boolean)
 			if p.Transparency < 1 then
 				p.Transparency = 0.45
 				if bad then
+					if p:IsA("MeshPart") then
+						p.TextureID = "" -- so the red shows
+					end
 					p.Color = Color3.fromRGB(255, 77, 77)
 				end
 			end
