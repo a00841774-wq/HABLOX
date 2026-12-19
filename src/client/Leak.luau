@@ -203,8 +203,7 @@ function Leak.burst(spot: any)
 	local door = doors[spot]
 	if door then
 		if door.party then
-			door.sparks.Color = ColorSequence.new(PARTY[1], PARTY[2])
-			door.sparks:Emit(40)
+			-- No flash of light: only the music opens up for a moment.
 		end
 	end
 end
@@ -268,15 +267,15 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		door.strip.Color = color
 		door.pool.Color = color
-		door.pool.Transparency = 0.78 - 0.18 * pulse - 0.4 * door.open
-		local reach = 3 + door.open * 8
+		door.pool.Transparency = 0.78 - 0.18 * pulse
+		local reach = 3
 		door.pool.Size = Vector3.new(World3D.TILE - 0.8, 0.06, reach)
 		door.pool.CFrame = CFrame.lookAt(door.at + Vector3.new(0, 0.2, 0) + door.out * (0.2 + reach / 2), door.at + Vector3.new(0, 0.2, 0) + door.out * 20)
 		door.light.Color = color
-		door.light.Brightness = (if door.party then 1.6 else 0.8) * pulse + door.open * 4
-		door.light.Range = 12 + door.open * 10
+		door.light.Brightness = (if door.party then 1.6 else 0.8) * pulse
+		door.light.Range = 12
 		door.spill.Color = color
-		door.spill.Brightness = door.open * 6
+		door.spill.Brightness = 0
 		if me and door.song ~= "" then
 			local gap = (Vector3.new(me.X, door.at.Y, me.Z) - door.at).Magnitude
 			if gap < nearestGap then
