@@ -2947,6 +2947,283 @@ def _(p):
     p.lathe(1.4, 1.6, [(0, 2.9), (0.42, 2.9), (0.42, 4.0), (0.34, 4.0), (0.34, 3.0), (0, 3.0)], C, n=20)
 
 
+# ================================================================ REMAKES
+# The older pieces, which were built from plain blocks in Studio, remade here
+# so that nothing in the catalogue is block-built. They keep their names,
+# sizes and what they do. 1 old "art pixel" = 0.2 studs.
+
+def pot(p, x, y, r, h, rim=0.12):
+    """A plant pot that widens upward, with a rolled rim and soil level."""
+    p.lathe(x, y, [(0, 0.0), (r * 0.72, 0.0), (r * 0.76, 0.08), (r, h - rim * 1.6), (r + rim, h - rim * 1.4), (r + rim, h), (r - 0.06, h), (r - 0.1, h - 0.18), (0, h - 0.18)], C, n=20)
+
+
+# ---- greenhouse: happy cactus
+
+@piece("green", "cactusPot")
+def _(p):
+    pot(p, 2.0, 2.0, 0.95, 1.8)
+
+
+@piece("green", "cactusBody")
+def _(p):
+    p.puff(1.45, 1.45, 1.5, 2.55, 2.55, 6.6, C, e=0.75, nu=18, nv=12)
+    for k in range(8):  # soft ribs down the trunk
+        a = pi * k / 4
+        p.tube([(2.0 + 0.5 * cos(a), 2.0 + 0.5 * sin(a), 2.0), (2.0 + 0.55 * cos(a), 2.0 + 0.55 * sin(a), 4.2), (2.0 + 0.42 * cos(a), 2.0 + 0.42 * sin(a), 6.0)], 0.07, C, n=5)
+    for side, z, top in ((1, 3.2, 5.0), (-1, 3.9, 5.7)):  # two arms that bend up
+        pts = [(2.0, 2.0 + side * 0.4, z), (2.0, 2.0 + side * 1.05, z), (2.0, 2.0 + side * 1.2, z + 0.25), (2.0, 2.0 + side * 1.22, top)]
+        p.tube(pts, 0.27, C, n=8)
+        ball(p, 2.0, 2.0 + side * 1.22, top, 0.28, nu=10, nv=6)
+
+
+@piece("green", "cactusFlower")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5
+        ball(p, 2.0 + 0.22 * cos(a), 2.0 + 0.22 * sin(a), 6.72, 0.2, squash=0.6, nu=8, nv=5)
+    ball(p, 2.0, 3.22, 5.82, 0.16, nu=8, nv=5)
+
+
+@piece("green", "cactusFace")
+def _(p):
+    for y in (1.75, 2.25):
+        ball(p, 2.5, y, 4.9, 0.09, nu=8, nv=5)
+    p.tube([(2.52, 1.82, 4.55), (2.56, 2.0, 4.45), (2.52, 2.18, 4.55)], 0.04, C, n=5)
+    ball(p, 2.0, 2.0, 6.75, 0.14, nu=8, nv=5)
+
+
+# ---- greenhouse: big leaf plant in a basket
+
+@piece("green", "monsteraBasket")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.8, 0.0), (0.95, 0.3), (1.05, 1.2), (0.98, 2.1), (0.88, 2.3), (0.8, 2.3), (0.8, 2.1), (0, 2.1)], C, n=20)
+
+
+@piece("green", "monsteraWeave")
+def _(p):
+    for z, r in ((0.45, 0.99), (0.95, 1.06), (1.45, 1.07), (1.95, 1.01)):
+        p.lathe(2.0, 2.0, [(r - 0.04, z - 0.1), (r + 0.05, z), (r - 0.04, z + 0.1), (r - 0.04, z - 0.1)], C, n=20)
+    p.lathe(2.0, 2.0, [(0.85, 2.22), (1.0, 2.3), (0.85, 2.4), (0.85, 2.22)], C, n=20)
+
+
+MONSTERA = [(0.3, 5.6, 1.5), (1.5, 6.9, 1.2), (2.7, 5.2, 1.6), (3.9, 7.6, 1.0), (5.0, 6.0, 1.4), (5.7, 4.4, 1.5)]
+
+
+@piece("green", "monsteraStem")
+def _(p):
+    for a, z, out in MONSTERA:
+        p.tube([(2.0, 2.0, 2.1), (2.0 + 0.3 * out * cos(a), 2.0 + 0.3 * out * sin(a), z * 0.6), (2.0 + 0.75 * out * cos(a), 2.0 + 0.75 * out * sin(a), z)], 0.07, C, n=5)
+
+
+@piece("green", "monsteraLeaf")
+def _(p):
+    for a, z, out in MONSTERA:
+        bx, by = 2.0 + 0.7 * out * cos(a), 2.0 + 0.7 * out * sin(a)
+        p.leaf((bx, by, z - 0.1), a, 1.5, 1.6, 0.5, 0.9, C)
+
+
+# ---- greenhouse: fern on a stand
+
+@piece("green", "fernstandWood")
+def _(p):
+    for x, y in ((1.3, 1.3), (2.7, 1.3), (1.3, 2.7), (2.7, 2.7)):
+        dx, dy = (x - 2) * 0.25, (y - 2) * 0.25
+        p.tube([(x, y, 3.9), (x + dx, y + dy, 0.0)], 0.13, C, n=6)
+    p.lathe(2.0, 2.0, [(0, 3.9), (1.0, 3.9), (1.08, 4.05), (1.0, 4.25), (0, 4.25)], C, n=20)
+    p.lathe(2.0, 2.0, [(0.55, 1.5), (0.65, 1.5), (0.65, 1.66), (0.55, 1.66), (0.55, 1.5)], C, n=4)
+
+
+@piece("green", "fernstandPot")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 4.25), (0.5, 4.25), (0.55, 4.35), (0.72, 5.3), (0.8, 5.4), (0.8, 5.55), (0.66, 5.55), (0, 5.4)], C, n=18)
+
+
+@piece("green", "fernstandLeaf")
+def _(p):
+    for k in range(14):
+        a = k * 2.4
+        p.leaf((2.0 + 0.2 * cos(a), 2.0 + 0.2 * sin(a), 5.4), a, 1.6, 0.6, 1.7 + 0.4 * (k % 3), 2.2, C)
+    for k in range(6):
+        a = k * 1.05 + 0.4
+        p.leaf((2.0, 2.0, 5.4), a, 0.7, 0.5, 2.3, 0.6, C)
+
+
+# ---- greenhouse: terrarium table
+
+@piece("green", "terrariumFrame")
+def _(p):
+    lo, hi = 0.55, 3.45
+    for x, y in ((lo, lo), (hi, lo), (lo, hi), (hi, hi)):
+        p.tube([(x, y, 0.0), (x, y, 4.55)], 0.09, C, n=6)
+    for z in (2.3, 4.55):
+        p.tube([(lo, lo, z), (hi, lo, z), (hi, hi, z), (lo, hi, z), (lo, lo, z)], 0.08, C, n=6)
+    p.box(lo, lo, 2.2, hi, hi, 2.45, C, bevel=0.04)
+
+
+@piece("green", "terrariumGlass")
+def _(p):
+    lo, hi = 0.58, 3.42
+    p.box(lo, lo, 2.45, hi, lo + 0.05, 4.5, C, bevel=0.0)
+    p.box(lo, hi - 0.05, 2.45, hi, hi, 4.5, C, bevel=0.0)
+    p.box(lo, lo, 2.45, lo + 0.05, hi, 4.5, C, bevel=0.0)
+    p.box(hi - 0.05, lo, 2.45, hi, hi, 4.5, C, bevel=0.0)
+    p.box(lo, lo, 4.5, hi, hi, 4.6, C, bevel=0.0)
+
+
+@piece("green", "terrariumSoil")
+def _(p):
+    p.puff(0.75, 0.75, 2.35, 3.25, 3.25, 3.05, C, e=0.6, nu=16, nv=6)
+    ball(p, 1.9, 2.6, 3.05, 0.26, squash=0.7, nu=8, nv=5)
+    ball(p, 2.6, 1.3, 3.0, 0.2, squash=0.7, nu=8, nv=5)
+
+
+@piece("green", "terrariumPlant")
+def _(p):
+    for k in range(7):
+        a = k * 0.9
+        p.leaf((1.5, 1.5, 2.95), a, 0.5, 0.3, 0.9, 0.5, C)
+    ball(p, 2.6, 2.4, 3.3, 0.42, squash=0.8, nu=10, nv=6)
+    ball(p, 2.3, 2.75, 3.2, 0.26, squash=0.8, nu=8, nv=5)
+    p.tube([(1.1, 2.7, 2.95), (1.1, 2.7, 3.9)], 0.1, C, n=6)
+    ball(p, 1.1, 2.7, 3.95, 0.14, nu=8, nv=5)
+
+
+# ---- greenhouse: wicker armchair
+
+@piece("green", "wickerBody")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (1.1, 0.0), (1.3, 0.4), (1.45, 1.6), (1.4, 2.2), (0, 2.2)], C, n=22)
+    for k in range(9):  # a high round back, tallest in the middle
+        deg = 100 + k * 20
+        a = math.radians(deg)
+        top = 6.4 - 2.2 * (abs(k - 4) / 4) ** 1.6
+        p.tube([(2.0 + 1.3 * cos(a), 2.0 + 1.3 * sin(a), 2.0), (2.0 + 1.42 * cos(a), 2.0 + 1.42 * sin(a), top)], 0.17, C, n=6)
+    for z in (3.0, 3.8):
+        p.tube([(2.0 + 1.38 * cos(math.radians(d)), 2.0 + 1.38 * sin(math.radians(d)), z) for d in range(100, 261, 16)], 0.09, C, n=5)
+
+
+@piece("green", "wickerTrim")
+def _(p):
+    for z, r in ((0.5, 1.33), (1.1, 1.41), (1.7, 1.46)):
+        p.lathe(2.0, 2.0, [(r - 0.04, z - 0.1), (r + 0.05, z), (r - 0.04, z + 0.1), (r - 0.04, z - 0.1)], C, n=22)
+    pts = []
+    for k in range(9):
+        a = math.radians(100 + k * 20)
+        pts.append((2.0 + 1.44 * cos(a), 2.0 + 1.44 * sin(a), 6.4 - 2.2 * (abs(k - 4) / 4) ** 1.6))
+    p.tube(pts, 0.16, C, n=6)
+    p.lathe(2.0, 2.0, [(1.3, 2.1), (1.5, 2.2), (1.3, 2.32), (1.3, 2.1)], C, n=22)
+
+
+@piece("green", "wickerCushion")
+def _(p):
+    p.lathe(2.1, 2.0, [(0, 2.15), (1.1, 2.15), (1.25, 2.4), (1.1, 2.68), (0, 2.75)], C, n=22)
+    p.puff(0.85, 1.25, 2.6, 1.45, 2.75, 4.0, C, e=0.55, rot=("Y", -12), nu=14, nv=8)
+
+
+# ---- greenhouse: planter bench (two tiles long)
+
+@piece("green", "planterbenchWood")
+def _(p):
+    p.box(0.6, 0.2, 0.0, 3.4, 2.0, 2.4, C, bevel=0.08)
+    p.box(0.5, 0.1, 2.2, 3.5, 2.1, 2.5, C, bevel=0.06)
+    for x in (0.8, 3.2):
+        p.box(x - 0.2, 2.0, 0.0, x + 0.2, 7.8, 1.8, C, bevel=0.06)
+    p.box(0.75, 7.5, 0.0, 3.25, 7.8, 1.8, C, bevel=0.06)
+
+
+@piece("green", "planterbenchSlats")
+def _(p):
+    planks(p, 0.5, 2.05, 3.5, 7.85, 1.8, 2.2, 4)
+
+
+@piece("green", "planterbenchSoil")
+def _(p):
+    p.box(0.75, 0.35, 2.3, 3.25, 1.85, 2.62, C, bevel=0.05)
+
+
+@piece("green", "planterbenchLeaf")
+def _(p):
+    for cx, cy, r, z in ((1.6, 1.0, 0.85, 3.4), (2.5, 1.2, 0.75, 3.9), (2.2, 0.75, 0.6, 3.1)):
+        p.puff(cx - r, cy - r * 0.8, z - r, cx + r, cy + r * 0.8, z + r, C, e=0.85, nu=14, nv=8)
+    for k in range(6):
+        a = k * 1.05
+        p.leaf((2.0, 1.05, 3.6), a, 0.9, 0.4, 1.0, 0.9, C)
+
+
+@piece("green", "planterbenchFlower")
+def _(p):
+    for x, y, z in ((1.5, 0.9, 4.3), (2.6, 1.3, 4.7), (2.1, 0.6, 3.8), (2.9, 0.8, 4.0), (1.2, 1.4, 3.7)):
+        for k in range(5):
+            a = 2 * pi * k / 5
+            ball(p, x + 0.14 * cos(a), y + 0.14 * sin(a), z, 0.12, squash=0.6, nu=6, nv=4)
+
+
+# ---- greenhouse: bird bath
+
+@piece("green", "birdbathStone")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.85, 0.0), (0.9, 0.2), (0.55, 0.45), (0.3, 0.8), (0.26, 2.4), (0.4, 2.9), (0.9, 3.25), (1.45, 3.4), (1.5, 3.85), (1.36, 3.85), (1.25, 3.6), (0, 3.5)], C, n=24)
+
+
+@piece("green", "birdbathWater")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 3.6), (1.3, 3.6), (1.3, 3.74), (0, 3.74)], C, n=24)
+
+
+@piece("green", "birdbathBird")
+def _(p):
+    p.puff(2.35, 0.95, 3.85, 3.1, 1.55, 4.4, C, e=0.9, nu=12, nv=8)
+    ball(p, 3.0, 1.25, 4.5, 0.24, nu=10, nv=6)
+    p.box(2.2, 1.12, 4.1, 2.5, 1.38, 4.22, C, bevel=0.04, rot=("Y", -25))  # the tail
+
+
+@piece("green", "birdbathBeak")
+def _(p):
+    p.lathe(0, 0, [(0, 0.0), (0.07, 0.0), (0, 0.2)], C, n=6, matrix=Matrix.Translation((3.2, 1.25, 4.5)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+    for y in (1.15, 1.35):
+        p.tube([(2.8, y, 3.85), (2.8, y, 3.95)], 0.03, C, n=4)
+
+
+# ---- flower vase
+
+@piece("green", "flowersVase")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.35, 0.0), (0.5, 0.4), (0.42, 0.9), (0.28, 1.15), (0.34, 1.3), (0.26, 1.3), (0, 1.2)], C, n=18)
+
+
+@piece("green", "flowersStem")
+def _(p):
+    for dx, dy, z in ((0.3, 0.1, 2.3), (-0.25, 0.25, 2.5), (0.0, -0.3, 2.1), (-0.1, 0.0, 2.75), (0.3, -0.25, 1.9)):
+        p.tube([(2.0, 2.0, 1.1), (2.0 + dx * 0.5, 2.0 + dy * 0.5, 1.1 + (z - 1.1) * 0.6), (2.0 + dx, 2.0 + dy, z)], 0.035, C, n=4)
+    for k in range(4):
+        p.leaf((2.0, 2.0, 1.25), k * 1.6 + 0.4, 0.5, 0.26, 0.5, 0.4, C)
+
+
+def bloom(p, x, y, z, r):
+    for k in range(6):
+        a = 2 * pi * k / 6
+        ball(p, x + r * cos(a), y + r * sin(a), z, r * 0.75, squash=0.55, nu=6, nv=4)
+
+
+@piece("green", "flowersPink")
+def _(p):
+    bloom(p, 2.3, 2.1, 2.3, 0.2)
+    bloom(p, 2.3, 1.75, 1.9, 0.17)
+
+
+@piece("green", "flowersYellow")
+def _(p):
+    bloom(p, 1.75, 2.25, 2.5, 0.2)
+    for x, y, z in ((2.3, 2.1, 2.34), (2.3, 1.75, 1.94), (2.0, 1.7, 2.14), (1.9, 2.0, 2.79)):
+        ball(p, x, y, z, 0.1, nu=6, nv=4)
+
+
+@piece("green", "flowersRed")
+def _(p):
+    bloom(p, 2.0, 1.7, 2.1, 0.19)
+    bloom(p, 1.9, 2.0, 2.75, 0.2)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -2994,3 +3271,4 @@ if __name__ == "__main__":
     run("trad")
     run("contemp")
     run("mini")
+    run("green")

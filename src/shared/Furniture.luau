@@ -2494,7 +2494,7 @@ do
 	styled("tradrug", "Medallion Rug", "decor", 2, 2, 1, 1, {
 		{ "tradRugBase", 0x8a2a2a, "Fabric" }, { "tradRugNavy", DEEPNAVY, "Fabric" }, { "tradRugCream", WARMCREAM, "Fabric" }, { "tradRugGold", GOLDEN, "Fabric" },
 	}, { walkable = true, top = 1 })
-	styled("tradfern", "Fern on a Stand", "decor", 1, 1, 26, 3, {
+	styled("tradfern", "Urn Fern", "decor", 1, 1, 26, 3, {
 		{ "tradFernStand", MAHOGANY, "Wood" }, { "tradFernUrn", 0xf4f1ea, "SmoothPlastic" }, { "tradFernBlue", 0x2e4f8a, "SmoothPlastic" }, { "tradFernLeaf", 0x4c8a46, "SmoothPlastic" },
 	})
 	styled("tradboard", "Marble Top Sideboard", "tables", 1, 2, 19, 0, {
@@ -2585,6 +2585,48 @@ do
 	styled("miniboard", "Reveal Line Sideboard", "tables", 1, 2, 15, 1, {
 		{ "miniBoardBody", GALLERY, "SmoothPlastic" }, { "miniBoardShadow", RECESS, "SmoothPlastic" }, { "miniBoardAccent", MUTEDOCHRE, "SmoothPlastic" },
 	}, { top = 15 })
+end
+
+-- Remakes ---------------------------------------------------------------------
+-- The older pieces were built from plain blocks. Each one now has Blender
+-- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
+-- The blocks above stay only as a fallback if a model is missing.
+
+local function remodel(id: string, tint: number, kit: { { any } })
+	local def = Furniture.defs[id] :: any
+	def.kit = kit
+	def.tint = if tint > 0 then tint else nil
+end
+
+do
+	local R_TERRA, R_LEAF, R_LEAFL, R_LEAFD, R_WICK, R_WICKD, R_SOIL = 0xc9744a, 0x3f9a4f, 0x7ccf6a, 0x2a6e3a, 0xd9b77e, 0xb08d52, 0x4a3222
+
+	remodel("cactus", 1, {
+		{ "cactusPot", R_TERRA, "SmoothPlastic" }, { "cactusBody", R_LEAF, "SmoothPlastic" }, { "cactusFlower", PINK, "SmoothPlastic" }, { "cactusFace", 0x2a2a2a, "SmoothPlastic" },
+	})
+	remodel("monstera", 1, {
+		{ "monsteraBasket", R_WICK, "Fabric" }, { "monsteraWeave", R_WICKD, "Fabric" }, { "monsteraStem", R_LEAFD, "SmoothPlastic" }, { "monsteraLeaf", R_LEAF, "SmoothPlastic", "sway" },
+	})
+	remodel("fernstand", 2, {
+		{ "fernstandWood", WOOD_DARK, "Wood" }, { "fernstandPot", CREAM, "SmoothPlastic" }, { "fernstandLeaf", R_LEAFL, "SmoothPlastic", "sway" },
+	})
+	remodel("terrarium", 1, {
+		{ "terrariumFrame", BLACK, "Metal" }, { "terrariumGlass", 0xbfe3ea, "Glass", "clear" }, { "terrariumSoil", R_SOIL, "SmoothPlastic" }, { "terrariumPlant", R_LEAF, "SmoothPlastic" },
+	})
+	remodel("wicker", 3, {
+		{ "wickerBody", R_WICK, "Fabric" }, { "wickerTrim", R_WICKD, "Fabric" }, { "wickerCushion", 0x9fd6b0, "Fabric" },
+	})
+	remodel("planterbench", 2, {
+		{ "planterbenchWood", WOOD_DARK, "Wood" }, { "planterbenchSlats", WOOD, "Wood" }, { "planterbenchSoil", R_SOIL, "SmoothPlastic" },
+		{ "planterbenchLeaf", R_LEAF, "SmoothPlastic" }, { "planterbenchFlower", YELLOW, "SmoothPlastic" },
+	})
+	remodel("birdbath", 1, {
+		{ "birdbathStone", 0xcfc8ba, "Concrete" }, { "birdbathWater", 0x6ec6e6, "Glass", "clear" }, { "birdbathBird", 0x4a90d9, "SmoothPlastic" }, { "birdbathBeak", YELLOW, "SmoothPlastic" },
+	})
+	remodel("flowers", 1, {
+		{ "flowersVase", 0x6fa8dc, "Glass" }, { "flowersStem", R_LEAF, "SmoothPlastic" }, { "flowersPink", PINK, "SmoothPlastic" },
+		{ "flowersYellow", YELLOW, "SmoothPlastic" }, { "flowersRed", RED, "SmoothPlastic" },
+	})
 end
 
 -- The colours a player can give the main part of a styled piece.

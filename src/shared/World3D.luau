@@ -1097,7 +1097,7 @@ end
 
 -- A piece made of several Blender parts, each one painted here (def.kit).
 -- Some parts float, twinkle or are see-through.
-local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot: number, tint: number?): boolean
+local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot: number, tint: number?, state: number?): boolean
 	local kit = def.kit
 	if not kit then
 		return false
@@ -1116,10 +1116,32 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 	for i, k in ipairs(kit) do
 		local p = Meshes.place(model, k[1], at) :: MeshPart
 		local material = materialNamed(k[3])
-		p.Material = material
-		p.Color = hexColor(if i == def.tint and tint and Furniture.TINTS[tint] then Furniture.TINTS[tint] else k[2])
-		p.CanCollide = false
 		local flag = k[4]
+		local colour = hexColor(if i == def.tint and tint and Furniture.TINTS[tint] then Furniture.TINTS[tint] else k[2])
+		-- "on" and "screen" parts only light up while the piece is switched on;
+		-- "state1", "state2"... parts only show in that state.
+		local lit = not def.toggle or (state or 0) >= 1
+		if (flag == "on" or flag == "screen") and not lit then
+			material = Enum.Material.SmoothPlastic
+			colour = colour:Lerp(Color3.fromRGB(40, 36, 44), 0.72)
+		end
+		p.Material = material
+		p.Color = colour
+		p.CanCollide = false
+		if type(flag) == "string" and string.sub(flag, 1, 5) == "state" and tonumber(string.sub(flag, 6)) ~= (state or 0) then
+			p:Destroy()
+			continue
+		end
+		if flag == "sway" then
+			p:SetAttribute("Phase", (i * 3 + #model:GetChildren()) % 10)
+			p:AddTag("HabloxSway")
+		elseif flag == "screen" and lit then
+			p:SetAttribute("Phase", i * 3)
+			p:AddTag("HabloxScreen")
+		elseif flag == "dance" then
+			p:SetAttribute("Phase", i)
+			p:AddTag("HabloxDance")
+		end
 		if flag == "clear" then
 			p.Transparency = 0.6
 			p.CastShadow = false
@@ -1134,7 +1156,7 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		end
 		if material == Enum.Material.Neon then
 			p.CastShadow = false
-			if lights < 2 then
+			if lights < 2 and flag ~= "dance" then
 				lights += 1
 				local light = Instance.new("PointLight")
 				light.Color = p.Color
@@ -1431,7 +1453,7 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y) + (z or 0) * P, O.Z + y * T)
 	local model = Instance.new("Model")
 	model.Name = def.name
-	local boxes = if buildKitItem(model, def, base, rot, tint) or buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
+	local boxes = if buildKitItem(model, def, base, rot, tint, state) or buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
 	for _, b in ipairs(boxes) do
 		local u0, v0, z0, u1, v1, z1 = b[1], b[2], b[3], b[4], b[5], b[6]
 		local height = math.max((z1 - z0) * P, 0.1)
