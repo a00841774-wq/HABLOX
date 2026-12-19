@@ -46,6 +46,10 @@ local OF: { [string]: string } = {
 	teatrolley = "uncommon", gameshelf = "uncommon", snacktable = "uncommon", puzzlerug = "uncommon",
 	espresso = "rare", pastry = "rare", popcorn = "rare",
 	foosball = "epic", pinball = "epic",
+	-- Library Nook and Music Room (bookstack, musicstand and pianostool are Common).
+	globe = "uncommon", bankerlamp = "uncommon", guitarstand = "uncommon", ladder = "uncommon",
+	readingchair = "rare", writingdesk = "rare", recordplayer = "rare",
+	piano = "epic", drumkit = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

@@ -2778,7 +2778,7 @@ end
 
 -- The collection book: every piece there is, by rarity. Found ones show
 -- their name in their rarity's colour; the rest are question marks.
-local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 } }
+local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 }, { 72, 8000 } }
 function Hud.showCollection(data: { ids: { string }, count: number, paid: number })
 	for _, child in ipairs(collectionPanel:GetChildren()) do
 		if child:IsA("GuiObject") then
@@ -2817,10 +2817,10 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	setsRow.Name = "Sets"
 	setsRow.BackgroundTransparency = 1
 	setsRow.LayoutOrder = 2
-	setsRow.Size = UDim2.fromOffset(4 * 134, 22)
+	setsRow.Size = UDim2.fromOffset(4 * 134, math.ceil(#Sets.LIST / 4) * 24)
 	local setCells = Instance.new("UIGridLayout")
-	setCells.CellSize = UDim2.fromOffset((4 * 134 - (#Sets.LIST - 1) * 4) // #Sets.LIST, 22)
-	setCells.CellPadding = UDim2.fromOffset(4, 0)
+	setCells.CellSize = UDim2.fromOffset(130, 22)
+	setCells.CellPadding = UDim2.fromOffset(4, 2)
 	setCells.SortOrder = Enum.SortOrder.LayoutOrder
 	setCells.Parent = setsRow
 	for i, set in ipairs(Sets.LIST) do

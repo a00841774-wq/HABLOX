@@ -13,6 +13,8 @@ Sets.LIST = {
 	{ id = "snow", name = "Snow Days", pieces = { "snowman", "pinetree", "giftpile", "sled", "cocoa", "icelantern" } },
 	{ id = "cafe", name = "Cafe Corner", pieces = { "espresso", "pastry", "bistrotable", "bistrochair", "menuboard", "teatrolley" } },
 	{ id = "games", name = "Game Night", pieces = { "foosball", "popcorn", "pinball", "gameshelf", "snacktable", "puzzlerug" } },
+	{ id = "library", name = "Library Nook", pieces = { "readingchair", "ladder", "globe", "bankerlamp", "writingdesk", "bookstack" } },
+	{ id = "music", name = "Music Room", pieces = { "piano", "pianostool", "drumkit", "guitarstand", "recordplayer", "musicstand" } },
 } :: { Set }
 
 -- How many pieces of a set are in `found` (a set of piece ids).

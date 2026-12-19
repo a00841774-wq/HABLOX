@@ -1716,6 +1716,235 @@ thing("puzzlerug", "Puzzle Rug", "decor", 2, 2, function()
 	}
 end, { walkable = true, top = 0.85, rotations = { 0 } })
 
+-- Library Nook --------------------------------------------------------------
+
+local LEATHER, LEATHER_DARK, BRASS = 0x7a3b2a, 0x5a2a1e, 0xd9a441
+
+thing("readingchair", "Reading Chair", "seats", 1, 1, function()
+	return {
+		{ 0.2, 0.2, 0, 0.28, 0.28, 4, WOOD_DARK, "Wood" },
+		{ 0.2, 0.72, 0, 0.28, 0.8, 4, WOOD_DARK, "Wood" },
+		{ 0.72, 0.2, 0, 0.8, 0.28, 4, WOOD_DARK, "Wood" },
+		{ 0.72, 0.72, 0, 0.8, 0.8, 4, WOOD_DARK, "Wood" },
+		{ 0.14, 0.12, 4, 0.86, 0.88, 10, LEATHER, "Fabric" },
+		{ 0.3, 0.24, 10, 0.84, 0.76, 12.5, LEATHER_DARK, "Fabric" },
+		-- a tall winged back
+		{ 0.12, 0.12, 10, 0.3, 0.88, 34, LEATHER, "Fabric" },
+		{ 0.3, 0.1, 22, 0.44, 0.2, 34, LEATHER, "Fabric" },
+		{ 0.3, 0.8, 22, 0.44, 0.9, 34, LEATHER, "Fabric" },
+		{ 0.3, 0.1, 10, 0.82, 0.24, 19, LEATHER, "Fabric" },
+		{ 0.3, 0.76, 10, 0.82, 0.9, 19, LEATHER, "Fabric" },
+		{ 0.29, 0.34, 18, 0.31, 0.4, 20, BRASS, "Metal", "ball" },
+		{ 0.29, 0.6, 18, 0.31, 0.66, 20, BRASS, "Metal", "ball" },
+		{ 0.29, 0.34, 26, 0.31, 0.4, 28, BRASS, "Metal", "ball" },
+		{ 0.29, 0.6, 26, 0.31, 0.66, 28, BRASS, "Metal", "ball" },
+	}
+end, seat(12.5))
+
+thing("globe", "Old Globe", "decor", 1, 1, function()
+	return {
+		{ 0.3, 0.3, 0, 0.7, 0.7, 1.5, WOOD_DARK, "Wood", "cyl" },
+		{ 0.46, 0.46, 1.5, 0.54, 0.54, 14, WOOD_DARK, "Wood", "cyl" },
+		{ 0.34, 0.34, 14, 0.66, 0.66, 15.5, BRASS, "Metal", "cyl" },
+		{ 0.24, 0.24, 15, 0.76, 0.76, 31, 0x4a8fc0, nil, "ball" },
+		-- the lands
+		{ 0.34, 0.25, 22, 0.58, 0.45, 29, 0x6aa84f, nil, "ball" },
+		{ 0.5, 0.56, 20, 0.73, 0.74, 26.5, 0x6aa84f, nil, "ball" },
+		{ 0.27, 0.5, 24, 0.45, 0.68, 29.5, 0x6aa84f, nil, "ball" },
+		{ 0.47, 0.47, 31, 0.53, 0.53, 32.5, BRASS, "Metal", "ball" },
+	}
+end)
+
+thing("bankerlamp", "Green Desk Lamp", "lights", 1, 1, function(state: number)
+	return {
+		{ 0.34, 0.3, 0, 0.66, 0.7, 1.5, BRASS, "Metal" },
+		{ 0.47, 0.47, 1.5, 0.53, 0.53, 9, BRASS, "Metal", "cyl" },
+		{ 0.34, 0.2, 9, 0.66, 0.8, 13, 0x2f8a55, if state == 1 then "Neon" else "Glass" },
+		{ 0.4, 0.26, 8.2, 0.6, 0.74, 9, if state == 1 then 0xfff0b8 else 0xd8d2bc, if state == 1 then "Neon" else nil },
+		{ 0.48, 0.6, 4, 0.52, 0.64, 7, BRASS, "Metal" },
+	}
+end, { toggle = true, use = "toggle" })
+
+thing("writingdesk", "Writing Desk", "tables", 1, 2, function()
+	return concat(legs(0.16, 0.12, 0.84, 1.88, 14, 0.09, WOOD_DARK, "Wood"), {
+		{ 0.12, 0.08, 11, 0.88, 1.92, 14, WOOD_DARK, "Wood" },
+		{ 0.1, 0.06, 14, 0.9, 1.94, 15.5, WOOD, "Wood" },
+		{ 0.24, 0.3, 15.5, 0.8, 1.7, 15.8, 0x2f6a4a, "Fabric" },
+		-- drawers at the front, with brass knobs
+		{ 0.88, 0.2, 11.5, 0.89, 0.9, 13.5, WOOD, "Wood" },
+		{ 0.88, 1.1, 11.5, 0.89, 1.8, 13.5, WOOD, "Wood" },
+		{ 0.89, 0.52, 12, 0.91, 0.58, 13, BRASS, "Metal", "ball" },
+		{ 0.89, 1.42, 12, 0.91, 1.48, 13, BRASS, "Metal", "ball" },
+		-- a letter, an inkwell and a quill
+		{ 0.4, 0.8, 15.8, 0.72, 1.2, 16, CREAM, nil },
+		{ 0.3, 1.4, 15.8, 0.4, 1.5, 17.6, NAVY, nil, "cyl" },
+		{ 0.34, 1.44, 17.6, 0.36, 1.46, 21.5, WHITE, nil },
+		{ 0.32, 1.42, 19.5, 0.38, 1.48, 22, WHITE, nil, "ball" },
+	})
+end, { top = 15.8 })
+
+thing("bookstack", "Stack of Books", "decor", 1, 1, function()
+	return {
+		{ 0.24, 0.2, 0, 0.76, 0.8, 3, RED, nil },
+		{ 0.26, 0.22, 0.4, 0.77, 0.78, 2.6, CREAM, nil },
+		{ 0.28, 0.26, 3, 0.74, 0.76, 5.6, NAVY, nil },
+		{ 0.3, 0.28, 3.4, 0.75, 0.74, 5.2, CREAM, nil },
+		{ 0.22, 0.3, 5.6, 0.7, 0.84, 8.4, 0x2f8a55, nil },
+		{ 0.24, 0.32, 6, 0.71, 0.82, 8, CREAM, nil },
+		{ 0.32, 0.34, 8.4, 0.68, 0.74, 10.6, YELLOW, nil },
+		-- a cup of tea on top
+		{ 0.42, 0.46, 10.6, 0.58, 0.62, 13, WHITE, nil, "cyl" },
+		{ 0.44, 0.48, 12.6, 0.56, 0.6, 13.1, 0xa8683a, nil, "cyl" },
+	}
+end)
+
+thing("ladder", "Ladder Shelf", "decor", 1, 1, function()
+	local boxes: { Box } = {
+		{ 0.1, 0.12, 0, 0.16, 0.18, 40, WOOD_DARK, "Wood" },
+		{ 0.1, 0.82, 0, 0.16, 0.88, 40, WOOD_DARK, "Wood" },
+		{ 0.56, 0.12, 0, 0.62, 0.18, 12, WOOD_DARK, "Wood" },
+		{ 0.56, 0.82, 0, 0.62, 0.88, 12, WOOD_DARK, "Wood" },
+	}
+	-- shelves that get shallower towards the top, each with its own things
+	local depth = { 0.62, 0.5, 0.4, 0.3 }
+	local colors = { RED, NAVY, 0x2f8a55, YELLOW, PURPLE, TEAL }
+	for i, d in ipairs(depth) do
+		local z = 2 + (i - 1) * 10
+		table.insert(boxes, { 0.1, 0.12, z, d, 0.88, z + 1.2, WOOD, "Wood" })
+		local v = 0.2
+		for b = 1, 5 - i do
+			local h = 5 + ((i * 3 + b * 5) % 3)
+			table.insert(boxes, { 0.14, v, z + 1.2, d - 0.06, v + 0.1, z + 1.2 + h, colors[(i * 2 + b * 5) % #colors + 1], nil })
+			v += 0.115
+		end
+	end
+	table.insert(boxes, { 0.16, 0.6, 33.2, 0.28, 0.76, 37, TERRA, nil, "cyl" })
+	table.insert(boxes, { 0.13, 0.57, 36.5, 0.31, 0.79, 41, LEAF, "Grass", "ball" })
+	return boxes
+end)
+
+-- Music Room ----------------------------------------------------------------
+
+thing("piano", "Upright Piano", "fun", 1, 2, function()
+	local boxes: { Box } = {
+		{ 0.12, 0.06, 0, 0.5, 1.94, 30, BLACK, nil },
+		{ 0.1, 0.04, 30, 0.52, 1.96, 31.5, BLACK, nil },
+		{ 0.5, 0.06, 12, 0.8, 1.94, 15, BLACK, nil },
+		{ 0.5, 0.06, 0, 0.58, 0.14, 12, BLACK, nil },
+		{ 0.5, 1.86, 0, 0.58, 1.94, 12, BLACK, nil },
+		{ 0.52, 0.12, 15, 0.78, 1.88, 15.6, WHITE, nil },
+		-- the music desk with a sheet, and brass pedals
+		{ 0.5, 0.6, 19, 0.53, 1.4, 26, 0x2a2a2e, nil },
+		{ 0.53, 0.74, 19.5, 0.54, 1.26, 25.5, CREAM, nil },
+		{ 0.5, 0.86, 0, 0.6, 0.92, 1, BRASS, "Metal" },
+		{ 0.5, 1.08, 0, 0.6, 1.14, 1, BRASS, "Metal" },
+		{ 0.5, 0.3, 27.5, 0.51, 0.7, 28.5, GOLD, "Metal" },
+	}
+	-- black keys in their twos and threes
+	local v = 0.2
+	for i = 1, 17 do
+		if i % 7 ~= 3 and i % 7 ~= 0 then
+			table.insert(boxes, { 0.52, v, 15.6, 0.68, v + 0.05, 16.3, BLACK, nil })
+		end
+		v += 0.097
+	end
+	return boxes
+end)
+
+thing("pianostool", "Piano Stool", "seats", 1, 1, function()
+	return {
+		{ 0.26, 0.26, 0, 0.32, 0.32, 9, BLACK, nil },
+		{ 0.26, 0.68, 0, 0.32, 0.74, 9, BLACK, nil },
+		{ 0.68, 0.26, 0, 0.74, 0.32, 9, BLACK, nil },
+		{ 0.68, 0.68, 0, 0.74, 0.74, 9, BLACK, nil },
+		{ 0.22, 0.18, 9, 0.78, 0.82, 10.5, BLACK, nil },
+		{ 0.24, 0.2, 10.5, 0.76, 0.8, 12.5, RED_DARK, "Fabric" },
+	}
+end, seat(12.5))
+
+thing("drumkit", "Drum Kit", "fun", 2, 2, function()
+	return {
+		{ 0.3, 0.3, 0, 1.7, 1.7, 0.5, RED_DARK, "Fabric", "cyl" },
+		-- bass drum, lying on its side facing the front
+		{ 0.86, 0.64, 0.5, 1.4, 1.36, 15, RED, nil, "ball" },
+		{ 1.0, 0.72, 2.2, 1.46, 1.28, 13.3, CREAM, nil, "ball" },
+		-- snare and floor tom
+		{ 0.62, 0.36, 0.5, 0.68, 0.42, 11, STEEL, "Metal", "cyl" },
+		{ 0.44, 0.18, 11, 0.86, 0.6, 14.5, RED, nil, "cyl" },
+		{ 0.42, 0.16, 14.5, 0.88, 0.62, 15.1, CREAM, nil, "cyl" },
+		{ 0.4, 1.32, 0.5, 0.92, 1.84, 12, RED, nil, "cyl" },
+		{ 0.38, 1.3, 12, 0.94, 1.86, 12.6, CREAM, nil, "cyl" },
+		-- two toms on top of the bass drum
+		{ 0.96, 0.56, 15.5, 1.32, 0.92, 20, RED, nil, "cyl" },
+		{ 0.94, 0.54, 20, 1.34, 0.94, 20.6, CREAM, nil, "cyl" },
+		{ 0.96, 1.08, 15.5, 1.32, 1.44, 20, RED, nil, "cyl" },
+		{ 0.94, 1.06, 20, 1.34, 1.46, 20.6, CREAM, nil, "cyl" },
+		-- cymbals on stands
+		{ 1.3, 0.22, 0.5, 1.35, 0.27, 24, STEEL, "Metal", "cyl" },
+		{ 1.12, 0.04, 24, 1.53, 0.45, 24.6, BRASS, "Metal", "cyl" },
+		{ 1.3, 1.73, 0.5, 1.35, 1.78, 26, STEEL, "Metal", "cyl" },
+		{ 1.1, 1.53, 26, 1.55, 1.98, 26.6, BRASS, "Metal", "cyl" },
+		-- the drummer's stool
+		{ 0.2, 0.92, 0.5, 0.26, 0.98, 9, STEEL, "Metal", "cyl" },
+		{ 0.06, 0.78, 9, 0.4, 1.12, 11, BLACK, "Fabric", "cyl" },
+	}
+end)
+
+thing("guitarstand", "Guitar on a Stand", "decor", 1, 1, function()
+	return {
+		{ 0.3, 0.3, 0, 0.36, 0.7, 1, BLACK, "Metal" },
+		{ 0.3, 0.47, 0, 0.36, 0.53, 14, BLACK, "Metal" },
+		{ 0.36, 0.3, 0, 0.7, 0.36, 1, BLACK, "Metal" },
+		{ 0.36, 0.64, 0, 0.7, 0.7, 1, BLACK, "Metal" },
+		-- the body, the neck and the head
+		{ 0.38, 0.24, 2, 0.5, 0.76, 13, 0xd9883a, "Wood", "cyl" },
+		{ 0.38, 0.3, 11, 0.5, 0.7, 19, 0xd9883a, "Wood", "cyl" },
+		{ 0.5, 0.42, 8, 0.51, 0.58, 13, BLACK, nil, "cyl" },
+		{ 0.41, 0.46, 19, 0.47, 0.54, 33, WOOD_DARK, "Wood" },
+		{ 0.4, 0.44, 33, 0.48, 0.56, 37, WOOD_DARK, "Wood" },
+		{ 0.47, 0.49, 5, 0.475, 0.51, 33, CREAM, nil },
+		{ 0.42, 0.41, 34, 0.46, 0.44, 35, STEEL, "Metal" },
+		{ 0.42, 0.56, 34, 0.46, 0.59, 35, STEEL, "Metal" },
+	}
+end)
+
+thing("recordplayer", "Record Player", "party", 1, 1, function(state: number)
+	return {
+		{ 0.2, 0.2, 0, 0.26, 0.26, 10, WOOD_DARK, "Wood" },
+		{ 0.2, 0.74, 0, 0.26, 0.8, 10, WOOD_DARK, "Wood" },
+		{ 0.74, 0.2, 0, 0.8, 0.26, 10, WOOD_DARK, "Wood" },
+		{ 0.74, 0.74, 0, 0.8, 0.8, 10, WOOD_DARK, "Wood" },
+		{ 0.16, 0.16, 10, 0.84, 0.84, 15, 0x3fa8a0, nil },
+		{ 0.84, 0.22, 11, 0.85, 0.78, 14, 0xd9c7a0, "Fabric" },
+		-- the record, its label, the arm, a little light
+		{ 0.24, 0.22, 15, 0.7, 0.68, 15.6, BLACK, nil, "cyl" },
+		{ 0.4, 0.38, 15.6, 0.54, 0.52, 15.8, if state == 1 then RED else YELLOW, nil, "cyl" },
+		{ 0.72, 0.66, 15, 0.8, 0.74, 17, STEEL, "Metal", "cyl" },
+		{ 0.56, 0.5, 16.4, 0.78, 0.72, 17, STEEL, "Metal" },
+		{ 0.72, 0.24, 15, 0.78, 0.3, 15.6, if state == 1 then 0x7cf08a else 0x5a6a5a, if state == 1 then "Neon" else nil, "ball" },
+		-- records leaning underneath
+		{ 0.3, 0.28, 0, 0.34, 0.72, 8, RED, nil },
+		{ 0.36, 0.28, 0, 0.4, 0.72, 8, NAVY, nil },
+		{ 0.42, 0.28, 0, 0.46, 0.72, 8, YELLOW, nil },
+		{ 0.48, 0.28, 0, 0.52, 0.72, 8, 0x2f8a55, nil },
+	}
+end, { toggle = true, use = "toggle", useLabel = "Spin" })
+
+thing("musicstand", "Music Stand", "decor", 1, 1, function()
+	return {
+		{ 0.34, 0.34, 0, 0.66, 0.66, 1, BLACK, "Metal", "cyl" },
+		{ 0.47, 0.47, 1, 0.53, 0.53, 22, BLACK, "Metal", "cyl" },
+		{ 0.5, 0.2, 21, 0.54, 0.8, 30, BLACK, "Metal" },
+		{ 0.54, 0.2, 21, 0.6, 0.8, 22, BLACK, "Metal" },
+		{ 0.54, 0.24, 22, 0.55, 0.49, 29.5, CREAM, nil },
+		{ 0.54, 0.51, 22, 0.55, 0.76, 29.5, CREAM, nil },
+		{ 0.55, 0.28, 27, 0.555, 0.46, 27.5, BLACK, nil },
+		{ 0.55, 0.28, 25, 0.555, 0.46, 25.5, BLACK, nil },
+		{ 0.55, 0.54, 27, 0.555, 0.72, 27.5, BLACK, nil },
+		{ 0.55, 0.54, 25, 0.555, 0.72, 25.5, BLACK, nil },
+	}
+end)
+
 -- All tiles a piece covers when its corner is at (x, y).
 function Furniture.tiles(def: Def, x: number, y: number, rot: number): { { number } }
 	local w, d = Furniture.footprint(def, rot)
