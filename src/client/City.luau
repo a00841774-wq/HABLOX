@@ -41,6 +41,7 @@ local PAINTS = { rgb(196, 54, 48), rgb(44, 92, 168), rgb(226, 226, 222), rgb(40,
 local CAB = rgb(246, 196, 38)
 local SHIRTS = { rgb(206, 70, 70), rgb(70, 120, 200), rgb(240, 200, 80), rgb(90, 170, 110), rgb(230, 230, 230), rgb(60, 60, 70), rgb(200, 120, 180), rgb(240, 140, 60), rgb(110, 90, 160) }
 local SKINS = { rgb(244, 204, 170), rgb(214, 160, 120), rgb(160, 110, 80), rgb(110, 76, 56), rgb(250, 222, 196) }
+local HATS = { rgb(60, 60, 70), rgb(120, 72, 44), rgb(186, 52, 52), rgb(40, 90, 110) }
 local HAIRS = { rgb(40, 30, 26), rgb(96, 60, 36), rgb(200, 160, 80), rgb(150, 150, 156), rgb(170, 60, 40), rgb(30, 60, 110) }
 local WINDOW_DAY = rgb(150, 186, 208)
 local WINDOW_DARK = rgb(36, 40, 58)
@@ -56,7 +57,8 @@ local roomAt = Vector3.zero
 local roomW, roomD = 0, 0
 local random = Random.new(7)
 
-type Ent = { s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart? }
+type Limb = { part: BasePart, joint: CFrame, swing: number }
+type Ent = { limbs: { Limb }?, s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart? }
 type Lane = { len: number, axis: string?, stops: { number }, ents: { Ent }, car: boolean, at: (s: number) -> (number, number, number, number) }
 local lanes: { Lane } = {}
 local buckets: { [string]: { folder: Folder, bu: number, bv: number, shown: boolean } } = {}
@@ -73,6 +75,26 @@ local builtKey = ""
 local busy = false
 local leaves: Part? = nil
 local wantUp = 0
+
+-- The Blender pieces (tools/blender/city_assets.py). Each is one plain
+-- colour and faces +X; without them the city falls back to simple blocks.
+local FACE = CFrame.Angles(0, math.pi / 2, 0) -- turns +X to where a model looks
+local function piece(name: string, parent: Instance, cf: CFrame, color: Color3, scale: number?): MeshPart?
+	local models = ReplicatedStorage:FindFirstChild("CityModels")
+	local source = models and models:FindFirstChild(name)
+	if not (source and source:IsA("MeshPart")) then
+		return nil
+	end
+	local p = source:Clone()
+	if scale then
+		p.Size *= scale
+		p.PivotOffset = p.PivotOffset.Rotation + p.PivotOffset.Position * scale
+	end
+	p.Color = color
+	p:PivotTo(cf)
+	p.Parent = parent
+	return p
+end
 
 local function at(u: number, y: number, v: number): Vector3
 	return Vector3.new(origin.X + u, origin.Y + y, origin.Z + v)
@@ -432,8 +454,17 @@ end
 function tree(u: number, v: number)
 	local parent = bucket(u, v)
 	box(parent, u - 1.8, u + 1.8, v - 1.8, v + 1.8, 0.4, 0.9, rgb(84, 78, 74), Enum.Material.Concrete)
-	box(parent, u - 0.5, u + 0.5, v - 0.5, v + 0.5, 0.9, 8, rgb(90, 62, 44), Enum.Material.Wood)
 	local leaf = if random:NextNumber() < 0.3 then rgb(206, 130, 50) else rgb(64, 130, 72)
+	local grown = random:NextNumber(0.85, 1.15)
+	local turn = CFrame.new(at(u, 0.9, v)) * CFrame.Angles(0, random:NextNumber(0, 6.28), 0)
+	if piece("treeTrunk", parent, turn, rgb(90, 62, 44), grown) then
+		local top = piece("treeLeaves", parent, turn, leaf:Lerp(rgb(40, 90, 50), random:NextNumber(0, 0.3)), grown)
+		if top then
+			tint(top)
+		end
+		return
+	end
+	box(parent, u - 0.5, u + 0.5, v - 0.5, v + 0.5, 0.9, 8, rgb(90, 62, 44), Enum.Material.Wood)
 	for i, r in ipairs({ 7.5, 5.5 }) do
 		local ball = P(parent, Vector3.new(r, r, r), at(u + (i - 1) * 1.2, 9 + i * 2.2, v - (i - 1) * 0.8), leaf:Lerp(Color3.new(0, 0, 0), (i - 1) * 0.12), Enum.Material.Grass)
 		ball.Shape = Enum.PartType.Ball
@@ -504,6 +535,31 @@ local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart
 		return P(m, Vector3.new(x, y, z), Vector3.new(0, cy, cz), c, material)
 	end
 	local glass = rgb(46, 58, 76)
+	local set = if kind == "bus" then "bus" elseif kind == "van" then "van" else "car"
+	if piece(set .. "Body", m, FACE, color) then
+		piece(set .. "Glass", m, FACE, glass)
+		piece(set .. "Dark", m, FACE, rgb(24, 24, 28))
+		if kind == "bus" then
+			local sign = piece("busSign", m, FACE, rgb(255, 226, 140))
+			if sign then
+				sign.Material = Enum.Material.Neon
+			end
+		elseif kind == "taxi" then
+			b(2.2, 0.8, 1, 5.7, 0.8, rgb(255, 244, 200), Enum.Material.Neon)
+			b(6.12, 0.5, long - 5, 2.2, 0.3, rgb(30, 30, 34))
+		end
+		local top = if kind == "bus" then 2.6 else 2.4
+		local wide = if kind == "bus" then 1.5 else 1.3
+		local head = b(5.4, 0.6, 0.3, top, -long / 2 + 0.02, rgb(255, 244, 200))
+		local tail = b(5.4, 0.5, 0.3, top, long / 2 - 0.02, rgb(190, 30, 30))
+		-- (only the two ends of each bar show: the middle is behind the grille)
+		b(5.4 - 2 * wide, 0.7, 0.34, top, -long / 2 + 0.02, rgb(24, 24, 28))
+		b(5.4 - 2 * wide, 0.6, 0.34, top, long / 2 - 0.02, color)
+		local beam = b(6, 0.06, 11, 0.06, -long / 2 - 5.6, rgb(255, 236, 170), Enum.Material.Neon)
+		beam.Transparency = 1
+		m.WorldPivot = CFrame.new()
+		return m, head, beam, tail
+	end
 	if kind == "bus" then
 		b(7, 6.6, long, 4.3, 0, color)
 		b(7.2, 2.4, long - 3, 5.4, 0.4, glass)
@@ -532,16 +588,43 @@ local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart
 	return m, head, beam, tail
 end
 
-local function personModel(): Model
+local function personModel(): (Model, { Limb }?)
 	local m = Instance.new("Model")
 	local tall = random:NextNumber(0.9, 1.08)
 	local legs = if random:NextNumber() < 0.6 then rgb(44, 52, 78) else rgb(60, 56, 52)
+	local shirt, skin, hair = SHIRTS[random:NextInteger(1, #SHIRTS)], SKINS[random:NextInteger(1, #SKINS)], HAIRS[random:NextInteger(1, #HAIRS)]
+	local coat = random:NextNumber() < 0.3
+	if piece(if coat then "pCoat" else "pTorso", m, FACE, shirt, tall) then
+		piece("pHead", m, FACE, skin, tall)
+		local look = random:NextNumber()
+		piece(if look < 0.45 then "pHairB" else "pHairA", m, FACE, hair, tall)
+		if look > 0.85 then
+			piece("pHat", m, FACE, HATS[random:NextInteger(1, #HATS)], tall)
+		end
+		-- Arms and legs hang from their joints, so they can swing.
+		local limbs: { Limb } = {}
+		for _, side in ipairs({ -1, 1 }) do
+			local hip = FACE * CFrame.new(0, 2.3 * tall, side * 0.45 * tall)
+			local leg = piece("pLeg", m, hip, legs, tall)
+			if leg then
+				table.insert(limbs, { part = leg, joint = hip, swing = side })
+			end
+			local shoulder = FACE * CFrame.new(0, 4.3 * tall, side * (if coat then 1.22 else 1.14) * tall)
+			local arm, hand = piece("pArm", m, shoulder, shirt, tall), piece("pHand", m, shoulder, skin, tall)
+			if arm and hand then
+				table.insert(limbs, { part = arm, joint = shoulder, swing = -side })
+				table.insert(limbs, { part = hand, joint = shoulder, swing = -side })
+			end
+		end
+		m.WorldPivot = CFrame.new()
+		return m, limbs
+	end
 	P(m, Vector3.new(1.7, 2.3 * tall, 0.9), Vector3.new(0, 1.15 * tall, 0), legs)
 	P(m, Vector3.new(2.1, 2.1 * tall, 1.1), Vector3.new(0, 3.35 * tall, 0), SHIRTS[random:NextInteger(1, #SHIRTS)])
 	P(m, Vector3.new(1.3, 1.3, 1.3), Vector3.new(0, 4.4 * tall + 0.65, 0), SKINS[random:NextInteger(1, #SKINS)])
 	P(m, Vector3.new(1.45, 0.5, 1.45), Vector3.new(0, 4.4 * tall + 1.4, 0.05), HAIRS[random:NextInteger(1, #HAIRS)])
 	m.WorldPivot = CFrame.new()
-	return m
+	return m, nil
 end
 
 -- A straight lane along one axis, at `fixed` on the other, going up or down.
@@ -626,9 +709,9 @@ local function buildTraffic(parent: Instance)
 		return { s = 0, v = 0, vmax = random:NextNumber(19, 25), half = if kind == "bus" then 13 elseif kind == "van" then 7.5 else 6.5, off = 0, side = 0, model = m, phase = 0, taxi = taxi, hold = 0, skip = false, aside = false, head = head, beam = beam, tail = tail }
 	end
 	local function person(): Ent
-		local m = personModel()
+		local m, limbs = personModel()
 		m.Parent = moving
-		return { s = 0, v = 0, vmax = random:NextNumber(4.5, 7.5), half = 0.8, off = random:NextNumber(-2.6, 2.6), side = 0, model = m, phase = random:NextNumber(0, 6), hold = 0, skip = false, aside = false }
+		return { limbs = limbs, s = 0, v = 0, vmax = random:NextNumber(4.5, 7.5), half = 0.8, off = random:NextNumber(-2.6, 2.6), side = 0, model = m, phase = random:NextNumber(0, 6), hold = 0, skip = false, aside = false }
 	end
 	for _, road in ipairs(roads()) do
 		local alongV = road[1] :: boolean
@@ -835,9 +918,17 @@ local function moveLane(lane: Lane, dt: number, t: number)
 		u += -dv * side
 		v += du * side
 		if math.abs(u - W / 2) < SEEN + W / 2 and math.abs(v - D / 2) < SEEN + D / 2 then
-			local y = if lane.car then -0.2 else 0.4 + (if e.v > 1 then math.abs(math.sin(t * 9 + e.phase)) * 0.22 else 0)
+			local y = if lane.car then -0.2 elseif e.limbs then 0.4 + (if e.v > 1 then math.abs(math.cos(t * (5 + e.vmax * 0.7) + e.phase)) * 0.14 else 0) else 0.4 + (if e.v > 1 then math.abs(math.sin(t * 9 + e.phase)) * 0.22 else 0)
 			local pos = at(u, y, v)
-			e.model:PivotTo(CFrame.lookAt(pos, pos + Vector3.new(du, 0, dv)))
+			local root = CFrame.lookAt(pos, pos + Vector3.new(du, 0, dv))
+			e.model:PivotTo(root)
+			if e.limbs then
+				-- Walking: legs and arms swing opposite ways, faster when hurrying.
+				local stride = math.sin(t * (5 + e.vmax * 0.7) + e.phase) * 0.62 * math.min(1, e.v / 3)
+				for _, limb in ipairs(e.limbs) do
+					limb.part:PivotTo(root * limb.joint * CFrame.Angles(0, 0, stride * limb.swing))
+				end
+			end
 			if e.tail and night ~= nil then
 				-- Brake lights.
 				e.tail.Color = if want < e.v - 0.5 or e.v < 0.5 then rgb(255, 40, 40) else rgb(150, 26, 26)
