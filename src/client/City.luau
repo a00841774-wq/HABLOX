@@ -806,7 +806,7 @@ end
 ----------------------------------------------------------------------------
 
 -- Built at the world's middle, nose towards -Z, wheels on y = 0.
-local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart, BasePart)
+local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart, BasePart, { Limb }?)
 	local m = Instance.new("Model")
 	local long = if kind == "bus" then 26 elseif kind == "van" then 15 else 13
 	local function b(x: number, y: number, z: number, cy: number, cz: number, c: Color3, material: Enum.Material?): Part
@@ -835,8 +835,20 @@ local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart
 		b(5.4 - 2 * wide, 0.6, 0.34, top, long / 2 - 0.02, color)
 		local beam = b(6, 0.06, 11, 0.06, -long / 2 - 5.6, rgb(255, 236, 170), Enum.Material.Neon)
 		beam.Transparency = 1
+		-- Spokes on every wheel, so you can see them turn.
+		local hubs: { Limb } = {}
+		local axle = if kind == "bus" then { -8.5, 8.5, 3.55, 1.25 } elseif kind == "van" then { -4.6, 4.9, 3.25, 1.1 } else { -4.0, 4.0, 3.05, 1.05 }
+		for i = 1, 2 do
+			for _, side in ipairs({ -1, 1 }) do
+				local joint = FACE * CFrame.new(axle[i], axle[4], side * (axle[3] + 0.05))
+				local hub = piece("wheelHub", m, joint, rgb(200, 204, 210), axle[4] / 1.05)
+				if hub then
+					table.insert(hubs, { part = hub, joint = joint, swing = 1 / axle[4] })
+				end
+			end
+		end
 		m.WorldPivot = CFrame.new()
-		return m, head, beam, tail
+		return m, head, beam, tail, if #hubs > 0 then hubs else nil
 	end
 	if kind == "bus" then
 		b(7, 6.6, long, 4.3, 0, color)
@@ -863,7 +875,7 @@ local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart
 	local beam = b(6, 0.06, 11, 0.06, -long / 2 - 5.6, rgb(255, 236, 170), Enum.Material.Neon)
 	beam.Transparency = 1
 	m.WorldPivot = CFrame.new()
-	return m, head, beam, tail
+	return m, head, beam, tail, nil
 end
 
 local function personModel(): (Model, { Limb }?)
@@ -982,9 +994,9 @@ local function buildTraffic(parent: Instance)
 		local roll = random:NextNumber()
 		local kind = if taxi then "taxi" elseif roll < 0.12 then "bus" elseif roll < 0.3 then "van" elseif roll < 0.45 then "taxi" else "sedan"
 		local color = if kind == "taxi" then CAB elseif kind == "bus" then rgb(60, 110, 170) else PAINTS[random:NextInteger(1, #PAINTS)]
-		local m, head, beam, tail = carModel(kind, color)
+		local m, head, beam, tail, hubs = carModel(kind, color)
 		m.Parent = moving
-		return { s = 0, v = 0, vmax = random:NextNumber(19, 25), half = if kind == "bus" then 13 elseif kind == "van" then 7.5 else 6.5, off = 0, side = 0, model = m, phase = 0, taxi = taxi, hold = 0, skip = false, aside = false, head = head, beam = beam, tail = tail }
+		return { limbs = hubs, s = 0, v = 0, vmax = random:NextNumber(19, 25), half = if kind == "bus" then 13 elseif kind == "van" then 7.5 else 6.5, off = 0, side = 0, model = m, phase = 0, taxi = taxi, hold = 0, skip = false, aside = false, head = head, beam = beam, tail = tail }
 	end
 	local function person(): Ent
 		local m, limbs = personModel()
@@ -1204,6 +1216,9 @@ local function moveLane(lane: Lane, dt: number, t: number)
 		local step = want - e.v
 		e.v += math.clamp(step, -(if lane.car then 60 else 30) * dt, (if lane.car then 12 else 20) * dt)
 		e.s += e.v * dt
+		if lane.car then
+			e.phase = (e.phase + e.v * dt) % 1000 -- how far the wheels have rolled
+		end
 		if e.s >= lane.len then
 			e.s -= lane.len
 			wrapped = true
@@ -1216,11 +1231,16 @@ local function moveLane(lane: Lane, dt: number, t: number)
 		u += -dv * side
 		v += du * side
 		if math.abs(u - W / 2) < SEEN + W / 2 and math.abs(v - D / 2) < SEEN + D / 2 then
-			local y = if lane.car then -0.2 elseif e.limbs then 0.4 + (if e.v > 1 then math.abs(math.cos(t * (5 + e.vmax * 0.7) + e.phase)) * 0.14 else 0) else 0.4 + (if e.v > 1 then math.abs(math.sin(t * 9 + e.phase)) * 0.22 else 0)
+			-- (a car rides on soft springs: it bobs a little as it goes)
+			local y = if lane.car then -0.2 + math.sin(e.phase * 0.55) * 0.05 * math.min(1, e.v / 10) elseif e.limbs then 0.4 + (if e.v > 1 then math.abs(math.cos(t * (5 + e.vmax * 0.7) + e.phase)) * 0.14 else 0) else 0.4 + (if e.v > 1 then math.abs(math.sin(t * 9 + e.phase)) * 0.22 else 0)
 			local pos = at(u, y, v)
 			local root = CFrame.lookAt(pos, pos + Vector3.new(du, 0, dv))
 			e.model:PivotTo(root)
-			if e.limbs then
+			if e.limbs and lane.car then
+				for _, hub in ipairs(e.limbs) do
+					hub.part:PivotTo(root * hub.joint * CFrame.Angles(0, 0, -e.phase * hub.swing))
+				end
+			elseif e.limbs then
 				-- Walking: legs and arms swing opposite ways, faster when hurrying.
 				local stride = math.sin(t * (5 + e.vmax * 0.7) + e.phase) * 0.62 * math.min(1, e.v / 3)
 				for _, limb in ipairs(e.limbs) do

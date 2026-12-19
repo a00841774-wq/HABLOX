@@ -1,6 +1,7 @@
 --!strict
 -- Small movements that make a room feel lived in (only on this screen):
--- leaves sway, balloons bob, screens change and the pine's bulbs twinkle.
+-- leaves sway, flames dance, balloons bob, screens change and the pine's
+-- bulbs twinkle.
 
 local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
@@ -57,6 +58,17 @@ RunService.Heartbeat:Connect(function(dt)
 				local half = leaf.Size.Y / 2
 				leaf.CFrame = home.still.CFrame * home.at * CFrame.new(0, -half, 0) * CFrame.Angles(a, 0, b) * CFrame.new(0, half, 0)
 			end
+		end
+	end
+	-- Fire: six frames made in Blender, shown one after another. Each fire
+	-- keeps its own time, so two fireplaces never dance in step.
+	for _, flame in ipairs(CollectionService:GetTagged("HabloxFlame")) do
+		if flame:IsA("BasePart") then
+			local frame = (flame:GetAttribute("Frame") or 1) :: number
+			local model = flame.Parent
+			local phase = if model and model:IsA("Model") then (model:GetPivot().Position.X * 0.37 + model:GetPivot().Position.Z * 0.61) else 0
+			local now = math.floor(t * 9 + phase) % 6 + 1
+			flame.Transparency = if frame == now then 0 else 1
 		end
 	end
 	-- Balloons tug at their strings.

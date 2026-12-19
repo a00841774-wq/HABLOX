@@ -1046,10 +1046,36 @@ local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, ro
 			end
 		end
 	elseif mesh == "fireplace" and state == 1 then
-		local flames = Meshes.place(model, "fireplaceGlow", at, def.scale)
+		-- Six frames of flame made in Blender, shown one after another
+		-- (client/Alive); the old still flames if they are missing.
+		local flames = Meshes.place(model, "fire1", at, def.scale)
+		local ember = Color3.fromRGB(255, 150, 50)
+		if flames then
+			ember = Color3.fromRGB(255, 92, 22)
+			flames:SetAttribute("Frame", 1)
+			flames:AddTag("HabloxFlame")
+			for i = 1, 6 do
+				local core = Meshes.place(model, "fireCore" .. i, at, def.scale)
+				local outer = if i == 1 then flames else Meshes.place(model, "fire" .. i, at, def.scale)
+				for _, frame in ipairs({ outer, core }) do
+					if frame then
+						frame.CanCollide = false
+						frame.CanQuery = false
+						frame.CastShadow = false
+						frame.Material = Enum.Material.Neon
+						frame.Color = if frame == core then Color3.fromRGB(255, 206, 84) else Color3.fromRGB(255, 92, 22)
+						frame.Transparency = if i == 1 then 0 else 1
+						frame:SetAttribute("Frame", i)
+						frame:AddTag("HabloxFlame")
+					end
+				end
+			end
+		else
+			flames = Meshes.place(model, "fireplaceGlow", at, def.scale)
+		end
 		if flames then
 			flames.CanCollide = false
-			Meshes.glow(flames, Color3.fromRGB(255, 150, 50), Color3.fromRGB(255, 190, 140), 22, 0.75, true)
+			Meshes.glow(flames, ember, Color3.fromRGB(255, 190, 140), 22, 0.75, true)
 			local hearth = Instance.new("Attachment")
 			hearth.Parent = flames
 			hearth.WorldPosition = (at * CFrame.new(Vector3.new(1.7, 1.5, 4) * (def.scale or Vector3.one))).Position
