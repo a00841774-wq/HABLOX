@@ -258,6 +258,8 @@ function Vibe.setEditing(on: boolean)
 	workLight = on
 end
 
+local songId: string, songSince: number? = "", nil
+
 function Vibe.set(id: string, roomGrid: any, vibe: any?)
 	local clean = Looks.cleanVibe(vibe)
 	local origin = roomGrid.origin or Vector3.zero
@@ -273,8 +275,20 @@ function Vibe.set(id: string, roomGrid: any, vibe: any?)
 		wanted[name] = on
 	end
 	refreshEffects()
-	Music.setRoom(Looks.song(clean.song), (vibe and vibe.since) :: number?)
+	songId, songSince = clean.song, (vibe and vibe.since) :: number?
+	Music.setRoom(Looks.track(songId, songSince, workspace:GetServerTimeNow()))
 end
+
+-- A playlist moves on to its next song by itself.
+task.spawn(function()
+	while true do
+		task.wait(2)
+		local song = Looks.song(songId)
+		if song and song.mix then
+			Music.setRoom(Looks.track(songId, songSince, workspace:GetServerTimeNow()))
+		end
+	end
+end)
 
 -- The glow the room was built with: brighter by candlelight, off in a club.
 local lampCheck = 0

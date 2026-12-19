@@ -218,7 +218,10 @@ local function tune(door: Door?)
 	loadToken += 1
 	local token = loadToken
 	sound:Stop()
-	local song = door and Looks.song(door.song)
+	local song, began = nil :: Looks.Song?, nil :: number?
+	if door then
+		song, began = Looks.track(door.song, door.since, Workspace:GetServerTimeNow())
+	end
 	if not door or not song then
 		sound.SoundId = ""
 		return
@@ -231,8 +234,8 @@ local function tune(door: Door?)
 			task.wait(0.1)
 		end
 		if loadToken == token and sound.IsLoaded and sound.TimeLength > 0 then
-			if door.since then
-				sound.TimePosition = math.max(0, Workspace:GetServerTimeNow() - door.since) % sound.TimeLength
+			if began then
+				sound.TimePosition = math.max(0, Workspace:GetServerTimeNow() - began) % sound.TimeLength
 			end
 			sound:Play()
 		end

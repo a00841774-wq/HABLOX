@@ -394,6 +394,25 @@ local function vibePage(parent: Instance): Frame
 	local function send()
 		callbacks.onVibe({ song = vibe.song, mood = vibe.mood, fx = table.clone(vibe.fx) })
 	end
+	local themes = namedStrip(p, 0, Text.get("vibe.theme"))
+	for i, theme in ipairs(Looks.THEMES) do
+		chip(themes, i, Text.get("theme." .. theme.id), function()
+			if vibe.song ~= theme.song or vibe.mood ~= theme.mood then
+				return false
+			end
+			local n = 0
+			for _ in pairs(vibe.fx) do
+				n += 1
+			end
+			return n == #theme.fx
+		end, function()
+			vibe.song, vibe.mood, vibe.fx = theme.song, theme.mood, {}
+			for _, name in ipairs(theme.fx) do
+				vibe.fx[name] = true
+			end
+			send()
+		end)
+	end
 	local songs = namedStrip(p, 1, Text.get("vibe.music"))
 	chip(songs, 0, Text.get("vibe.off"), function()
 		return vibe.song == ""
@@ -401,14 +420,48 @@ local function vibePage(parent: Instance): Frame
 		vibe.song = ""
 		send()
 	end)
-	for i, song in ipairs(Looks.SONGS) do
-		chip(songs, i, song.name, function()
-			return vibe.song == song.id
-		end, function()
-			vibe.song = song.id
-			send()
-		end)
+	-- One mood at a time, so the row stays short: the mood chip steps to
+	-- the next mood, then comes its playlist, then its songs.
+	local showing = 1
+	local byMood: { { kind: string, chip: TextButton } } = {}
+	local moodChip: TextButton
+	local function showMood()
+		local kind = Looks.KINDS[showing]
+		moodChip.Text = Text.get("vibe.kind", { name = Text.get("kind." .. kind) })
+		for _, entry in ipairs(byMood) do
+			entry.chip.Visible = entry.kind == kind
+		end
 	end
+	moodChip = chip(songs, 1, "", function()
+		return false
+	end, function()
+		showing = showing % #Looks.KINDS + 1
+		showMood()
+	end)
+	moodChip.TextColor3 = kit.ACCENT
+	local order = 1
+	for _, kind in ipairs(Looks.KINDS) do
+		order += 1
+		table.insert(byMood, { kind = kind, chip = chip(songs, order, Text.get("vibe.mix"), function()
+			return vibe.song == "mix:" .. kind
+		end, function()
+			vibe.song = "mix:" .. kind
+			send()
+		end) })
+		for _, song in ipairs(Looks.songsOf(kind)) do
+			order += 1
+			table.insert(byMood, { kind = kind, chip = chip(songs, order, song.name, function()
+				return vibe.song == song.id
+			end, function()
+				vibe.song = song.id
+				send()
+			end) })
+		end
+	end
+	-- Open on the mood of the song that is on.
+	local on = Looks.song(vibe.song)
+	showing = (on and table.find(Looks.KINDS, on.kind)) or 1
+	showMood()
 	local moods = namedStrip(p, 2, Text.get("vibe.light"))
 	for i, mood in ipairs(Looks.MOODS) do
 		local dot = Instance.new("Frame")
@@ -532,7 +585,7 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 			p.Visible = open == name
 		end
 		-- Only as tall as the open page needs.
-		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, vibe = 148 })[open])
+		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, vibe = 198 })[open])
 	end)
 	refresh()
 	return panel

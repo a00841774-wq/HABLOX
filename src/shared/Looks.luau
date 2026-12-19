@@ -121,27 +121,95 @@ end
 ----------------------------------------------------------------------------
 
 -- Songs from the Roblox Creator Store. volume evens out how loud each one is.
-export type Song = { id: string, name: string, asset: string, volume: number, kind: string }
+export type Song = { id: string, name: string, asset: string, volume: number, kind: string, mix: boolean? }
+-- The moods of the jukebox, in the order the picker shows them. Every mood
+-- is also a playlist ("mix:chill") that plays its songs one after another.
+Looks.KINDS = { "chill", "cosy", "cafe", "party", "disco", "retro", "winter" }
+Looks.MIX_SECONDS = 105 -- how long a playlist stays on one song
+local function S(kind: string, id: string, name: string, asset: number, volume: number): Song
+	return { id = id, name = name, asset = "rbxassetid://" .. asset, volume = volume, kind = kind }
+end
 Looks.SONGS = {
-	{ id = "chilljazz", name = "Chill Jazz", asset = "rbxassetid://1845341094", volume = 0.35, kind = "chill" },
-	{ id = "bossa", name = "Bossa Breeze", asset = "rbxassetid://112264709514001", volume = 0.3, kind = "chill" },
-	{ id = "lofi", name = "Lofi Jazz Hop", asset = "rbxassetid://100001805913571", volume = 0.35, kind = "chill" },
-	{ id = "neonwalk", name = "Neon Sidewalks", asset = "rbxassetid://119721983234750", volume = 0.35, kind = "chill" },
-	{ id = "pastel", name = "Pastel Corner", asset = "rbxassetid://89402602954424", volume = 0.35, kind = "chill" },
-	{ id = "electro", name = "Electro Party", asset = "rbxassetid://130356277847574", volume = 0.4, kind = "party" },
-	{ id = "aimhigh", name = "Aim High", asset = "rbxassetid://1839850159", volume = 0.4, kind = "party" },
-	{ id = "housemix", name = "Party House Mix", asset = "rbxassetid://80314545116582", volume = 0.4, kind = "party" },
-	{ id = "latin", name = "Latin House", asset = "rbxassetid://93182402436172", volume = 0.4, kind = "party" },
-	{ id = "explosive", name = "House Dance Party", asset = "rbxassetid://105013210795122", volume = 0.4, kind = "party" },
+	S("chill", "chilljazz", "Chill Jazz", 1845341094, 0.35),
+	S("chill", "bossa", "Bossa Breeze", 112264709514001, 0.3),
+	S("chill", "lofi", "Lofi Jazz Hop", 100001805913571, 0.35),
+	S("chill", "neonwalk", "Neon Sidewalks", 119721983234750, 0.35),
+	S("chill", "pastel", "Pastel Corner", 89402602954424, 0.35),
+	S("cosy", "peace", "Outdoor Peace", 76861986298261, 0.35),
+	S("cosy", "ripple", "Sunset Ripple", 120849191976366, 0.35),
+	S("cosy", "breeze", "Acoustic Breeze", 128242358356443, 0.35),
+	S("cosy", "autumn", "Autumn Coffee", 78206714645685, 0.35),
+	S("cosy", "guitarwalk", "Cozy Guitar Walk", 77311931292797, 0.35),
+	S("cosy", "pond", "Mirror Pond", 135541903848688, 0.35),
+	S("cafe", "espresso", "Espresso Jazz", 138532500892337, 0.35),
+	S("cafe", "whispers", "Autumn Whispers", 135947284128563, 0.35),
+	S("cafe", "golden", "Golden Hour Calm", 138251139320432, 0.35),
+	S("cafe", "velvet", "Velvet Evening", 138992141339152, 0.35),
+	S("cafe", "windowlight", "Windowlight Coffee", 138330265883042, 0.35),
+	S("cafe", "hugs", "Gentle Hugs", 135482869922110, 0.35),
+	S("party", "electro", "Electro Party", 130356277847574, 0.4),
+	S("party", "aimhigh", "Aim High", 1839850159, 0.4),
+	S("party", "housemix", "Party House Mix", 80314545116582, 0.4),
+	S("party", "latin", "Latin House", 93182402436172, 0.4),
+	S("party", "explosive", "House Dance Party", 105013210795122, 0.4),
+	S("disco", "groove", "Disco Funk Groove", 130633590241078, 0.4),
+	S("disco", "funkthe", "Funk the Disco", 109593406962087, 0.4),
+	S("disco", "checkit", "Check It Out", 1835617224, 0.4),
+	S("disco", "playful", "Playful Electro Funk", 1836160504, 0.4),
+	S("disco", "fatfunk", "Fat Electro Funk", 1836160527, 0.4),
+	S("retro", "coin", "Insert Coin", 140486290054589, 0.38),
+	S("retro", "eiffel", "Eiffel Disco", 136737694222129, 0.38),
+	S("retro", "void", "Infinite Void", 1842960025, 0.38),
+	S("retro", "french", "Retro Disco Beat", 131436821410072, 0.38),
+	S("retro", "android", "Android Riot", 139052456981928, 0.38),
+	S("winter", "snowy", "Snowy Window", 71354242922193, 0.35),
+	S("winter", "candle", "Candle Jazz", 82970954377375, 0.35),
+	S("winter", "wonder", "Winter Cafe", 118791882166983, 0.35),
+	S("winter", "citynights", "City Lights & Jazz", 128166660619681, 0.35),
 } :: { Song }
 
+local byKind: { [string]: { Song } } = {}
+for _, kind in ipairs(Looks.KINDS) do
+	byKind[kind] = {}
+end
+for _, song in ipairs(Looks.SONGS) do
+	table.insert(byKind[song.kind], song)
+end
+function Looks.songsOf(kind: string): { Song }
+	return byKind[kind] or {}
+end
+
+-- A song, or a playlist ("mix:party") dressed up as one.
 function Looks.song(id: any): Song?
+	if type(id) ~= "string" then
+		return nil
+	end
+	local kind = string.match(id, "^mix:(%a+)$")
+	if kind then
+		if byKind[kind] and #byKind[kind] > 0 then
+			return { id = id, name = kind, asset = "", volume = 0.35, kind = kind, mix = true }
+		end
+		return nil
+	end
 	for _, song in ipairs(Looks.SONGS) do
 		if song.id == id then
 			return song
 		end
 	end
 	return nil
+end
+
+-- What should be playing right now: the song itself, or for a playlist the
+-- song it has reached, and when that one began. Everyone works it out from
+-- the same clock, so everyone hears the same thing.
+function Looks.track(id: any, since: number?, now: number): (Song?, number?)
+	local song = Looks.song(id)
+	if not song or not song.mix then
+		return song, since
+	end
+	local list = byKind[song.kind]
+	local step = math.max(0, math.floor((now - (since or now)) / Looks.MIX_SECONDS))
+	return list[step % #list + 1], (since or now) + step * Looks.MIX_SECONDS
 end
 
 -- Lighting moods. ambient = the light that fills the room (nil keeps the
@@ -184,6 +252,18 @@ end
 
 Looks.EFFECTS = { "disco", "fog", "lasers", "confetti" }
 
+-- One tap sets music, lighting and effects together. The owner can still
+-- change any of the three afterwards.
+Looks.THEMES = {
+	{ id = "fireside", song = "mix:cosy", mood = "candle", fx = {} },
+	{ id = "cafe", song = "mix:cafe", mood = "sunset", fx = {} },
+	{ id = "lounge", song = "mix:chill", mood = "moon", fx = {} },
+	{ id = "house", song = "mix:party", mood = "club", fx = { "disco", "confetti" } },
+	{ id = "disco", song = "mix:disco", mood = "neon", fx = { "disco", "lasers" } },
+	{ id = "arcade", song = "mix:retro", mood = "ocean", fx = { "lasers", "fog" } },
+	{ id = "snow", song = "mix:winter", mood = "bright", fx = { "fog" } },
+} :: { { id: string, song: string, mood: string, fx: { string } } }
+
 export type Vibe = {
 	song: string, -- a song's id, or "" for silence
 	mood: string,
@@ -217,7 +297,7 @@ end
 -- Is this room a party? (Step 2 uses it for the hallway.)
 function Looks.isParty(vibe: Vibe): boolean
 	local song = Looks.song(vibe.song)
-	return (song ~= nil and song.kind == "party") or vibe.fx.disco == true or vibe.fx.lasers == true
+	return (song ~= nil and (song.kind == "party" or song.kind == "disco" or song.kind == "retro")) or vibe.fx.disco == true or vibe.fx.lasers == true
 end
 
 return Looks

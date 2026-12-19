@@ -720,8 +720,14 @@ render = function()
 					end)
 				end
 				tune(0, "", Text.get("phone.noMusic"))
-				for i, info in ipairs(Looks.SONGS) do
-					tune(i, info.id, info.name)
+				local n = 0
+				for _, kind in ipairs(Looks.KINDS) do
+					n += 1
+					tune(n, "mix:" .. kind, Text.get("phone.mix", { name = Text.get("kind." .. kind) }))
+					for _, info in ipairs(Looks.songsOf(kind)) do
+						n += 1
+						tune(n, info.id, info.name)
+					end
 				end
 			end
 		else
