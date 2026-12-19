@@ -61,12 +61,14 @@ Rarity.CRATE_PRICE = 300 -- Monies; crates are never sold for Habloxs or Robux
 
 -- The crates on sale. weights = chance of each rarity, out of 100 (nil = the
 -- weights of the tiers above). finishes = how many times likelier a special
--- finish is than in a wooden crate.
+-- finish is than in a wooden crate. The dearer the crate, the cheaper a
+-- Legendary is on average (about 23,000 / 20,000 / 16,700 Monies), so each
+-- crate has a reason: wooden to fill a room, golden to hunt.
 export type Crate = { id: string, name: string, price: number, weights: { [string]: number }?, finishes: number }
 Rarity.CRATES = {
 	{ id = "wood", name = "Wooden Crate", price = Rarity.CRATE_PRICE, finishes = 1 },
-	{ id = "silver", name = "Silver Crate", price = 900, finishes = 1.5, weights = { uncommon = 55, rare = 33, epic = 9.5, legendary = 2, exotic = 0.4, mythic = 0.1 } },
-	{ id = "gold", name = "Golden Crate", price = 2500, finishes = 2, weights = { rare = 70, epic = 23, legendary = 5.5, exotic = 1.2, mythic = 0.3 } },
+	{ id = "silver", name = "Silver Crate", price = 900, finishes = 1.5, weights = { uncommon = 50, rare = 35, epic = 10.5, legendary = 3.5, exotic = 0.8, mythic = 0.2 } },
+	{ id = "gold", name = "Golden Crate", price = 2500, finishes = 2, weights = { rare = 55, epic = 30, legendary = 11.5, exotic = 2.8, mythic = 0.7 } },
 } :: { Crate }
 Rarity.CRATE = {} :: { [string]: Crate }
 for _, crate in ipairs(Rarity.CRATES) do
