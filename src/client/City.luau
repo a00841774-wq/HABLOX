@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local World3D = require(Shared.World3D)
+local Config = require(Shared.Config)
 
 local City = {}
 
@@ -526,6 +527,57 @@ local function hydrant(u: number, v: number)
 	box(f, u - 0.9, u + 0.9, v - 0.35, v + 0.35, 1.5, 2, rgb(170, 40, 36))
 end
 
+-- Snow Days: soft flakes over the whole street in the winter months.
+local function snowing(): boolean
+	if Config.SNOW == "on" or Config.SNOW == "off" then
+		return Config.SNOW == "on"
+	end
+	local month = tonumber(os.date("!%m")) or 6
+	return month == 12 or month <= 2
+end
+
+local function snow()
+	if not snowing() then
+		return
+	end
+	local far = WALK + ROAD + 60
+	local function cloud(u0: number, u1: number, v0: number, v1: number)
+		if u1 - u0 < 4 or v1 - v0 < 4 then
+			return
+		end
+		local c = P(folder :: Folder, Vector3.new(u1 - u0, 1, v1 - v0), at((u0 + u1) / 2, height + 70, (v0 + v1) / 2), rgb(255, 255, 255))
+		c.Name = "SnowCloud"
+		c.Transparency = 1
+		local flakes = Instance.new("ParticleEmitter")
+		flakes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		flakes.Color = ColorSequence.new(rgb(250, 252, 255))
+		flakes.LightEmission = 0.3
+		flakes.Size = NumberSequence.new(0.9)
+		flakes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.15), NumberSequenceKeypoint.new(0.9, 0.15), NumberSequenceKeypoint.new(1, 1) })
+		flakes.EmissionDirection = Enum.NormalId.Bottom
+		flakes.Speed = NumberRange.new(7, 11)
+		flakes.SpreadAngle = Vector2.new(4, 4)
+		flakes.Lifetime = NumberRange.new(9, 12)
+		flakes.Rotation = NumberRange.new(0, 360)
+		flakes.RotSpeed = NumberRange.new(-30, 30)
+		flakes.Rate = math.clamp((u1 - u0) * (v1 - v0) / 900, 2, 120)
+		flakes.Parent = c
+	end
+	if outdoors and not gallery then
+		cloud(-far, W + far, -far, D + far) -- a balcony is out in it
+		return
+	end
+	-- Indoors it snows all round the room, never in it.
+	local u0, u1, v0, v1 = 0, W, 0, D
+	if gallery then
+		u0, u1, v0, v1 = TOWER - 4, TOWER + roomW + 4, SIDE - 4, SIDE + roomD + 4
+	end
+	cloud(-far, u0 - 6, -far, D + far)
+	cloud(u1 + 6, W + far, -far, D + far)
+	cloud(u0 - 6, u1 + 6, -far, v0 - 6)
+	cloud(u0 - 6, u1 + 6, v1 + 6, D + far)
+end
+
 -- A food cart with a striped umbrella, and somebody selling.
 local function cart(u: number, v: number)
 	local f = folder :: Folder
@@ -801,6 +853,7 @@ local function build()
 	hydrant(W * 0.8, D + WALK - 2)
 	cart(-WALK - ROAD - 5, D * 0.55)
 	cart(W * 0.45, -WALK - ROAD - 5)
+	snow()
 	task.wait()
 	buildTraffic(f)
 end

@@ -56,6 +56,9 @@ local Config = {
 	-- Empty = the jukebox only lights up and shows music notes.
 	JUKEBOX_MUSIC_ID = "",
 
+	-- Snow over the city: "auto" = December to February, "on" or "off".
+	SNOW = "auto",
+
 	-- Background colour behind the room (the "void").
 	VOID_COLOR = 0x0b0f1a,
 }
