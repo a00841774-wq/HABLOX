@@ -2718,7 +2718,7 @@ end
 
 -- The collection book: every piece there is, by rarity. Found ones show
 -- their name in their rarity's colour; the rest are question marks.
-local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 } }
+local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 } }
 function Hud.showCollection(data: { ids: { string }, count: number, paid: number })
 	for _, child in ipairs(collectionPanel:GetChildren()) do
 		if child:IsA("GuiObject") then

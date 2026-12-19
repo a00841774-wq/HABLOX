@@ -10,7 +10,7 @@ local Rarity = require(Shared.Rarity)
 local Collection = {}
 
 -- pieces found -> Monies, paid once each.
-Collection.MILESTONES = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 } }
+Collection.MILESTONES = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 } }
 
 local remote: RemoteEvent
 local notice: any
