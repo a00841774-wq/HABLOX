@@ -7,6 +7,7 @@ local Furniture = require(Shared.Furniture)
 local IsoRaster = require(Shared.IsoRaster)
 local PixelSprite = require(script.Parent.PixelSprite)
 local Text = require(Shared.Text)
+local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Pricing = require(Shared.Pricing)
 local Suites = require(Shared.Suites)
@@ -58,6 +59,8 @@ local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
 local shopPanel: Frame
+local storeAmounts: { [string]: TextLabel } = {}
+local storeBlur: BlurEffect? = nil
 local revealPanel: Frame
 local founderFinish: string? = nil
 local placingLabel: TextLabel
@@ -737,115 +740,282 @@ function Hud.build(gui: ScreenGui, cb)
 		Hud.showShop(not shopPanel.Visible)
 	end)
 
-	-- The shop: two shelves that change by the clock, and the crate.
-	shopPanel = makePanel("Shop", gui)
-	shopPanel.AnchorPoint = Vector2.new(0, 0.5)
-	shopPanel.Position = UDim2.new(0, 104, 0.45, 0)
-	makeTitle(shopPanel).Text = Text.get("shop.title")
-	local chosen: string? = nil
-	local shelves: { [string]: { title: TextLabel, row: Frame, upTo: number } } = {}
-	local detail = Instance.new("TextLabel")
-	local buy = makeButton("", 250)
-	local function paintDetail()
-		if chosen then
-			local tier = Rarity.of(chosen)
-			detail.Text = tier.name .. " " .. Furniture.defs[chosen].name
-			detail.TextColor3 = tier.color
-			buy.Text = Text.get("shop.buy", { n = tier.price })
-		else
-			detail.Text = Text.get("shop.pick")
-			detail.TextColor3 = LIGHT
+	-- The store fills the screen: tabs on top, the room blurred and dimmed
+	-- behind it. Monies on the left, the item shop in the middle, Habloxs right.
+	shopPanel = Instance.new("Frame")
+	shopPanel.Name = "Store"
+	shopPanel.Size = UDim2.fromScale(1, 1)
+	shopPanel.BackgroundColor3 = Color3.fromRGB(12, 8, 14)
+	shopPanel.BackgroundTransparency = 0.55
+	shopPanel.BorderSizePixel = 0
+	shopPanel.Visible = false
+	shopPanel.Active = true -- clicks don't fall through to the room
+	shopPanel.ZIndex = 30
+	shopPanel.Parent = gui
+	local stage = Instance.new("Frame")
+	stage.Name = "Stage"
+	stage.AnchorPoint = Vector2.new(0.5, 0.5)
+	stage.Position = UDim2.fromScale(0.5, 0.5)
+	stage.Size = UDim2.fromOffset(1120, 620)
+	stage.BackgroundTransparency = 1
+	stage.Parent = shopPanel
+	local stageScale = Instance.new("UIScale")
+	stageScale.Parent = stage
+	local function fitStage()
+		local size = gui.AbsoluteSize
+		stageScale.Scale = math.clamp(math.min(size.X / 1180, size.Y / 660), 0.45, 1.5)
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
+	fitStage()
+
+	local function text(parent: Instance, size: number, color: Color3, value: string): TextLabel
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Font = Enum.Font.Arcade
+		t.TextSize = size
+		t.TextColor3 = color
+		t.Text = value
+		t.Parent = parent
+		return t
+	end
+
+	-- Tabs.
+	local storeTab = "items"
+	local tabButtons: { [string]: TextButton } = {}
+	local pagesOf: { [string]: Frame } = {}
+	local function paintTabs()
+		for id, b in pairs(tabButtons) do
+			b.BackgroundColor3 = if id == storeTab then ACCENT else TILE
+			b.TextColor3 = if id == storeTab then DARK else LIGHT
+			pagesOf[id].Visible = id == storeTab
 		end
-		buy.Visible = chosen ~= nil
+	end
+	local tabBar = Instance.new("Frame")
+	tabBar.Name = "Tabs"
+	tabBar.AnchorPoint = Vector2.new(0.5, 0)
+	tabBar.Position = UDim2.fromScale(0.5, 0)
+	tabBar.AutomaticSize = Enum.AutomaticSize.XY
+	tabBar.BackgroundTransparency = 1
+	makeRow(tabBar, 8)
+	tabBar.Parent = stage
+	for i, id in ipairs({ "monies", "items", "habloxs" }) do
+		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 220 else 180)
+		b.Name = "Tab_" .. id
+		b.Size = UDim2.fromOffset(b.Size.X.Offset, 40)
+		b.TextSize = 20
+		b.LayoutOrder = i
+		b.Parent = tabBar
+		tabButtons[id] = b
+		local page = Instance.new("Frame")
+		page.Name = "Page_" .. id
+		page.Position = UDim2.fromOffset(0, 64)
+		page.Size = UDim2.new(1, 0, 1, -64)
+		page.BackgroundTransparency = 1
+		page.Parent = stage
+		pagesOf[id] = page
+		b.Activated:Connect(function()
+			storeTab = id
+			paintTabs()
+		end)
+	end
+	local closeStore = makeButton("X", 40)
+	closeStore.Name = "Close"
+	closeStore.Size = UDim2.fromOffset(40, 40)
+	closeStore.AnchorPoint = Vector2.new(1, 0)
+	closeStore.Position = UDim2.fromScale(1, 0)
+	closeStore.TextSize = 20
+	closeStore.Parent = stage
+	closeStore.Activated:Connect(function()
+		Hud.showShop(false)
+	end)
+	-- What you have, top left, so the prices mean something.
+	local purse = Instance.new("Frame")
+	purse.Name = "Purse"
+	purse.AutomaticSize = Enum.AutomaticSize.XY
+	purse.BackgroundTransparency = 1
+	makeRow(purse, 6).VerticalAlignment = Enum.VerticalAlignment.Center
+	purse.Parent = stage
+	for i, kind in ipairs({ "monies", "habloxs" }) do
+		local icon = makeIcon(kind, 30)
+		icon.LayoutOrder = i * 2 - 1
+		icon.Parent = purse
+		local amount = text(purse, 20, LIGHT, "0")
+		amount.AutomaticSize = Enum.AutomaticSize.XY
+		amount.LayoutOrder = i * 2
+		storeAmounts[kind] = amount
+	end
+
+	-- A section heading: its name on the left, a clock on the right.
+	local function banner(parent: Instance, x: number, width: number, title: string): TextLabel
+		local bar = Instance.new("Frame")
+		bar.Position = UDim2.fromOffset(x, 0)
+		bar.Size = UDim2.fromOffset(width, 34)
+		bar.BackgroundColor3 = DARK
+		bar.BackgroundTransparency = 0.15
+		bar.BorderSizePixel = 0
+		round(bar, 8)
+		bar.Parent = parent
+		local name = text(bar, 20, ACCENT, title)
+		name.Position = UDim2.fromOffset(12, 0)
+		name.Size = UDim2.new(0.6, 0, 1, 0)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local clockLabel = text(bar, 18, LIGHT, "")
+		clockLabel.AnchorPoint = Vector2.new(1, 0)
+		clockLabel.Position = UDim2.new(1, -12, 0, 0)
+		clockLabel.Size = UDim2.new(0.4, 0, 1, 0)
+		clockLabel.TextXAlignment = Enum.TextXAlignment.Right
+		return clockLabel
+	end
+	local function darker(color: Color3, by: number): Color3
+		return color:Lerp(Color3.new(0, 0, 0), by)
+	end
+	-- A big card: a picture on a coloured back, a name band and a price.
+	local selectedCard: GuiObject? = nil
+	local function card(parent: Instance, x: number, y: number, w: number, h: number, color: Color3): (TextButton, Frame)
+		local b = Instance.new("TextButton")
+		b.Position = UDim2.fromOffset(x, y)
+		b.Size = UDim2.fromOffset(w, h)
+		b.BackgroundColor3 = color
+		b.BorderSizePixel = 0
+		b.Text = ""
+		b.AutoButtonColor = false
+		b.ClipsDescendants = true
+		round(b, 10)
+		local shade = Instance.new("UIGradient")
+		shade.Rotation = 90
+		shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(0.55, 0.55, 0.6))
+		shade.Parent = b
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Edge"
+		stroke.Thickness = 3
+		stroke.Color = darker(color, 0.45)
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = b
+		local band = Instance.new("Frame")
+		band.Name = "Band"
+		band.AnchorPoint = Vector2.new(0, 1)
+		band.Position = UDim2.fromScale(0, 1)
+		band.Size = UDim2.new(1, 0, 0, 62)
+		band.BackgroundColor3 = DARK
+		band.BackgroundTransparency = 0.12
+		band.BorderSizePixel = 0
+		band.Parent = b
+		b.Parent = parent
+		return b, band
+	end
+	local function choose(b: GuiObject?)
+		if selectedCard and selectedCard.Parent then
+			local edge = selectedCard:FindFirstChild("Edge") :: UIStroke
+			edge.Color = darker(selectedCard.BackgroundColor3, 0.45)
+			edge.Thickness = 3
+		end
+		selectedCard = b
+		if b then
+			local edge = b:FindFirstChild("Edge") :: UIStroke
+			edge.Color = ACCENT
+			edge.Thickness = 5
+		end
+	end
+	local function priceRow(band: Frame, icon: string?, value: string)
+		local row = Instance.new("Frame")
+		row.AnchorPoint = Vector2.new(0.5, 1)
+		row.Position = UDim2.new(0.5, 0, 1, -4)
+		row.AutomaticSize = Enum.AutomaticSize.XY
+		row.BackgroundTransparency = 1
+		makeRow(row, 5).VerticalAlignment = Enum.VerticalAlignment.Center
+		row.Parent = band
+		if icon then
+			makeIcon(icon, 24).Parent = row
+		end
+		local t = text(row, 20, LIGHT, value)
+		t.AutomaticSize = Enum.AutomaticSize.XY
+		t.LayoutOrder = 2
+	end
+
+	-- The item shop.
+	local items = pagesOf.items
+	local chosen: string? = nil
+	local buyBar = makeButton("", 420)
+	local shelves: { [string]: { clock: TextLabel, holder: Frame, upTo: number } } = {}
+	local LAYOUT = {
+		featured = { x = 0, width = 540, cols = 3, w = 172, h = 380, picture = 168 },
+		hourly = { x = 568, width = 552, cols = 3, w = 176, h = 185, picture = 96 },
+	}
+	local function paintBuy()
+		buyBar.Visible = chosen ~= nil
+		if chosen then
+			buyBar.Text = Text.get("store.buy", { name = Furniture.defs[chosen].name, n = Rarity.of(chosen).price })
+		end
 	end
 	local function fillShelf(id: string)
-		local shelf = shelves[id]
+		local shelf, shape = shelves[id], LAYOUT[id]
 		local list, upTo = Rarity.shelf(id, math.floor(workspace:GetServerTimeNow()))
 		shelf.upTo = upTo
-		for _, child in ipairs(shelf.row:GetChildren()) do
-			if child:IsA("GuiButton") then
-				child:Destroy()
-			end
-		end
+		shelf.holder:ClearAllChildren()
 		for i, typeId in ipairs(list) do
 			local tier = Rarity.of(typeId)
-			local b = Instance.new("TextButton")
+			local col, line = (i - 1) % shape.cols, (i - 1) // shape.cols
+			local b, band = card(shelf.holder, col * (shape.w + 10) + 2, line * (shape.h + 10) + 2, shape.w, shape.h, darker(tier.color, 0.25))
 			b.Name = typeId
-			b.LayoutOrder = i
-			b.Size = UDim2.fromOffset(64, 78)
-			b.BackgroundColor3 = TILE
-			b.BorderSizePixel = 0
-			b.Text = ""
-			round(b, 8)
-			outline(b, tier.color, 2, 0)
-			local picture = preview(typeId, 58)
-			picture.Size = UDim2.new(1, 0, 0, 60)
+			local picture = preview(typeId, shape.picture)
+			picture.AnchorPoint = Vector2.new(0.5, 0.5)
+			picture.Position = UDim2.new(0.5, 0, 0.5, -31)
 			picture.Parent = b
-			local price = Instance.new("TextLabel")
-			price.BackgroundTransparency = 1
-			price.AnchorPoint = Vector2.new(0.5, 1)
-			price.Position = UDim2.new(0.5, 0, 1, -3)
-			price.Size = UDim2.new(1, 0, 0, 14)
-			price.Font = Enum.Font.Arcade
-			price.TextSize = 14
-			price.TextColor3 = ACCENT
-			price.Text = tostring(tier.price)
-			price.Parent = b
+			local name = text(band, 16, LIGHT, Furniture.defs[typeId].name)
+			name.Position = UDim2.fromOffset(4, 4)
+			name.Size = UDim2.new(1, -8, 0, 16)
+			name.TextTruncate = Enum.TextTruncate.AtEnd
+			local rare = text(band, 13, tier.color, tier.name)
+			rare.Position = UDim2.fromOffset(4, 20)
+			rare.Size = UDim2.new(1, -8, 0, 13)
+			priceRow(band, "monies", tostring(tier.price))
 			b.Activated:Connect(function()
 				chosen = typeId
-				paintDetail()
+				choose(b)
+				paintBuy()
 			end)
-			b.Parent = shelf.row
 		end
 		if chosen and not Rarity.onSale(chosen, math.floor(workspace:GetServerTimeNow())) then
 			chosen = nil
-			paintDetail()
+			choose(nil)
+			paintBuy()
 		end
 	end
-	for i, shelfInfo in ipairs(Rarity.SHELVES) do
-		local title = makeTitle(shopPanel)
-		title.LayoutOrder = i * 2
-		title.TextSize = 14
-		title.TextColor3 = LIGHT
-		local row = Instance.new("Frame")
-		row.Name = "Shelf_" .. shelfInfo.id
-		row.BackgroundTransparency = 1
-		row.AutomaticSize = Enum.AutomaticSize.XY
-		row.LayoutOrder = i * 2 + 1
-		makeRow(row, 6)
-		row.Parent = shopPanel
-		shelves[shelfInfo.id] = { title = title, row = row, upTo = 0 }
+	for _, shelfInfo in ipairs(Rarity.SHELVES) do
+		local shape = LAYOUT[shelfInfo.id]
+		local clockLabel = banner(items, shape.x, shape.width, Text.get("store." .. shelfInfo.id))
+		local holder = Instance.new("Frame")
+		holder.Name = "Shelf_" .. shelfInfo.id
+		holder.Position = UDim2.fromOffset(shape.x, 44)
+		holder.Size = UDim2.fromOffset(shape.width, 390)
+		holder.BackgroundTransparency = 1
+		holder.Parent = items
+		shelves[shelfInfo.id] = { clock = clockLabel, holder = holder, upTo = 0 }
 	end
-	detail.BackgroundTransparency = 1
-	detail.AutomaticSize = Enum.AutomaticSize.XY
-	detail.Font = Enum.Font.Arcade
-	detail.TextSize = 16
-	detail.LayoutOrder = 10
-	detail.Parent = shopPanel
-	buy.Name = "Buy"
-	buy.BackgroundColor3 = ACCENT
-	buy.LayoutOrder = 11
-	buy.Parent = shopPanel
-	buy.Activated:Connect(function()
-		if chosen then
-			callbacks.onBuy(chosen)
-		end
-	end)
-	paintDetail()
-	local crateTitle = makeTitle(shopPanel)
-	crateTitle.LayoutOrder = 12
-	crateTitle.Text = Text.get("shop.crate")
-	local odds = Instance.new("TextLabel")
-	odds.BackgroundTransparency = 1
-	odds.AutomaticSize = Enum.AutomaticSize.Y
-	odds.Size = UDim2.fromOffset(430, 0)
-	odds.Font = Enum.Font.Arcade
-	odds.TextSize = 13
-	odds.TextColor3 = LIGHT
+	-- Under the shelves: the crate on the left, the buy button on the right.
+	local crateBox = Instance.new("Frame")
+	crateBox.Name = "Crate"
+	crateBox.Position = UDim2.fromOffset(0, 446)
+	crateBox.Size = UDim2.fromOffset(660, 108)
+	crateBox.BackgroundColor3 = DARK
+	crateBox.BackgroundTransparency = 0.15
+	crateBox.BorderSizePixel = 0
+	round(crateBox, 10)
+	crateBox.Parent = items
+	local crateIcon = makeIcon("gift", 56)
+	crateIcon.Position = UDim2.fromOffset(12, 10)
+	crateIcon.Parent = crateBox
+	local crateName = text(crateBox, 20, ACCENT, Text.get("shop.crate"))
+	crateName.Position = UDim2.fromOffset(80, 8)
+	crateName.Size = UDim2.fromOffset(200, 20)
+	crateName.TextXAlignment = Enum.TextXAlignment.Left
+	local odds = text(crateBox, 12, LIGHT, "")
+	odds.Position = UDim2.fromOffset(80, 30)
+	odds.Size = UDim2.fromOffset(340, 74)
 	odds.TextWrapped = true
 	odds.RichText = true
 	odds.TextXAlignment = Enum.TextXAlignment.Left
-	odds.LayoutOrder = 13
+	odds.TextYAlignment = Enum.TextYAlignment.Top
 	local parts = {}
 	for _, tier in ipairs(Rarity.TIERS) do
 		table.insert(parts, string.format('<font color="#%s">%s %s%%</font>', tier.color:ToHex(), tier.name, tostring(tier.weight)))
@@ -855,28 +1025,118 @@ function Hud.build(gui: ScreenGui, cb)
 		table.insert(finishOdds, string.format('<font color="#%s">%s %s%%</font>', finish.color:ToHex(), finish.name, tostring(finish.chance / 10)))
 	end
 	odds.Text = Text.get("shop.odds", { odds = table.concat(parts, "  "), finishes = table.concat(finishOdds, "  "), n = Rarity.PITY })
-	odds.Parent = shopPanel
-	local crateRow = Instance.new("Frame")
-	crateRow.BackgroundTransparency = 1
-	crateRow.AutomaticSize = Enum.AutomaticSize.XY
-	crateRow.LayoutOrder = 14
-	makeRow(crateRow, 8)
-	crateRow.Parent = shopPanel
-	local open = makeButton(Text.get("shop.open", { n = Rarity.CRATE_PRICE }), 250)
+	local open = makeButton(Text.get("shop.open", { n = Rarity.CRATE_PRICE }), 216)
 	open.Name = "OpenCrate"
+	open.Size = UDim2.fromOffset(216, 44)
+	open.AnchorPoint = Vector2.new(1, 0.5)
+	open.Position = UDim2.new(1, -12, 0.5, 0)
 	open.BackgroundColor3 = ACCENT
-	open.LayoutOrder = 1
-	open.Parent = crateRow
+	open.TextSize = 13
+	open.Parent = crateBox
 	open.Activated:Connect(function()
 		callbacks.onCrate()
 	end)
-	local shopClose = makeButton(Text.get("founder.close"), 90)
-	shopClose.LayoutOrder = 2
-	shopClose.Parent = crateRow
-	shopClose.Activated:Connect(function()
-		Hud.showShop(false)
+	buyBar.Name = "Buy"
+	buyBar.Size = UDim2.fromOffset(440, 56)
+	buyBar.Position = UDim2.fromOffset(680, 472)
+	buyBar.BackgroundColor3 = ACCENT
+	buyBar.TextSize = 18
+	buyBar.Parent = items
+	buyBar.Activated:Connect(function()
+		if chosen then
+			callbacks.onBuy(chosen)
+		end
 	end)
-	-- The clocks tick while the shop is open; a shelf refills when its time is up.
+	local hint = text(items, 16, LIGHT, Text.get("shop.pick"))
+	hint.Position = UDim2.fromOffset(680, 472)
+	hint.Size = UDim2.fromOffset(440, 56)
+	buyBar:GetPropertyChangedSignal("Visible"):Connect(function()
+		hint.Visible = not buyBar.Visible
+	end)
+	paintBuy()
+	hint.Visible = true
+
+	-- The two money stores: four packs, the chosen one framed.
+	local function packPage(id: string, packs: { any }, icon: string, color: Color3)
+		local page = pagesOf[id]
+		local note = text(page, 16, LIGHT, Text.get("store." .. id .. ".note"))
+		note.Position = UDim2.fromOffset(0, 0)
+		note.Size = UDim2.new(1, 0, 0, 34)
+		local pick = 1
+		local pay = makeButton("", 420)
+		local function paintPay()
+			local pack = packs[pick]
+			pay.Text = if id == "monies"
+				then Text.get("store.monies.buy", { n = pack.price })
+				else Text.get("store.habloxs.buy")
+		end
+		for i, pack in ipairs(packs) do
+			local b, band = card(page, (i - 1) * 284, 44, 268, 400, color)
+			b.Name = "Pack_" .. i
+			-- Bigger packs show a bigger heap.
+			for n = 1, i * 2 + 1 do
+				local coin = makeIcon(icon, 64 + i * 6)
+				coin.AnchorPoint = Vector2.new(0.5, 0.5)
+				coin.Position = UDim2.new(0.5, ((n * 37) % 90) - 45, 0.42, -((n * 23) % (30 + i * 14)) + 10)
+				coin.ZIndex = n
+				coin.Parent = b
+			end
+			band.Size = UDim2.new(1, 0, 0, 92)
+			band.ZIndex = 20
+			local amount = text(band, 26, LIGHT, tostring(pack.amount))
+			amount.Position = UDim2.fromOffset(0, 8)
+			amount.Size = UDim2.new(1, 0, 0, 26)
+			amount.ZIndex = 21
+			local bonus = text(band, 16, ACCENT, if pack.bonus > 0 then Text.get("store.bonus", { n = pack.bonus }) else "")
+			bonus.Position = UDim2.fromOffset(0, 36)
+			bonus.Size = UDim2.new(1, 0, 0, 16)
+			bonus.ZIndex = 21
+			if pack.price then
+				priceRow(band, "habloxs", tostring(pack.price))
+				for _, d in ipairs(band:GetDescendants()) do
+					if d:IsA("GuiObject") then
+						d.ZIndex = 21
+					end
+				end
+			end
+			b.Activated:Connect(function()
+				pick = i
+				choose(b)
+				paintPay()
+			end)
+		end
+		pay.Name = "Pay"
+		pay.Size = UDim2.fromOffset(440, 56)
+		pay.AnchorPoint = Vector2.new(0.5, 0)
+		pay.Position = UDim2.new(0.5, 0, 0, 472)
+		pay.BackgroundColor3 = ACCENT
+		pay.TextSize = 18
+		pay.Parent = page
+		pay.Activated:Connect(function()
+			if id == "monies" then
+				callbacks.onExchange(pick)
+			else
+				Hud.toast(Text.get("store.habloxs.soon"))
+			end
+		end)
+		paintPay()
+	end
+	packPage("monies", Config.MONIES_PACKS, "monies", Color3.fromRGB(196, 140, 40))
+	packPage("habloxs", Config.HABLOXS_PACKS, "habloxs", Color3.fromRGB(150, 80, 190))
+	tabButtons.monies.Activated:Connect(function()
+		choose(pagesOf.monies:FindFirstChild("Pack_1") :: GuiObject)
+	end)
+	tabButtons.habloxs.Activated:Connect(function()
+		choose(pagesOf.habloxs:FindFirstChild("Pack_1") :: GuiObject)
+	end)
+	tabButtons.items.Activated:Connect(function()
+		chosen = nil
+		choose(nil)
+		paintBuy()
+	end)
+	paintTabs()
+
+	-- The clocks tick while the store is open; a shelf refills when its time is up.
 	local function clock(seconds: number): string
 		seconds = math.max(0, seconds)
 		return if seconds >= 3600
@@ -891,7 +1151,7 @@ function Hud.build(gui: ScreenGui, cb)
 					if now >= shelf.upTo then
 						fillShelf(id)
 					end
-					shelf.title.Text = Text.get("shop." .. id, { time = clock(shelf.upTo - now) })
+					shelf.clock.Text = clock(shelf.upTo - now)
 				end
 			end
 			task.wait(0.5)
@@ -902,7 +1162,7 @@ function Hud.build(gui: ScreenGui, cb)
 	revealPanel = makePanel("Reveal", gui)
 	revealPanel.AnchorPoint = Vector2.new(0.5, 0.5)
 	revealPanel.Position = UDim2.fromScale(0.5, 0.4)
-	revealPanel.ZIndex = 20
+	revealPanel.ZIndex = 40
 	makeTitle(revealPanel).Text = Text.get("shop.got")
 	local revealPicture = Instance.new("Frame")
 	revealPicture.Name = "Picture"
@@ -1173,6 +1433,9 @@ end
 -- The numbers roll to their new value, and the icon hops when you gain some.
 function Hud.setWallet(data)
 	for kind, amount in pairs({ monies = data.coins, habloxs = data.credits }) do
+		if storeAmounts[kind] then
+			storeAmounts[kind].Text = tostring(amount)
+		end
 		local purse = purses[kind]
 		if purse.first then
 			purse.first = false
@@ -1552,9 +1815,21 @@ end
 
 function Hud.showShop(on: boolean)
 	shopPanel.Visible = on
+	-- The room goes soft and dark behind the store; you still see yourself.
+	local blur = storeBlur
+	if not blur then
+		blur = Instance.new("BlurEffect")
+		blur.Name = "StoreBlur"
+		blur.Size = 0
+		blur.Parent = game:GetService("Lighting")
+		storeBlur = blur
+	end
+	tween(blur, 0.25, { Size = if on then 14 else 0 })
 	if on then
 		Hud.showRooms(nil)
 		Hud.showSuite(nil)
+	else
+		revealPanel.Visible = false
 	end
 end
 

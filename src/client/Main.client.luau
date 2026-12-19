@@ -1278,6 +1278,10 @@ Hud.build(gui, {
 		Feel.play("ui")
 		send("buy", { type = typeId })
 	end,
+	onExchange = function(pack: number)
+		Feel.play("ui")
+		send("exchange", { pack = pack })
+	end,
 	onCrate = function()
 		Feel.play("ui")
 		send("crate")

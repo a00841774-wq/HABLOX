@@ -2118,9 +2118,49 @@ end
 local crateRandom = Random.new()
 local opening: { [number]: boolean } = {}
 
+-- Monies can be had for Habloxs, and Habloxs will cost Robux, so a crate
+-- counts as a paid random item: Roblox forbids those in some countries.
+local cratesAllowed: { [number]: boolean } = {}
+local function mayOpenCrates(player: Player): boolean
+	local known = cratesAllowed[player.UserId]
+	if known ~= nil then
+		return known
+	end
+	local ok, info = pcall(function()
+		return game:GetService("PolicyService"):GetPolicyInfoForPlayerAsync(player)
+	end)
+	local allowed = ok and info.ArePaidRandomItemsRestricted == false
+	if ok then
+		cratesAllowed[player.UserId] = allowed
+	end
+	return allowed
+end
+
+-- Trades Habloxs for a pack of Monies.
+function actions.exchange(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	local pack = type(data) == "table" and isInt(data.pack) and Config.MONIES_PACKS[data.pack]
+	if not profile or not pack then
+		return
+	end
+	if profile.data.credits < pack.price then
+		notice(player, "notice.needHabloxs", { n = pack.price - profile.data.credits })
+		return
+	end
+	profile.data.credits -= pack.price
+	profile.data.coins += pack.amount + pack.bonus
+	profile.dirty = true
+	sendWallet(player)
+	notice(player, "notice.exchanged", { n = pack.amount + pack.bonus })
+end
+
 function actions.crate(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile or opening[player.UserId] then
+		return
+	end
+	if not mayOpenCrates(player) then
+		notice(player, "notice.noCrates")
 		return
 	end
 	if #profile.data.stored >= Config.MAX_BAG then

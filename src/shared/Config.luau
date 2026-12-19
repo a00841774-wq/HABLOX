@@ -26,6 +26,21 @@ local Config = {
 	-- Most furniture pieces allowed in one room.
 	MAX_FURNITURE = 120,
 	MAX_BAG = 400, -- pieces a bag holds
+	-- Monies for Habloxs: what you get, the extra on top, what it costs.
+	MONIES_PACKS = {
+		{ amount = 1000, bonus = 0, price = 10 },
+		{ amount = 5000, bonus = 500, price = 45 },
+		{ amount = 12000, bonus = 2000, price = 100 },
+		{ amount = 30000, bonus = 8000, price = 220 },
+	},
+	-- Habloxs for Robux. Not on sale yet: the products and their prices are
+	-- set up on Roblox first.
+	HABLOXS_PACKS = {
+		{ amount = 100, bonus = 0 },
+		{ amount = 500, bonus = 50 },
+		{ amount = 1200, bonus = 200 },
+		{ amount = 3000, bonus = 800 },
+	},
 	STARTER_KIT = { "chair", "chair", "table", "lamp", "plant", "rug", "sofa" }, -- free, once, for everyone
 
 	-- Limits on how many requests a player can send per second.
