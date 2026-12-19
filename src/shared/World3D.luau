@@ -56,7 +56,7 @@ local STYLES: { [string]: Style } = {
 		return nil
 	end },
 	-- Outdoors: the building's wall behind you, a railing on the other sides.
-	balcony = { garland = false, floor = "plain", plain = true, open = true, walls = function()
+	balcony = { garland = false, floor = "deck", plain = true, open = true, walls = function()
 		return nil
 	end },
 }
@@ -523,6 +523,84 @@ local function farTile(parent: Instance, side: string, plane: number, a0: number
 	piece(a0, a1, wallTop - 0.6, wallTop + 0.4, 0.8, 0.5, OLD_WOOD, Enum.Material.Wood, "Trim")
 end
 
+-- The hotel's outside wall behind a balcony: brick with stone bands, tall lit
+-- windows, lanterns by the door and a striped awning over it.
+local BRICK = Color3.fromRGB(150, 96, 78)
+local STONE = Color3.fromRGB(222, 210, 190)
+local WARM = Color3.fromRGB(255, 214, 150)
+local function terraceTile(parent: Instance, plane: number, a0: number, floorTop: number, bottom: number, wallTop: number, kind: string, door: boolean)
+	local T = World3D.TILE
+	local a1 = a0 + T
+	local function piece(b0: number, b1: number, y0: number, y1: number, out: number, color: Color3, material: Enum.Material?, name: string?): Part
+		local p = wallPiece(parent, "x", plane, b0, b1, y0, y1, 0.8, out, color, material, name)
+		p.CanQuery = false
+		return p
+	end
+	piece(a0, a1, bottom, floorTop, 0, SLAB_COLOR)
+	piece(a0, a1, floorTop, floorTop + 1, 0.2, STONE, Enum.Material.Concrete, "Base")
+	piece(a0, a1, wallTop - 1, wallTop + 0.5, 0.45, STONE, Enum.Material.Concrete, "Cornice")
+	if door then
+		local doorTop = floorTop + 7.5
+		if not Meshes.place(parent, "door", wallFrame("x", plane, a0, floorTop)) then
+			wallPiece(parent, "x", plane, a0, a1, floorTop, doorTop, 0.8, 0, DOOR_COLOR, nil, "Doorway")
+		end
+		piece(a0, a1, doorTop, wallTop - 1, 0, BRICK, Enum.Material.Brick)
+		-- The awning: red and cream stripes, sloping out over the step.
+		for i = 0, 5 do
+			local w = (T + 2) / 6
+			local stripe = part("Awning", Vector3.new(3.4, 0.25, w), Vector3.new(0, 0, 0), if i % 2 == 0 then Color3.fromRGB(176, 52, 52) else Color3.fromRGB(244, 234, 214), parent, Enum.Material.Fabric)
+			stripe.CFrame = CFrame.new(plane + 1.6, doorTop + 1.0, a0 - 1 + (i + 0.5) * w) * CFrame.Angles(0, 0, math.rad(-22))
+			stripe.CanQuery = false
+			stripe.CanCollide = false
+			local skirt = part("Awning", Vector3.new(0.2, 0.7, w), Vector3.new(plane + 3.2, doorTop + 0.05, a0 - 1 + (i + 0.5) * w), stripe.Color, parent, Enum.Material.Fabric)
+			skirt.CanQuery = false
+			skirt.CanCollide = false
+		end
+		return
+	end
+	if kind == "window" then
+		local sill, lintel = floorTop + 1, floorTop + 10.2
+		piece(a0, a0 + 0.5, sill, lintel, 0, BRICK, Enum.Material.Brick)
+		piece(a1 - 0.5, a1, sill, lintel, 0, BRICK, Enum.Material.Brick)
+		piece(a0, a1, lintel, wallTop - 1, 0, BRICK, Enum.Material.Brick)
+		piece(a0 + 0.3, a1 - 0.3, lintel, lintel + 0.5, 0.3, STONE, Enum.Material.Concrete, "Lintel")
+		-- A warm room behind the glass, a curtain on each side.
+		local glow = piece(a0 + 0.5, a1 - 0.5, sill, lintel, -0.3, WARM, Enum.Material.Neon, "Glow")
+		glow.Color = Color3.fromRGB(240, 190, 120)
+		for _, b in ipairs({ a0 + 0.5, a1 - 1.3 }) do
+			piece(b, b + 0.8, sill, lintel, -0.15, Color3.fromRGB(150, 60, 60), Enum.Material.Fabric, "Curtain")
+		end
+		for _, b in ipairs({ a0 + 0.5, a0 + T / 2 - 0.1, a1 - 0.7 }) do
+			piece(b, b + 0.2, sill, lintel, 0.05, FRAME, Enum.Material.Wood, "Frame")
+		end
+		for _, y in ipairs({ sill, sill + 3.2, sill + 6.3, lintel - 0.2 }) do
+			piece(a0 + 0.5, a1 - 0.5, y, y + 0.2, 0.05, FRAME, Enum.Material.Wood, "Frame")
+		end
+		local light = Instance.new("SurfaceLight")
+		light.Face = Enum.NormalId.Right
+		light.Color = Color3.fromRGB(255, 196, 120)
+		light.Range = 9
+		light.Brightness = 0.35
+		light.Angle = 120
+		light.Parent = glow
+		return
+	end
+	piece(a0, a1, floorTop + 1, wallTop - 1, 0, BRICK, Enum.Material.Brick)
+	if kind == "lantern" then
+		local am, h = a0 + T / 2, floorTop + 6.6
+		piece(am - 0.25, am + 0.25, h + 1.2, h + 1.5, 0.9, Color3.fromRGB(40, 40, 44), Enum.Material.Metal, "Lantern")
+		piece(am - 0.45, am + 0.45, h + 1.0, h + 1.2, 1.2, Color3.fromRGB(40, 40, 44), Enum.Material.Metal, "Lantern")
+		local lamp = part("Lantern", Vector3.new(0.7, 1.1, 0.7), Vector3.new(plane + 0.75, h + 0.45, am), WARM, parent, Enum.Material.Neon)
+		lamp.CanQuery = false
+		piece(am - 0.45, am + 0.45, h - 0.3, h - 0.1, 1.2, Color3.fromRGB(40, 40, 44), Enum.Material.Metal, "Lantern")
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 190, 120)
+		light.Range = 12
+		light.Brightness = 0.6
+		light.Parent = lamp
+	end
+end
+
 function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	style = STYLES[grid.style or ""] or COSY
 	local T = World3D.TILE
@@ -557,6 +635,11 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		if old and h > 1 then
 			-- The cafe has its own tiled floor.
 			plate = part("Tile", Vector3.new(T - 0.06, 0.2, T - 0.06), Vector3.new(cx, top - 0.05, cz), if (x + y) % 2 == 0 then Color3.fromRGB(196, 172, 140) else Color3.fromRGB(112, 62, 48), floor, Enum.Material.Marble)
+		elseif style.floor == "deck" then
+			-- Outdoor boards, laid in pairs, some a little sun-bleached.
+			local tone = (x * 5 + y * 3) % 4
+			plate = part("Tile", Vector3.new(T - 0.08, 0.2, T - 0.08), Vector3.new(cx, top - 0.05, cz), shade(Color3.fromRGB(158, 108, 70), 0.94 + tone * 0.04), floor, Enum.Material.WoodPlanks)
+			slab.Color = Color3.fromRGB(84, 58, 42)
 		elseif not style.plain then
 			plate = Meshes.place(floor, if h > 0 and not old then "carpetTile" else board, corner, nil, if old then Assets[board .. "Dark"] else nil)
 		end
@@ -638,7 +721,12 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 					elseif SCONCES.x[i] then "sconce"
 					else nil
 				local top = World3D.tileTop(grid, x, y)
-				if style.grand then
+				if style.open then
+					local isDoor = kind == "door"
+					local nextTo = y == grid.door.y - 1 or y == grid.door.y + 1
+					local far = math.abs(y - grid.door.y)
+					terraceTile(if door then doorFolder(wallsX, door, top) else wallsX, O.X + x * T, O.Z + y * T, top, bottom, wallTop, if nextTo then "lantern" elseif far >= 2 and far % 2 == 0 then "window" else "wall", isDoor)
+				elseif style.grand then
 					grandTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, y)
 				else
 					wallTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, if style.walls or doorIn("x", x, y - 1) or doorIn("x", x, y + 1) then nil else PICTURES.x[i])
@@ -669,27 +757,87 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		rails.Parent = model
 		local W, D = grid.width * T, grid.depth * T
 		local y0 = World3D.tileTop(grid, 0, 0)
-		local steel, glass = Color3.fromRGB(52, 56, 64), Color3.fromRGB(190, 220, 235)
-		local function rail(x0: number, x1: number, z0: number, z1: number)
+		local iron, glass, teak = Color3.fromRGB(34, 36, 40), Color3.fromRGB(214, 236, 244), Color3.fromRGB(122, 78, 50)
+		local function quiet(p: Part): Part
+			p.CanQuery = false
+			return p
+		end
+		-- One side: a stone curb, slim iron posts, clear glass, a teak handrail,
+		-- and flower boxes hung on the outside.
+		local function rail(x0: number, x1: number, z0: number, z1: number, ox: number, oz: number)
 			local function bit(ya: number, yb: number, grow: number, color: Color3, material: Enum.Material?): Part
-				local p = part("Rail", Vector3.new(x1 - x0 + grow, yb - ya, z1 - z0 + grow), Vector3.new(O.X + (x0 + x1) / 2, y0 + (ya + yb) / 2, O.Z + (z0 + z1) / 2), color, rails, material)
-				p.CanQuery = false
-				return p
+				return quiet(part("Rail", Vector3.new(x1 - x0 + grow, yb - ya, z1 - z0 + grow), Vector3.new(O.X + (x0 + x1) / 2, y0 + (ya + yb) / 2, O.Z + (z0 + z1) / 2), color, rails, material))
 			end
-			bit(bottom - y0, 0.4, 0.3, steel, Enum.Material.Metal)
-			bit(0.4, 3, 0, glass, Enum.Material.SmoothPlastic).Transparency = 0.75
-			bit(3, 3.3, 0.3, steel, Enum.Material.Metal)
-			local along = math.max(x1 - x0, z1 - z0)
-			for i = 0, math.floor(along / (2 * T)) do
-				local a = math.min(i * 2 * T, along)
-				local px = if x1 - x0 > z1 - z0 then x0 + a else (x0 + x1) / 2
-				local pz = if x1 - x0 > z1 - z0 then (z0 + z1) / 2 else z0 + a
-				part("Rail", Vector3.new(0.4, 2.6, 0.4), Vector3.new(O.X + px, y0 + 1.7, O.Z + pz), steel, rails, Enum.Material.Metal).CanQuery = false
+			bit(bottom - y0, 0.35, 0.5, STONE, Enum.Material.Concrete)
+			local pane = bit(0.35, 3.1, -0.08, glass, Enum.Material.Glass)
+			pane.Transparency = 0.86
+			pane.CastShadow = false
+			bit(3.1, 3.45, 0.45, teak, Enum.Material.Wood)
+			local longX = x1 - x0 > z1 - z0
+			local along = if longX then x1 - x0 else z1 - z0
+			local n = math.max(1, math.floor(along / T + 0.5))
+			for i = 0, n do
+				local a = along * i / n
+				local px = if longX then x0 + a else (x0 + x1) / 2
+				local pz = if longX then (z0 + z1) / 2 else z0 + a
+				quiet(part("Rail", Vector3.new(0.28, 2.8, 0.28), Vector3.new(O.X + px, y0 + 1.75, O.Z + pz), iron, rails, Enum.Material.Metal))
+				if i < n and i % 2 == 0 then
+					-- A flower box over this tile.
+					local mx = if longX then x0 + a + T / 2 else (x0 + x1) / 2 + ox * 0.75
+					local mz = if longX then (z0 + z1) / 2 + oz * 0.75 else z0 + a + T / 2
+					local size = if longX then Vector3.new(T - 0.8, 0.9, 1.1) else Vector3.new(1.1, 0.9, T - 0.8)
+					quiet(part("Box", size, Vector3.new(O.X + mx, y0 + 2.2, O.Z + mz), Color3.fromRGB(96, 62, 44), rails, Enum.Material.Wood))
+					for k = -1, 1 do
+						local bx = O.X + mx + (if longX then k * 0.95 else 0)
+						local bz = O.Z + mz + (if longX then 0 else k * 0.95)
+						local bush = quiet(part("Leaf", Vector3.new(1.25, 1.25, 1.25), Vector3.new(bx, y0 + 2.95, bz), Color3.fromRGB(70, 132, 74), rails, Enum.Material.Grass))
+						bush.Shape = Enum.PartType.Ball
+						local bloom = quiet(part("Bloom", Vector3.new(0.5, 0.5, 0.5), Vector3.new(bx + ((i + k) % 2) * 0.3 - 0.15, y0 + 3.55, bz + (k % 2) * 0.3 - 0.15), ({ Color3.fromRGB(240, 110, 130), Color3.fromRGB(255, 214, 110), Color3.fromRGB(250, 246, 236) })[(i // 2 + k + 1) % 3 + 1], rails))
+						bloom.Shape = Enum.PartType.Ball
+					end
+				end
 			end
 		end
-		rail(0, W, -0.3, -0.1)
-		rail(W + 0.1, W + 0.3, 0, D)
-		rail(0, W, D + 0.1, D + 0.3)
+		-- A string of warm bulbs from pole to pole, round the open sides.
+		local poleTop = 10.5
+		local corners = { Vector3.new(0.2, 0, -0.2), Vector3.new(W + 0.2, 0, -0.2), Vector3.new(W + 0.2, 0, D + 0.2), Vector3.new(0.2, 0, D + 0.2) }
+		for i, c in ipairs(corners) do
+			if i == 2 or i == 3 then
+				quiet(part("Pole", Vector3.new(0.3, poleTop - 3.3, 0.3), Vector3.new(O.X + c.X, y0 + (poleTop + 3.3) / 2, O.Z + c.Z), iron, rails, Enum.Material.Metal))
+			end
+		end
+		local BULBS = { Color3.fromRGB(255, 214, 150), Color3.fromRGB(255, 190, 120), Color3.fromRGB(255, 232, 190) }
+		for i = 1, 3 do
+			local from, to = corners[i], corners[i + 1]
+			local count = math.max(4, math.floor((to - from).Magnitude / 2.2))
+			local last: Vector3? = nil
+			for k = 0, count do
+				local t = k / count
+				local sag = 1.6 * 4 * t * (1 - t)
+				local at = Vector3.new(O.X, y0 + poleTop - 0.2 - sag, O.Z) + from:Lerp(to, t)
+				if last then
+					local wire = quiet(part("Wire", Vector3.new(0.08, 0.08, (at - last).Magnitude), at, iron, rails))
+					wire.CFrame = CFrame.lookAt((at + last) / 2, at)
+					wire.CastShadow = false
+				end
+				last = at
+				if k > 0 and k < count then
+					local bulb = quiet(part("Bulb", Vector3.new(0.5, 0.5, 0.5), at - Vector3.new(0, 0.3, 0), BULBS[k % 3 + 1], rails, Enum.Material.Neon))
+					bulb.Shape = Enum.PartType.Ball
+					bulb.CastShadow = false
+					if k % 3 == 1 then
+						local light = Instance.new("PointLight")
+						light.Color = Color3.fromRGB(255, 196, 130)
+						light.Range = 9
+						light.Brightness = 0.22
+						light.Parent = bulb
+					end
+				end
+			end
+		end
+		rail(0, W, -0.3, -0.1, 0, -1)
+		rail(W + 0.1, W + 0.3, 0, D, 1, 0)
+		rail(0, W, D + 0.1, D + 0.3, 0, 1)
 	end
 
 	-- The lobby is a whole room: it has all four walls. The ones nearest the

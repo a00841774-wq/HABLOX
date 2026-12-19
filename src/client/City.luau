@@ -150,6 +150,42 @@ local function windowsOn(body: Part, face: Enum.NormalId, wide: number, high: nu
 	end
 end
 
+-- The hotel's own windows: rows that line up with its floors, each with a
+-- pale frame and a sill.
+local function towerWindows(body: Part, face: Enum.NormalId, wide: number, high: number, lowest: number, step: number)
+	local PX = 4
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(wide * PX, high * PX)
+	gui.LightInfluence = 0
+	gui.Parent = body
+	local cols = math.max(2, math.floor((wide - 4) / 8))
+	local gap = (wide - cols * 4) / (cols + 1)
+	for k = lowest, 5 do
+		local sill = height + k * step + 2.5 -- above the street
+		for c = 0, cols - 1 do
+			local f = Instance.new("Frame")
+			f.BorderSizePixel = 0
+			f.Size = UDim2.fromOffset(4 * PX, 8 * PX)
+			f.Position = UDim2.fromOffset((gap + c * (4 + gap)) * PX, (high + 0.4 - sill - 8) * PX)
+			f.BackgroundColor3 = WINDOW_DAY
+			f.Parent = gui
+			local stroke = Instance.new("UIStroke")
+			stroke.Thickness = 2
+			stroke.Color = rgb(232, 222, 204)
+			stroke.Parent = f
+			local bar = Instance.new("Frame")
+			bar.BorderSizePixel = 0
+			bar.BackgroundColor3 = rgb(232, 222, 204)
+			bar.Size = UDim2.new(1, 0, 0, 2)
+			bar.Position = UDim2.fromScale(0, 0.45)
+			bar.Parent = f
+			table.insert(windows, { frame = f, lit = if random:NextNumber() < 0.5 then WINDOW_LIT[random:NextInteger(1, #WINDOW_LIT)] else nil })
+		end
+	end
+end
+
 local function building(u0: number, u1: number, v0: number, v1: number, high: number)
 	local cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
 	local parent = bucket(cu, cv)
@@ -265,6 +301,8 @@ local function buildGround(parent: Instance)
 	end
 end
 
+local tree: (u: number, v: number) -> ()
+
 local function buildBlocks()
 	local near, deep = WALK + ROAD + FAR_WALK, WALK + ROAD + FAR_WALK + 58
 	local function high(): number
@@ -276,14 +314,85 @@ local function buildBlocks()
 		f.Name = "Tower"
 		f.Parent = folder
 		buckets.tower = { folder = f, bu = -1, bv = 0, shown = true }
-		local top = height + 90
-		local body = tint(box(f, 0, TOWER - 1, 0, D, 0.4, top, rgb(150, 96, 78), Enum.Material.Brick)) :: Part
-		tint(box(f, -0.6, TOWER - 0.4, -0.6, D + 0.6, top, top + 1.5, rgb(96, 64, 54), Enum.Material.Concrete))
-		windowsOn(body, Enum.NormalId.Right, D, top - 0.4)
-		windowsOn(body, Enum.NormalId.Front, TOWER - 1, top - 0.4)
-		windowsOn(body, Enum.NormalId.Back, TOWER - 1, top - 0.4)
-		-- What holds the balcony up.
-		box(f, TOWER - 1, TOWER + roomW + 0.4, SIDE - 0.4, SIDE + roomD + 0.4, height - 2.6, height - 1, rgb(120, 116, 112), Enum.Material.Concrete)
+		local top = height + 92
+		local brick, stone = rgb(150, 96, 78), rgb(222, 210, 190)
+		local body = tint(box(f, 0, TOWER - 1, 0, D, 0.4, top, brick, Enum.Material.Brick)) :: Part
+		tint(box(f, -0.8, TOWER - 0.2, -0.8, D + 0.8, top, top + 2, stone, Enum.Material.Concrete))
+		tint(box(f, -0.4, TOWER - 0.6, -0.4, D + 0.4, 0.4, 14, stone, Enum.Material.Concrete))
+		-- Floors are 16 studs apart and line up with the balcony's own.
+		local FLOOR = 16
+		local lowest = -math.floor((height - 16) / FLOOR)
+		for k = lowest, 5 do
+			local y = height + k * FLOOR
+			-- A stone band at each floor.
+			tint(box(f, -0.3, TOWER - 0.7, -0.3, D + 0.3, y - 1.4, y - 0.6, stone, Enum.Material.Concrete))
+		end
+		towerWindows(body, Enum.NormalId.Right, D, top - 0.4, lowest, FLOOR)
+		towerWindows(body, Enum.NormalId.Front, TOWER - 1, top - 0.4, lowest, FLOOR)
+		towerWindows(body, Enum.NormalId.Back, TOWER - 1, top - 0.4, lowest, FLOOR)
+		-- The neighbours' balconies, above, below and beside ours.
+		local iron = rgb(34, 36, 40)
+		local function neighbour(v0: number, v1: number, y: number, deep: number)
+			box(f, TOWER - 1, TOWER - 1 + deep, v0, v1, y - 1.2, y, stone, Enum.Material.Concrete)
+			box(f, TOWER - 1 + deep - 0.2, TOWER - 1 + deep, v0, v1, y, y + 3.2, iron, Enum.Material.Metal).Transparency = 0.45
+			box(f, TOWER - 1, TOWER - 1 + deep, v0, v0 + 0.2, y, y + 3.2, iron, Enum.Material.Metal).Transparency = 0.45
+			box(f, TOWER - 1, TOWER - 1 + deep, v1 - 0.2, v1, y, y + 3.2, iron, Enum.Material.Metal).Transparency = 0.45
+			local teak = rgb(122, 78, 50)
+			box(f, TOWER - 1 + deep - 0.3, TOWER - 1 + deep + 0.1, v0 - 0.1, v1 + 0.1, y + 3.2, y + 3.5, teak, Enum.Material.Wood)
+			box(f, TOWER - 1, TOWER - 1 + deep, v0 - 0.1, v0 + 0.3, y + 3.2, y + 3.5, teak, Enum.Material.Wood)
+			box(f, TOWER - 1, TOWER - 1 + deep, v1 - 0.3, v1 + 0.1, y + 3.2, y + 3.5, teak, Enum.Material.Wood)
+			-- Somebody's plant and chair.
+			local pot = P(f, Vector3.new(2.2, 2.6, 2.2), at(TOWER + deep - 3, y + 2.4, v0 + 2.2), rgb(70, 132, 74), Enum.Material.Grass)
+			pot.Shape = Enum.PartType.Ball
+			box(f, TOWER + deep - 3.8, TOWER + deep - 2.2, v0 + 1.4, v0 + 3, y, y + 1.3, rgb(176, 96, 64))
+		end
+		for k = lowest, 4 do
+			local y = height + k * FLOOR
+			if k ~= 0 and k ~= 1 then
+				neighbour(SIDE + 2, SIDE + roomD - 2, y, 6)
+			end
+			neighbour(5, SIDE - 9, y, 7)
+			neighbour(SIDE + roomD + 9, D - 5, y, 7)
+		end
+		-- What holds our balcony up: a slab and two stone brackets.
+		box(f, TOWER - 1, TOWER + roomW + 0.6, SIDE - 0.6, SIDE + roomD + 0.6, height - 2.6, height - 1, stone, Enum.Material.Concrete)
+		for _, v in ipairs({ SIDE + 3, SIDE + roomD - 3 }) do
+			local bracket = P(f, Vector3.new(roomW * 0.7, 1.2, 1.6), at(0, 0, 0), stone, Enum.Material.Concrete)
+			bracket.CFrame = CFrame.new(at(TOWER - 1 + roomW * 0.3, height - 2.6 - roomW * 0.17, v)) * CFrame.Angles(0, 0, math.rad(28))
+		end
+		-- The hotel's sign, down the corner of the tower.
+		local blade = box(f, TOWER - 1, TOWER + 5, D - 3.2, D - 2, height + 20, height + 68, rgb(40, 24, 28), Enum.Material.Metal)
+		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = face
+			gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+			gui.CanvasSize = Vector2.new(60, 480)
+			gui.LightInfluence = 0
+			gui.Brightness = 2
+			gui.Parent = blade
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Font = Enum.Font.Arcade
+			label.TextSize = 58
+			label.LineHeight = 1.15
+			label.TextColor3 = rgb(255, 214, 120)
+			label.Text = "H\nA\nB\nL\nO\nX"
+			label.Parent = gui
+		end
+		-- Down at the door: a red canopy, a carpet, trees along the curb.
+		local cv = SIDE + roomD / 2
+		box(f, TOWER - 1, TOWER + 20, cv - 7, cv + 7, 12, 13, rgb(176, 52, 52), Enum.Material.Fabric)
+		box(f, TOWER - 1, TOWER + 20.4, cv - 7.4, cv + 7.4, 11.2, 12, rgb(206, 160, 76), Enum.Material.Metal)
+		for _, v in ipairs({ cv - 6.6, cv + 6.6 }) do
+			box(f, TOWER + 19, TOWER + 19.6, v - 0.3, v + 0.3, 0.4, 11.2, rgb(206, 160, 76), Enum.Material.Metal)
+		end
+		box(folder, TOWER - 1, W + WALK - 4, cv - 4, cv + 4, 0.4, 0.5, rgb(150, 40, 46), Enum.Material.Fabric)
+		for v = 8, D - 8, 22 do
+			if math.abs(v - cv) > 10 then
+				tree(W + WALK - 9, v)
+			end
+		end
 	end
 	-- Along each side of the hotel: a row of three.
 	for i = 0, 2 do
@@ -320,7 +429,7 @@ local function lamp(u: number, v: number, du: number, dv: number)
 	table.insert(nightParts, { part = head, on = 0 })
 end
 
-local function tree(u: number, v: number)
+function tree(u: number, v: number)
 	local parent = bucket(u, v)
 	box(parent, u - 1.8, u + 1.8, v - 1.8, v + 1.8, 0.4, 0.9, rgb(84, 78, 74), Enum.Material.Concrete)
 	box(parent, u - 0.5, u + 0.5, v - 0.5, v + 0.5, 0.9, 8, rgb(90, 62, 44), Enum.Material.Wood)
@@ -936,7 +1045,7 @@ function City.show(grid: any?, up: number?)
 			roomAt = o
 			roomW, roomD = g.width * World3D.TILE, g.depth * World3D.TILE
 			outdoors = g.style == "balcony"
-			height = if outdoors then math.clamp(wantUp, 24, 120) else 0
+			height = if outdoors then math.clamp(wantUp + 22, 46, 140) else 0
 			if outdoors then
 				origin = o + Vector3.new(-TOWER, -height, -SIDE)
 				W, D = TOWER + roomW + 4, roomD + 2 * SIDE
