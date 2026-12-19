@@ -1,0 +1,817 @@
+--!strict
+-- The city around the hotel: streets, buildings, cars and people, seen from
+-- the lobby. Everything here lives on this screen only and nobody can walk
+-- in it, so it costs the server nothing.
+--
+-- Built to be looked at from another height later (hallways, lounges): all
+-- of it hangs off one origin and one floor rectangle.
+
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local World3D = require(Shared.World3D)
+
+local City = {}
+
+-- Sizes, in studs, measured outwards from the hotel's walls.
+local WALK = 26 -- the hotel's own sidewalk
+local ROAD = 34 -- curb to curb: parking, two lanes, parking
+local FAR_WALK = 14 -- the sidewalk across the street
+local REACH = 240 -- how far the streets run on past the crossings
+local SEEN = 250 -- things further than this from the lobby are not moved
+
+local GREEN, YELLOW, ALL_RED = 12, 3, 2
+local STREET_SOUND = "rbxassetid://9112819963" -- night traffic, from Roblox's free sound library
+
+local rgb = Color3.fromRGB
+local BRICKS = { rgb(142, 74, 60), rgb(120, 62, 54), rgb(170, 120, 92), rgb(96, 88, 92), rgb(188, 172, 150), rgb(110, 84, 70), rgb(150, 96, 78), rgb(84, 92, 110) }
+local AWNINGS = { rgb(186, 52, 52), rgb(40, 110, 96), rgb(42, 74, 140), rgb(214, 160, 48), rgb(120, 60, 130) }
+local PAINTS = { rgb(196, 54, 48), rgb(44, 92, 168), rgb(226, 226, 222), rgb(40, 42, 50), rgb(60, 130, 96), rgb(150, 154, 160), rgb(120, 60, 130), rgb(228, 132, 44) }
+local CAB = rgb(246, 196, 38)
+local SHIRTS = { rgb(206, 70, 70), rgb(70, 120, 200), rgb(240, 200, 80), rgb(90, 170, 110), rgb(230, 230, 230), rgb(60, 60, 70), rgb(200, 120, 180), rgb(240, 140, 60), rgb(110, 90, 160) }
+local SKINS = { rgb(244, 204, 170), rgb(214, 160, 120), rgb(160, 110, 80), rgb(110, 76, 56), rgb(250, 222, 196) }
+local HAIRS = { rgb(40, 30, 26), rgb(96, 60, 36), rgb(200, 160, 80), rgb(150, 150, 156), rgb(170, 60, 40), rgb(30, 60, 110) }
+local WINDOW_DAY = rgb(150, 186, 208)
+local WINDOW_DARK = rgb(36, 40, 58)
+local WINDOW_LIT = { rgb(255, 214, 140), rgb(255, 236, 190), rgb(255, 196, 110), rgb(190, 220, 255) }
+
+local folder: Folder? = nil -- everything, once built
+local shownFor: any = nil
+local origin = Vector3.zero
+local W, D = 0, 0
+local random = Random.new(7)
+
+type Ent = { s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart? }
+type Lane = { len: number, axis: string?, stops: { number }, ents: { Ent }, car: boolean, at: (s: number) -> (number, number, number, number) }
+local lanes: { Lane } = {}
+local buckets: { [string]: { folder: Folder, bu: number, bv: number, shown: boolean } } = {}
+local tinted: { { part: BasePart, color: Color3 } } = {}
+local windows: { { frame: Frame, lit: Color3? } } = {}
+local nightParts: { { part: BasePart, on: number } } = {} -- see-through by day, glowing at night
+local signals: { { axis: string, lamps: { BasePart } } } = {}
+local night: boolean? = nil
+local shade = -1
+local lightState: { [string]: string } = { u = "", v = "" }
+local sound: Sound? = nil
+
+local function at(u: number, y: number, v: number): Vector3
+	return Vector3.new(origin.X + u, origin.Y + y, origin.Z + v)
+end
+
+local function P(parent: Instance, size: Vector3, pos: Vector3, color: Color3, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Size = size
+	p.Position = pos
+	p.Color = color
+	p.Parent = parent
+	return p
+end
+
+-- A box from two corners on the ground (u, v) and two heights.
+local function box(parent: Instance, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, color: Color3, material: Enum.Material?): Part
+	return P(parent, Vector3.new(u1 - u0, y1 - y0, v1 - v0), at((u0 + u1) / 2, (y0 + y1) / 2, (v0 + v1) / 2), color, material)
+end
+
+-- Tall things belong to the side of the hotel they stand on, so the ones
+-- between the camera and the lobby can be put away.
+local function bucket(u: number, v: number): Folder
+	local bu = if u < 0 then -1 elseif u > W then 1 else 0
+	local bv = if v < 0 then -1 elseif v > D then 1 else 0
+	local key = bu .. "," .. bv
+	local b = buckets[key]
+	if not b then
+		local f = Instance.new("Folder")
+		f.Name = "Tall" .. key
+		f.Parent = folder
+		b = { folder = f, bu = bu, bv = bv, shown = true }
+		buckets[key] = b
+	end
+	return b.folder
+end
+
+local function tint(p: BasePart): BasePart
+	table.insert(tinted, { part = p, color = p.Color })
+	return p
+end
+
+----------------------------------------------------------------------------
+-- Buildings
+----------------------------------------------------------------------------
+
+local function windowsOn(body: Part, face: Enum.NormalId, wide: number, high: number)
+	local PX = 4
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(wide * PX, high * PX)
+	gui.LightInfluence = 0
+	gui.Parent = body
+	local cols = math.max(2, math.floor((wide - 4) / 7))
+	local rows = math.min(9, math.floor((high - 16) / 8))
+	local gap = (wide - cols * 3.6) / (cols + 1)
+	for r = 0, rows - 1 do
+		for c = 0, cols - 1 do
+			local f = Instance.new("Frame")
+			f.BorderSizePixel = 0
+			f.Size = UDim2.fromOffset(3.6 * PX, 5 * PX)
+			f.Position = UDim2.fromOffset((gap + c * (3.6 + gap)) * PX, (high - (13 + r * 8) - 5) * PX)
+			f.BackgroundColor3 = WINDOW_DAY
+			f.Parent = gui
+			table.insert(windows, { frame = f, lit = if random:NextNumber() < 0.45 then WINDOW_LIT[random:NextInteger(1, #WINDOW_LIT)] else nil })
+		end
+	end
+end
+
+local function building(u0: number, u1: number, v0: number, v1: number, high: number)
+	local cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+	local parent = bucket(cu, cv)
+	local color = BRICKS[random:NextInteger(1, #BRICKS)]
+	local body = tint(box(parent, u0, u1, v0, v1, 0.4, high, color, Enum.Material.Brick)) :: Part
+	tint(box(parent, u0 - 0.4, u1 + 0.4, v0 - 0.4, v1 + 0.4, 0.4, 10, color:Lerp(Color3.new(0, 0, 0), 0.45), Enum.Material.Concrete))
+	tint(box(parent, u0 - 0.6, u1 + 0.6, v0 - 0.6, v1 + 0.6, high, high + 1.2, color:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Concrete))
+	local awning = AWNINGS[random:NextInteger(1, #AWNINGS)]
+	-- Shop fronts and windows on the faces that look at a street.
+	local faces = {
+		{ cu < 0, Enum.NormalId.Right, v1 - v0, u1, true },
+		{ cu > W, Enum.NormalId.Left, v1 - v0, u0, true },
+		{ cv < 0, Enum.NormalId.Back, u1 - u0, v1, false },
+		{ cv > D, Enum.NormalId.Front, u1 - u0, v0, false },
+	}
+	for _, face in ipairs(faces) do
+		if face[1] then
+			windowsOn(body, face[2] :: Enum.NormalId, face[3] :: number, high - 0.4)
+			local edge = face[4] :: number
+			local out = if face[2] == Enum.NormalId.Right or face[2] == Enum.NormalId.Back then 1 else -1
+			if face[5] then
+				box(parent, math.min(edge, edge + out * 3.5), math.max(edge, edge + out * 3.5), v0 + 3, v1 - 3, 9.2, 10, awning)
+				local glass = box(parent, math.min(edge, edge + out * 0.5), math.max(edge, edge + out * 0.5), v0 + 4, v1 - 4, 1.4, 8.4, rgb(255, 214, 150))
+				table.insert(nightParts, { part = glass, on = 0.15 })
+				glass.Color = rgb(120, 150, 170)
+			else
+				box(parent, u0 + 3, u1 - 3, math.min(edge, edge + out * 3.5), math.max(edge, edge + out * 3.5), 9.2, 10, awning)
+				local glass = box(parent, u0 + 4, u1 - 4, math.min(edge, edge + out * 0.5), math.max(edge, edge + out * 0.5), 1.4, 8.4, rgb(255, 214, 150))
+				table.insert(nightParts, { part = glass, on = 0.15 })
+				glass.Color = rgb(120, 150, 170)
+			end
+		end
+	end
+	if high < 50 then
+		-- A wooden water tank on the roof.
+		local tu, tv = cu + random:NextNumber(-8, 8), cv + random:NextNumber(-8, 8)
+		box(parent, tu - 2.6, tu + 2.6, tv - 2.6, tv + 2.6, high + 1.2, high + 5, rgb(50, 50, 56))
+		local tank = P(parent, Vector3.new(8, 7, 7), at(tu, high + 9, tv), rgb(128, 84, 54), Enum.Material.WoodPlanks)
+		tank.Shape = Enum.PartType.Cylinder
+		tank.Orientation = Vector3.new(0, 0, 90)
+		local cap = P(parent, Vector3.new(1.2, 7.8, 7.8), at(tu, high + 13.4, tv), rgb(70, 56, 50))
+		cap.Shape = Enum.PartType.Cylinder
+		cap.Orientation = Vector3.new(0, 0, 90)
+		box(parent, cu - 12, cu - 6, cv + 6, cv + 11, high + 1.2, high + 4, rgb(150, 152, 158), Enum.Material.Metal)
+	end
+end
+
+----------------------------------------------------------------------------
+-- Streets
+----------------------------------------------------------------------------
+
+-- The four roads, as { is it along v?, low edge, high edge }.
+local function roads(): { { any } }
+	return {
+		{ true, -WALK - ROAD, -WALK },
+		{ true, W + WALK, W + WALK + ROAD },
+		{ false, -WALK - ROAD, -WALK },
+		{ false, D + WALK, D + WALK + ROAD },
+	}
+end
+
+local function buildGround(parent: Instance)
+	local lowU, highU = -WALK - ROAD - REACH, W + WALK + ROAD + REACH
+	local lowV, highV = -WALK - ROAD - REACH, D + WALK + ROAD + REACH
+	local asphalt = rgb(52, 52, 60)
+	local concrete = rgb(190, 186, 178)
+	tint(box(parent, lowU, highU, lowV, highV, -3, -0.2, asphalt, Enum.Material.Asphalt))
+	-- The hotel's sidewalk, as four strips around the lobby floor.
+	tint(box(parent, -WALK, W + WALK, -WALK, -0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+	tint(box(parent, -WALK, W + WALK, D + 0.8, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete))
+	tint(box(parent, -WALK, -0.8, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+	tint(box(parent, W + 0.8, W + WALK, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+	-- The eight blocks around it.
+	local us = { { lowU, -WALK - ROAD }, { -WALK, W + WALK }, { W + WALK + ROAD, highU } }
+	local vs = { { lowV, -WALK - ROAD }, { -WALK, D + WALK }, { D + WALK + ROAD, highV } }
+	for i, ur in ipairs(us) do
+		for j, vr in ipairs(vs) do
+			if not (i == 2 and j == 2) then
+				tint(box(parent, ur[1], ur[2], vr[1], vr[2], -1, 0.4, concrete, Enum.Material.Concrete))
+			end
+		end
+	end
+	-- Paint: a double yellow line down each road, and striped crossings.
+	local yellow, white = rgb(222, 180, 60), rgb(214, 214, 210)
+	for _, road in ipairs(roads()) do
+		local mid = (road[2] + road[3]) / 2
+		local spans = if road[1] then vs else us
+		for _, span in ipairs(spans) do
+			for _, off in ipairs({ -0.5, 0.5 }) do
+				if road[1] then
+					box(parent, mid + off - 0.2, mid + off + 0.2, span[1], span[2], -0.2, -0.14, yellow)
+				else
+					box(parent, span[1], span[2], mid + off - 0.2, mid + off + 0.2, -0.2, -0.14, yellow)
+				end
+			end
+		end
+		-- (crossings sit just outside each junction)
+		local crossAt = if road[1] then { vs[1][2] - 9, vs[2][1] + 1, vs[2][2] - 9, vs[3][1] + 1 } else { us[1][2] - 9, us[2][1] + 1, us[2][2] - 9, us[3][1] + 1 }
+		for _, c in ipairs(crossAt) do
+			for k = 0, 6 do
+				local a = road[2] + 2.5 + k * 4.6
+				if road[1] then
+					box(parent, a, a + 2.4, c, c + 8, -0.2, -0.13, white)
+				else
+					box(parent, c, c + 8, a, a + 2.4, -0.2, -0.13, white)
+				end
+			end
+		end
+	end
+end
+
+local function buildBlocks()
+	local near, deep = WALK + ROAD + FAR_WALK, WALK + ROAD + FAR_WALK + 58
+	local function high(): number
+		return if random:NextNumber() < 0.4 then random:NextNumber(26, 46) else random:NextNumber(60, 120)
+	end
+	-- Along each side of the hotel: a row of three.
+	for i = 0, 2 do
+		local a0, a1 = -WALK + FAR_WALK + i * (D + 2 * WALK - 2 * FAR_WALK) / 3, -WALK + FAR_WALK + (i + 1) * (D + 2 * WALK - 2 * FAR_WALK) / 3 - 4
+		building(-deep, -near, a0, a1, high())
+		building(W + near, W + deep, a0, a1, high())
+		local b0, b1 = -WALK + FAR_WALK + i * (W + 2 * WALK - 2 * FAR_WALK) / 3, -WALK + FAR_WALK + (i + 1) * (W + 2 * WALK - 2 * FAR_WALK) / 3 - 4
+		building(b0, b1, -deep, -near, high())
+		building(b0, b1, D + near, D + deep, high())
+	end
+	-- At each corner: one on the corner and one down each street.
+	for _, su in ipairs({ -1, 1 }) do
+		for _, sv in ipairs({ -1, 1 }) do
+			local function lot(n0: number, n1: number, m0: number, m1: number)
+				local u0 = if su < 0 then -n1 else W + n0
+				local u1 = if su < 0 then -n0 else W + n1
+				local v0 = if sv < 0 then -m1 else D + m0
+				local v1 = if sv < 0 then -m0 else D + m1
+				building(u0, u1, v0, v1, high())
+			end
+			lot(near, deep, near, deep)
+			lot(near, deep, deep + 5, deep + 66)
+			lot(deep + 5, deep + 66, near, deep)
+		end
+	end
+end
+
+local function lamp(u: number, v: number, du: number, dv: number)
+	local parent = bucket(u, v)
+	local dark = rgb(34, 44, 40)
+	box(parent, u - 0.3, u + 0.3, v - 0.3, v + 0.3, 0.4, 13, dark, Enum.Material.Metal)
+	box(parent, math.min(u, u + du * 3) - 0.2, math.max(u, u + du * 3) + 0.2, math.min(v, v + dv * 3) - 0.2, math.max(v, v + dv * 3) + 0.2, 12.6, 13, dark, Enum.Material.Metal)
+	local head = box(parent, u + du * 3 - 0.9, u + du * 3 + 0.9, v + dv * 3 - 0.9, v + dv * 3 + 0.9, 12, 12.6, rgb(255, 214, 150), Enum.Material.Neon)
+	table.insert(nightParts, { part = head, on = 0 })
+end
+
+local function tree(u: number, v: number)
+	local parent = bucket(u, v)
+	box(parent, u - 1.8, u + 1.8, v - 1.8, v + 1.8, 0.4, 0.9, rgb(84, 78, 74), Enum.Material.Concrete)
+	box(parent, u - 0.5, u + 0.5, v - 0.5, v + 0.5, 0.9, 8, rgb(90, 62, 44), Enum.Material.Wood)
+	local leaf = if random:NextNumber() < 0.3 then rgb(206, 130, 50) else rgb(64, 130, 72)
+	for i, r in ipairs({ 7.5, 5.5 }) do
+		local ball = P(parent, Vector3.new(r, r, r), at(u + (i - 1) * 1.2, 9 + i * 2.2, v - (i - 1) * 0.8), leaf:Lerp(Color3.new(0, 0, 0), (i - 1) * 0.12), Enum.Material.Grass)
+		ball.Shape = Enum.PartType.Ball
+	end
+end
+
+local function signal(u: number, v: number, axis: string)
+	local parent = bucket(u, v)
+	local dark = rgb(30, 32, 36)
+	box(parent, u - 0.35, u + 0.35, v - 0.35, v + 0.35, 0.4, 10.5, dark, Enum.Material.Metal)
+	box(parent, u - 0.8, u + 0.8, v - 0.8, v + 0.8, 10.5, 15.6, rgb(226, 176, 40))
+	local lamps = {}
+	for i = 1, 3 do
+		local y = 15.6 - i * 1.6
+		lamps[i] = box(parent, u - 1, u + 1, v - 1, v + 1, y, y + 1.2, dark)
+	end
+	table.insert(signals, { axis = axis, lamps = lamps })
+end
+
+local function steam(u: number, v: number)
+	local lid = P(folder :: Folder, Vector3.new(0.1, 4, 4), at(u, -0.14, v), rgb(40, 40, 44), Enum.Material.Metal)
+	lid.Shape = Enum.PartType.Cylinder
+	lid.Orientation = Vector3.new(0, 0, 90)
+	local puff = Instance.new("ParticleEmitter")
+	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	puff.Rate = 5
+	puff.Lifetime = NumberRange.new(2.5, 4)
+	puff.Speed = NumberRange.new(2.5, 4)
+	puff.SpreadAngle = Vector2.new(14, 14)
+	puff.EmissionDirection = Enum.NormalId.Right -- (the lid lies on its side)
+	puff.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 8) })
+	puff.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	puff.Color = ColorSequence.new(rgb(236, 236, 240))
+	puff.LightEmission = 0.1
+	puff.Rotation = NumberRange.new(0, 360)
+	puff.Parent = lid
+end
+
+local function hydrant(u: number, v: number)
+	local f = folder :: Folder
+	box(f, u - 0.6, u + 0.6, v - 0.6, v + 0.6, 0.4, 2.4, rgb(200, 50, 44))
+	box(f, u - 0.9, u + 0.9, v - 0.35, v + 0.35, 1.5, 2, rgb(170, 40, 36))
+end
+
+-- A food cart with a striped umbrella, and somebody selling.
+local function cart(u: number, v: number)
+	local f = folder :: Folder
+	box(f, u - 3, u + 3, v - 1.6, v + 1.6, 1.4, 4.2, rgb(196, 200, 206), Enum.Material.Metal)
+	box(f, u - 3.2, u + 3.2, v - 1.8, v + 1.8, 4.2, 4.6, rgb(206, 70, 70))
+	box(f, u - 2.6, u - 1.6, v - 1.9, v + 1.9, 0.4, 2.2, rgb(30, 30, 34))
+	box(f, u + 1.6, u + 2.6, v - 1.9, v + 1.9, 0.4, 2.2, rgb(30, 30, 34))
+	box(f, u - 0.15, u + 0.15, v - 0.15, v + 0.15, 4.6, 9.4, rgb(90, 90, 96), Enum.Material.Metal)
+	local shadeDisc = P(f, Vector3.new(0.5, 9, 9), at(u, 9.6, v), rgb(214, 60, 56))
+	shadeDisc.Shape = Enum.PartType.Cylinder
+	shadeDisc.Orientation = Vector3.new(0, 0, 90)
+	box(f, u - 0.4, u + 0.4, v - 0.4, v + 0.4, 9.8, 10.3, rgb(244, 240, 230))
+end
+
+----------------------------------------------------------------------------
+-- Cars and people
+----------------------------------------------------------------------------
+
+-- Built at the world's middle, nose towards -Z, wheels on y = 0.
+local function carModel(kind: string, color: Color3): (Model, BasePart, BasePart, BasePart)
+	local m = Instance.new("Model")
+	local long = if kind == "bus" then 26 elseif kind == "van" then 15 else 13
+	local function b(x: number, y: number, z: number, cy: number, cz: number, c: Color3, material: Enum.Material?): Part
+		return P(m, Vector3.new(x, y, z), Vector3.new(0, cy, cz), c, material)
+	end
+	local glass = rgb(46, 58, 76)
+	if kind == "bus" then
+		b(7, 6.6, long, 4.3, 0, color)
+		b(7.2, 2.4, long - 3, 5.4, 0.4, glass)
+		b(6.4, 2.2, 0.3, 5.2, -long / 2 - 0.05, glass)
+	elseif kind == "van" then
+		b(6.4, 5, long, 3.5, 0, color)
+		b(6.5, 1.8, 3.4, 4.6, -long / 2 + 2.4, glass)
+	else
+		b(6, 2.2, long, 2.1, 0, color)
+		b(5.5, 1.9, 6.4, 4.1, 0.8, glass)
+		b(5.3, 0.3, 5.4, 5.2, 0.8, color)
+		if kind == "taxi" then
+			b(2.2, 0.8, 1, 5.7, 0.8, rgb(255, 244, 200), Enum.Material.Neon)
+			b(6.1, 0.5, long - 5, 2.2, 0.3, rgb(30, 30, 34))
+		end
+	end
+	local black = rgb(22, 22, 26)
+	b(if kind == "bus" then 7.4 else 6.5, 2, 2.6, 1, -long / 2 + 2.6, black)
+	b(if kind == "bus" then 7.4 else 6.5, 2, 2.6, 1, long / 2 - 2.6, black)
+	local top = if kind == "sedan" or kind == "taxi" then 2.6 else 2.2
+	local head = b(5, 0.6, 0.3, top, -long / 2 - 0.05, rgb(255, 244, 200))
+	local tail = b(5, 0.5, 0.3, top, long / 2 + 0.05, rgb(190, 30, 30))
+	local beam = b(6, 0.06, 11, 0.06, -long / 2 - 5.6, rgb(255, 236, 170), Enum.Material.Neon)
+	beam.Transparency = 1
+	m.WorldPivot = CFrame.new()
+	return m, head, beam, tail
+end
+
+local function personModel(): Model
+	local m = Instance.new("Model")
+	local tall = random:NextNumber(0.9, 1.08)
+	local legs = if random:NextNumber() < 0.6 then rgb(44, 52, 78) else rgb(60, 56, 52)
+	P(m, Vector3.new(1.7, 2.3 * tall, 0.9), Vector3.new(0, 1.15 * tall, 0), legs)
+	P(m, Vector3.new(2.1, 2.1 * tall, 1.1), Vector3.new(0, 3.35 * tall, 0), SHIRTS[random:NextInteger(1, #SHIRTS)])
+	P(m, Vector3.new(1.3, 1.3, 1.3), Vector3.new(0, 4.4 * tall + 0.65, 0), SKINS[random:NextInteger(1, #SKINS)])
+	P(m, Vector3.new(1.45, 0.5, 1.45), Vector3.new(0, 4.4 * tall + 1.4, 0.05), HAIRS[random:NextInteger(1, #HAIRS)])
+	m.WorldPivot = CFrame.new()
+	return m
+end
+
+-- A straight lane along one axis, at `fixed` on the other, going up or down.
+local function straight(alongV: boolean, fixed: number, sign: number, car: boolean): Lane
+	local low = -WALK - ROAD - REACH
+	local high = (if alongV then D else W) + WALK + ROAD + REACH
+	local size = if alongV then D else W
+	local function sOf(a: number): number
+		return if sign > 0 then a - low else high - a
+	end
+	local inset = if car then 10.5 else 1
+	local stops = if sign > 0
+		then { sOf(-WALK - ROAD - inset), sOf(size + WALK - inset) }
+		else { sOf(size + WALK + ROAD + inset), sOf(-WALK + inset) }
+	return {
+		len = high - low,
+		axis = if alongV then "v" else "u",
+		stops = stops,
+		ents = {},
+		car = car,
+		at = function(s: number)
+			local a = if sign > 0 then low + s else high - s
+			if alongV then
+				return fixed, a, 0, sign
+			end
+			return a, fixed, sign, 0
+		end,
+	}
+end
+
+-- Round the hotel on its own sidewalk, `r` out from the walls.
+local function ring(r: number, sign: number): Lane
+	local sides = { W + 2 * r, D + 2 * r, W + 2 * r, D + 2 * r }
+	local len = 2 * (W + D + 4 * r)
+	return {
+		len = len,
+		axis = nil,
+		stops = {},
+		ents = {},
+		car = false,
+		at = function(s: number)
+			local t = if sign > 0 then s else len - s
+			if t < sides[1] then
+				return -r + t, -r, sign, 0
+			end
+			t -= sides[1]
+			if t < sides[2] then
+				return W + r, -r + t, 0, sign
+			end
+			t -= sides[2]
+			if t < sides[3] then
+				return W + r - t, D + r, -sign, 0
+			end
+			t -= sides[3]
+			return -r, D + r - t, 0, -sign
+		end,
+	}
+end
+
+local function fill(lane: Lane, count: number, make: (i: number) -> Ent)
+	for i = 1, count do
+		local e = make(i)
+		e.s = ((i - 1 + random:NextNumber(0, 0.6)) / count) * lane.len
+		table.insert(lane.ents, e)
+	end
+	table.sort(lane.ents, function(a, b)
+		return a.s < b.s
+	end)
+	table.insert(lanes, lane)
+end
+
+local function buildTraffic(parent: Instance)
+	local moving = Instance.new("Folder")
+	moving.Name = "Moving"
+	moving.Parent = parent
+	local function car(taxi: boolean): Ent
+		local roll = random:NextNumber()
+		local kind = if taxi then "taxi" elseif roll < 0.12 then "bus" elseif roll < 0.3 then "van" elseif roll < 0.45 then "taxi" else "sedan"
+		local color = if kind == "taxi" then CAB elseif kind == "bus" then rgb(60, 110, 170) else PAINTS[random:NextInteger(1, #PAINTS)]
+		local m, head, beam, tail = carModel(kind, color)
+		m.Parent = moving
+		return { s = 0, v = 0, vmax = random:NextNumber(19, 25), half = if kind == "bus" then 13 elseif kind == "van" then 7.5 else 6.5, off = 0, side = 0, model = m, phase = 0, taxi = taxi, hold = 0, skip = false, aside = false, head = head, beam = beam, tail = tail }
+	end
+	local function person(): Ent
+		local m = personModel()
+		m.Parent = moving
+		return { s = 0, v = 0, vmax = random:NextNumber(4.5, 7.5), half = 0.8, off = random:NextNumber(-2.6, 2.6), side = 0, model = m, phase = random:NextNumber(0, 6), hold = 0, skip = false, aside = false }
+	end
+	for _, road in ipairs(roads()) do
+		local alongV = road[1] :: boolean
+		local lo, hi = road[2] :: number, road[3] :: number
+		-- Keep right: going up the axis, the right-hand lane is the low one
+		-- on a v road and the high one on a u road.
+		local upLane = if alongV then lo + 11 else hi - 11
+		local downLane = if alongV then hi - 11 else lo + 11
+		local first = alongV and lo < 0 -- the street the front doors open on
+		fill(straight(alongV, upLane, 1, true), 5, function()
+			return car(false)
+		end)
+		fill(straight(alongV, downLane, -1, true), 5, function(i)
+			return car(first and i == 1)
+		end)
+		-- People on the sidewalk across the street, both ways.
+		local across = if lo < 0 then lo - FAR_WALK / 2 else hi + FAR_WALK / 2
+		for _, sign in ipairs({ 1, -1 }) do
+			fill(straight(alongV, across, sign, false), 5, person)
+		end
+	end
+	fill(ring(13, 1), 10, person)
+	fill(ring(19, -1), 10, person)
+end
+
+----------------------------------------------------------------------------
+
+local function build()
+	local f = Instance.new("Folder")
+	f.Name = "City"
+	folder = f
+	buildGround(f)
+	task.wait()
+	buildBlocks()
+	task.wait()
+	-- Lamps on both curbs, trees across the street, a signal on every corner.
+	local curb, far = WALK - 3, WALK + ROAD + 3
+	for _, side in ipairs({ -1, 1 }) do
+		for a = -10, W + 10, 30 do
+			local v = if side < 0 then -curb else D + curb
+			lamp(a, v, 0, side)
+			lamp(a + 15, if side < 0 then -far else D + far, 0, -side)
+			tree(a, if side < 0 then -far - 4 else D + far + 4)
+		end
+		for a = -10, D + 10, 30 do
+			local u = if side < 0 then -curb else W + curb
+			lamp(u, a, side, 0)
+			lamp(if side < 0 then -far else W + far, a + 15, -side, 0)
+			tree(if side < 0 then -far - 4 else W + far + 4, a)
+		end
+	end
+	for _, su in ipairs({ -1, 1 }) do
+		for _, sv in ipairs({ -1, 1 }) do
+			local cu = if su < 0 then -WALK - ROAD / 2 else W + WALK + ROAD / 2
+			local cv = if sv < 0 then -WALK - ROAD / 2 else D + WALK + ROAD / 2
+			local h = ROAD / 2 + 2
+			signal(cu - h, cv - h, "v")
+			signal(cu + h, cv + h, "v")
+			signal(cu + h, cv - h, "u")
+			signal(cu - h, cv + h, "u")
+		end
+	end
+	steam(-WALK - 12, D * 0.3)
+	steam(W * 0.6, -WALK - 22)
+	steam(-WALK - 24, -WALK - 14)
+	steam(W + WALK + 14, D * 0.7)
+	hydrant(-WALK + 2, D * 0.75)
+	hydrant(W * 0.3, -WALK + 2)
+	hydrant(-WALK - ROAD - 2, D * 0.2)
+	hydrant(W * 0.8, D + WALK - 2)
+	cart(-WALK - ROAD - 5, D * 0.55)
+	cart(W * 0.45, -WALK - ROAD - 5)
+	task.wait()
+	buildTraffic(f)
+end
+
+----------------------------------------------------------------------------
+-- Running it
+----------------------------------------------------------------------------
+
+local function lightFor(axis: string, t: number): string
+	local half = GREEN + YELLOW + ALL_RED
+	local x = t % (2 * half)
+	if axis == "u" then
+		x = (x + half) % (2 * half)
+	end
+	return if x < GREEN then "g" elseif x < GREEN + YELLOW then "y" else "r"
+end
+
+local LAMP_ON = { r = rgb(255, 60, 50), y = rgb(255, 200, 50), g = rgb(70, 240, 120) }
+local LAMP_ORDER = { "r", "y", "g" }
+
+local function paintSignals()
+	for _, sig in ipairs(signals) do
+		local state = lightState[sig.axis]
+		for i, lampPart in ipairs(sig.lamps) do
+			local on = LAMP_ORDER[i] == state
+			lampPart.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			lampPart.Color = if on then LAMP_ON[state] else rgb(30, 32, 36)
+		end
+	end
+end
+
+local function setNight(on: boolean)
+	night = on
+	for _, n in ipairs(nightParts) do
+		if n.on > 0.5 then
+			n.part.Transparency = if on then n.on else 1 -- pools of light
+		elseif n.on > 0 then
+			n.part.Color = if on then rgb(255, 214, 150) else rgb(120, 150, 170)
+		else
+			n.part.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		end
+	end
+	for _, lane in ipairs(lanes) do
+		for _, e in ipairs(lane.ents) do
+			if e.head and e.beam and e.tail then
+				e.head.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				e.tail.Material = e.head.Material
+				e.beam.Transparency = if on then 0.8 else 1
+			end
+		end
+	end
+	-- Windows change a few at a time, like people coming home.
+	task.spawn(function()
+		for i, w in ipairs(windows) do
+			if night ~= on or not folder then
+				return
+			end
+			w.frame.BackgroundColor3 = if not on then WINDOW_DAY elseif w.lit then w.lit else WINDOW_DARK
+			if i % 60 == 0 then
+				task.wait(0.05)
+			end
+		end
+	end)
+end
+
+local function daylight(): number
+	return math.clamp((math.cos((Lighting.ClockTime - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
+end
+
+-- The colour far away, where the streets run out.
+function City.haze(): Color3
+	return rgb(22, 24, 44):Lerp(rgb(156, 184, 212), daylight())
+end
+
+local function moveLane(lane: Lane, dt: number, t: number)
+	local ents = lane.ents
+	local n = #ents
+	local state = if lane.axis then lightState[lane.axis] else "g"
+	local wrapped = false
+	for i, e in ipairs(ents) do
+		local limit = math.huge
+		if n > 1 then
+			local ahead = ents[i % n + 1]
+			if not ahead.aside then
+				limit = (ahead.s - e.s) % lane.len - ahead.half - e.half - (if lane.car then 4 else 1.2)
+			end
+		end
+		if state ~= "g" then
+			for _, stop in ipairs(lane.stops) do
+				local d = stop - e.s - e.half
+				-- (on yellow, a car too close to stop keeps going)
+				if d > -1.5 and d < 90 and (state == "r" or not lane.car or d > e.v * 0.9) then
+					limit = math.min(limit, d)
+				end
+			end
+		end
+		local sideWant = 0
+		if e.taxi then
+			-- The cab pulls in at the hotel's front doors on most laps.
+			local stopS = lane.len - (D * 0.46 + WALK + ROAD + REACH) - e.half
+			local d = stopS - e.s
+			if e.hold > 0 then
+				e.hold -= dt
+				limit = 0
+				sideWant = 8
+				if e.hold <= 0 then
+					e.skip = true
+				end
+			elseif not e.skip and d > 0 and d < 70 then
+				limit = math.min(limit, d)
+				sideWant = if d < 30 then 8 else 0
+				if d < 1 and e.v < 0.5 then
+					e.hold = random:NextNumber(5, 8)
+				end
+			end
+			e.aside = e.side > 5
+		end
+		e.side += (sideWant - e.side) * math.min(1, dt * 2.5)
+		local want = math.clamp(limit * 1.4, 0, e.vmax)
+		local step = want - e.v
+		e.v += math.clamp(step, -(if lane.car then 60 else 30) * dt, (if lane.car then 12 else 20) * dt)
+		e.s += e.v * dt
+		if e.s >= lane.len then
+			e.s -= lane.len
+			wrapped = true
+			if e.taxi then
+				e.skip = random:NextNumber() < 0.3 -- some laps it has no fare
+			end
+		end
+		local u, v, du, dv = lane.at(e.s)
+		local side = e.off + e.side
+		u += -dv * side
+		v += du * side
+		if math.abs(u - W / 2) < SEEN + W / 2 and math.abs(v - D / 2) < SEEN + D / 2 then
+			local y = if lane.car then -0.2 else 0.4 + (if e.v > 1 then math.abs(math.sin(t * 9 + e.phase)) * 0.22 else 0)
+			local pos = at(u, y, v)
+			e.model:PivotTo(CFrame.lookAt(pos, pos + Vector3.new(du, 0, dv)))
+			if e.tail and night ~= nil then
+				-- Brake lights.
+				e.tail.Color = if want < e.v - 0.5 or e.v < 0.5 then rgb(255, 40, 40) else rgb(150, 26, 26)
+			end
+		end
+	end
+	if wrapped then
+		table.sort(ents, function(a, b)
+			return a.s < b.s
+		end)
+	end
+end
+
+local clock = 0
+local slow = 0
+RunService.Heartbeat:Connect(function(dt)
+	local f = folder
+	if not shownFor or not f or f.Parent == nil then
+		return
+	end
+	dt = math.min(dt, 0.1)
+	clock += dt
+	local u, v = lightFor("u", clock), lightFor("v", clock)
+	if u ~= lightState.u or v ~= lightState.v then
+		lightState.u, lightState.v = u, v
+		paintSignals()
+	end
+	for _, lane in ipairs(lanes) do
+		moveLane(lane, dt, clock)
+	end
+	-- Tall things between the camera and the lobby are put away.
+	local camera = Workspace.CurrentCamera
+	if camera then
+		local look = camera.CFrame.LookVector
+		for _, b in pairs(buckets) do
+			local show = not ((b.bu > 0 and look.X < -0.05) or (b.bu < 0 and look.X > 0.05) or (b.bv > 0 and look.Z < -0.05) or (b.bv < 0 and look.Z > 0.05))
+			if show ~= b.shown then
+				b.shown = show
+				b.folder.Parent = if show then f else nil
+			end
+		end
+	end
+	slow -= dt
+	if slow <= 0 then
+		slow = 1
+		local day = daylight()
+		if (day < 0.3) ~= night then
+			setNight(day < 0.3)
+		end
+		local want = 0.72 + 0.28 * day
+		if math.abs(want - shade) > 0.03 then
+			shade = want
+			for _, item in ipairs(tinted) do
+				item.part.Color = item.color:Lerp(rgb(16, 18, 40), 1 - want)
+			end
+		end
+		if night then
+			-- Now and then somebody switches a light on or off.
+			local w = windows[random:NextInteger(1, math.max(1, #windows))]
+			if w then
+				w.lit = if w.lit then nil else WINDOW_LIT[random:NextInteger(1, #WINDOW_LIT)]
+				w.frame.BackgroundColor3 = w.lit or WINDOW_DARK
+			end
+		end
+	end
+end)
+
+-- Show the city round this room (the lobby), or put it away with nil.
+-- `quiet` says whether the player has sound switched off.
+function City.show(grid: any?)
+	if grid == shownFor then
+		return
+	end
+	shownFor = grid
+	if not grid then
+		if folder then
+			folder.Parent = nil
+		end
+		if sound then
+			sound:Stop()
+		end
+		return
+	end
+	if not folder then
+		origin = World3D.originOf(grid)
+		W, D = grid.width * World3D.TILE, grid.depth * World3D.TILE
+		task.spawn(function()
+			build()
+			if shownFor and folder then
+				folder.Parent = Workspace
+			end
+		end)
+	else
+		folder.Parent = Workspace
+	end
+	if not sound then
+		local s = Instance.new("Sound")
+		s.Name = "StreetSound"
+		s.SoundId = STREET_SOUND
+		s.Looped = true
+		s.Volume = 0.1
+		-- Heard through the windows: the high end is taken off.
+		local muffle = Instance.new("EqualizerSoundEffect")
+		muffle.HighGain = -28
+		muffle.MidGain = -10
+		muffle.LowGain = 0
+		muffle.Parent = s
+		s.Parent = SoundService
+		sound = s
+	end
+	(sound :: Sound):Play()
+end
+
+-- Sound off or on, with the hotel's music.
+function City.setMuted(on: boolean)
+	if sound then
+		sound.Volume = if on then 0 else 0.1
+	end
+end
+
+return City

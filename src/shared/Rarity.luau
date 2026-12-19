@@ -1,0 +1,235 @@
+-- How rare every piece of furniture is, what it is worth, and where it comes
+-- from. A piece somebody owns is written as a short code:
+--   "sofa"            a plain sofa
+--   "sofa~gold"       in a special finish
+--   "djdeck~holo#12"  with its serial number (Legendary and rarer)
+-- The server decides everything here; clients only read it to draw the shop.
+
+local Furniture = require(script.Parent.Furniture)
+
+local Rarity = {}
+
+export type Tier = { id: string, name: string, color: Color3, price: number, weight: number }
+
+-- From most common to rarest. price = Monies in the shop, and what a piece
+-- adds to a room's value. weight = chance in a crate, out of 100.
+Rarity.TIERS = {
+	{ id = "common", name = "Common", color = Color3.fromRGB(176, 180, 190), price = 40, weight = 45 },
+	{ id = "uncommon", name = "Uncommon", color = Color3.fromRGB(96, 214, 130), price = 90, weight = 30 },
+	{ id = "rare", name = "Rare", color = Color3.fromRGB(84, 156, 255), price = 400, weight = 18 },
+	{ id = "epic", name = "Epic", color = Color3.fromRGB(190, 110, 255), price = 1500, weight = 5.7 },
+	{ id = "legendary", name = "Legendary", color = Color3.fromRGB(255, 190, 60), price = 10000, weight = 1 },
+	{ id = "exotic", name = "Exotic", color = Color3.fromRGB(60, 235, 220), price = 40000, weight = 0.25 },
+	{ id = "mythic", name = "Mythic", color = Color3.fromRGB(255, 70, 90), price = 150000, weight = 0.05 },
+} :: { Tier }
+Rarity.TIER = {} :: { [string]: Tier }
+Rarity.RANK = {} :: { [string]: number }
+for i, tier in ipairs(Rarity.TIERS) do
+	Rarity.TIER[tier.id] = tier
+	Rarity.RANK[tier.id] = i
+end
+
+-- Pieces not listed are Common.
+local OF: { [string]: string } = {
+	sofa = "uncommon", beanbag = "uncommon", bookshelf = "uncommon", dice = "uncommon",
+	balloons = "uncommon", punch = "uncommon", glowtube = "uncommon",
+	gametable = "rare", bar = "rare", tv = "rare", vending = "rare", speaker = "rare", fireplace = "rare",
+	jukebox = "epic", dancefloor = "epic", teleporter = "epic",
+	djdeck = "legendary",
+	arcade = "exotic",
+	throne = "mythic",
+	-- Hotel Level rewards.
+	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
+	trophy3 = "legendary", fountain = "exotic",
+}
+
+-- Special finishes: the same piece, much harder to get, worth much more.
+-- chance = out of 1000 crate openings.
+export type Finish = { id: string, name: string, color: Color3, times: number, chance: number }
+Rarity.FINISHES = {
+	{ id = "gold", name = "Gold", color = Color3.fromRGB(255, 200, 70), times = 4, chance = 50 },
+	{ id = "neon", name = "Neon", color = Color3.fromRGB(255, 90, 210), times = 8, chance = 20 },
+	{ id = "holo", name = "Holographic", color = Color3.fromRGB(120, 235, 255), times = 20, chance = 5 },
+} :: { Finish }
+Rarity.FINISH = {} :: { [string]: Finish }
+for _, finish in ipairs(Rarity.FINISHES) do
+	Rarity.FINISH[finish.id] = finish
+end
+
+Rarity.SERIALS = 500 -- how many of each Legendary (or rarer) piece get a number
+Rarity.CRATE_PRICE = 300 -- Monies; crates are never sold for Habloxs or Robux
+
+-- The crates on sale. weights = chance of each rarity, out of 100 (nil = the
+-- weights of the tiers above). finishes = how many times likelier a special
+-- finish is than in a wooden crate. The dearer the crate, the cheaper a
+-- Legendary is on average (about 23,000 / 20,000 / 16,700 Monies), so each
+-- crate has a reason: wooden to fill a room, golden to hunt.
+export type Crate = { id: string, name: string, price: number, points: number, weights: { [string]: number }?, finishes: number }
+Rarity.CRATES = {
+	{ id = "wood", name = "Wooden Crate", price = Rarity.CRATE_PRICE, points = 1, finishes = 1 },
+	{ id = "silver", name = "Silver Crate", price = 900, points = 3, finishes = 1.5, weights = { uncommon = 50, rare = 35, epic = 10.5, legendary = 3.5, exotic = 0.8, mythic = 0.2 } },
+	{ id = "gold", name = "Golden Crate", price = 2500, points = 8, finishes = 2, weights = { rare = 55, epic = 30, legendary = 11.5, exotic = 2.8, mythic = 0.7 } },
+} :: { Crate }
+Rarity.CRATE = {} :: { [string]: Crate }
+for _, crate in ipairs(Rarity.CRATES) do
+	Rarity.CRATE[crate.id] = crate
+end
+
+-- The chance of a rarity in a crate, out of 100.
+function Rarity.weight(crate: Crate, tierId: string): number
+	if crate.weights then
+		return crate.weights[tierId] or 0
+	end
+	return Rarity.TIER[tierId].weight
+end
+Rarity.PITY = 10 -- this many crates without an Epic or better: the next one is
+-- A Legendary is promised too. Every crate without one adds its points
+-- (dearer crates add more); at this many, the next crate holds a Legendary.
+-- So nobody spends more than about 20,000 Monies without one.
+Rarity.PITY_LEGEND = 60
+
+-- The shop changes by the clock, the same for everybody on every server.
+Rarity.SHELVES = {
+	{ id = "hourly", seconds = 3600, count = 6, tiers = { "common", "uncommon" } },
+	{ id = "featured", seconds = 5 * 3600, count = 3, tiers = { "rare", "epic" } },
+}
+
+function Rarity.of(typeId: string): Tier
+	return Rarity.TIER[OF[typeId] or "common"]
+end
+
+-- Can players own this piece at all?
+function Rarity.ownable(typeId: string): boolean
+	local def = Furniture.defs[typeId]
+	return def ~= nil and not def.hotel and not def.special
+end
+
+function Rarity.code(typeId: string, finish: string?, serial: number?): string
+	return typeId .. (if finish then "~" .. finish else "") .. (if serial then "#" .. serial else "")
+end
+
+-- type, finish, serial; nil if it isn't a piece players can own.
+function Rarity.parse(code: any): (string?, string?, number?)
+	if type(code) ~= "string" or #code > 40 then
+		return nil, nil, nil
+	end
+	local typeId, finish, serial = string.match(code, "^(%w+)~?(%a*)#?(%d*)$")
+	if not typeId or not Rarity.ownable(typeId) or (finish ~= "" and not Rarity.FINISH[finish]) then
+		return nil, nil, nil
+	end
+	return typeId, if finish ~= "" then finish else nil, tonumber(serial)
+end
+
+-- What a piece is worth, for showing off.
+function Rarity.value(typeId: string, finish: string?): number
+	local times = if finish and Rarity.FINISH[finish] then Rarity.FINISH[finish].times else 1
+	return Rarity.of(typeId).price * times
+end
+
+-- What the hotel pays for a piece from the bag: a quarter of its worth.
+-- (A wooden crate gives back about 165 Monies of pieces on average for its
+-- 300, so crates can never be turned into money.) nil = can't be sold:
+-- doors and Hotel Level rewards.
+Rarity.SELL = 0.25
+function Rarity.sells(code: any): number?
+	local typeId, finish = Rarity.parse(code)
+	if not typeId or typeId == "door" or Furniture.defs[typeId].earn then
+		return nil
+	end
+	return math.max(1, math.floor(Rarity.value(typeId, finish) * Rarity.SELL))
+end
+
+-- "Epic Jukebox", "Gold Sofa", "Holographic DJ Deck #12".
+function Rarity.title(typeId: string, finish: string?, serial: number?): string
+	local def = Furniture.defs[typeId]
+	local name = if def then def.name else typeId
+	if finish and Rarity.FINISH[finish] then
+		name = Rarity.FINISH[finish].name .. " " .. name
+	end
+	if serial then
+		name ..= " #" .. serial
+	end
+	return name
+end
+
+-- Every piece of these tiers, always in the same order.
+local function pool(tiers: { string }): { string }
+	local list = {}
+	for _, id in ipairs(Furniture.order) do
+		if Rarity.ownable(id) and not Furniture.defs[id].earn and table.find(tiers, Rarity.of(id).id) then
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
+-- What a shelf sells at `now` (seconds since 1970), and when it changes.
+function Rarity.shelf(shelfId: string, now: number): ({ string }, number)
+	for _, shelf in ipairs(Rarity.SHELVES) do
+		if shelf.id == shelfId then
+			local turn = now // shelf.seconds
+			local list = pool(shelf.tiers)
+			local random = Random.new(turn * 31 + #shelfId)
+			for i = #list, 2, -1 do
+				local j = random:NextInteger(1, i)
+				list[i], list[j] = list[j], list[i]
+			end
+			local picked = {}
+			for i = 1, math.min(shelf.count, #list) do
+				picked[i] = list[i]
+			end
+			return picked, (turn + 1) * shelf.seconds
+		end
+	end
+	return {}, now
+end
+
+-- Is this piece in the shop right now?
+function Rarity.onSale(typeId: string, now: number): boolean
+	for _, shelf in ipairs(Rarity.SHELVES) do
+		if table.find((Rarity.shelf(shelf.id, now)), typeId) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Opens a crate. `dry` = crates opened since the last Epic or better.
+-- `points` = Legendary points gathered so far.
+function Rarity.roll(random: Random, dry: number, crateId: string?, points: number?): (string, string?)
+	local crate = Rarity.CRATE[crateId or "wood"] or Rarity.CRATES[1]
+	local tierId: string? = nil
+	local at = random:NextNumber(0, 100)
+	for _, tier in ipairs(Rarity.TIERS) do
+		local weight = Rarity.weight(crate, tier.id)
+		if weight > 0 then
+			tierId = tierId or tier.id -- (the most common one this crate holds, if the numbers fall short)
+			at -= weight
+			if at < 0 then
+				tierId = tier.id
+				break
+			end
+		end
+	end
+	tierId = tierId or "common"
+	if dry + 1 >= Rarity.PITY and Rarity.RANK[tierId] < Rarity.RANK.epic then
+		tierId = "epic"
+	end
+	if (points or 0) + crate.points >= Rarity.PITY_LEGEND and Rarity.RANK[tierId] < Rarity.RANK.legendary then
+		tierId = "legendary"
+	end
+	local list = pool({ tierId })
+	local typeId = list[random:NextInteger(1, #list)]
+	local finish: string? = nil
+	local luck = random:NextNumber(0, 1000)
+	for i = #Rarity.FINISHES, 1, -1 do
+		luck -= Rarity.FINISHES[i].chance * crate.finishes
+		if luck < 0 then
+			finish = Rarity.FINISHES[i].id
+			break
+		end
+	end
+	return typeId, finish
+end
+
+return Rarity
