@@ -27,6 +27,17 @@ Sets.LIST = {
 	{ id = "music", name = "Music Room", pieces = { "piano", "pianostool", "drumkit", "guitarstand", "recordplayer", "musicstand" } },
 } :: { Set }
 
+-- The style or set a piece belongs to, if any.
+local OF: { [string]: Set } = {}
+for _, set in ipairs(Sets.LIST) do
+	for _, id in ipairs(set.pieces) do
+		OF[id] = set
+	end
+end
+function Sets.of(typeId: string): Set?
+	return OF[typeId]
+end
+
 -- How many pieces of a set are in `found` (a set of piece ids).
 function Sets.have(set: Set, found: { [string]: any }): number
 	local n = 0

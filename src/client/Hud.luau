@@ -1676,6 +1676,19 @@ function Hud.build(gui: ScreenGui, cb)
 			rare.Position = UDim2.fromOffset(4, 20)
 			rare.Size = UDim2.new(1, -8, 0, 13)
 			priceRow(band, "monies", tostring(tier.price))
+			-- Which style it belongs to, so a room can be built to match.
+			local set = Sets.of(typeId)
+			if set then
+				local style = text(b, 12, LIGHT, set.name)
+				style.Name = "Style"
+				style.BackgroundTransparency = 0.25
+				style.BackgroundColor3 = DARK
+				style.Position = UDim2.fromOffset(6, 6)
+				style.AutomaticSize = Enum.AutomaticSize.X
+				style.Size = UDim2.fromOffset(0, 18)
+				pad(style, 6, 0)
+				round(style, 5)
+			end
 			b.Activated:Connect(function()
 				chosen = typeId
 				choose(b)
@@ -2982,24 +2995,6 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	setCells.CellPadding = UDim2.fromOffset(4, 2)
 	setCells.SortOrder = Enum.SortOrder.LayoutOrder
 	setCells.Parent = setsRow
-	for i, set in ipairs(Sets.LIST) do
-		local have = Sets.have(set, found)
-		local done = have == #set.pieces
-		local l = Instance.new("TextLabel")
-		l.Name = set.id
-		l.LayoutOrder = i
-		l.BackgroundColor3 = if done then ACCENT else TILE
-		l.BackgroundTransparency = if done then 0 else 0.2
-		l.BorderSizePixel = 0
-		l.Font = Enum.Font.Arcade
-		l.TextSize = 11
-		l.TextTruncate = Enum.TextTruncate.AtEnd
-		l.TextColor3 = if done then DARK else LIGHT
-		l.Text = Text.get("set.cell", { name = set.name, n = have, all = #set.pieces })
-		round(l, 5)
-		l.Parent = setsRow
-	end
-	setsRow.Parent = collectionPanel
 	-- Every piece as a picture, rarest last. One you have not found yet is
 	-- a question mark in its rarity's colour; hover for the name.
 	local grid = Instance.new("ScrollingFrame")
@@ -3007,7 +3002,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.LayoutOrder = 3
-	grid.Size = UDim2.fromOffset(4 * 134, 330)
+	grid.Size = UDim2.fromOffset(4 * 134, 290)
 	grid.CanvasSize = UDim2.new()
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -3019,50 +3014,124 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	cells.CellPadding = UDim2.fromOffset(5, 5)
 	cells.SortOrder = Enum.SortOrder.LayoutOrder
 	cells.Parent = grid
-	collectionRun += 1
-	local run = collectionRun
-	task.spawn(function()
-		for i, id in ipairs(all) do
-			if run ~= collectionRun then
-				return
-			end
-			local tier = Rarity.of(id)
-			local cell = Instance.new("Frame")
-			cell.Name = id
-			cell.LayoutOrder = i
-			cell.BackgroundColor3 = TILE
-			cell.BackgroundTransparency = if found[id] then 0 else 0.55
-			cell.BorderSizePixel = 0
-			round(cell, 7)
-			outline(cell, tier.color, 2, if found[id] then 0.1 else 0.6)
-			if found[id] then
-				local shown = preview(id, 54)
-				shown.Size = UDim2.fromScale(1, 1)
-				shown.Parent = cell
-			else
-				local q = Instance.new("TextLabel")
-				q.BackgroundTransparency = 1
-				q.Size = UDim2.fromScale(1, 1)
-				q.Font = Enum.Font.Arcade
-				q.TextSize = 26
-				q.TextColor3 = tier.color
-				q.TextTransparency = 0.45
-				q.Text = "?"
-				q.Parent = cell
-			end
-			cell:SetAttribute("Tip", if found[id] then Furniture.defs[id].name .. " (" .. tier.name .. ")" else Text.get("col.hidden", { tier = tier.name }))
-			cell.MouseEnter:Connect(function()
-				showTip(cell, "above")
-			end)
-			cell.MouseLeave:Connect(function()
-				hideTip(cell)
-			end)
-			cell.Parent = grid
-			if i % 8 == 0 then
-				task.wait() -- a row at a time, so opening the book never stutters
+	-- Shows the pieces of one set (or all of them, or the ones in no set).
+	local function fill(pieces: { string })
+		collectionRun += 1
+		local run = collectionRun
+		for _, child in ipairs(grid:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child:Destroy()
 			end
 		end
-	end)
+		grid.CanvasPosition = Vector2.zero
+		task.spawn(function()
+			for i, id in ipairs(pieces) do
+				if run ~= collectionRun then
+					return
+				end
+				local tier = Rarity.of(id)
+				local cell = Instance.new("Frame")
+				cell.Name = id
+				cell.LayoutOrder = i
+				cell.BackgroundColor3 = TILE
+				cell.BackgroundTransparency = if found[id] then 0 else 0.55
+				cell.BorderSizePixel = 0
+				round(cell, 7)
+				outline(cell, tier.color, 2, if found[id] then 0.1 else 0.6)
+				if found[id] then
+					local shown = preview(id, 54)
+					shown.Size = UDim2.fromScale(1, 1)
+					shown.Parent = cell
+				else
+					local q = Instance.new("TextLabel")
+					q.BackgroundTransparency = 1
+					q.Size = UDim2.fromScale(1, 1)
+					q.Font = Enum.Font.Arcade
+					q.TextSize = 26
+					q.TextColor3 = tier.color
+					q.TextTransparency = 0.45
+					q.Text = "?"
+					q.Parent = cell
+				end
+				cell:SetAttribute("Tip", if found[id] then Furniture.defs[id].name .. " (" .. tier.name .. ")" else Text.get("col.hidden", { tier = tier.name }))
+				cell.MouseEnter:Connect(function()
+					showTip(cell, "above")
+				end)
+				cell.MouseLeave:Connect(function()
+					hideTip(cell)
+				end)
+				cell.Parent = grid
+				if i % 8 == 0 then
+					task.wait() -- a row at a time, so opening the book never stutters
+				end
+			end
+		end)
+	end
+	-- One button for each style and set: press it to see only its pieces.
+	-- "All" comes first and "Special" (pieces in no set) last.
+	local inSet: { [string]: boolean } = {}
+	for _, set in ipairs(Sets.LIST) do
+		for _, id in ipairs(set.pieces) do
+			inSet[id] = true
+		end
+	end
+	local special: { string } = {}
+	for _, id in ipairs(all) do
+		if not inSet[id] then
+			table.insert(special, id)
+		end
+	end
+	local function ranked(pieces: { string }): { string }
+		local out: { string } = {}
+		for _, id in ipairs(all) do -- `all` is already sorted by rarity
+			if table.find(pieces, id) then
+				table.insert(out, id)
+			end
+		end
+		return out
+	end
+	local rings: { [TextButton]: UIStroke } = {}
+	local function tab(order: number, name: string, have: number, pieces: { string }, done: boolean): TextButton
+		local l = Instance.new("TextButton")
+		l.Name = name
+		l.AutoButtonColor = true
+		l.LayoutOrder = order
+		l.BackgroundColor3 = if done then ACCENT else TILE
+		l.BackgroundTransparency = if done then 0 else 0.2
+		l.BorderSizePixel = 0
+		l.Font = Enum.Font.Arcade
+		l.TextSize = 11
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		l.TextColor3 = if done then DARK else LIGHT
+		l.Text = Text.get("set.cell", { name = name, n = have, all = #pieces })
+		round(l, 5)
+		local ring = Instance.new("UIStroke")
+		ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ring.Color = LIGHT
+		ring.Thickness = 2
+		ring.Enabled = false
+		ring.Parent = l
+		rings[l] = ring
+		l.Activated:Connect(function()
+			for _, other in pairs(rings) do
+				other.Enabled = false
+			end
+			ring.Enabled = true
+			fill(pieces)
+		end)
+		l.Parent = setsRow
+		return l
+	end
+	local everything = tab(0, Text.get("set.all"), data.count, all, false)
+	rings[everything].Enabled = true
+	for i, set in ipairs(Sets.LIST) do
+		local have = Sets.have(set, found)
+		tab(i, set.name, have, ranked(set.pieces), have == #set.pieces)
+	end
+	tab(#Sets.LIST + 1, Text.get("set.special"), Sets.have({ id = "", name = "", pieces = special }, found), special, false)
+	setsRow.Size = UDim2.fromOffset(4 * 134, math.ceil((#Sets.LIST + 2) / 4) * 24)
+	setsRow.Parent = collectionPanel
+	fill(all)
 	grid.Parent = collectionPanel
 	collectionPanel.Visible = true
 end
