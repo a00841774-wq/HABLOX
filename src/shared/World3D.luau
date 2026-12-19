@@ -1,0 +1,994 @@
+--!strict
+-- Builds the 3D version of the room and its furniture as Roblox parts.
+--
+-- It uses the same room heightmaps (Layouts) and the same furniture boxes
+-- (Furniture) as the 2D version, so both versions share one set of rules.
+-- Tile (x, y) becomes a square on the ground: x runs along world X and
+-- y along world Z. Box heights (art pixels in 2D) are scaled into studs.
+
+local RoomGrid = require(script.Parent.RoomGrid)
+local Furniture = require(script.Parent.Furniture)
+local Config = require(script.Parent.Config)
+local Meshes = require(script.Parent.Meshes)
+local Assets = require(script.Parent.Assets) :: { [string]: string }
+local Looks = require(script.Parent.Looks)
+
+local World3D = {}
+
+World3D.TILE = 4 -- studs per tile
+World3D.PIXEL = 0.2 -- studs per art pixel (furniture heights)
+World3D.STEP = 1.2 -- studs per height level
+World3D.ORIGIN = Vector3.new(0, 300, 0) -- where tile (0, 0) starts, high above the Baseplate
+World3D.WALL_HEIGHT = 14
+
+-- Room look. Level 0 is a warm wooden floor, raised levels are carpet.
+local FLOOR_STYLE: { [number]: { color: Color3, alt: Color3, material: Enum.Material } } = {
+	[0] = { color = Color3.fromRGB(186, 124, 76), alt = Color3.fromRGB(178, 116, 70), material = Enum.Material.WoodPlanks },
+	[1] = { color = Color3.fromRGB(142, 59, 78), alt = Color3.fromRGB(134, 54, 72), material = Enum.Material.Fabric },
+	[2] = { color = Color3.fromRGB(82, 156, 128), alt = Color3.fromRGB(74, 146, 118), material = Enum.Material.Fabric },
+}
+local SLAB_COLOR = Color3.fromRGB(92, 64, 52)
+local PAPER_A = Color3.fromRGB(112, 140, 118) -- painted wall boards (sage green)
+local PAPER_B = Color3.fromRGB(102, 130, 110)
+local PANEL = Color3.fromRGB(120, 72, 44) -- lower wooden panels
+local TRIM = Color3.fromRGB(150, 98, 60) -- wooden rails and the cap on top
+local FRAME = Color3.fromRGB(250, 246, 236)
+local DOOR_COLOR = Color3.fromRGB(26, 20, 36)
+local BRASS = Color3.fromRGB(206, 160, 76)
+
+-- The hotel's own rooms share one look: dark panels, flowered paper, old
+-- floorboards. Only the suites differ, because players make those.
+type Style = { garland: boolean, floor: string, plain: boolean?, grand: boolean?, height: number?, walls: ((side: string, i: number) -> string?)?, chandeliers: { [string]: { number } }? }
+local COSY: Style = { garland = true, floor = "wood" }
+local LOBBY_WALLS: { [string]: { [number]: string } } = {
+	x = { [2] = "tall", [3] = "tall", [5] = "tall", [6] = "tall", [9] = "sconce", [12] = "sconce", [16] = "sconce", [20] = "sconce" },
+	z = { [2] = "sconce", [7] = "sconce", [9] = "sconce", [19] = "tall", [20] = "tall", [22] = "tall", [23] = "tall", [25] = "tall", [26] = "tall" },
+}
+local STYLES: { [string]: Style } = {
+	lobby = { garland = false, floor = "dark", grand = true, height = 20, walls = function(side, i)
+		return LOBBY_WALLS[side][i]
+	end, chandeliers = { x = { 4.5 }, z = { 21.5, 24.5 } } },
+	hall = { garland = false, floor = "dark", grand = true, height = 13, walls = function(_side, i)
+		return if i >= 4 and i % 4 == 0 then "sconce" elseif i == 2 then nil elseif i > 4 and i % 4 == 2 then "pictureB" else nil
+	end },
+	-- A suite before its owner decorates it: bare walls, one floor, no lamps.
+	plain = { garland = false, floor = "plain", plain = true, walls = function()
+		return nil
+	end },
+}
+local PLAIN_WALL, PLAIN_TRIM = Color3.fromRGB(226, 220, 210), Color3.fromRGB(250, 246, 238)
+local PLAIN_FLOOR = { color = Color3.fromRGB(196, 170, 138), alt = Color3.fromRGB(190, 164, 132), material = Enum.Material.SmoothPlastic }
+local style = COSY -- of the room being built right now
+
+local function hexColor(c: number): Color3
+	return Color3.fromRGB((c // 65536) % 256, (c // 256) % 256, c % 256)
+end
+
+local function shade(c: Color3, f: number): Color3
+	return Color3.new(math.min(c.R * f, 1), math.min(c.G * f, 1), math.min(c.B * f, 1))
+end
+
+local function part(name: string, size: Vector3, center: Vector3, color: Color3, parent: Instance, material: Enum.Material?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.Position = center
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function materialNamed(name: string?): Enum.Material
+	if name then
+		local ok, m = pcall(function()
+			return (Enum.Material :: any)[name]
+		end)
+		if ok and m then
+			return m
+		end
+	end
+	return Enum.Material.SmoothPlastic
+end
+
+-- Rooms sit side by side in the world, far apart; slot 0 is at ORIGIN.
+World3D.ROOM_SPACING = 600
+
+function World3D.originForSlot(slot: number): Vector3
+	return World3D.ORIGIN + Vector3.new(slot * World3D.ROOM_SPACING, 0, 0)
+end
+
+-- Where tile (0, 0) of this room starts in the world.
+function World3D.originOf(grid: RoomGrid.Grid): Vector3
+	return grid.origin or World3D.ORIGIN
+end
+
+-- Height (in studs, world Y) of the top of a tile.
+function World3D.tileTop(grid: RoomGrid.Grid, x: number, y: number): number
+	local h = RoomGrid.height(grid, x, y) or 0
+	return World3D.originOf(grid).Y + h * World3D.STEP
+end
+
+-- World position of the middle of a tile's top.
+function World3D.tileCenter(grid: RoomGrid.Grid, x: number, y: number): Vector3
+	local T = World3D.TILE
+	local O = World3D.originOf(grid)
+	return Vector3.new(O.X + (x + 0.5) * T, World3D.tileTop(grid, x, y), O.Z + (y + 0.5) * T)
+end
+
+-- Which tile is under a world position (ignores height).
+function World3D.tileAt(grid: RoomGrid.Grid, pos: Vector3): (number, number)
+	local T = World3D.TILE
+	local O = World3D.originOf(grid)
+	return math.floor((pos.X - O.X) / T), math.floor((pos.Z - O.Z) / T)
+end
+
+-- Middle of all the tiles, for the camera.
+function World3D.roomCenter(grid: RoomGrid.Grid): Vector3
+	local T = World3D.TILE
+	local sx, sy, n = 0, 0, 0
+	RoomGrid.forEachTile(grid, function(x, y)
+		sx += x + 0.5
+		sy += y + 0.5
+		n += 1
+	end)
+	return World3D.originOf(grid) + Vector3.new(sx / n * T, 2, sy / n * T)
+end
+
+-- Where windows and wall lamps go, by wall side and tile along the wall.
+local WINDOWS = { x = { [3] = true, [8] = true }, z = { [7] = true } }
+local SCONCES = { x = { [1] = true, [9] = true }, z = { [2] = true, [9] = true } }
+local PATTERN = 10 -- the pattern repeats every 10 tiles, for longer walls
+local PICTURES = { x = { [2] = "pictureB" }, z = { [1] = "pictureB", [3] = "pictureA", [6] = "pictureA" } }
+
+-- Adds one piece to a wall. side "x" = the wall running along Z at world
+-- X = plane; side "z" = the wall running along X at world Z = plane.
+-- The wall is `thick` deep behind the plane; `out` makes trims stick out
+-- into the room.
+local function wallPiece(parent: Instance, side: string, plane: number, a0: number, a1: number, y0: number, y1: number, thick: number, out: number, color: Color3, material: Enum.Material?, name: string?): Part
+	local depth = thick + out
+	local mid = plane + (out - thick) / 2
+	if side == "x" then
+		return part(name or "Wall", Vector3.new(depth, y1 - y0, a1 - a0), Vector3.new(mid, (y0 + y1) / 2, (a0 + a1) / 2), color, parent, material)
+	else
+		return part(name or "Wall", Vector3.new(a1 - a0, y1 - y0, depth), Vector3.new((a0 + a1) / 2, (y0 + y1) / 2, mid), color, parent, material)
+	end
+end
+
+-- Painted boards across one tile of wall, every other one a touch deeper.
+local function wallBoards(parent: Instance, side: string, plane: number, a0: number, y0: number, y1: number, thick: number)
+	if style.plain then
+		wallPiece(parent, side, plane, a0, a0 + World3D.TILE, y0, y1, thick, 0, PLAIN_WALL, nil, "Paint")
+		return
+	end
+	local w = World3D.TILE / 4
+	for i = 0, 3 do
+		local even = i % 2 == 0
+		wallPiece(parent, side, plane, a0 + i * w, a0 + (i + 1) * w, y0, y1, thick, if even then 0 else -0.06, if even then PAPER_A else PAPER_B, Enum.Material.Wood)
+	end
+end
+
+-- Where a Blender wall piece goes: its back on the wall, facing the room.
+local function wallFrame(side: string, plane: number, a0: number, y: number): CFrame
+	if side == "x" then
+		return CFrame.new(plane, y, a0)
+	end
+	return CFrame.new(a0 + World3D.TILE, y, plane) * CFrame.Angles(0, -math.pi / 2, 0)
+end
+
+-- An elevator: a brass frame around two closed doors, and a lit dial.
+local function liftTile(parent: Instance, side: string, plane: number, a0: number, y0: number)
+	local a1 = a0 + World3D.TILE
+	local top = y0 + 8
+	wallPiece(parent, side, plane - 0.5, a0, a1, y0, top, 0.3, 0, Color3.fromRGB(60, 44, 40), nil, "Cabin")
+	local mid = (a0 + a1) / 2
+	for name, span in pairs({ LiftL = { a0 + 0.35, mid - 0.03 }, LiftR = { mid + 0.03, a1 - 0.35 } }) do
+		wallPiece(parent, side, plane - 0.3, span[1], span[2], y0, top - 0.6, 0.25, 0, Color3.fromRGB(196, 168, 120), Enum.Material.Metal, name)
+	end
+	wallPiece(parent, side, plane, a0, a0 + 0.4, y0, top, 0.8, 0.25, BRASS, Enum.Material.Metal, "Trim")
+	wallPiece(parent, side, plane, a1 - 0.4, a1, y0, top, 0.8, 0.25, BRASS, Enum.Material.Metal, "Trim")
+	wallPiece(parent, side, plane, a0, a1, top - 0.6, top, 0.8, 0.25, BRASS, Enum.Material.Metal, "Trim")
+	wallPiece(parent, side, plane, mid - 0.7, mid + 0.7, top + 0.15, top + 0.65, 0.8, 0.2, Color3.fromRGB(255, 190, 92), Enum.Material.Neon, "Dial")
+end
+
+-- Wood darkened by age, for the hotel's own rooms.
+local OLD_WOOD = Color3.fromRGB(74, 42, 28)
+
+-- A stretch of flowered paper. Repeats every 2 tiles.
+local function paper(parent: Instance, side: string, plane: number, a0: number, y0: number, y1: number)
+	local p = wallPiece(parent, side, plane, a0, a0 + World3D.TILE, y0, y1, 0.8, 0, Color3.fromRGB(62, 110, 112), nil, "Paper")
+	local picture = Instance.new("Texture")
+	picture.Texture = Assets.wallpaper
+	picture.Face = if side == "x" then Enum.NormalId.Right else Enum.NormalId.Back
+	picture.StudsPerTileU, picture.StudsPerTileV = 8, 8
+	picture.Color3 = Color3.fromRGB(176, 176, 184)
+	picture.OffsetStudsU = math.floor(a0 / World3D.TILE + 0.5) % 2 * World3D.TILE
+	picture.Parent = p
+end
+
+-- The wall of the hotel's own rooms: tall dark panels, flowered paper, and
+-- beam ends under the cap. kind "tall" is a high window with steel bars.
+local function grandTile(parent: Instance, side: string, plane: number, a0: number, floorTop: number, bottom: number, wallTop: number, kind: string?, i: number)
+	local T = World3D.TILE
+	local a1, am = a0 + T, a0 + T / 2
+	local frame = wallFrame(side, plane, a0, floorTop)
+	wallPiece(parent, side, plane, a0, a1, bottom, floorTop, 0.8, 0, SLAB_COLOR)
+	local paperFrom = floorTop + 6.4
+	if kind == "lift" then
+		liftTile(parent, side, plane, a0, floorTop)
+		paperFrom = floorTop + 8
+	elseif kind == "door" then
+		Meshes.place(parent, "door", frame, nil, Assets.doorDark)
+		paperFrom = floorTop + 7.9
+	else
+		if not Meshes.place(parent, "wallPanel", frame, Vector3.new(1, 1.7, 1), Assets.wallPanelDark) then
+			wallPiece(parent, side, plane, a0, a1, floorTop, paperFrom, 0.8, 0.1, OLD_WOOD, Enum.Material.WoodPlanks, "Panel")
+		end
+	end
+	if kind == "tall" then
+		local sill, lintel = floorTop + 6.2, wallTop - 2.2
+		wallPiece(parent, side, plane - 0.45, a0, a1, sill, lintel, 0.3, 0, Color3.fromRGB(126, 170, 190), nil, "Pane").Material = Enum.Material.Neon
+		wallPiece(parent, side, plane, a0, a1, sill - 0.4, sill, 0.8, 0.7, OLD_WOOD, Enum.Material.Wood, "Sill")
+		wallPiece(parent, side, plane, a0, a1, lintel, lintel + 0.4, 0.8, 0.3, OLD_WOOD, Enum.Material.Wood, "Frame")
+		local steel = Color3.fromRGB(40, 36, 42)
+		for j = 0, 2 do
+			local a = a0 + j * T / 2
+			wallPiece(parent, side, plane, math.max(a0, a - 0.1), math.min(a1, a + 0.1), sill, lintel, 0.4, 0, steel, nil, "Bar")
+		end
+		for j = 1, 3 do
+			local y = sill + (lintel - sill) * j / 4
+			wallPiece(parent, side, plane, a0, a1, y - 0.08, y + 0.08, 0.4, 0, steel, nil, "Bar")
+		end
+		paperFrom = lintel + 0.4
+	end
+	paper(parent, side, plane, a0, paperFrom, wallTop)
+	if kind == "sconce" then
+		local shadePart = Meshes.place(parent, "sconceGlow", frame * CFrame.new(0, 1, 0))
+		Meshes.place(parent, "sconce", frame * CFrame.new(0, 1, 0))
+		if shadePart then
+			Meshes.glow(shadePart, Color3.fromRGB(255, 196, 112), Color3.fromRGB(255, 206, 156), 16, 0.5)
+		end
+	elseif kind == "pictureA" or kind == "pictureB" then
+		Meshes.place(parent, kind, frame * CFrame.new(0, -1.5, -0.6), Vector3.new(1, 1.3, 1.3))
+	end
+	wallPiece(parent, side, plane, a0, a1, wallTop - 0.6, wallTop + 0.4, 0.8, 0.5, OLD_WOOD, Enum.Material.Wood, "Trim")
+	if i % 2 == 0 then
+		wallPiece(parent, side, plane, am - 0.45, am + 0.45, wallTop - 1.5, wallTop - 0.4, 0.8, 2.2, shade(OLD_WOOD, 1.2), Enum.Material.Wood, "Beam")
+	end
+end
+
+-- A ring of shaded candles on a chain, hanging from a beam in the wall.
+local function chandelier(parent: Instance, side: string, plane: number, am: number, top: number)
+	local reach, drop = 9, 4.5
+	wallPiece(parent, side, plane, am - 0.45, am + 0.45, top - 1.5, top - 0.5, 0.8, reach + 1, shade(OLD_WOOD, 1.2), Enum.Material.Wood, "Beam")
+	local at = if side == "x" then Vector3.new(plane + reach, top - 1.5 - drop, am) else Vector3.new(am, top - 1.5 - drop, plane + reach)
+	part("Chain", Vector3.new(0.14, drop, 0.14), at + Vector3.new(0, drop / 2, 0), BRASS, parent, Enum.Material.Metal)
+	local function disc(size: number, y: number, h: number)
+		local d = part("Ring", Vector3.new(h, size, size), at + Vector3.new(0, y, 0), BRASS, parent, Enum.Material.Metal)
+		d.Shape = Enum.PartType.Cylinder
+		d.CFrame = CFrame.new(d.Position) * CFrame.Angles(0, 0, math.pi / 2)
+	end
+	disc(0.9, 0.3, 0.8)
+	for j = 0, 5 do
+		local out = CFrame.Angles(0, j * math.pi / 3, 0)
+		local arm = part("Arm", Vector3.new(2, 0.16, 0.16), at, BRASS, parent, Enum.Material.Metal)
+		arm.CFrame = CFrame.new(at) * out * CFrame.new(1, 0, 0)
+		local bulb = part("Shade", Vector3.new(0.75, 0.85, 0.75), at, Color3.fromRGB(255, 214, 150), parent, Enum.Material.Neon)
+		bulb.CFrame = CFrame.new(at) * out * CFrame.new(2, 0.6, 0)
+		bulb.CastShadow = false
+	end
+	local lamp = part("Glow", Vector3.new(0.4, 0.4, 0.4), at, BRASS, parent, Enum.Material.Metal)
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 206, 150)
+	light.Range = 26
+	light.Brightness = 0.45
+	light.Parent = lamp
+end
+
+-- Reception's wall of pigeonholes, a brass key in each, under the hotel's name.
+local function keyWall(parent: Instance, plane: number, a0: number, a1: number, y0: number)
+	local rows, cols = 5, 18
+	local y1 = y0 + 6.2
+	wallPiece(parent, "z", plane, a0 - 0.4, a1 + 0.4, y0 - 0.4, y1 + 0.4, 0.2, 0.15, Color3.fromRGB(58, 22, 24), Enum.Material.Wood, "Keys")
+	for r = 0, rows do
+		local y = y0 + (y1 - y0) * r / rows
+		wallPiece(parent, "z", plane, a0 - 0.4, a1 + 0.4, y - 0.1, y + 0.1, 0, 0.9, Color3.fromRGB(112, 46, 40), Enum.Material.Wood, "Keys")
+	end
+	for c = 0, cols do
+		local a = a0 + (a1 - a0) * c / cols
+		wallPiece(parent, "z", plane, a - 0.08, a + 0.08, y0, y1, 0, 0.8, Color3.fromRGB(112, 46, 40), Enum.Material.Wood, "Keys")
+	end
+	for r = 0, rows - 1 do
+		for c = 0, cols - 1 do
+			if (r * 5 + c * 3) % 7 ~= 0 then -- some guests are out with their key
+				local a = a0 + (a1 - a0) * (c + 0.5) / cols
+				local y = y0 + (y1 - y0) * (r + 0.5) / rows
+				wallPiece(parent, "z", plane, a - 0.16, a + 0.16, y - 0.4, y + 0.25, -0.5, 0.65, if (r + c) % 3 == 0 then Color3.fromRGB(238, 226, 200) else BRASS, Enum.Material.Metal, "Key")
+			end
+		end
+	end
+	local board = wallPiece(parent, "z", plane, a0 - 0.4, a1 + 0.4, y1 + 0.9, y1 + 4.1, 0.2, 0.4, OLD_WOOD, Enum.Material.Wood, "HotelSign")
+	for _, y in ipairs({ y1 + 0.75, y1 + 4.05 }) do
+		wallPiece(parent, "z", plane, a0 - 0.7, a1 + 0.7, y, y + 0.3, 0.2, 0.55, BRASS, Enum.Material.Metal, "HotelSign")
+	end
+	local face = Instance.new("SurfaceGui")
+	face.Face = Enum.NormalId.Back
+	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	face.PixelsPerStud = 34
+	face.LightInfluence = 0.1
+	face.Parent = board
+	local letters = Instance.new("TextLabel")
+	letters.BackgroundTransparency = 1
+	letters.Size = UDim2.fromScale(1, 1)
+	letters.Font = Enum.Font.Arcade
+	letters.Text = "HABLOX"
+	letters.TextSize = 100
+	letters.TextColor3 = Color3.fromRGB(255, 208, 104)
+	letters.Parent = face
+end
+
+-- Rugs lie flat on the floor and never get in the way of a click.
+local function layRug(parent: Instance, grid: RoomGrid.Grid, rug: any)
+	local T = World3D.TILE
+	local w, d = rug.w * T, rug.d * T
+	local top = World3D.tileTop(grid, math.floor(rug.x + 0.5), math.floor(rug.y + 0.5))
+	local O = World3D.originOf(grid)
+	-- Runners are drawn going along z and the other rugs wide along x: turn them
+	-- when they are laid the other way.
+	local runs = if rug.kind == "runner" then rug.w > rug.d else rug.d > rug.w
+	local p = part("Rug", if runs then Vector3.new(d, 0.1, w) else Vector3.new(w, 0.1, d), Vector3.zero, Color3.fromRGB(110, 40, 44), parent, Enum.Material.Fabric)
+	p.CFrame = CFrame.new(O.X + rug.x * T + w / 2, top + 0.09, O.Z + rug.y * T + d / 2) * CFrame.Angles(0, if rug.kind == "runnerCorner" then math.pi elseif runs then math.pi / 2 else 0, 0)
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	local picture: any = Instance.new(if rug.kind == "runner" then "Texture" else "Decal")
+	picture.Texture = Assets[rug.kind]
+	picture.Face = Enum.NormalId.Top
+	picture.Color3 = Color3.fromRGB(190, 182, 182)
+	if rug.kind == "runner" then
+		picture.StudsPerTileU = math.min(w, d)
+		-- Half a picture is one diamond. Fit a whole number of them, so that the
+		-- pattern meets a corner piece (or the carpet's end) in the same place.
+		local long, half = math.max(w, d), math.min(w, d) / 3
+		picture.StudsPerTileV = 2 * long / math.max(1, math.round(long / half))
+	end
+	picture.Parent = p
+end
+
+-- One tile-wide stretch of wall: wooden panels, a rail, painted boards, a
+-- top cap with a string of lights, and maybe a window, a doorway, a wall
+-- lamp or a picture.
+local function wallTile(parent: Instance, side: string, plane: number, a0: number, floorTop: number, bottom: number, wallTop: number, kind: string?, picture: string?)
+	local T = World3D.TILE
+	local a1 = a0 + T
+	local thick = 0.8
+	local panelTop = floorTop + 3.4
+	local frame = wallFrame(side, plane, a0, floorTop)
+	-- Under the floor and the doorway.
+	if kind == "lift" then
+		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
+		liftTile(parent, side, plane, a0, floorTop)
+		wallBoards(parent, side, plane, a0, floorTop + 8, wallTop, thick)
+	elseif kind == "door" then
+		local doorTop = floorTop + 7.5
+		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
+		if not Meshes.place(parent, "door", frame) then
+			wallPiece(parent, side, plane, a0, a1, floorTop, doorTop, thick, 0, DOOR_COLOR, nil, "Doorway")
+			wallPiece(parent, side, plane, a0, a0 + 0.3, floorTop, doorTop, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
+			wallPiece(parent, side, plane, a1 - 0.3, a1, floorTop, doorTop, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
+			wallPiece(parent, side, plane, a0, a1, doorTop, doorTop + 0.4, thick, 0.25, FRAME, Enum.Material.Wood, "Trim")
+		end
+		wallBoards(parent, side, plane, a0, doorTop + 0.4, wallTop, thick)
+	elseif style.plain then
+		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
+		wallPiece(parent, side, plane, a0, a1, floorTop, floorTop + 0.7, thick, 0.15, PLAIN_TRIM, nil, "Skirting")
+		wallBoards(parent, side, plane, a0, floorTop + 0.7, wallTop, thick)
+	else
+		wallPiece(parent, side, plane, a0, a1, bottom, floorTop, thick, 0, SLAB_COLOR)
+		if not Meshes.place(parent, "wallPanel", frame) then
+			wallPiece(parent, side, plane, a0, a1, floorTop, floorTop + 0.6, thick, 0.2, PANEL, Enum.Material.Wood, "Skirting")
+			wallPiece(parent, side, plane, a0, a1, floorTop + 0.6, panelTop, thick, 0.05, shade(PANEL, 1.12), Enum.Material.WoodPlanks, "Panel")
+			wallPiece(parent, side, plane, a0, a1, panelTop, panelTop + 0.35, thick, 0.25, TRIM, Enum.Material.Wood, "Rail")
+		end
+		local y0 = panelTop + 0.35
+		if kind == "window" then
+			local sill, lintel = floorTop + 5.5, floorTop + 11.5
+			wallBoards(parent, side, plane, a0, y0, sill, thick)
+			wallBoards(parent, side, plane, a0, lintel, wallTop, thick)
+			-- Frame, cross bars and a see-through pane: the city shows behind it.
+			if not Meshes.place(parent, "window", frame) then
+				wallPiece(parent, side, plane, a0, a1, sill - 0.3, sill, thick, 0.45, FRAME, Enum.Material.Wood, "Sill")
+				wallPiece(parent, side, plane, a0, a1, lintel, lintel + 0.3, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a0, a0 + 0.3, sill, lintel, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a1 - 0.3, a1, sill, lintel, thick, 0.2, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a0 + T / 2 - 0.1, a0 + T / 2 + 0.1, sill, lintel, thick, 0.1, FRAME, Enum.Material.Wood, "Frame")
+				wallPiece(parent, side, plane, a0, a1, (sill + lintel) / 2 - 0.1, (sill + lintel) / 2 + 0.1, thick, 0.1, FRAME, Enum.Material.Wood, "Frame")
+			end
+			local glass = wallPiece(parent, side, plane - 0.3, a0 + 0.3, a1 - 0.3, sill, lintel, 0.1, 0, Color3.fromRGB(170, 210, 255), Enum.Material.Glass, "Glass")
+			glass.Transparency = 0.75
+			glass.CastShadow = false
+		else
+			wallBoards(parent, side, plane, a0, y0, wallTop, thick)
+			if picture then
+				Meshes.place(parent, picture, frame)
+			end
+		end
+		local sconceGlow = kind == "sconce" and Meshes.place(parent, "sconceGlow", frame)
+		if sconceGlow then
+			Meshes.place(parent, "sconce", frame)
+			Meshes.glow(sconceGlow, Color3.fromRGB(255, 196, 112), Color3.fromRGB(255, 214, 170), 13, 0.4)
+		elseif kind == "sconce" then
+			-- A small brass wall lamp with a warm glow.
+			local am = a0 + T / 2
+			local h = floorTop + 8.5
+			wallPiece(parent, side, plane, am - 0.35, am + 0.35, h - 0.6, h + 0.4, thick, 0.25, Color3.fromRGB(200, 160, 70), Enum.Material.Metal, "Sconce")
+			local shadePart = wallPiece(parent, side, plane + 0.35, am - 0.45, am + 0.45, h, h + 1.1, 0, 0.7, Color3.fromRGB(255, 214, 140), Enum.Material.Neon, "Sconce")
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 190, 120)
+			light.Range = 16
+			light.Brightness = 1.2
+			light.Shadows = true
+			light.Parent = shadePart
+		end
+	end
+	wallPiece(parent, side, plane, a0, a1, wallTop - 0.4, wallTop + 0.4, thick, 0.45, if style.plain then PLAIN_TRIM else TRIM, if style.plain then Enum.Material.SmoothPlastic else Enum.Material.Wood, "Trim")
+	if not style.garland then
+		return
+	end
+	-- A leafy string of little bulbs just under the cap.
+	local lights = wallFrame(side, plane, a0, wallTop - 14)
+	Meshes.place(parent, "garland", lights)
+	local bulbs = Meshes.place(parent, "garlandGlow", lights)
+	if bulbs then
+		Meshes.glow(bulbs, Color3.fromRGB(255, 200, 110), Color3.fromRGB(255, 220, 180), 8, 0.14)
+	end
+end
+
+-- Paints a player's room the way its owner chose (shared/Looks): wall and
+-- floor material and colour, and the colour of the trim. Works on a room
+-- that is already built, so changing a colour doesn't rebuild anything.
+function World3D.paintRoom(model: Instance, given: any)
+	local look = Looks.cleanLook(given)
+	local wall, floor = Looks.wall(look.wall), Looks.floor(look.floor)
+	local wallColor, floorColor, trimColor = Looks.color(look.wallColor), Looks.color(look.floorColor), Looks.color(look.trimColor)
+	local wallMaterial, floorMaterial = materialNamed(wall.material), materialNamed(floor.material)
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			if p.Name == "Paint" then
+				p.Color, p.Material = wallColor, wallMaterial
+			elseif p.Name == "Skirting" or p.Name == "Trim" or p.Name == "Corner" then
+				p.Color = trimColor
+			elseif p.Name == "Tile" then
+				local even = ((p:GetAttribute("TileX") or 0) + (p:GetAttribute("TileY") or 0)) % 2 == 0
+				p.Color, p.Material = if even then floorColor else shade(floorColor, 0.95), floorMaterial
+			elseif p.Name == "Slab" then
+				p.Color = shade(floorColor, 0.62)
+			end
+		end
+	end
+end
+
+-- The floor tiles and the two back walls. Each wall side is its own
+-- folder (WallsX / WallsZ) so the camera can hide the one in front of it.
+function World3D.buildRoom(grid: RoomGrid.Grid): Model
+	style = STYLES[grid.style or ""] or COSY
+	local T = World3D.TILE
+	local O = World3D.originOf(grid)
+	local model = Instance.new("Model")
+	model.Name = "Room"
+	local floor = Instance.new("Folder")
+	floor.Name = "Floor"
+	floor.Parent = model
+
+	local maxH, minH = 0, 0
+	RoomGrid.forEachTile(grid, function(_x, _y, h)
+		maxH = math.max(maxH, h)
+		minH = math.min(minH, h)
+	end)
+	local wallTop = O.Y + maxH * World3D.STEP + (style.height or World3D.WALL_HEIGHT)
+	local bottom = O.Y + minH * World3D.STEP - 1
+
+	RoomGrid.forEachTile(grid, function(x, y, h)
+		local top = World3D.tileTop(grid, x, y)
+		local level = if style.plain then PLAIN_FLOOR else FLOOR_STYLE[h] or FLOOR_STYLE[0]
+		local color = if (x + y) % 2 == 0 then level.color else level.alt
+		local cx, cz = O.X + (x + 0.5) * T, O.Z + (y + 0.5) * T
+		-- A darker slab with a slightly smaller top plate makes the tile grid.
+		local slab = part("Slab", Vector3.new(T, top - bottom, T), Vector3.new(cx, (top + bottom) / 2, cz), if style.floor == "dark" then OLD_WOOD else shade(color, 0.62), floor)
+		-- Real planks downstairs, patterned carpet on the raised parts.
+		local turned = (x * 7 + y * 3) % 4 < 2
+		local corner = CFrame.new(cx, top - 0.15, cz) * CFrame.Angles(0, if turned then math.pi else 0, 0) * CFrame.new(-T / 2, 0, -T / 2)
+		local plate: BasePart?
+		local old = style.floor == "dark"
+		local board = if (x + y) % 2 == 0 then "floorA" else "floorB"
+		if old and h > 1 then
+			-- The cafe has its own tiled floor.
+			plate = part("Tile", Vector3.new(T - 0.06, 0.2, T - 0.06), Vector3.new(cx, top - 0.05, cz), if (x + y) % 2 == 0 then Color3.fromRGB(196, 172, 140) else Color3.fromRGB(112, 62, 48), floor, Enum.Material.Marble)
+		elseif not style.plain then
+			plate = Meshes.place(floor, if h > 0 and not old then "carpetTile" else board, corner, nil, if old then Assets[board .. "Dark"] else nil)
+		end
+		if plate then
+			plate.Name = "Tile"
+		else
+			plate = part("Tile", Vector3.new(T - 0.18, 0.2, T - 0.18), Vector3.new(cx, top - 0.05, cz), color, floor, level.material)
+		end
+		for _, p in ipairs({ slab, plate :: BasePart }) do
+			p:SetAttribute("TileX", x)
+			p:SetAttribute("TileY", y)
+		end
+		-- A step edge where a raised floor meets a lower one. It stands a little
+		-- proud of the tile and the slab: two faces in the same spot would flicker.
+		local function edge(nx: number, ny: number, size: Vector3, offset: Vector3)
+			local nh = RoomGrid.height(grid, nx, ny)
+			if nh and nh < h then
+				local e = part("Edge", size, Vector3.new(cx, top - 0.05, cz) + offset, if old then BRASS else Color3.fromRGB(150, 98, 60), floor, if old then Enum.Material.Metal else Enum.Material.Wood)
+				e:SetAttribute("TileX", x)
+				e:SetAttribute("TileY", y)
+			end
+		end
+		edge(x + 1, y, Vector3.new(0.25, 0.3, T), Vector3.new(T / 2 - 0.065, 0, 0))
+		edge(x, y + 1, Vector3.new(T, 0.3, 0.25), Vector3.new(0, 0, T / 2 - 0.065))
+	end)
+
+	local wallsX = Instance.new("Folder")
+	wallsX.Name = "WallsX"
+	wallsX.Parent = model
+	local wallsZ = Instance.new("Folder")
+	wallsZ.Name = "WallsZ"
+	wallsZ.Parent = model
+
+	local function doorIn(wall: string, x: number, y: number)
+		local door = RoomGrid.doorAt(grid, x, y)
+		return if door and door.wall == wall then door else nil
+	end
+
+	-- A door you can use gets its own folder, so a click on any part of it
+	-- can find out which one it is, and a spot above it for its sign.
+	local function doorFolder(parent: Instance, door: any, top: number): Folder
+		local folder = Instance.new("Folder")
+		folder.Name = "Door"
+		folder:SetAttribute("DoorX", door.x)
+		folder:SetAttribute("DoorY", door.y)
+		folder.Parent = parent
+		local at = if door.wall == "x"
+			then Vector3.new(O.X + door.x * T + 0.4, top + 9, O.Z + (door.y + 0.5) * T)
+			elseif door.wall == "fx" then Vector3.new(O.X + (door.x + 1) * T - 0.4, top + 9, O.Z + (door.y + 0.5) * T)
+			elseif door.wall == "fz" then Vector3.new(O.X + (door.x + 0.5) * T, top + 9, O.Z + (door.y + 1) * T - 0.4)
+			else Vector3.new(O.X + (door.x + 0.5) * T, top + 9, O.Z + door.y * T + 0.4)
+		local sign = part("DoorSign", Vector3.new(0.2, 0.2, 0.2), at, TRIM, folder)
+		sign.Transparency = 1
+		sign.CanCollide = false
+		sign.CanQuery = false
+		sign:SetAttribute("Kind", door.kind)
+		sign:SetAttribute("To", door.to)
+		if door.kind == "suite" then
+			-- A little lamp over the door shows if you can walk in.
+			local at2 = if door.wall == "x"
+				then Vector3.new(O.X + 0.1, top + 8.3, O.Z + (door.y + 0.5) * T)
+				else Vector3.new(O.X + (door.x + 0.5) * T, top + 8.3, O.Z + 0.1)
+			local lamp = part("DoorLamp", Vector3.new(0.7, 0.7, 0.7), at2, Color3.fromRGB(70, 64, 70), folder)
+			lamp.Shape = Enum.PartType.Ball
+		end
+		return folder
+	end
+
+	-- Walls along the first tile of each row (x side) and column (z side).
+	for y = 0, grid.depth - 1 do
+		for x = 0, grid.width - 1 do
+			if RoomGrid.exists(grid, x, y) then
+				local i = y % PATTERN
+				local door = doorIn("x", x, y)
+				local kind = if door or (x == grid.door.x and y == grid.door.y)
+					then (if door and door.kind == "lift" then "lift" else "door")
+					elseif style.walls then style.walls("x", y)
+					elseif WINDOWS.x[i] then "window"
+					elseif SCONCES.x[i] then "sconce"
+					else nil
+				local top = World3D.tileTop(grid, x, y)
+				if style.grand then
+					grandTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, y)
+				else
+					wallTile(if door then doorFolder(wallsX, door, top) else wallsX, "x", O.X + x * T, O.Z + y * T, top, bottom, wallTop, kind, if style.walls or doorIn("x", x, y - 1) or doorIn("x", x, y + 1) then nil else PICTURES.x[i])
+				end
+				break
+			end
+		end
+	end
+	for x = 0, grid.width - 1 do
+		for y = 0, grid.depth - 1 do
+			if RoomGrid.exists(grid, x, y) then
+				local i = x % PATTERN
+				local door = doorIn("z", x, y)
+				local kind = if door then (if door.kind == "lift" then "lift" else "door") elseif style.walls then style.walls("z", x) elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
+				local top = World3D.tileTop(grid, x, y)
+				if style.grand then
+					grandTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, x)
+				else
+					wallTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, if style.walls or doorIn("z", x - 1, y) or doorIn("z", x + 1, y) then nil else PICTURES.z[i])
+				end
+				break
+			end
+		end
+	end
+	-- Doors in the two open front sides stand by themselves on the edge of
+	-- the floor, facing into the room.
+	local front = Instance.new("Folder")
+	front.Name = "FrontDoors"
+	front.Parent = model
+	for _, door in ipairs(grid.doors) do
+		if door.wall == "fx" or door.wall == "fz" then
+			local top = World3D.tileTop(grid, door.x, door.y)
+			local folder = doorFolder(front, door, top)
+			local side = if door.wall == "fx" then "x" else "z"
+			local plane = if side == "x" then O.X + (door.x + 1) * T else O.Z + (door.y + 1) * T
+			local a0 = if side == "x" then O.Z + door.y * T else O.X + door.x * T
+			local frame = if side == "x"
+				then CFrame.new(plane, top, a0 + T) * CFrame.Angles(0, math.pi, 0)
+				else CFrame.new(a0, top, plane) * CFrame.Angles(0, math.pi / 2, 0)
+			wallPiece(folder, side, plane, a0, a0 + T, bottom, top, 0, 0.8, SLAB_COLOR, nil, "Step")
+			if not Meshes.place(folder, "door", frame) then
+				local doorTop = top + 7.5
+				wallPiece(folder, side, plane, a0, a0 + T, top, doorTop, 0, 0.5, DOOR_COLOR, nil, "Doorway")
+				wallPiece(folder, side, plane, a0, a0 + 0.3, top, doorTop, 0.25, 0.5, FRAME, Enum.Material.Wood, "Trim")
+				wallPiece(folder, side, plane, a0 + T - 0.3, a0 + T, top, doorTop, 0.25, 0.5, FRAME, Enum.Material.Wood, "Trim")
+				wallPiece(folder, side, plane, a0, a0 + T, doorTop, doorTop + 0.4, 0.25, 0.5, FRAME, Enum.Material.Wood, "Trim")
+			end
+		end
+	end
+	for side, spots in pairs(style.chandeliers or {}) do
+		for _, i in ipairs(spots) do
+			chandelier(if side == "x" then wallsX else wallsZ, side, if side == "x" then O.X else O.Z, (if side == "x" then O.Z else O.X) + i * T, wallTop)
+		end
+	end
+	if grid.style == "lobby" then
+		keyWall(wallsZ, O.Z, O.X + 10.3 * T, O.X + 17.7 * T, World3D.tileTop(grid, 10, 0) + 6.8)
+	end
+	for _, rug in ipairs(grid.rugs) do
+		layRug(floor, grid, rug)
+	end
+	local corner = part("Corner", Vector3.new(1.1, wallTop + 0.45 - bottom, 1.1), Vector3.new(O.X - 0.4, (wallTop + 0.45 + bottom) / 2, O.Z - 0.4), if style.grand then OLD_WOOD elseif style.plain then PLAIN_TRIM else TRIM, model, if style.plain then Enum.Material.SmoothPlastic else Enum.Material.Wood)
+	corner:SetAttribute("Corner", true)
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") and not p:IsDescendantOf(floor) then
+			p.CastShadow = false -- keep the sun's wall shadows off the floor
+		end
+	end
+
+	if style.plain then
+		World3D.paintRoom(model, grid.look)
+	end
+
+	-- A warm overhead glow so the room is cosy at night.
+	local glow = part("RoomLight", Vector3.new(1, 1, 1), O + Vector3.new(grid.width * T / 2, (style.height or World3D.WALL_HEIGHT) + 2, grid.depth * T / 2), Color3.new(1, 1, 1), model)
+	glow.Transparency = 1
+	glow.CanCollide = false
+	glow.CanQuery = false
+	glow.CanTouch = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 232, 212)
+	light.Range = 44
+	light.Brightness = 0.2
+	light.Parent = glow
+	if not style.garland then
+		-- No strings of lights here: soft ceiling lamps instead.
+		RoomGrid.forEachTile(grid, function(x, y)
+			if x % 7 == 3 and y % 7 == 3 or grid.style == "hall" and (x == 1 and y % 5 == 1 or y == 1 and x % 5 == 1) then
+				local spot = Instance.new("Attachment")
+				spot.Parent = glow
+				spot.WorldPosition = World3D.tileCenter(grid, x, y) + Vector3.new(T / 2, 9, T / 2)
+				local lamp = Instance.new("PointLight")
+				lamp.Color = Color3.fromRGB(255, 214, 166)
+				lamp.Range = 30
+				lamp.Brightness = 0.25
+				lamp.Parent = spot
+			end
+		end)
+	end
+	return model
+end
+
+-- Writes a hallway door's name plate and lights its lamp.
+-- access: "in", "ring", "closed", or nil when nobody lives there.
+local LAMPS = { ["in"] = Color3.fromRGB(104, 222, 130), ring = Color3.fromRGB(255, 190, 80), closed = Color3.fromRGB(232, 84, 76) }
+function World3D.setSuiteDoor(room: Instance, spot: number, label: string, access: string?)
+	for _, folder in ipairs(room:GetDescendants()) do
+		local sign = folder.Name == "Door" and folder:FindFirstChild("DoorSign")
+		if sign and sign:GetAttribute("Kind") == "suite" and sign:GetAttribute("To") == spot then
+			sign:SetAttribute("Label", label)
+			local lamp = folder:FindFirstChild("DoorLamp") :: BasePart
+			lamp.Material = if access then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			lamp.Color = if access then LAMPS[access] else Color3.fromRGB(70, 64, 70)
+			return
+		end
+	end
+end
+
+-- What comes through a hallway door from the room behind it: its song (and
+-- when it started), the colour of its light, and whether it is a party.
+-- nil = a quiet door. Each screen draws it itself (client/Leak).
+function World3D.setDoorLeak(room: Instance, spot: number, leak: { song: string, since: number?, mood: string, party: boolean }?)
+	for _, folder in ipairs(room:GetDescendants()) do
+		local sign = folder.Name == "Door" and folder:FindFirstChild("DoorSign")
+		if sign and sign:GetAttribute("Kind") == "suite" and sign:GetAttribute("To") == spot then
+			folder:SetAttribute("LeakSong", leak and leak.song)
+			folder:SetAttribute("LeakSince", leak and leak.since)
+			folder:SetAttribute("LeakMood", leak and leak.mood)
+			folder:SetAttribute("LeakParty", leak and leak.party)
+			return
+		end
+	end
+end
+
+-- Direction a rotation faces, as a world vector (same as the 2D directions).
+local FACING = {
+	[0] = Vector3.new(1, 0, 0),
+	[1] = Vector3.new(0, 0, 1),
+	[2] = Vector3.new(-1, 0, 0),
+	[3] = Vector3.new(0, 0, -1),
+}
+World3D.FACING = FACING
+
+-- The Blender version of a piece, if there is one. Some have a second mesh
+-- that glows when the piece is on (the lamp's shade, the fire).
+local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, rot: number, state: number): boolean
+	local mesh = def.mesh or def.id
+	if not Meshes.has(mesh) then
+		return false
+	end
+	local T = World3D.TILE
+	local w, d = Furniture.footprint(def, rot)
+	local at = CFrame.new(base + Vector3.new(w * T / 2, 0, d * T / 2))
+		* CFrame.Angles(0, -rot * math.pi / 2, 0)
+		* CFrame.new(-def.footprint.w * T / 2, 0, -def.footprint.d * T / 2)
+	if def.scale then
+		-- Stretched from its corner, so move it back to the middle (against the
+		-- wall for wide pieces).
+		local t = World3D.TILE / 2
+		if def.footprint.w == 1 and def.footprint.d == 1 then
+			at *= CFrame.new(t - t * def.scale.X, 0, t - t * def.scale.Z)
+		end
+	end
+	local body = Meshes.place(model, mesh, at, def.scale, if def.texture then Assets[def.texture] else nil) :: MeshPart
+	body.CanCollide = not def.walkable
+	if mesh == "lamp" then
+		local shadePart = Meshes.place(model, "lampGlow", at)
+		if shadePart then
+			shadePart.CanCollide = false
+			shadePart.Color = Color3.fromRGB(241, 227, 196)
+			if state == 1 then
+				Meshes.glow(shadePart, Color3.fromRGB(255, 200, 120), Color3.fromRGB(255, 216, 172), 19, 0.6)
+			end
+		end
+	elseif mesh == "fireplace" and state == 1 then
+		local flames = Meshes.place(model, "fireplaceGlow", at, def.scale)
+		if flames then
+			flames.CanCollide = false
+			Meshes.glow(flames, Color3.fromRGB(255, 150, 50), Color3.fromRGB(255, 190, 140), 22, 0.75, true)
+			local hearth = Instance.new("Attachment")
+			hearth.Parent = flames
+			hearth.WorldPosition = (at * CFrame.new(Vector3.new(1.7, 1.5, 4) * (def.scale or Vector3.one))).Position
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparks.Color = ColorSequence.new(Color3.fromRGB(255, 190, 90), Color3.fromRGB(255, 90, 40))
+			sparks.LightEmission = 1
+			sparks.Size = NumberSequence.new(0.22, 0)
+			sparks.Lifetime = NumberRange.new(0.8, 1.6)
+			sparks.Rate = 7
+			sparks.Speed = NumberRange.new(1.5, 3)
+			sparks.SpreadAngle = Vector2.new(18, 18)
+			sparks.Parent = hearth
+		end
+	end
+	return true
+end
+
+-- Builds a furniture piece at tile (x, y).
+-- Makes a piece look as special as it is. Finishes repaint it; from Epic up
+-- it gives off light, and the rarer it is the more it shows.
+-- tier, finish = entries of shared/Rarity (not required here: it needs us).
+function World3D.dress(model: Model, tier: any, finish: any?)
+	model:SetAttribute("Tier", tier.id)
+	model:SetAttribute("Finish", finish and finish.id)
+	local biggest: BasePart? = nil
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if not biggest or d.Size.Magnitude > biggest.Size.Magnitude then
+				biggest = d
+			end
+			if finish and d.Transparency < 1 then
+				local glowing = d.Material == Enum.Material.Neon
+				if d:IsA("MeshPart") then
+					d.TextureID = ""
+				end
+				if finish.id == "gold" then
+					d.Color = if glowing then Color3.fromRGB(255, 240, 180) else finish.color:Lerp(d.Color, 0.15)
+					d.Material = if glowing then Enum.Material.Neon else Enum.Material.Metal
+					d.Reflectance = 0.25
+				elseif finish.id == "neon" then
+					d.Color = if glowing then Color3.fromRGB(120, 255, 240) else finish.color:Lerp(d.Color, 0.25)
+					d.Material = Enum.Material.Neon
+				else
+					d.Color = finish.color:Lerp(d.Color, 0.3)
+					d.Material = Enum.Material.Glass
+					d.Transparency = 0.35
+					d.Reflectance = 0.4
+					d:AddTag("HabloxHolo") -- a rainbow moves through it (client/Vibe)
+				end
+			end
+		end
+	end
+	local rank = table.find({ "epic", "legendary", "exotic", "mythic" }, tier.id)
+	if not biggest or not (rank or finish) then
+		return
+	end
+	local color = if finish then finish.color else tier.color
+	local light = Instance.new("PointLight")
+	light.Name = "RarityGlow"
+	light.Color = color
+	light.Range = 7 + (rank or 1) * 2
+	light.Brightness = 0.5 + (rank or 1) * 0.3
+	light.Parent = biggest
+	if (rank or 0) >= 2 or finish then
+		local sparks = Instance.new("ParticleEmitter")
+		sparks.Name = "RaritySparks"
+		sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparks.Color = ColorSequence.new(color)
+		sparks.LightEmission = 1
+		sparks.Rate = 2 + (rank or 1) * 2
+		sparks.Lifetime = NumberRange.new(1, 1.8)
+		sparks.Speed = NumberRange.new(0.6, 1.6)
+		sparks.SpreadAngle = Vector2.new(180, 180)
+		sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		sparks.Parent = biggest
+	end
+	if (rank or 0) >= 3 then
+		-- Exotic and Mythic: an outline in their colour, seen across the room.
+		local line = Instance.new("Highlight")
+		line.Name = "RarityLine"
+		line.FillTransparency = 1
+		line.OutlineColor = color
+		line.OutlineTransparency = if rank == 4 then 0 else 0.35
+		line.DepthMode = Enum.HighlightDepthMode.Occluded
+		line.Parent = model
+	end
+	if rank == 4 then
+		-- Mythic: a slow pillar of light.
+		local base = Instance.new("Attachment")
+		base.Position = Vector3.new(0, -biggest.Size.Y / 2, 0)
+		base.Parent = biggest
+		local top = Instance.new("Attachment")
+		top.Position = Vector3.new(0, 14, 0)
+		top.Parent = biggest
+		local beam = Instance.new("Beam")
+		beam.Name = "RarityBeam"
+		beam.Attachment0, beam.Attachment1 = base, top
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = 1
+		beam.FaceCamera = true
+		beam.Width0, beam.Width1 = 2.4, 0.4
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		beam.Parent = biggest
+	end
+end
+
+function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?): Model
+	local def = Furniture.defs[typeId]
+	local T, P = World3D.TILE, World3D.PIXEL
+	local O = World3D.originOf(grid)
+	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y) + (z or 0) * P, O.Z + y * T)
+	local model = Instance.new("Model")
+	model.Name = def.name
+	local boxes = if buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
+	for _, b in ipairs(boxes) do
+		local u0, v0, z0, u1, v1, z1 = b[1], b[2], b[3], b[4], b[5], b[6]
+		local height = math.max((z1 - z0) * P, 0.1)
+		local size = Vector3.new((u1 - u0) * T, height, (v1 - v0) * T)
+		local center = base + Vector3.new((u0 + u1) / 2 * T, z0 * P + height / 2, (v0 + v1) / 2 * T)
+		local material = materialNamed(b[8])
+		local p = part("Block", size, center, hexColor(b[7]), model, material)
+		if b[9] == "cyl" then
+			-- Roblox cylinders lie along X: stand it up.
+			local dia = math.min(size.X, size.Z)
+			p.Shape = Enum.PartType.Cylinder
+			p.Size = Vector3.new(height, dia, dia)
+			p.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2)
+		elseif b[9] == "ball" then
+			p.Shape = Enum.PartType.Ball
+			local dia = (size.X + size.Y + size.Z) / 3
+			p.Size = Vector3.new(dia, dia, dia)
+			p.Position = center
+		end
+		-- Players walk through seats and rugs; other pieces are solid
+		-- (the server's pathfinding keeps people away from them anyway).
+		p.CanCollide = not def.walkable
+		if material == Enum.Material.Neon and def.dance then
+			-- Lit squares that change colour with the music (client/Vibe).
+			p:SetAttribute("Phase", math.floor(u0 + 0.5) + 2 * math.floor(v0 + 0.5) + x + y)
+			p:AddTag("HabloxDance")
+		elseif material == Enum.Material.Neon then
+			local light = Instance.new("PointLight")
+			light.Color = p.Color
+			-- The lamp's bulb lights the room; other glowing bits just shimmer.
+			local big = def.id == "lamp"
+			light.Range = if big then 18 else 6
+			light.Brightness = if big then 2 else 0.35
+			light.Shadows = big
+			light.Parent = p
+		end
+	end
+	if def.id == "jukebox" and state == 1 then
+		-- Music notes floating up, and the music itself (if one is set).
+		local top = Instance.new("Part")
+		top.Name = "Speaker"
+		top.Anchored = true
+		top.CanCollide = false
+		top.CanQuery = false
+		top.CanTouch = false
+		top.Transparency = 1
+		top.Size = Vector3.new(1, 0.2, 1)
+		top.Position = base + Vector3.new(T / 2, 36 * P + 0.3, T / 2)
+		top.Parent = model
+		local notes = Instance.new("ParticleEmitter")
+		notes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		notes.Color = ColorSequence.new(Color3.fromRGB(255, 120, 200), Color3.fromRGB(120, 220, 255))
+		notes.LightEmission = 1
+		notes.Size = NumberSequence.new(0.5, 0.2)
+		notes.Transparency = NumberSequence.new(0.1, 1)
+		notes.Lifetime = NumberRange.new(1.2, 1.8)
+		notes.Rate = 4
+		notes.Speed = NumberRange.new(1.5, 2.5)
+		notes.SpreadAngle = Vector2.new(25, 25)
+		notes.EmissionDirection = Enum.NormalId.Top
+		notes.Parent = top
+		if Config.JUKEBOX_MUSIC_ID ~= "" then
+			local music = Instance.new("Sound")
+			music.Name = "Music"
+			music.SoundId = Config.JUKEBOX_MUSIC_ID
+			music.Looped = true
+			music.Volume = 0.5
+			music.RollOffMaxDistance = 120
+			music.Playing = true
+			music.Parent = top
+		end
+	end
+	return model
+end
+
+-- Where someone's feet go on a tile. lift = art pixels up (RoomRules.liftAt),
+-- for a rug, a dance floor or a booth.
+function World3D.standSpot(grid: RoomGrid.Grid, x: number, y: number, lift: number?): Vector3
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, math.max(0.05, (lift or 0) * World3D.PIXEL), 0)
+end
+
+-- Where someone sits on a seat's tile: on top of the cushion, in front of
+-- the backrest.
+function World3D.seatSpot(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, z: number?): Vector3
+	local def = Furniture.defs[typeId]
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, (def.seatHeight + (z or 0)) * World3D.PIXEL, 0) + FACING[rot] * (def.seatForward or 0)
+end
+
+-- Makes a model see-through (for the placing preview).
+function World3D.ghostify(model: Model, bad: boolean)
+	for _, p in ipairs(model:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			if p.Transparency < 1 then
+				p.Transparency = 0.45
+				if bad then
+					if p:IsA("MeshPart") then
+						p.TextureID = "" -- so the red shows
+					end
+					p.Color = Color3.fromRGB(255, 77, 77)
+				end
+			end
+		elseif p:IsA("Light") then
+			p:Destroy()
+		end
+	end
+end
+
+
+return World3D

@@ -1,0 +1,242 @@
+-- Reasons to come back: three small tasks a day, likes for suites, and the
+-- board of the most liked suites in the whole hotel (every server).
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Levels = require(Shared.Levels)
+local Tasks = require(Shared.Tasks)
+
+local PlayerStore = require(script.Parent.PlayerStore)
+
+local Daily = {}
+
+local TOP_STORE = "HabloxTopLikes"
+local TOP_COUNT = 10
+local TOP_EVERY = 300 -- seconds between reads of the board
+local LIKES_A_DAY = 20
+local LIKE_XP = 5 -- for the owner
+
+local remote: RemoteEvent
+local hooks: any = nil
+local notice: (Player, string, { [string]: any }?) -> ()
+
+local function today(): number
+	return os.time() // 86400
+end
+
+----------------------------------------------------------------------------
+-- Tasks
+----------------------------------------------------------------------------
+
+-- Today's counts for a profile (yesterday's are thrown away).
+local function state(profile: any): any
+	local tasks = profile.data.tasks
+	if type(tasks) ~= "table" or tasks.day ~= today() or type(tasks.n) ~= "table" or type(tasks.got) ~= "table" then
+		tasks = { day = today(), n = { 0, 0, 0 }, got = { false, false, false }, all = false }
+		profile.data.tasks = tasks
+		profile.dirty = true
+	end
+	return tasks
+end
+
+function Daily.send(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile then
+		return
+	end
+	local tasks = state(profile)
+	local list = {}
+	for i, task in ipairs(Tasks.today(player.UserId, tasks.day)) do
+		list[i] = { id = task.id, need = task.need, n = math.min(tasks.n[i] or 0, task.need), got = tasks.got[i] == true }
+	end
+	local streak = if profile.data.day == today() then profile.data.streak or 1 else 0
+	remote:FireClient(player, "tasks", { list = list, all = tasks.all == true, streak = streak, likes = profile.data.likes or 0 })
+end
+
+-- Something a task may be about just happened.
+function Daily.count(player: Player, what: string)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile then
+		return
+	end
+	local tasks = state(profile)
+	local changed = false
+	for i, task in ipairs(Tasks.today(player.UserId, tasks.day)) do
+		if task.id == what and not tasks.got[i] then
+			tasks.n[i] = (tasks.n[i] or 0) + 1
+			changed = true
+			if tasks.n[i] >= task.need then
+				tasks.got[i] = true
+				profile.data.coins += Tasks.MONIES
+				remote:FireClient(player, "taskDone", { id = task.id, monies = Tasks.MONIES })
+				hooks.giveXp(player, Tasks.XP)
+			end
+		end
+	end
+	if not changed then
+		return
+	end
+	profile.dirty = true
+	if not tasks.all and tasks.got[1] and tasks.got[2] and tasks.got[3] then
+		tasks.all = true
+		task.defer(function()
+			hooks.freeCrate(player, Tasks.CRATE)
+		end)
+	end
+	hooks.sendWallet(player)
+	Daily.send(player)
+end
+
+----------------------------------------------------------------------------
+-- Likes and the board
+----------------------------------------------------------------------------
+
+local board: { { userId: number, name: string, likes: number } } = {}
+local waiting: { [number]: number } = {} -- likes to write to the board, by owner
+local names: { [number]: string } = {}
+
+local function nameOf(userId: number): string
+	if not names[userId] then
+		local player = Players:GetPlayerByUserId(userId)
+		local ok, name = pcall(function()
+			return if player then player.Name else Players:GetNameFromUserIdAsync(userId)
+		end)
+		names[userId] = if ok and type(name) == "string" then name else "?"
+	end
+	return names[userId]
+end
+
+local function readBoard()
+	local ok, err = pcall(function()
+		local pages = DataStoreService:GetOrderedDataStore(TOP_STORE):GetSortedAsync(false, TOP_COUNT)
+		local list = {}
+		for _, entry in ipairs(pages:GetCurrentPage()) do
+			local userId = tonumber(entry.key)
+			if userId and entry.value > 0 then
+				table.insert(list, { userId = userId, name = nameOf(userId), likes = entry.value })
+			end
+		end
+		board = list
+	end)
+	if not ok then
+		warn("[HABLOX] Top suites: " .. tostring(err))
+	end
+end
+
+local function writeBoard()
+	local done = 0
+	for userId, likes in pairs(waiting) do
+		waiting[userId] = nil
+		local ok = pcall(function()
+			DataStoreService:GetOrderedDataStore(TOP_STORE):SetAsync(tostring(userId), likes)
+		end)
+		if not ok then
+			waiting[userId] = math.max(waiting[userId] or 0, likes)
+		end
+		done += 1
+		if done >= 5 then
+			break -- the rest next time
+		end
+	end
+end
+
+local function sendLikes(player: Player)
+	local ownerId = hooks.roomOwner(player)
+	local profile = PlayerStore.get(player.UserId)
+	local owner = ownerId and PlayerStore.get(ownerId)
+	if not ownerId or not profile or not owner then
+		remote:FireClient(player, "likes", nil)
+		return
+	end
+	local liked = profile.data.liked
+	local did = type(liked) == "table" and liked.day == today() and table.find(liked.ids, ownerId) ~= nil
+	remote:FireClient(player, "likes", { likes = owner.data.likes or 0, mine = ownerId == player.UserId, liked = did })
+end
+
+function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: RemoteEvent, theNotice: any, theHooks: any)
+	remote, notice, hooks = theRemote, theNotice, theHooks
+
+	actions.tasks = function(player: Player)
+		Daily.send(player)
+	end
+
+	-- How many likes the suite I'm standing in has.
+	actions.likes = function(player: Player)
+		sendLikes(player)
+	end
+
+	-- One like per suite owner per day.
+	actions.like = function(player: Player)
+		local ownerId = hooks.roomOwner(player)
+		local profile = PlayerStore.get(player.UserId)
+		local owner = ownerId and PlayerStore.get(ownerId)
+		if not ownerId or ownerId == player.UserId or not profile or not owner then
+			return
+		end
+		local liked = profile.data.liked
+		if type(liked) ~= "table" or liked.day ~= today() or type(liked.ids) ~= "table" then
+			liked = { day = today(), ids = {} }
+			profile.data.liked = liked
+		end
+		if table.find(liked.ids, ownerId) then
+			return
+		end
+		if #liked.ids >= LIKES_A_DAY then
+			notice(player, "like.enough")
+			return
+		end
+		table.insert(liked.ids, ownerId)
+		profile.dirty = true
+		owner.data.likes = (owner.data.likes or 0) + 1
+		owner.dirty = true
+		waiting[ownerId] = owner.data.likes
+		local host = Players:GetPlayerByUserId(ownerId)
+		if host then
+			notice(host, "like.got", { name = player.DisplayName })
+			hooks.giveXp(host, LIKE_XP)
+		end
+		-- Everybody in the suite sees the new number.
+		for _, other in ipairs(Players:GetPlayers()) do
+			if hooks.roomOwner(other) == ownerId then
+				sendLikes(other)
+			end
+		end
+		Daily.count(player, "like")
+	end
+
+	-- The board, and where each of its owners is (to go and see).
+	actions.top = function(player: Player)
+		local list = {}
+		for i, entry in ipairs(board) do
+			local likes = entry.likes
+			local here = PlayerStore.get(entry.userId)
+			if here then
+				likes = math.max(likes, here.data.likes or 0)
+			end
+			list[i] = { userId = entry.userId, name = entry.name, likes = likes, here = Players:GetPlayerByUserId(entry.userId) ~= nil }
+		end
+		local profile = PlayerStore.get(player.UserId)
+		remote:FireClient(player, "top", { list = list, mine = profile and profile.data.likes or 0 })
+	end
+
+	task.spawn(function()
+		task.wait(8)
+		local sinceRead = math.huge
+		while true do
+			if sinceRead >= TOP_EVERY then
+				sinceRead = 0
+				readBoard()
+			end
+			task.wait(60)
+			sinceRead += 60
+			if next(waiting) then
+				writeBoard()
+			end
+		end
+	end)
+	game:BindToClose(writeBoard)
+end
+
+return Daily
