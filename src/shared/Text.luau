@@ -613,6 +613,8 @@ local EN: { [string]: string } = {
 	["why.too high"] = "the pile would be too high",
 
 	["edit.rotate"] = "Rotate (R)",
+	["edit.tint"] = "Paint it this colour ({n} Monies)",
+	["edit.tintOwn"] = "Its own colour (free)",
 	["edit.putAway"] = "Put away (Del)",
 	["edit.stop"] = "Stop",
 	["edit.sell"] = "Sell: {n}",

@@ -1097,7 +1097,7 @@ end
 
 -- A piece made of several Blender parts, each one painted here (def.kit).
 -- Some parts float, twinkle or are see-through.
-local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot: number): boolean
+local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot: number, tint: number?): boolean
 	local kit = def.kit
 	if not kit then
 		return false
@@ -1117,7 +1117,7 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		local p = Meshes.place(model, k[1], at) :: MeshPart
 		local material = materialNamed(k[3])
 		p.Material = material
-		p.Color = hexColor(k[2])
+		p.Color = hexColor(if i == def.tint and tint and Furniture.TINTS[tint] then Furniture.TINTS[tint] else k[2])
 		p.CanCollide = false
 		local flag = k[4]
 		if flag == "clear" then
@@ -1424,14 +1424,14 @@ local LIFE: { [string]: { kind: string, z: number, wide: number, rate: number } 
 
 local SWAYS = { monstera = true, fernstand = true, planterbench = true, terrarium = true, cactus = true }
 
-function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?): Model
+function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number, z: number?, tint: number?): Model
 	local def = Furniture.defs[typeId]
 	local T, P = World3D.TILE, World3D.PIXEL
 	local O = World3D.originOf(grid)
 	local base = Vector3.new(O.X + x * T, World3D.tileTop(grid, x, y) + (z or 0) * P, O.Z + y * T)
 	local model = Instance.new("Model")
 	model.Name = def.name
-	local boxes = if buildKitItem(model, def, base, rot) or buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
+	local boxes = if buildKitItem(model, def, base, rot, tint) or buildMeshItem(model, def, base, rot, state) then {} else Furniture.boxes(def, rot, state)
 	for _, b in ipairs(boxes) do
 		local u0, v0, z0, u1, v1, z1 = b[1], b[2], b[3], b[4], b[5], b[6]
 		local height = math.max((z1 - z0) * P, 0.1)

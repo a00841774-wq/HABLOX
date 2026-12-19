@@ -226,7 +226,7 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	if old then
 		old:Destroy()
 	end
-	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state, item.z)
+	local model = World3D.buildItem(room.state.grid, item.type, item.x, item.y, item.rot, item.state, item.z, item.tint)
 	model:SetAttribute("ItemId", item.id)
 	if room.ownerId then
 		World3D.dress(model, Rarity.of(item.type), item.finish and Rarity.FINISH[item.finish], item.type)
@@ -235,7 +235,7 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	room.models[item.id] = model
 end
 
-local function addItem(room: Room, typeId: string, x: number, y: number, rot: number, itemState: number?, finish: string?, serial: number?): RoomRules.Item?
+local function addItem(room: Room, typeId: string, x: number, y: number, rot: number, itemState: number?, finish: string?, serial: number?, tint: number?): RoomRules.Item?
 	local def = Furniture.defs[typeId]
 	if not def then
 		return nil
@@ -255,6 +255,7 @@ local function addItem(room: Room, typeId: string, x: number, y: number, rot: nu
 		z = z or 0,
 		finish = finish,
 		serial = serial,
+		tint = tint,
 	}
 	room.nextItemId += 1
 	room.state.items[item.id] = item
@@ -500,7 +501,7 @@ local function flushRoom(room: Room)
 		return a.id < b.id
 	end)
 	for _, item in ipairs(sorted) do
-		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil, finish = item.finish, serial = item.serial })
+		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state, z = if (item.z or 0) > 0 then item.z else nil, finish = item.finish, serial = item.serial, tint = item.tint })
 	end
 	room.data.items = items
 end
@@ -639,8 +640,8 @@ local function getRoom(id: string): Room?
 	end)
 	for _, s in ipairs(saved) do
 		local def = Furniture.defs[s.type]
-		if not addItem(room, s.type, s.x, s.y, s.rot, if def and def.use == "play" then 0 else s.state, s.finish, s.serial) then
-			table.insert(profile.data.stored, Rarity.code(s.type, s.finish, s.serial)) -- no longer fits: back in the bag
+		if not addItem(room, s.type, s.x, s.y, s.rot, if def and def.use == "play" then 0 else s.state, s.finish, s.serial, if type(s.tint) == "number" and def and def.tint and Furniture.TINTS[s.tint] then s.tint else nil) then
+			table.insert(profile.data.stored, Rarity.code(s.type, s.finish, s.serial, s.tint)) -- no longer fits: back in the bag
 		end
 	end
 	profile.dirty = true
@@ -2681,7 +2682,7 @@ function actions.place(player: Player, data: any)
 		return
 	end
 	-- Only what is in the bag can be placed, and it leaves the bag.
-	local typeId, finish, serial = Rarity.parse(data.code)
+	local typeId, finish, serial, tint = Rarity.parse(data.code)
 	local room = editableRoom(player)
 	local profile = PlayerStore.get(player.UserId)
 	local slot = profile and table.find(profile.data.stored, data.code)
@@ -2692,7 +2693,7 @@ function actions.place(player: Player, data: any)
 		notice(player, "notice.roomFull")
 		return
 	end
-	local item = addItem(room, typeId, data.x, data.y, data.rot, nil, finish, serial)
+	local item = addItem(room, typeId, data.x, data.y, data.rot, nil, finish, serial, tint)
 	if item then
 		table.remove(profile.data.stored, slot)
 		profile.dirty = true
@@ -2803,12 +2804,36 @@ function actions.pickup(player: Player, data: any)
 	-- Back into the bag.
 	local profile = PlayerStore.get(player.UserId)
 	if profile and room.data and Rarity.ownable(item.type) then
-		local code = Rarity.code(item.type, item.finish, item.serial)
+		local code = Rarity.code(item.type, item.finish, item.serial, item.tint)
 		table.insert(profile.data.stored, code)
 		profile.dirty = true
 		sendBag(player)
 		paintDoorOf(player.UserId)
 		remember(player, { kind = "place", id = item.id, code = code, x = item.x, y = item.y, rot = item.rot })
+	end
+end
+
+-- Gives the main part of a styled piece another colour. A small price,
+-- so a room can be made your own without it being free of thought.
+function actions.tint(player: Player, data: any)
+	local room = editableRoom(player)
+	local item = room and itemFrom(room, data)
+	local profile = PlayerStore.get(player.UserId)
+	if not room or not item or not profile or not room.data or type(data.tint) ~= "number" then
+		return
+	end
+	local def = Furniture.defs[item.type]
+	local tint = if data.tint == 0 then nil else data.tint
+	if not def.tint or (tint and not Furniture.TINTS[tint]) or tint == item.tint then
+		return
+	end
+	if tint and not pay(player, profile, Config.TINT_PRICE) then
+		return
+	end
+	item.tint = tint
+	itemChanged(room, item)
+	if tint then
+		sendWallet(player)
 	end
 end
 
@@ -3341,7 +3366,7 @@ Staff.install(actions :: any, remote, notice, {
 			end
 			broadcast(room, "itemRemove", item.id)
 			if Rarity.ownable(item.type) then
-				table.insert(profile.data.stored, Rarity.code(item.type, item.finish, item.serial))
+				table.insert(profile.data.stored, Rarity.code(item.type, item.finish, item.serial, item.tint))
 			end
 		end
 		itemChanged(room, nil)

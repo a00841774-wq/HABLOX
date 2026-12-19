@@ -120,20 +120,25 @@ function Rarity.ownable(typeId: string): boolean
 	return def ~= nil and not def.hotel and not def.special
 end
 
-function Rarity.code(typeId: string, finish: string?, serial: number?): string
-	return typeId .. (if finish then "~" .. finish else "") .. (if serial then "#" .. serial else "")
+-- tint = the colour a player gave it (Furniture.TINTS), written "@3".
+function Rarity.code(typeId: string, finish: string?, serial: number?, tint: number?): string
+	return typeId .. (if finish then "~" .. finish else "") .. (if serial then "#" .. serial else "") .. (if tint and tint > 0 then "@" .. tint else "")
 end
 
--- type, finish, serial; nil if it isn't a piece players can own.
-function Rarity.parse(code: any): (string?, string?, number?)
+-- type, finish, serial, tint; nil if it isn't a piece players can own.
+function Rarity.parse(code: any): (string?, string?, number?, number?)
 	if type(code) ~= "string" or #code > 40 then
 		return nil, nil, nil
 	end
-	local typeId, finish, serial = string.match(code, "^(%w+)~?(%a*)#?(%d*)$")
+	local typeId, finish, serial, tint = string.match(code, "^(%w+)~?(%a*)#?(%d*)@?(%d*)$")
 	if not typeId or not Rarity.ownable(typeId) or (finish ~= "" and not Rarity.FINISH[finish]) then
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	end
-	return typeId, if finish ~= "" then finish else nil, tonumber(serial)
+	local n = tonumber(tint)
+	if n and not (Furniture.defs[typeId].tint and Furniture.TINTS[n]) then
+		return nil, nil, nil, nil
+	end
+	return typeId, if finish ~= "" then finish else nil, tonumber(serial), n
 end
 
 -- What a piece is worth, for showing off.

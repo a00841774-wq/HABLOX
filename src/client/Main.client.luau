@@ -1678,6 +1678,11 @@ Hud.build(gui, {
 	onRotate = function()
 		rotateNow()
 	end,
+	onTint = function(n: number)
+		if selectedId then
+			send("tint", { id = selectedId, tint = n })
+		end
+	end,
 	onPickUp = function()
 		if selectedId then
 			send("pickup", { id = selectedId })

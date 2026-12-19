@@ -39,6 +39,8 @@ local GLASS = 0.14 -- how see-through the dark panels are
 local callbacks
 local selectionPanel: Frame
 local selectionTitle: TextLabel
+local tintRow: Frame
+local tintDots: { [number]: TextButton } = {}
 local editButton: any
 local emoteTray: Frame
 local sayTray: Frame
@@ -842,9 +844,44 @@ function Hud.build(gui: ScreenGui, cb)
 	close.Activated:Connect(function()
 		callbacks.onDeselect()
 	end)
+	-- Colour dots for pieces whose main part can be recoloured.
+	tintRow = Instance.new("Frame")
+	tintRow.Name = "Colours"
+	tintRow.BackgroundTransparency = 1
+	tintRow.AutomaticSize = Enum.AutomaticSize.XY
+	tintRow.LayoutOrder = 3
+	makeRow(tintRow, 5)
+	tintRow.Parent = selectionPanel
+	for n = 0, #Furniture.TINTS do
+		local dot = Instance.new("TextButton")
+		dot.Name = "Tint" .. n
+		dot.LayoutOrder = n
+		dot.Text = ""
+		dot.Size = UDim2.fromOffset(20, 20)
+		dot.BorderSizePixel = 0
+		dot.BackgroundColor3 = if n == 0 then DARK else Color3.fromHex(string.format("%06x", Furniture.TINTS[n]))
+		round(dot, 10)
+		local ring = Instance.new("UIStroke")
+		ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		ring.Color = ACCENT
+		ring.Thickness = 0
+		ring.Parent = dot
+		dot.Parent = tintRow
+		dot:SetAttribute("Tip", if n == 0 then Text.get("edit.tintOwn") else Text.get("edit.tint", { n = Config.TINT_PRICE }))
+		dot.MouseEnter:Connect(function()
+			showTip(dot, "bottom")
+		end)
+		dot.MouseLeave:Connect(function()
+			hideTip(dot)
+		end)
+		dot.Activated:Connect(function()
+			callbacks.onTint(n)
+		end)
+		tintDots[n] = dot
+	end
 	local moveHint = makeTitle(selectionPanel)
 	moveHint.Name = "Hint"
-	moveHint.LayoutOrder = 3
+	moveHint.LayoutOrder = 4
 	moveHint.TextSize = 13
 	moveHint.TextColor3 = LIGHT
 	moveHint.TextTransparency = 0.25
@@ -2436,6 +2473,16 @@ function Hud.showSelection(item)
 	selectionTitle.Text = if Rarity.ownable(item.type) then Rarity.of(item.type).name .. " " .. Rarity.title(item.type, item.finish, item.serial) else def.name
 	selectionTitle.TextColor3 = if Rarity.ownable(item.type) then Rarity.of(item.type).color else ACCENT
 	rotateButton.Visible = #def.rotations > 1
+	tintRow.Visible = def.tint ~= nil
+	if def.tint and def.kit then
+		tintDots[0].BackgroundColor3 = Color3.fromHex(string.format("%06x", def.kit[def.tint][2]))
+		for n, dot in pairs(tintDots) do
+			local ring = dot:FindFirstChildOfClass("UIStroke")
+			if ring then
+				ring.Thickness = if (item.tint or 0) == n then 2 else 0
+			end
+		end
+	end
 	selectionPanel.Visible = true
 	if playerPanel then
 		playerPanel.Visible = false
