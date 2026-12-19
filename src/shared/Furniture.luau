@@ -2838,6 +2838,29 @@ do
 	remodel("welcomemat", 2, { { "welcomematBorder", WOOD_DARK, "Fabric" }, { "welcomematField", RED, "Fabric" }, { "welcomematEmblem", GOLDEN, "Fabric" } })
 end
 
+-- The hotel's own fixtures in the lobby.
+do
+	local BRASS = 0xe0b042
+	remodel("desk", 0, {
+		{ "hdeskBody", 0x5c3220, "Wood" }, { "hdeskPanels", 0x7a4428, "Wood" }, { "hdeskTop", 0xe8dcc6, "Marble" }, { "hdeskBrass", BRASS, "SmoothPlastic" },
+		{ "hdeskShade", 0x3f8f63, "Neon" }, { "hdeskBook", 0x9e2f2a, "Fabric" }, { "hdeskPages", 0xf1e3c4, "SmoothPlastic" },
+	})
+	remodel("board", 0, {
+		{ "hboardFrame", 0x4a2a1c, "Wood" }, { "hboardCork", 0xc79a62, "Fabric" }, { "hboardNoteCream", 0xf1e3c4, "SmoothPlastic" }, { "hboardNoteYellow", 0xf4c542, "SmoothPlastic" },
+		{ "hboardNoteTeal", 0x3fb8ad, "SmoothPlastic" }, { "hboardNotePink", 0xff8fb8, "SmoothPlastic" }, { "hboardNoteWhite", 0xffffff, "SmoothPlastic" },
+		{ "hboardNoteBlue", 0x8fc8ff, "SmoothPlastic" }, { "hboardPins", 0xd2463c, "SmoothPlastic" },
+	})
+	remodel("coffee", 0, {
+		{ "hcoffeeLegs", 0x3a2016, "Wood" }, { "hcoffeeTop", 0x6b3a24, "Wood" }, { "hcoffeeBookA", 0x2e7f78, "SmoothPlastic" }, { "hcoffeeBookB", 0xf1e3c4, "SmoothPlastic" },
+		{ "hcoffeeVase", 0x7a9a4a, "SmoothPlastic" }, { "hcoffeeStems", 0x3f9a4f, "SmoothPlastic" }, { "hcoffeeBlossom", 0xf2a6c0, "SmoothPlastic" },
+		{ "hcoffeeCentres", 0xf4c542, "SmoothPlastic" }, { "hcoffeeCups", 0xffffff, "SmoothPlastic" },
+	})
+	-- The wishing fountain is the players' fountain in marble.
+	remodel("lobbyfountain", 0, {
+		{ "fountainStone", 0xe8dcc6, "Marble" }, { "fountainWater", 0x5cc4dc, "Glass", "clear" }, { "fountainGold", BRASS, "SmoothPlastic" },
+	})
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

@@ -5357,6 +5357,144 @@ def _(p):
         plate(p, [(x, y - 0.12), (x + 0.12, y), (x, y + 0.12), (x - 0.12, y)], 0.16, 0.185)
 
 
+# ---- the hotel's own fixtures in the lobby
+
+@piece("hotelfix", "hdeskBody")
+def _(p):
+    p.box(1.0, 0.0, 0.0, 3.2, 16.0, 3.85, C, bevel=0.08)
+    p.box(0.8, 0.0, 0.0, 3.4, 16.0, 0.4, C, bevel=0.06)
+
+
+@piece("hotelfix", "hdeskPanels")
+def _(p):
+    for i in range(4):
+        y = 4.0 * i
+        p.box(3.18, y + 0.5, 0.9, 3.32, y + 3.5, 3.2, C, bevel=0.07)
+        p.box(3.3, y + 0.85, 1.25, 3.38, y + 3.15, 2.85, C, bevel=0.05)
+
+
+@piece("hotelfix", "hdeskTop")
+def _(p):
+    p.box(0.4, -0.05, 3.8, 3.8, 16.05, 4.2, C, bevel=0.1, seg=2)
+
+
+@piece("hotelfix", "hdeskBrass")
+def _(p):
+    p.tube([(3.42, 0.3, 0.55), (3.42, 15.7, 0.55)], 0.07, C, n=6)
+    p.tube([(3.36, 0.3, 3.55), (3.36, 15.7, 3.55)], 0.06, C, n=6)
+    for i in range(4):
+        ball(p, 3.4, 4.0 * i + 2.0, 2.05, 0.12, nu=8, nv=6)
+    # the bell
+    p.lathe(2.6, 8.0, [(0, 4.2), (0.42, 4.2), (0.42, 4.27), (0.34, 4.3), (0.3, 4.5), (0.16, 4.66), (0, 4.7)], C, n=16)
+    p.lathe(2.6, 8.0, [(0, 4.7), (0.05, 4.7), (0.06, 4.8), (0, 4.82)], C, n=8)
+    # the lamp's foot and neck
+    p.lathe(2.0, 2.4, [(0, 4.2), (0.42, 4.2), (0.4, 4.3), (0.1, 4.4), (0.07, 5.3), (0, 5.3)], C, n=12)
+    p.tube([(2.0, 2.4, 5.3), (2.15, 2.4, 5.55), (2.35, 2.4, 5.6)], 0.05, C, n=6)
+
+
+@piece("hotelfix", "hdeskShade")
+def _(p):
+    p.box(2.0, 1.55, 5.45, 2.75, 3.25, 5.8, C, bevel=0.16, seg=3)
+
+
+@piece("hotelfix", "hdeskBook")
+def _(p):
+    p.box(1.7, 10.9, 4.2, 3.0, 13.1, 4.32, C, bevel=0.03)
+    p.tube([(1.7, 12.0, 4.26), (3.0, 12.0, 4.26)], 0.07, C, n=6)
+
+
+@piece("hotelfix", "hdeskPages")
+def _(p):
+    p.box(1.78, 10.98, 4.3, 2.92, 11.94, 4.38, C, bevel=0.02)
+    p.box(1.78, 12.06, 4.3, 2.92, 13.02, 4.38, C, bevel=0.02)
+    p.tube([(2.2, 13.4, 4.24), (3.1, 13.6, 4.24)], 0.035, C, n=5)
+
+
+@piece("hotelfix", "hboardFrame")
+def _(p):
+    for y in (0.75, 7.25):
+        p.box(0.7, y - 0.22, 0.0, 1.3, y + 0.22, 7.5, C, bevel=0.06)
+        p.box(0.45, y - 0.3, 0.0, 1.9, y + 0.3, 0.3, C, bevel=0.05)
+    p.box(0.55, 0.3, 2.3, 1.2, 7.7, 7.45, C, bevel=0.06)
+    wall(p, [(0.05, 7.4), (7.95, 7.4), (7.95, 7.6), (4.0, 8.4), (0.05, 7.6)], 0.3, 1.6)
+
+
+@piece("hotelfix", "hboardCork")
+def _(p):
+    p.box(1.18, 0.7, 2.65, 1.28, 7.3, 7.05, C, bevel=0.02)
+
+
+def notes(p, which):
+    spots = [(1.2, 4.7, 1.7, 1.9, 4), (3.6, 5.0, 1.8, 1.8, -5), (5.7, 4.5, 1.2, 1.6, 6), (3.3, 2.95, 1.5, 1.5, 3), (1.3, 2.9, 1.4, 1.3, -4), (5.4, 2.9, 1.5, 1.1, 2)]
+    y, z, w, h, tilt = spots[which]
+    p.box(1.28, y, z, 1.31, y + w, z + h, C, bevel=0.0, rot=("X", tilt))
+
+
+for _k, _n in enumerate(("Cream", "Yellow", "Teal", "Pink", "White", "Blue")):
+    piece("hotelfix", "hboardNote" + _n)(lambda p, _k=_k: notes(p, _k))
+
+
+@piece("hotelfix", "hboardPins")
+def _(p):
+    for y, z in ((2.05, 6.4), (4.5, 6.6), (6.3, 5.9), (4.05, 4.3), (2.0, 4.05), (6.15, 3.85)):
+        ball(p, 1.34, y, z, 0.09, nu=6, nv=4)
+
+
+@piece("hotelfix", "hcoffeeLegs")
+def _(p):
+    for x in (0.85, 3.15):
+        for y in (0.7, 7.3):
+            p.lathe(x, y, [(0, 0.0), (0.16, 0.0), (0.2, 0.2), (0.13, 0.5), (0.22, 1.0), (0.24, 1.6), (0, 1.6)], C, n=10)
+    p.box(0.95, 0.9, 0.5, 3.05, 7.1, 0.68, C, bevel=0.05)
+
+
+@piece("hotelfix", "hcoffeeTop")
+def _(p):
+    p.box(0.4, 0.25, 1.6, 3.6, 7.75, 2.0, C, bevel=0.12, seg=2)
+
+
+@piece("hotelfix", "hcoffeeBookA")
+def _(p):
+    p.box(1.2, 0.9, 2.0, 2.8, 2.3, 2.13, C, bevel=0.02, rot=("Z", 8))
+
+
+@piece("hotelfix", "hcoffeeBookB")
+def _(p):
+    p.box(1.4, 1.05, 2.13, 2.85, 2.3, 2.25, C, bevel=0.02, rot=("Z", -6))
+
+
+@piece("hotelfix", "hcoffeeVase")
+def _(p):
+    p.lathe(2.0, 3.9, [(0, 2.0), (0.26, 2.0), (0.36, 2.3), (0.3, 2.7), (0.14, 2.95), (0.2, 3.1), (0.14, 3.1), (0, 2.95)], C, n=14)
+
+
+@piece("hotelfix", "hcoffeeStems")
+def _(p):
+    for dx, dy, top in ((-0.25, -0.2, 3.9), (0.3, 0.1, 4.1), (-0.05, 0.35, 3.75)):
+        p.tube([(2.0, 3.9, 3.0), (2.0 + dx * 0.6, 3.9 + dy * 0.6, 3.5), (2.0 + dx, 3.9 + dy, top)], 0.03, C, n=4)
+
+
+@piece("hotelfix", "hcoffeeBlossom")
+def _(p):
+    for dx, dy, top in ((-0.25, -0.2, 3.9), (0.3, 0.1, 4.1), (-0.05, 0.35, 3.75)):
+        for k in range(5):
+            a = 2 * pi * k / 5
+            ball(p, 2.0 + dx + 0.13 * cos(a), 3.9 + dy + 0.13 * sin(a), top, 0.11, squash=0.7, nu=6, nv=4)
+
+
+@piece("hotelfix", "hcoffeeCentres")
+def _(p):
+    for dx, dy, top in ((-0.25, -0.2, 3.9), (0.3, 0.1, 4.1), (-0.05, 0.35, 3.75)):
+        ball(p, 2.0 + dx, 3.9 + dy, top + 0.03, 0.08, nu=6, nv=4)
+
+
+@piece("hotelfix", "hcoffeeCups")
+def _(p):
+    for x, y in ((1.3, 5.9), (2.7, 6.5)):
+        p.lathe(x, y, [(0, 2.0), (0.3, 2.0), (0.32, 2.04), (0.14, 2.06), (0.16, 2.1), (0.24, 2.4), (0.2, 2.4), (0.13, 2.14), (0, 2.12)], C, n=12)
+        p.tube([(x, y + 0.22, 2.34), (x, y + 0.36, 2.3), (x, y + 0.34, 2.18), (x, y + 0.2, 2.16)], 0.025, C, n=4)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -5409,3 +5547,4 @@ if __name__ == "__main__":
     run("cafegames")
     run("libmusic")
     run("partybase")
+    run("hotelfix")
