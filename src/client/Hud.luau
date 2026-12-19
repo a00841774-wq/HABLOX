@@ -3028,7 +3028,7 @@ function Hud.showNews(data: { snow: boolean, guests: number })
 end
 
 -- The most liked suites of the whole hotel, in the Places window.
-function Hud.showTop(data: { list: { any }, mine: number })
+function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 	for _, child in ipairs(roomsList:GetChildren()) do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -3052,6 +3052,40 @@ function Hud.showTop(data: { list: { any }, mine: number })
 		name.Parent = row
 		row.Parent = roomsList
 		return row
+	end
+	local function small(order: number, words: string)
+		local l = makeTitle(roomsList)
+		l.LayoutOrder = order
+		l.TextSize = 13
+		l.TextColor3 = LIGHT
+		l.TextTransparency = 0.25
+		l.Text = words
+	end
+	-- Lounge of the week first: a fresh race every week, so new players can win.
+	local week = data.week
+	if week then
+		line(-20, Text.get("week.title"), ACCENT)
+		local days = math.max(1, math.ceil(week.left / 86400))
+		small(-19, Text.get(if days == 1 then "week.left1" else "week.left", { n = days, m = week.prize }))
+		if week.champion then
+			small(-18, Text.get("week.champion", { name = week.champion.name, n = week.champion.likes }))
+		end
+		if #week.list == 0 then
+			line(-17, Text.get("week.empty"), LIGHT)
+		end
+		for i, entry in ipairs(week.list) do
+			local row = line(-17 + i, Text.get("top.line", { i = i, name = entry.name, n = entry.likes }), if i == 1 then ACCENT else LIGHT)
+			if entry.here then
+				local go = makeButton(Text.get("go.visit"), 76)
+				go.Name = "WeekGo_" .. entry.userId
+				go.LayoutOrder = 2
+				go.Parent = row
+				go.Activated:Connect(function()
+					callbacks.onEnterRoom("home:" .. entry.userId .. ":1")
+				end)
+			end
+		end
+		small(-1, " ")
 	end
 	line(0, Text.get("top.title"), ACCENT)
 	if #data.list == 0 then

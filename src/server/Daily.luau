@@ -9,6 +9,7 @@ local Levels = require(Shared.Levels)
 local Tasks = require(Shared.Tasks)
 
 local PlayerStore = require(script.Parent.PlayerStore)
+local Staff = require(script.Parent.Staff)
 
 local Daily = {}
 
@@ -142,6 +143,87 @@ local function writeBoard()
 	end
 end
 
+----------------------------------------------------------------------------
+-- Lounge of the week: the likes a lounge gets in one week, on a board that
+-- starts empty every week. Last week's winner gets a prize the next time
+-- they are in the hotel. Staff can switch it off ("contest").
+----------------------------------------------------------------------------
+
+local WEEK = 7 * 86400
+local WEEK_STORE = "HabloxWeekLikes_"
+local WEEK_COUNT = 5
+local WEEK_PRIZE = 1500 -- Monies for last week's winner
+local WEEK_NEED = 3 -- likes a winner needs at least, so one like on a quiet week is not a crown
+
+local weekBoard: { { userId: number, name: string, likes: number } } = {}
+local champion: { userId: number, name: string, likes: number, week: number }? = nil
+local weekWaiting: { [number]: number } = {} -- likes to add to this week's board, by owner
+
+local function thisWeek(): number
+	return os.time() // WEEK
+end
+
+local function readWeek()
+	if not Staff.on("contest") then
+		weekBoard, champion = {}, nil
+		return
+	end
+	local week = thisWeek()
+	local ok, err = pcall(function()
+		local pages = DataStoreService:GetOrderedDataStore(WEEK_STORE .. week):GetSortedAsync(false, WEEK_COUNT)
+		local list = {}
+		for _, entry in ipairs(pages:GetCurrentPage()) do
+			local userId = tonumber(entry.key)
+			if userId and entry.value > 0 then
+				table.insert(list, { userId = userId, name = nameOf(userId), likes = entry.value })
+			end
+		end
+		weekBoard = list
+		if not champion or champion.week ~= week - 1 then
+			champion = nil
+			local last = DataStoreService:GetOrderedDataStore(WEEK_STORE .. (week - 1)):GetSortedAsync(false, 1):GetCurrentPage()[1]
+			local userId = last and tonumber(last.key)
+			if last and userId and last.value >= WEEK_NEED then
+				champion = { userId = userId, name = nameOf(userId), likes = last.value, week = week - 1 }
+			end
+		end
+	end)
+	if not ok then
+		warn("[HABLOX] Lounge of the week: " .. tostring(err))
+	end
+end
+
+local function writeWeek()
+	local store = DataStoreService:GetOrderedDataStore(WEEK_STORE .. thisWeek())
+	local done = 0
+	for userId, likes in pairs(weekWaiting) do
+		weekWaiting[userId] = nil
+		local ok = pcall(function()
+			store:IncrementAsync(tostring(userId), likes)
+		end)
+		if not ok then
+			weekWaiting[userId] = (weekWaiting[userId] or 0) + likes
+		end
+		done += 1
+		if done >= 5 then
+			break
+		end
+	end
+end
+
+-- Pays last week's winner, once, if they are here.
+local function crown(player: Player)
+	local won = champion
+	local profile = PlayerStore.get(player.UserId)
+	if not won or not profile or won.userId ~= player.UserId or profile.data.crownWeek == won.week then
+		return
+	end
+	profile.data.crownWeek = won.week
+	profile.dirty = true
+	hooks.giveCoins(player, WEEK_PRIZE)
+	notice(player, "week.won", { n = won.likes, m = WEEK_PRIZE })
+end
+
 local function sendLikes(player: Player)
 	local ownerId = hooks.roomOwner(player)
 	local profile = PlayerStore.get(player.UserId)
@@ -192,6 +274,9 @@ function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		owner.data.likes = (owner.data.likes or 0) + 1
 		owner.dirty = true
 		waiting[ownerId] = owner.data.likes
+		if Staff.on("contest") then
+			weekWaiting[ownerId] = (weekWaiting[ownerId] or 0) + 1
+		end
 		if hooks.liked then
 			hooks.liked(ownerId)
 		end
@@ -221,7 +306,22 @@ function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 			list[i] = { userId = entry.userId, name = entry.name, likes = likes, here = Players:GetPlayerByUserId(entry.userId) ~= nil }
 		end
 		local profile = PlayerStore.get(player.UserId)
-		remote:FireClient(player, "top", { list = list, mine = profile and profile.data.likes or 0 })
+		local week = nil
+		if Staff.on("contest") then
+			local weekList = {}
+			for i, entry in ipairs(weekBoard) do
+				-- Likes given on this server in the last minute are not on the board yet.
+				weekList[i] = { userId = entry.userId, name = entry.name, likes = entry.likes + (weekWaiting[entry.userId] or 0), here = Players:GetPlayerByUserId(entry.userId) ~= nil }
+			end
+			week = {
+				list = weekList,
+				left = (thisWeek() + 1) * WEEK - os.time(),
+				prize = WEEK_PRIZE,
+				champion = if champion then { name = champion.name, likes = champion.likes } else nil,
+			}
+			crown(player)
+		end
+		remote:FireClient(player, "top", { list = list, mine = profile and profile.data.likes or 0, week = week })
 	end
 
 	task.spawn(function()
@@ -231,15 +331,23 @@ function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 			if sinceRead >= TOP_EVERY then
 				sinceRead = 0
 				readBoard()
+				readWeek()
+				for _, player in ipairs(Players:GetPlayers()) do
+					crown(player)
+				end
 			end
 			task.wait(60)
 			sinceRead += 60
 			if next(waiting) then
 				writeBoard()
 			end
+			if next(weekWaiting) then
+				writeWeek()
+			end
 		end
 	end)
 	game:BindToClose(writeBoard)
+	game:BindToClose(writeWeek)
 end
 
 return Daily
