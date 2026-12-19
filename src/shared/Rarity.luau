@@ -38,6 +38,9 @@ local OF: { [string]: string } = {
 	djdeck = "legendary",
 	arcade = "exotic",
 	throne = "mythic",
+	-- Hotel Level rewards.
+	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
+	trophy3 = "legendary", fountain = "exotic",
 }
 
 -- Special finishes: the same piece, much harder to get, worth much more.
@@ -112,7 +115,7 @@ end
 local function pool(tiers: { string }): { string }
 	local list = {}
 	for _, id in ipairs(Furniture.order) do
-		if Rarity.ownable(id) and table.find(tiers, Rarity.of(id).id) then
+		if Rarity.ownable(id) and not Furniture.defs[id].earn and table.find(tiers, Rarity.of(id).id) then
 			table.insert(list, id)
 		end
 	end

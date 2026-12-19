@@ -13,6 +13,7 @@ export type Box = { any } -- { u0, v0, z0, u1, v1, z1, color, material?, shape? 
 
 export type Def = {
 	special: string?, -- "door": opens a new room instead of standing in this one
+	earn: number?, -- only comes from reaching this Hotel Level, never from the shop or a crate
 	id: string,
 	name: string,
 	footprint: { w: number, d: number },
@@ -774,6 +775,149 @@ add({
 			{ 0.14, 0.44, 44, 0.28, 0.56, 56, GOLD, "Metal" },
 			{ 0.14, 0.74, 44, 0.28, 0.86, 52, GOLD, "Metal" },
 			{ 0.16, 0.45, 56, 0.26, 0.55, 60, PINK, "Neon", "ball" },
+		}
+	end,
+})
+
+-- Rewards: these only come from reaching a Hotel Level (shared/Levels).
+add({
+	id = "welcomemat",
+	earn = 2,
+	category = "decor",
+	top = 0.8,
+	name = "Welcome Mat",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1 },
+	walkable = true,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.08, 0.16, 0, 0.92, 0.84, 0.5, WOOD_DARK, "Fabric" },
+			{ 0.14, 0.22, 0.5, 0.86, 0.78, 0.8, RED, "Fabric" },
+			{ 0.3, 0.38, 0.8, 0.7, 0.62, 0.9, GOLD, "Fabric" },
+		}
+	end,
+})
+
+local function trophy(id: string, level: number, name: string, metal: number, base: number, gem: number?)
+	add({
+		id = id,
+		earn = level,
+		category = "decor",
+		name = name,
+		footprint = { w = 1, d = 1 },
+		rotations = { 0, 1, 2, 3 },
+		walkable = false,
+		seat = false,
+		seatHeight = 0,
+		toggle = false,
+		boxes = function()
+			local boxes: { Box } = {
+				{ 0.24, 0.24, 0, 0.76, 0.76, 4, base, "Wood" },
+				{ 0.3, 0.3, 4, 0.7, 0.7, 6, DARK, "SmoothPlastic" },
+				{ 0.44, 0.44, 6, 0.56, 0.56, 13, metal, "Metal", "cyl" },
+				{ 0.28, 0.28, 13, 0.72, 0.72, 15, metal, "Metal", "cyl" },
+				{ 0.26, 0.26, 15, 0.74, 0.74, 26, metal, "Metal", "cyl" },
+				{ 0.46, 0.12, 17, 0.54, 0.28, 24, metal, "Metal" },
+				{ 0.46, 0.72, 17, 0.54, 0.88, 24, metal, "Metal" },
+			}
+			if gem then
+				table.insert(boxes, { 0.4, 0.4, 26, 0.6, 0.6, 31, gem, "Neon", "ball" })
+			end
+			return boxes
+		end,
+	})
+end
+trophy("trophy1", 4, "Bronze Trophy", 0xb8743a, WOOD_DARK)
+
+add({
+	id = "luggage",
+	earn = 7,
+	category = "decor",
+	name = "Luggage Cart",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.12, 0.14, 2, 0.88, 0.86, 4, RED_DARK, "Fabric" },
+			{ 0.16, 0.2, 0, 0.26, 0.3, 2, DARK, "SmoothPlastic", "cyl" },
+			{ 0.74, 0.2, 0, 0.84, 0.3, 2, DARK, "SmoothPlastic", "cyl" },
+			{ 0.16, 0.7, 0, 0.26, 0.8, 2, DARK, "SmoothPlastic", "cyl" },
+			{ 0.74, 0.7, 0, 0.84, 0.8, 2, DARK, "SmoothPlastic", "cyl" },
+			{ 0.12, 0.14, 4, 0.18, 0.2, 40, GOLD, "Metal" },
+			{ 0.12, 0.8, 4, 0.18, 0.86, 40, GOLD, "Metal" },
+			{ 0.82, 0.14, 4, 0.88, 0.2, 40, GOLD, "Metal" },
+			{ 0.82, 0.8, 4, 0.88, 0.86, 40, GOLD, "Metal" },
+			{ 0.12, 0.14, 40, 0.88, 0.86, 42, GOLD, "Metal" },
+			{ 0.2, 0.2, 4, 0.8, 0.56, 14, WOOD, "Fabric" },
+			{ 0.26, 0.6, 4, 0.76, 0.8, 12, TEAL, "Fabric" },
+			{ 0.28, 0.24, 14, 0.72, 0.52, 21, PURPLE, "Fabric" },
+		}
+	end,
+})
+
+trophy("trophy2", 10, "Silver Trophy", 0xc9d0da, DARK)
+
+add({
+	id = "hotelsign",
+	earn = 14,
+	category = "lights",
+	name = "Neon Hotel Sign",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	states = 2,
+	boxes = function(state: number)
+		local glow = if state == 1 then CYAN else PINK
+		return {
+			{ 0.3, 0.2, 0, 0.7, 1.8, 2, DARK, "Metal" },
+			{ 0.44, 0.3, 2, 0.56, 0.42, 16, METAL, "Metal" },
+			{ 0.44, 1.58, 2, 0.56, 1.7, 16, METAL, "Metal" },
+			{ 0.4, 0.1, 16, 0.6, 1.9, 36, DARK, "SmoothPlastic" },
+			{ 0.6, 0.2, 20, 0.63, 0.32, 32, glow, "Neon" },
+			{ 0.6, 0.44, 20, 0.63, 0.56, 32, glow, "Neon" },
+			{ 0.6, 0.32, 25, 0.63, 0.44, 27, glow, "Neon" },
+			{ 0.6, 0.7, 20, 0.63, 1.0, 32, YELLOW, "Neon", "cyl" },
+			{ 0.6, 1.14, 30, 0.63, 1.5, 32, glow, "Neon" },
+			{ 0.6, 1.26, 20, 0.63, 1.38, 30, glow, "Neon" },
+			{ 0.6, 1.64, 20, 0.63, 1.76, 32, glow, "Neon" },
+			{ 0.6, 1.64, 20, 0.63, 1.86, 22, glow, "Neon" },
+		}
+	end,
+})
+
+trophy("trophy3", 18, "Gold Trophy", GOLD, 0x8e1c2c, CYAN)
+
+add({
+	id = "fountain",
+	earn = 24,
+	category = "decor",
+	name = "Lobby Fountain",
+	footprint = { w = 2, d = 2 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.1, 0.1, 0, 1.9, 1.9, 5, 0xd9cfc0, "Marble", "cyl" },
+			{ 0.22, 0.22, 5, 1.78, 1.78, 6, 0x7fd8e6, "Glass", "cyl" },
+			{ 0.82, 0.82, 5, 1.18, 1.18, 16, 0xd9cfc0, "Marble", "cyl" },
+			{ 0.56, 0.56, 16, 1.44, 1.44, 19, 0xd9cfc0, "Marble", "cyl" },
+			{ 0.64, 0.64, 19, 1.36, 1.36, 20, 0x7fd8e6, "Glass", "cyl" },
+			{ 0.9, 0.9, 19, 1.1, 1.1, 27, 0xd9cfc0, "Marble", "cyl" },
+			{ 0.88, 0.88, 27, 1.12, 1.12, 31, GOLD, "Metal", "ball" },
 		}
 	end,
 })

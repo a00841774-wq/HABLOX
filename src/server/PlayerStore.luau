@@ -34,6 +34,9 @@ export type Data = {
 	stored: { string }, -- the bag: a code (shared/Rarity) for every piece owned and not in a room
 	dry: number?, -- crates opened since the last Epic or better
 	kit: boolean?, -- got the starter kit
+	xp: number?, -- Hotel Level points (shared/Levels)
+	day: number?, -- the last day they came in (days since 1970)
+	streak: number?, -- days in a row
 	receipts: { [string]: boolean }, -- Robux purchases already handed out
 	home: Hotel.Home?, -- their permanent floor and door (nil only if Roblox couldn't give one)
 }

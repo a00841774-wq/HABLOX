@@ -10,6 +10,7 @@ local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Glyphs = require(script.Parent.Glyphs)
+local Levels = require(Shared.Levels)
 local Pricing = require(Shared.Pricing)
 local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
@@ -59,6 +60,11 @@ local doorHelp: TextLabel
 local doorTitle: TextLabel
 local doorBuy: TextButton
 local founderPanel: Frame
+local levelChip: TextButton
+local levelBar: Frame
+local levelPanel: Frame
+local levelNow = { level = 1, into = 0, need = 100 }
+local paintLevel: () -> ()
 local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
 local paintDoorCard = function() end
 local phoneBadge: TextLabel
@@ -1306,6 +1312,7 @@ function Hud.build(gui: ScreenGui, cb)
 	makeRow(revealRow, 8)
 	revealRow.Parent = revealPanel
 	local again = makeButton(Text.get("shop.again", { n = Rarity.CRATE_PRICE }), 150)
+	again.Name = "Again"
 	again.BackgroundColor3 = ACCENT
 	again.LayoutOrder = 1
 	again.Parent = revealRow
@@ -1378,6 +1385,47 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 		purses[kind] = { shown = shown, scale = icon:FindFirstChild("Icon"):FindFirstChildOfClass("UIScale"), first = true }
 	end
+	-- Hotel Level: a small chip with a bar; click it for the rewards.
+	local chip = Instance.new("TextButton")
+	chip.Name = "Level"
+	chip.LayoutOrder = 1
+	chip.Size = UDim2.fromOffset(58, 30)
+	chip.BackgroundColor3 = TILE
+	chip.BorderSizePixel = 0
+	chip.Font = Enum.Font.Arcade
+	chip.TextSize = 15
+	chip.TextColor3 = ACCENT
+	chip.Text = ""
+	chip.TextYAlignment = Enum.TextYAlignment.Top
+	pad(chip, 0, 4)
+	round(chip, 8)
+	chip.Parent = wallet
+	local track = Instance.new("Frame")
+	track.AnchorPoint = Vector2.new(0.5, 1)
+	track.Position = UDim2.new(0.5, 0, 1, 0)
+	track.Size = UDim2.new(1, -12, 0, 4)
+	track.BackgroundColor3 = DARK
+	track.BorderSizePixel = 0
+	round(track, 2)
+	track.Parent = chip
+	levelBar = Instance.new("Frame")
+	levelBar.Size = UDim2.fromScale(0, 1)
+	levelBar.BackgroundColor3 = ACCENT
+	levelBar.BorderSizePixel = 0
+	round(levelBar, 2)
+	levelBar.Parent = track
+	levelChip = chip
+	levelPanel = makePanel("LevelRoad", gui)
+	levelPanel.AnchorPoint = Vector2.new(1, 0)
+	levelPanel.Position = UDim2.new(1, -12, 0, 64)
+	levelPanel.ZIndex = 30
+	chip.Activated:Connect(function()
+		levelPanel.Visible = not levelPanel.Visible
+		if levelPanel.Visible then
+			paintLevel()
+		end
+	end)
+
 	-- Music on and off; a red cross over the speaker means off.
 	local muted = false
 	local speaker
@@ -1567,6 +1615,15 @@ function Hud.setWallet(data)
 			tween(purse.shown, 0.8, { Value = amount })
 		end
 		purse.goal = amount
+	end
+	if data.level then
+		local grew = data.level > levelNow.level
+		levelNow = { level = data.level, into = data.into, need = data.need }
+		levelChip.Text = Text.get("level.chip", { n = data.level })
+		tween(levelBar, 0.6, { Size = UDim2.fromScale(if data.need > 0 then data.into / data.need else 1, 1) })
+		if grew or levelPanel.Visible then
+			paintLevel()
+		end
 	end
 	testButton.Visible = data.founder == true
 	if not data.founder then
@@ -1932,6 +1989,78 @@ function Hud.showItemTip(item: any?, at: Vector2)
 	label.Visible = true
 end
 
+-- The Hotel Level panel: where you are, how to get further, and the road
+-- of pieces that can only be earned.
+paintLevel = function()
+	for _, child in ipairs(levelPanel:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local title = makeTitle(levelPanel)
+	title.Text = Text.get("level.title", { n = levelNow.level })
+	local function note(order: number, value: string, color: Color3?): TextLabel
+		local t = makeTitle(levelPanel)
+		t.TextSize = 14
+		t.TextColor3 = color or LIGHT
+		t.LayoutOrder = order
+		t.Text = value
+		return t
+	end
+	note(2, if levelNow.need > 0 then Text.get("level.next", { a = levelNow.into, b = levelNow.need, n = levelNow.level + 1 }) else Text.get("level.max"))
+	local how = note(3, Text.get("level.how"))
+	how.AutomaticSize = Enum.AutomaticSize.Y
+	how.Size = UDim2.fromOffset(330, 0)
+	how.TextWrapped = true
+	note(4, Text.get("level.road"), ACCENT)
+	local road = Instance.new("ScrollingFrame")
+	road.Name = "Road"
+	road.LayoutOrder = 5
+	road.BackgroundTransparency = 1
+	road.BorderSizePixel = 0
+	road.Size = UDim2.fromOffset(330, 86)
+	road.CanvasSize = UDim2.new()
+	road.AutomaticCanvasSize = Enum.AutomaticSize.X
+	road.ScrollingDirection = Enum.ScrollingDirection.X
+	road.ScrollBarThickness = 4
+	road.ScrollBarImageColor3 = ACCENT
+	makeRow(road, 6)
+	road.Parent = levelPanel
+	for i, step in ipairs(Levels.road()) do
+		local have = levelNow.level >= step.level
+		local tier = Rarity.of(step.typeId)
+		local cell = Instance.new("Frame")
+		cell.Name = step.typeId
+		cell.LayoutOrder = i
+		cell.Size = UDim2.fromOffset(64, 78)
+		cell.BackgroundColor3 = TILE
+		cell.BackgroundTransparency = if have then 0 else 0.5
+		cell.BorderSizePixel = 0
+		round(cell, 8)
+		outline(cell, if have then tier.color else DARK, 2, 0)
+		cell.Parent = road
+		local picture = preview(step.typeId, 56)
+		picture.Size = UDim2.fromOffset(64, 56)
+		picture.Parent = cell
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Position = UDim2.fromOffset(0, 58)
+		label.Size = UDim2.fromOffset(64, 16)
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 12
+		label.TextColor3 = if have then ACCENT else LIGHT
+		label.Text = if have then Text.get("level.got") else Text.get("level.at", { n = step.level })
+		label.Parent = cell
+		cell:SetAttribute("Tip", Furniture.defs[step.typeId].name)
+		cell.MouseEnter:Connect(function()
+			showTip(cell, "below")
+		end)
+		cell.MouseLeave:Connect(function()
+			hideTip(cell)
+		end)
+	end
+end
+
 -- What the next door costs and how many are in the bag (for the store).
 function Hud.setDoors(info: { price: number?, have: number, saved: number })
 	doorInfo = info
@@ -1979,10 +2108,15 @@ function Hud.showShop(on: boolean)
 end
 
 -- Shows the piece a crate gave: its picture, its name, how rare it is.
-function Hud.showReveal(code: string)
+-- reward = it came from a Hotel Level, not a crate (no "open another").
+function Hud.showReveal(code: string, reward: boolean?)
 	local typeId, finish, serial = Rarity.parse(code)
 	if not typeId then
 		return
+	end
+	local again = revealPanel:FindFirstChild("Again", true)
+	if again and again:IsA("GuiObject") then
+		again.Visible = not reward
 	end
 	local tier = Rarity.of(typeId)
 	local picture = revealPanel:FindFirstChild("Picture") :: Frame

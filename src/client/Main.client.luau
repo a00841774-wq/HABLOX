@@ -690,6 +690,21 @@ function handlers.bag(codes, doorInfo)
 	end
 end
 
+function handlers.levelUp(data)
+	Feel.play("place")
+	local piece = data.pieces and data.pieces[1]
+	if piece then
+		Hud.toast(Text.get("level.upPiece", { n = data.level, m = data.monies, name = Furniture.defs[piece].name }))
+		Hud.showReveal(piece, true)
+	else
+		Hud.toast(Text.get("level.up", { n = data.level, m = data.monies }))
+	end
+end
+
+function handlers.daily(data)
+	Hud.toast(Text.get(if data.streak > 1 then "daily.row" else "daily.one", { d = data.streak, m = data.monies }))
+end
+
 function handlers.crate(data)
 	Feel.play("place")
 	Hud.showReveal(data.code)
