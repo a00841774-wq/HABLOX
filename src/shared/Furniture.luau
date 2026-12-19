@@ -19,6 +19,7 @@ export type Def = {
 	walkable: boolean, -- can avatars stand on / walk through it
 	seat: boolean, -- avatars sit when they stop on it
 	seatHeight: number, -- art pixels above the floor when sitting
+	seatForward: number?, -- studs in front of the tile's middle, clear of the back cushion
 	toggle: boolean, -- "Use" switches state between 0 and 1
 	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
 	useLabel: string?, -- text on the Use button
@@ -85,7 +86,8 @@ add({
 	rotations = { 0, 1, 2, 3 },
 	walkable = true,
 	seat = true,
-	seatHeight = 12,
+	seatHeight = 13,
+	seatForward = 0.3,
 	toggle = false,
 	use = "sit",
 	boxes = function()
@@ -107,7 +109,8 @@ add({
 	rotations = { 0, 1, 2, 3 },
 	walkable = true,
 	seat = true,
-	seatHeight = 12,
+	seatHeight = 13,
+	seatForward = 0.75,
 	toggle = false,
 	use = "sit",
 	boxes = function()

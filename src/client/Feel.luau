@@ -308,9 +308,8 @@ RunService.Heartbeat:Connect(function(dt)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if character and humanoid and root and not humanoid.Sit and humanoid.FloorMaterial ~= Enum.Material.Air then
-			local v = (root :: BasePart).AssemblyLinearVelocity
-			if Vector3.new(v.X, 0, v.Z).Magnitude > 3 then
+		if character and humanoid and root then
+			if character:GetAttribute("Walking") then
 				local dust = dustFor(character)
 				if dust then
 					dust:Emit(1)

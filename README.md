@@ -12,7 +12,7 @@ Everything (names, art, rooms) is original.
 
 ## What the 3D version does
 
-- **3D rooms** built from text heightmaps, floating above a neon city, seen
+- **3D rooms** built from text heightmaps, floating in a plain black void, seen
   through an isometric-style camera you can **zoom** (mouse wheel, `+`/`-`)
   and **turn** (`Q`/`E`). The wall nearest the camera hides itself.
 - **Mood lighting** with a day/night cycle (8 minutes per day), glowing lamps,

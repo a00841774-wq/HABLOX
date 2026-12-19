@@ -323,68 +323,6 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 	return model
 end
 
--- A night city far below the room (instead of an empty grey void):
--- blocks of buildings with lit windows, all out of reach.
-function World3D.buildCity(grid: RoomGrid.Grid): Model
-	local T = World3D.TILE
-	local O = World3D.originOf(grid)
-	local model = Instance.new("Model")
-	model.Name = "City"
-	local rng = Random.new(1997)
-	local roomW, roomD = grid.width * T, grid.depth * T
-	local ground = part("Ground", Vector3.new(World3D.ROOM_SPACING, 2, 900), Vector3.new(O.X + roomW / 2, 1, O.Z + roomD / 2), Color3.fromRGB(34, 30, 44), model, Enum.Material.Asphalt)
-	ground.CanQuery = false
-	local bodyColors = {
-		Color3.fromRGB(96, 88, 140),
-		Color3.fromRGB(118, 98, 150),
-		Color3.fromRGB(80, 98, 136),
-		Color3.fromRGB(138, 104, 140),
-		Color3.fromRGB(100, 114, 160),
-	}
-	local lightColors = {
-		Color3.fromRGB(255, 214, 120),
-		Color3.fromRGB(255, 196, 96),
-		Color3.fromRGB(120, 220, 255),
-		Color3.fromRGB(255, 120, 190),
-	}
-	local cell = 22
-	for gx = -7, 8 do
-		for gz = -7, 8 do
-			local cx = O.X + roomW / 2 + gx * cell
-			local cz = O.Z + roomD / 2 + gz * cell
-			-- Leave a gap under the room and streets between blocks.
-			local nearRoom = math.abs(cx - (O.X + roomW / 2)) < roomW / 2 + 14 and math.abs(cz - (O.Z + roomD / 2)) < roomD / 2 + 14
-			if not nearRoom and rng:NextNumber() < 0.8 then
-				local w = rng:NextNumber(10, 17)
-				local d = rng:NextNumber(10, 17)
-				local dist = math.max(math.abs(gx), math.abs(gz))
-				-- Taller towers behind the room, lower ones in front.
-				local behind = (gx + gz) < 0
-				local hMax = if behind then 92 else 60
-				local h = rng:NextNumber(18, hMax) * (0.75 + 0.25 * math.min(dist, 6) / 6)
-				local body = part("Building", Vector3.new(w, h, d), Vector3.new(cx, 2 + h / 2, cz), bodyColors[rng:NextInteger(1, #bodyColors)], model, Enum.Material.Concrete)
-				body.CanQuery = false
-				-- Dimmed, so the room is the brightest thing on screen.
-				local lc = lightColors[rng:NextInteger(1, #lightColors)]:Lerp(Color3.fromRGB(60, 44, 50), 0.62)
-				local floors = rng:NextInteger(2, 4)
-				for i = 1, floors do
-					local yy = 2 + h * (i / (floors + 1))
-					local band = part("Windows", Vector3.new(w + 0.2, 1.2, d + 0.2), Vector3.new(cx, yy, cz), lc, model, Enum.Material.Neon)
-					band.CanQuery = false
-					band.CastShadow = false
-				end
-				local roof = part("Roof", Vector3.new(w * 0.5, 2, d * 0.5), Vector3.new(cx, 2 + h + 1, cz), shade(body.Color, 0.8), model, Enum.Material.Metal)
-				roof.CanQuery = false
-				if rng:NextNumber() < 0.3 then
-					local tip = part("Beacon", Vector3.new(0.8, 0.8, 0.8), Vector3.new(cx, 2 + h + 3, cz), Color3.fromRGB(255, 70, 70), model, Enum.Material.Neon)
-					tip.CanQuery = false
-				end
-			end
-		end
-	end
-	return model
-end
-
 -- Direction a rotation faces, as a world vector (same as the 2D directions).
 local FACING = {
 	[0] = Vector3.new(1, 0, 0),
@@ -439,7 +377,7 @@ local function buildMeshItem(model: Model, def: Furniture.Def, base: Vector3, ro
 	return true
 end
 
--- Builds a furniture piece at tile (x, y). Seats get an invisible Seat part.
+-- Builds a furniture piece at tile (x, y).
 function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, state: number): Model
 	local def = Furniture.defs[typeId]
 	local T, P = World3D.TILE, World3D.PIXEL
@@ -516,26 +454,20 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 			music.Parent = top
 		end
 	end
-	if def.seat then
-		local w, d = Furniture.footprint(def, rot)
-		for dy = 0, d - 1 do
-			for dx = 0, w - 1 do
-				local seat = Instance.new("Seat")
-				seat.Name = "Seat"
-				seat.Anchored = true
-				seat.CanCollide = false
-				seat.CanTouch = false -- only the server seats people, when they stop here
-				seat.Transparency = 1
-				seat.Size = Vector3.new(1, 0.2, 1)
-				local pos = base + Vector3.new((dx + 0.5) * T, def.seatHeight * P, (dy + 0.5) * T)
-				seat.CFrame = CFrame.lookAt(pos, pos + FACING[rot])
-				seat:SetAttribute("TileX", x + dx)
-				seat:SetAttribute("TileY", y + dy)
-				seat.Parent = model
-			end
-		end
-	end
 	return model
+end
+
+-- Where someone's feet go on a tile (a little higher on a rug or booth).
+function World3D.standSpot(grid: RoomGrid.Grid, x: number, y: number, typeId: string?): Vector3
+	local lift = if typeId == "teleporter" then 0.4 elseif typeId == "rug" then 0.22 else 0.05
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, lift, 0)
+end
+
+-- Where someone sits on a seat's tile: on top of the cushion, in front of
+-- the backrest.
+function World3D.seatSpot(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number): Vector3
+	local def = Furniture.defs[typeId]
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, def.seatHeight * World3D.PIXEL, 0) + FACING[rot] * (def.seatForward or 0)
 end
 
 -- Makes a model see-through (for the placing preview).

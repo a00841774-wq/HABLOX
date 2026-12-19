@@ -17,6 +17,7 @@ local World3D = require(Shared.World3D)
 
 local Hud = require(script.Parent.Hud)
 local Feel = require(script.Parent.Feel)
+local Walk = require(script.Parent.Walk)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -51,6 +52,19 @@ local function currentRoom(): Instance?
 	local roomsFolder = world and world:FindFirstChild("Rooms")
 	return roomsFolder and roomsFolder:FindFirstChild(roomId)
 end
+
+-- The black void: a big unlit sheet right behind the room, as the camera sees it.
+local void = Instance.new("Part")
+void.Name = "Void"
+void.Anchored = true
+void.CanCollide = false
+void.CanQuery = false
+void.CanTouch = false
+void.CastShadow = false
+void.Material = Enum.Material.Neon
+void.Color = Color3.new(0, 0, 0)
+void.Size = Vector3.new(600, 400, 1)
+void.Parent = Workspace
 
 local zoomLevel = 2
 local turn = 0 -- quarter turns around the room (0-3)
@@ -116,6 +130,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.FieldOfView = CAMERA_FOV
 	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus)
+	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + 70))
 	-- Turned so a wall is between us and the room? Hide that wall.
 	setWallsHidden("x", direction.X < -0.05)
 	setWallsHidden("z", direction.Z < -0.05)
@@ -161,20 +176,7 @@ local function playEmote(name: string)
 end
 
 -- Walking stops a dance.
-local function watchCharacter(character: Model)
-	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
-	if humanoid then
-		humanoid.Running:Connect(function(speed)
-			if speed > 1 then
-				stopEmote()
-			end
-		end)
-	end
-end
-player.CharacterAdded:Connect(watchCharacter)
-if player.Character then
-	task.spawn(watchCharacter, player.Character)
-end
+Walk.onStart = stopEmote
 
 ----------------------------------------------------------------------------
 -- State (a copy of what the server has, used for placing previews)
@@ -259,8 +261,10 @@ function handlers.snapshot(data)
 	for _, item in ipairs(data.items) do
 		state.items[item.id] = item
 	end
+	Walk.clear()
 	for _, avatar in ipairs(data.avatars) do
 		state.avatars[avatar.userId] = avatar
+		Walk.set(avatar)
 	end
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
@@ -279,21 +283,24 @@ function handlers.roomList(entries)
 end
 
 function handlers.join(avatar)
+	Walk.set(avatar)
 	if state then
 		state.avatars[avatar.userId] = avatar
 	end
 end
 
 function handlers.leave(userId)
+	Walk.remove(userId)
 	if state then
 		state.avatars[userId] = nil
 	end
 end
 
 function handlers.move(data)
+	Walk.push(data)
 	local avatar = state and state.avatars[data.userId]
 	if avatar then
-		avatar.x, avatar.y, avatar.dir = data.x, data.y, data.dir
+		avatar.x, avatar.y, avatar.dir, avatar.sit = data.x, data.y, data.dir, data.sit
 	end
 end
 
