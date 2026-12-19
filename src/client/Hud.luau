@@ -84,6 +84,9 @@ local levelBar: Frame
 local levelPanel: Frame
 local todayNow: any = nil -- today's tasks, the row of days, my likes
 local likeButton: TextButton
+local cosyRow: Frame
+local cosyHint: TextLabel
+local cosyStars: { Frame } = {}
 local collectionPanel: Frame
 local newsPanel: Frame
 local givePanel: Frame
@@ -2060,6 +2063,39 @@ function Hud.build(gui: ScreenGui, cb)
 	roomDetail.TextColor3 = LIGHT
 	roomDetail.TextTransparency = 0.25
 	roomDetail.Text = ""
+	-- The cosy score of the lounge we are in: five little stars and, for the
+	-- owner, one idea for the next star.
+	cosyRow = Instance.new("Frame")
+	cosyRow.Name = "Cosy"
+	cosyRow.BackgroundTransparency = 1
+	cosyRow.Size = UDim2.fromOffset(150, 18)
+	cosyRow.LayoutOrder = 2
+	cosyRow.Visible = false
+	cosyRow.Parent = card
+	local cosyName = makeTitle(cosyRow)
+	cosyName.TextSize = 13
+	cosyName.TextColor3 = LIGHT
+	cosyName.Position = UDim2.fromOffset(0, 2)
+	cosyName.Text = Text.get("cosy.name")
+	for i = 1, 5 do
+		local star = Instance.new("Frame")
+		star.Name = "Star" .. i
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		star.Size = UDim2.fromOffset(10, 10)
+		star.Position = UDim2.fromOffset(52 + i * 17, 9)
+		star.Rotation = 45
+		star.BorderSizePixel = 0
+		star.BackgroundColor3 = TILE
+		star.Parent = cosyRow
+		cosyStars[i] = star
+	end
+	cosyHint = makeTitle(card)
+	cosyHint.Name = "CosyHint"
+	cosyHint.LayoutOrder = 2
+	cosyHint.TextSize = 12
+	cosyHint.TextColor3 = LIGHT
+	cosyHint.TextTransparency = 0.35
+	cosyHint.Visible = false
 	-- Likes of the suite we are in; a guest can add one a day.
 	likeButton = makeButton("", 150)
 	likeButton.Name = "Like"
@@ -2636,6 +2672,29 @@ function Hud.setTasks(data: any)
 	end
 	if levelPanel and levelPanel.Visible then
 		paintLevel()
+	end
+end
+
+-- The cosy score of the lounge we are in. nil = not in a lounge.
+-- gained = it just went up, so the new star pops.
+function Hud.setCosy(data: { stars: number, hint: string? }?, mine: boolean?, gained: boolean?)
+	cosyRow.Visible = data ~= nil
+	cosyHint.Visible = data ~= nil and mine == true and data.hint ~= nil
+	if not data then
+		return
+	end
+	if data.hint then
+		cosyHint.Text = Text.get(data.hint)
+	end
+	for i, star in ipairs(cosyStars) do
+		local on = i <= data.stars
+		star.BackgroundColor3 = if on then ACCENT else TILE
+		if on and gained and i == data.stars then
+			star.Size = UDim2.fromOffset(22, 22)
+			TweenService:Create(star, TweenInfo.new(0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(10, 10) }):Play()
+		else
+			star.Size = UDim2.fromOffset(10, 10)
+		end
 	end
 end
 

@@ -38,6 +38,7 @@ local Suites = require(Shared.Suites)
 local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
+local Cosy = require(Shared.Cosy)
 local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
 
@@ -501,6 +502,25 @@ local stopDoorPick = function() end
 local doors = { price = nil :: number?, have = 0, saved = 0 } -- doors in the bag, and what one more costs
 local tileCount = 0 -- floor tiles in our room, for the price of more
 local inSuite = false -- in somebody's suite (the hotel's own furniture has no rarity)
+
+-- The cosy stars of the lounge we stand in. fresh = we just walked in, so
+-- nothing is celebrated; after that a new star gets a pop and a line.
+local cosyStars = 0
+local cosyMine = false
+local function showCosy(fresh: boolean)
+	if not state or not inSuite then
+		Hud.setCosy(nil)
+		return
+	end
+	local result = Cosy.score(state.items)
+	local gained = not fresh and result.stars > cosyStars
+	cosyStars = result.stars
+	Hud.setCosy(result, cosyMine, gained)
+	if gained and cosyMine then
+		Hud.toast(Text.get(if result.stars == 5 then "cosy.max" else "cosy.up", { n = result.stars }))
+	end
+end
+
 -- Puts the floor tool down (filled in further down).
 local stopFloorTool = function() end
 
@@ -583,6 +603,8 @@ function handlers.snapshot(data)
 	Feel.hover(nil, nil)
 	Feel.init(grid)
 	Hud.setRoom(data)
+	cosyMine = data.mine == true
+	showCosy(true)
 	Hud.setLikes(nil)
 	Hud.setGuestbook(nil)
 	if data.ownerId then
@@ -663,6 +685,7 @@ end
 function handlers.itemAdd(item)
 	if state then
 		state.items[item.id] = item
+		showCosy(false)
 		Feel.play("place", itemSpot(item))
 		ghostKey = nil -- what fits here has changed
 		-- The piece drops in with a little bounce and a puff of dust.
@@ -751,6 +774,7 @@ function handlers.itemRemove(id)
 		Feel.play("pickup", itemSpot(before))
 	end
 	state.items[id] = nil
+	showCosy(false)
 	ghostKey = nil
 	if selectedId == id then
 		selectItem(nil)
