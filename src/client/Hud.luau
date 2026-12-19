@@ -5,6 +5,10 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local IsoRaster = require(Shared.IsoRaster)
 local PixelSprite = require(script.Parent.PixelSprite)
+local Text = require(Shared.Text)
+local Pricing = require(Shared.Pricing)
+local Suites = require(Shared.Suites)
+local Access = require(Shared.Access)
 
 local Hud = {}
 
@@ -28,6 +32,15 @@ local shownPlayer: Player? = nil
 local roomLabel: TextLabel
 local roomsPanel: Frame
 local roomsList: Frame
+local suiteButton: TextButton
+local suitePanel: Frame
+local suiteBody: Frame
+local suiteData: any = nil
+local walletLabel: TextLabel
+local coinsButton: TextButton
+local bellPanel: Frame
+local bells: { any } = {} -- visitors waiting at our door, first come first served
+local ownerButtons: { GuiObject } = {} -- in the player menu, only in our own suite
 local placingPanel: Frame
 local placingLabel: TextLabel
 local toastLabel: TextLabel
@@ -198,9 +211,22 @@ function Hud.build(gui: ScreenGui, cb)
 		callbacks.onToggleEdit()
 	end)
 
+	suiteButton = makeButton("My suite", 104)
+	suiteButton.Name = "SuiteButton"
+	suiteButton.LayoutOrder = 2
+	suiteButton.Visible = false
+	suiteButton.Parent = row
+	suiteButton.Activated:Connect(function()
+		if suitePanel.Visible then
+			Hud.showSuite(nil)
+		else
+			callbacks.onOpenSuite()
+		end
+	end)
+
 	-- Furniture buttons (edit mode only).
 	local label = Instance.new("TextLabel")
-	label.LayoutOrder = 2
+	label.LayoutOrder = 3
 	label.BackgroundTransparency = 1
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.Size = UDim2.fromOffset(0, 34)
@@ -286,15 +312,61 @@ function Hud.build(gui: ScreenGui, cb)
 	playerButtons.LayoutOrder = 2
 	makeRow(playerButtons, 8)
 	playerButtons.Parent = playerPanel
-	for i, info in ipairs({ { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { "X", "close" } }) do
+	local menu = { { "Wave", "wave" }, { "Walk to", "walk" }, { "Add friend", "friend" }, { "Send out", "out" }, { "Ban 1 hour", "hour" }, { "Ban 1 day", "day" }, { "Ban", "forever" }, { "X", "close" } }
+	for i, info in ipairs(menu) do
 		local b = makeButton(info[1], if info[1] == "X" then 30 else #info[1] * 11 + 18)
 		b.LayoutOrder = i
 		b.Parent = playerButtons
+		if info[2] == "out" or info[2] == "hour" or info[2] == "forever" then
+			table.insert(ownerButtons, b)
+		end
 		b.Activated:Connect(function()
 			if info[2] == "close" then
 				Hud.showPlayer(nil)
 			elseif shownPlayer and callbacks.onPlayerAction then
 				callbacks.onPlayerAction(info[2], shownPlayer)
+			end
+		end)
+	end
+
+	-- "My suite": size, rooms, and who may come in.
+	suitePanel = makePanel("Suite", gui)
+	local suiteTitle = makeTitle(suitePanel)
+	suiteTitle.Text = Text.get("suite.title")
+	suiteBody = Instance.new("Frame")
+	suiteBody.Name = "Body"
+	suiteBody.BackgroundTransparency = 1
+	suiteBody.AutomaticSize = Enum.AutomaticSize.XY
+	suiteBody.LayoutOrder = 2
+	local bodyList = Instance.new("UIListLayout")
+	bodyList.Padding = UDim.new(0, 8)
+	bodyList.SortOrder = Enum.SortOrder.LayoutOrder
+	bodyList.Parent = suiteBody
+	suiteBody.Parent = suitePanel
+
+	-- Someone at the door.
+	bellPanel = makePanel("Bell", gui)
+	bellPanel.AnchorPoint = Vector2.new(0.5, 0)
+	bellPanel.Position = UDim2.new(0.5, 0, 0, 110)
+	bellPanel.ZIndex = 40
+	makeTitle(bellPanel).Name = "Title"
+	local bellRow = Instance.new("Frame")
+	bellRow.BackgroundTransparency = 1
+	bellRow.AutomaticSize = Enum.AutomaticSize.XY
+	bellRow.LayoutOrder = 2
+	makeRow(bellRow, 8)
+	bellRow.Parent = bellPanel
+	for i, reply in ipairs({ "in", "always", "no" }) do
+		local text = Text.get("bell." .. reply)
+		local b = makeButton(text, #text * 10 + 22)
+		b.Name = "Bell_" .. reply
+		b.LayoutOrder = i
+		b.Parent = bellRow
+		b.Activated:Connect(function()
+			local visitor = bells[1]
+			if visitor then
+				Hud.removeBell(visitor.userId)
+				callbacks.onAnswer(visitor.userId, reply)
 			end
 		end)
 	end
@@ -383,6 +455,19 @@ function Hud.build(gui: ScreenGui, cb)
 		roomLabel = makeTitle(top)
 		roomLabel.LayoutOrder = 2
 		roomLabel.Text = ""
+		walletLabel = makeTitle(top)
+		walletLabel.Name = "Wallet"
+		walletLabel.LayoutOrder = 3
+		walletLabel.TextColor3 = LIGHT
+		walletLabel.Text = ""
+		coinsButton = makeButton("+1000 (test)", 120)
+		coinsButton.Name = "TestCoins"
+		coinsButton.LayoutOrder = 4
+		coinsButton.Visible = false
+		coinsButton.Parent = top
+		coinsButton.Activated:Connect(function()
+			callbacks.onTestCoins()
+		end)
 		top.Parent = gui
 
 		roomsPanel = makePanel("RoomBrowser", gui)
@@ -460,6 +545,7 @@ function Hud.showSelection(item)
 	if playerPanel then
 		playerPanel.Visible = false
 	end
+	Hud.showSuite(nil)
 end
 
 -- Shows the menu for another player (or hides it with nil).
@@ -469,6 +555,7 @@ function Hud.showPlayer(player: Player?)
 	end
 	shownPlayer = player
 	if player then
+		Hud.showSuite(nil)
 		selectionPanel.Visible = false
 		playerTitle.Text = player.DisplayName .. " (@" .. player.Name .. ")"
 	end
@@ -487,22 +574,228 @@ function Hud.setEditing(on: boolean)
 	editButton.BackgroundColor3 = if on then ACCENT else LIGHT
 end
 
--- Shows which room we're in.
-function Hud.setRoom(name: string, canEdit: boolean, mine: boolean, saving: boolean?)
-	editButton.Visible = canEdit
+-- Shows which room we're in. data = the server's snapshot.
+function Hud.setRoom(data)
+	editButton.Visible = data.canEdit
+	suiteButton.Visible = data.mine
+	for _, b in ipairs(ownerButtons) do
+		b.Visible = data.mine
+	end
 	if not roomLabel then
 		return
 	end
-	local text = name
-	if mine and saving == false then
-		text ..= "  (not saved: publish first)"
-	elseif not canEdit then
-		text ..= "  (visiting)"
+	local text
+	if not data.ownerId then
+		text = Text.get("room.lounge")
+	else
+		text = if data.mine then Text.get("room.mine") else Text.get("room.theirs", { name = data.ownerName })
+		if data.number > 1 then
+			text ..= ", " .. Text.get("room.number", { n = data.number })
+		end
+		if data.floor > 0 then
+			text ..= ", " .. Text.get("floor." .. data.floor)
+		end
+		if not data.mine then
+			text ..= "  " .. Text.get("room.visiting")
+		elseif data.saving == false then
+			text ..= "  " .. Text.get("room.notSaved")
+		end
 	end
 	roomLabel.Text = text
 end
 
--- Fills the room browser with { id, name, count, mine, here } entries
+function Hud.setWallet(data)
+	if walletLabel then
+		walletLabel.Text = string.format("Coins: %d", data.coins)
+		coinsButton.Visible = data.studio
+	end
+end
+
+local function makeLine(order: number): Frame
+	local line = Instance.new("Frame")
+	line.BackgroundTransparency = 1
+	line.AutomaticSize = Enum.AutomaticSize.XY
+	line.LayoutOrder = order
+	makeRow(line, 8)
+	line.Parent = suiteBody
+	return line
+end
+
+local function makeNote(order: number, text: string, color: Color3?)
+	local t = makeTitle(suiteBody)
+	t.TextSize = 15
+	t.TextColor3 = color or LIGHT
+	t.LayoutOrder = order
+	t.Text = text
+end
+
+-- A button that asks once more before spending: first click shows the price.
+local armed: TextButton? = nil
+local function disarm()
+	if armed then
+		armed.Text = armed:GetAttribute("Label")
+		armed.BackgroundColor3 = LIGHT
+		armed = nil
+	end
+	callbacks.onPreviewGrow(nil)
+end
+local function payButton(parent: Instance, order: number, name: string, text: string, price: number, onArm: (() -> ())?, onPay: () -> ())
+	local b = makeButton(text, 124)
+	b.Name = name
+	b.LayoutOrder = order
+	b:SetAttribute("Label", text)
+	b.Parent = parent
+	b.Activated:Connect(function()
+		if armed == b then
+			disarm()
+			onPay()
+		else
+			disarm()
+			armed = b
+			b.Text = Text.get("suite.sure", { n = price })
+			b.BackgroundColor3 = ACCENT
+			if onArm then
+				onArm()
+			end
+		end
+	end)
+end
+
+-- Fills the "My suite" window (or hides it with nil).
+function Hud.showSuite(data)
+	if not suitePanel then
+		return
+	end
+	disarm()
+	suiteData = data
+	suitePanel.Visible = data ~= nil
+	for _, child in ipairs(suiteBody:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	if not data then
+		return
+	end
+	selectionPanel.Visible = false
+	playerPanel.Visible = false
+	makeNote(1, Text.get("suite.info", { w = data.width, d = data.depth, floor = Text.get("floor." .. data.floor), rooms = data.rooms, max = Suites.MAX_ROOMS }))
+
+	local price = Pricing.grow(data.steps)
+	if price then
+		makeNote(2, Text.get("suite.grow", { n = price }), ACCENT)
+		-- Laid out like the room on the screen: back sides above, front below.
+		local lines = { back = makeLine(3), front = makeLine(4) }
+		for _, side in ipairs({ "+x", "-x", "+y", "-y" }) do
+			local size = if side == "+x" or side == "-x" then data.width else data.depth
+			if size < Suites.MAX_SIZE then
+				local label = callbacks.sideLabel(side)
+				local line = if string.find(label, "back") then lines.back else lines.front
+				payButton(line, if string.find(label, "Left") then 1 else 2, "Grow" .. side, Text.get(label), price, function()
+					callbacks.onPreviewGrow(side)
+				end, function()
+					callbacks.onGrow(side)
+				end)
+			end
+		end
+	else
+		makeNote(2, Text.get("suite.growFull"), ACCENT)
+	end
+
+	local roomPrice = if data.rooms < Suites.MAX_ROOMS then Pricing.room(data.rooms) else nil
+	if roomPrice then
+		makeNote(5, Text.get("suite.add", { n = roomPrice }), ACCENT)
+		local line = makeLine(6)
+		payButton(line, 1, "AddBeside", Text.get("suite.beside"), roomPrice, nil, function()
+			callbacks.onAddRoom("room")
+		end)
+		if data.floor + 1 < Suites.MAX_FLOORS then
+			payButton(line, 2, "AddUpstairs", Text.get("suite.upstairs"), roomPrice, nil, function()
+				callbacks.onAddRoom("up")
+			end)
+		end
+	else
+		makeNote(5, Text.get("suite.addFull"), ACCENT)
+	end
+
+	makeNote(7, Text.get("suite.who"), ACCENT)
+	local modes = makeLine(8)
+	for i, mode in ipairs(Access.MODES) do
+		local text = Text.get("mode." .. mode)
+		local b = makeButton(text, #text * 10 + 16)
+		b.Name = "Mode_" .. mode
+		b.LayoutOrder = i
+		b.BackgroundColor3 = if mode == data.mode then ACCENT else LIGHT
+		b.Parent = modes
+		b.Activated:Connect(function()
+			callbacks.onSetMode(mode)
+		end)
+	end
+	makeNote(9, Text.get("mode." .. data.mode .. ".help"))
+
+	if #data.people > 0 then
+		makeNote(10, Text.get("suite.people"), ACCENT)
+		local scroll = Instance.new("ScrollingFrame")
+		scroll.LayoutOrder = 11
+		scroll.BackgroundTransparency = 1
+		scroll.BorderSizePixel = 0
+		scroll.ScrollBarThickness = 6
+		scroll.Size = UDim2.fromOffset(380, math.min(#data.people, 3) * 36)
+		scroll.CanvasSize = UDim2.fromOffset(0, #data.people * 36)
+		scroll.Parent = suiteBody
+		for i, person in ipairs(data.people) do
+			local name = Instance.new("TextLabel")
+			name.BackgroundTransparency = 1
+			name.Position = UDim2.fromOffset(0, (i - 1) * 36)
+			name.Size = UDim2.fromOffset(320, 30)
+			name.Font = Enum.Font.Arcade
+			name.TextSize = 15
+			name.TextColor3 = LIGHT
+			name.TextTruncate = Enum.TextTruncate.AtEnd
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.Text = Text.get("suite." .. person.kind, { name = person.name })
+			name.Parent = scroll
+			local remove = makeButton("X", 30)
+			remove.Position = UDim2.fromOffset(330, (i - 1) * 36 + 2)
+			remove.Parent = scroll
+			remove.Activated:Connect(function()
+				callbacks.onForget(person.userId)
+			end)
+		end
+	end
+end
+
+-- The camera turned: the sides have other names now.
+function Hud.refreshSuite()
+	if suiteData then
+		Hud.showSuite(suiteData)
+	end
+end
+
+local function showBell()
+	local visitor = bells[1]
+	bellPanel.Visible = visitor ~= nil
+	if visitor then
+		(bellPanel:FindFirstChild("Title") :: TextLabel).Text = Text.get("bell.title", { name = visitor.name })
+	end
+end
+
+function Hud.addBell(visitor)
+	Hud.removeBell(visitor.userId)
+	table.insert(bells, visitor)
+	showBell()
+end
+
+function Hud.removeBell(userId: number)
+	for i = #bells, 1, -1 do
+		if bells[i].userId == userId then
+			table.remove(bells, i)
+		end
+	end
+	showBell()
+end
+
+-- Fills the room browser with the server's entries
 -- (or hides it with nil).
 function Hud.showRooms(entries: { any }?)
 	if not roomsPanel then
@@ -530,15 +823,16 @@ function Hud.showRooms(entries: { any }?)
 		name.TextSize = 16
 		name.TextColor3 = if entry.mine then ACCENT else LIGHT
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Text = string.format("%s  (%d)", entry.name, entry.count)
+		local title = if entry.mine then Text.get("room.mine") elseif entry.ownerName then Text.get("room.theirs", { name = entry.ownerName }) else Text.get("room.lounge")
+		name.Text = string.format("%s  (%d)", title, entry.count)
 		name.LayoutOrder = 1
 		name.Parent = line
-		local go = makeButton(if entry.here then "Here" else "Go", 56)
+		local go = makeButton(Text.get("go." .. (if entry.here then "here" else entry.enter)), 76)
 		go.Name = "Go_" .. entry.id
 		go.LayoutOrder = 2
-		go.AutoButtonColor = not entry.here
+		go.AutoButtonColor = not entry.here and entry.enter ~= "closed"
 		go.Parent = line
-		if not entry.here then
+		if not entry.here and entry.enter ~= "closed" then
 			go.Activated:Connect(function()
 				callbacks.onEnterRoom(entry.id)
 			end)
@@ -556,6 +850,7 @@ function Hud.showPlacing(typeId: string?)
 		placingLabel.Text = "Placing: " .. Furniture.defs[typeId].name
 		placingPanel.Visible = true
 		selectionPanel.Visible = false
+		Hud.showSuite(nil)
 	else
 		placingPanel.Visible = false
 	end

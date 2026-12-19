@@ -7,7 +7,8 @@ export type Grid = {
 	width: number,
 	depth: number,
 	heights: { [number]: { [number]: number } }, -- heights[y][x], nil when no tile
-	door: { x: number, y: number },
+	door: { x: number, y: number }, -- where people appear
+	doors: { Layouts.Door }, -- doors you can walk through
 	name: string,
 	origin: Vector3?, -- 3D only: where tile (0, 0) starts in the world (each room has its own spot)
 }
@@ -35,6 +36,7 @@ function RoomGrid.fromLayout(layout: Layouts.Layout): Grid
 		depth = #layout.heightmap,
 		heights = heights,
 		door = layout.door,
+		doors = layout.doors or {},
 		name = layout.name,
 	}
 end
@@ -53,6 +55,16 @@ end
 
 function RoomGrid.exists(grid: Grid, x: number, y: number): boolean
 	return RoomGrid.height(grid, x, y) ~= nil
+end
+
+-- The door whose tile is (x, y), if any.
+function RoomGrid.doorAt(grid: Grid, x: number, y: number): Layouts.Door?
+	for _, door in ipairs(grid.doors) do
+		if door.x == x and door.y == y then
+			return door
+		end
+	end
+	return nil
 end
 
 -- Calls fn(x, y, h) for every tile.

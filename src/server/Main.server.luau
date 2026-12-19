@@ -3,9 +3,10 @@
 -- place this); the server checks every request, moves the avatar one tile
 -- at a time along its own path, and builds furniture in the world.
 --
--- Rooms: the public "lounge", plus one room per player ("home:<userId>")
--- that is saved with DataStores. Rooms sit side by side in the world, far
--- apart, and a room is only built while someone is in it.
+-- Rooms: the public "lounge", plus every player's suite: one or more rooms
+-- joined by doors ("home:<userId>:<room number>"), kept in their one save.
+-- Rooms sit side by side in the world, far apart, and a room is only built
+-- while someone is in it. Nobody enters a suite without permission.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,7 +22,11 @@ local Pathfinder = require(Shared.Pathfinder)
 local Furniture = require(Shared.Furniture)
 local World3D = require(Shared.World3D)
 local Body = require(Shared.Body)
-local RoomStore = require(script.Parent.RoomStore)
+local Layouts = require(Shared.Layouts)
+local Suites = require(Shared.Suites)
+local Access = require(Shared.Access)
+local Pricing = require(Shared.Pricing)
+local PlayerStore = require(script.Parent.PlayerStore)
 
 Players.CharacterAutoLoads = true
 
@@ -31,7 +36,8 @@ remote.Parent = ReplicatedStorage
 
 local WALK_SPEED = 10
 local LOUNGE_ID = "lounge"
-local SAVE_EVERY = 10 -- seconds between saves of changed rooms
+local RING_TIME = 60 -- seconds a visitor waits at the door
+local IS_STUDIO = RunService:IsStudio()
 
 ----------------------------------------------------------------------------
 -- The world folder, and hiding the Baseplate
@@ -136,15 +142,16 @@ end)
 
 type Room = {
 	id: string,
-	name: string,
 	ownerId: number?, -- nil for public rooms
+	ownerName: string?,
+	data: Suites.RoomData?, -- the saved room this was built from
+	layout: Layouts.Layout,
 	slot: number, -- where in the world it's built
 	state: RoomRules.State,
 	folder: Folder,
 	itemsFolder: Folder,
 	models: { [number]: Model },
 	nextItemId: number,
-	dirty: boolean, -- changed since the last save
 }
 
 local rooms: { [string]: Room } = {}
@@ -228,13 +235,12 @@ local function addItem(room: Room, typeId: string, x: number, y: number, rot: nu
 	return item
 end
 
-local function createRoom(id: string, name: string, layoutId: string, ownerId: number?): Room
+local function createRoom(id: string, layout: Layouts.Layout, owner: Player?, data: Suites.RoomData?): Room
 	local slot = freeSlot()
-	local grid = RoomGrid.load(layoutId)
+	local grid = RoomGrid.fromLayout(layout)
 	grid.origin = World3D.originForSlot(slot)
 	local folder = Instance.new("Folder")
 	folder.Name = id
-	folder:SetAttribute("RoomName", name)
 	local roomModel = World3D.buildRoom(grid)
 	roomModel.Parent = folder
 	local itemsFolder = Instance.new("Folder")
@@ -243,22 +249,26 @@ local function createRoom(id: string, name: string, layoutId: string, ownerId: n
 	folder.Parent = roomsFolder
 	local room: Room = {
 		id = id,
-		name = name,
-		ownerId = ownerId,
+		ownerId = owner and owner.UserId,
+		ownerName = owner and owner.DisplayName,
+		data = data,
+		layout = layout,
 		slot = slot,
 		state = { grid = grid, items = {}, avatars = {} },
 		folder = folder,
 		itemsFolder = itemsFolder,
 		models = {},
 		nextItemId = 1,
-		dirty = false,
 	}
 	rooms[id] = room
 	return room
 end
 
--- What gets written to the DataStore for a room.
-local function snapshotForSave(room: Room): RoomStore.SavedRoom
+-- Copies a live room's furniture into its owner's save data.
+local function flushRoom(room: Room)
+	if not room.data then
+		return
+	end
 	local items = {}
 	local sorted = list(room.state.items)
 	table.sort(sorted, function(a, b)
@@ -267,31 +277,46 @@ local function snapshotForSave(room: Room): RoomStore.SavedRoom
 	for _, item in ipairs(sorted) do
 		table.insert(items, { type = item.type, x = item.x, y = item.y, rot = item.rot, state = item.state })
 	end
-	return { version = 1, items = items }
+	room.data.items = items
 end
 
-local function saveRoom(room: Room)
-	if room.ownerId and room.dirty then
-		room.dirty = false
-		if not RoomStore.save(room.ownerId, snapshotForSave(room)) then
-			room.dirty = RoomStore.isAvailable() -- try again later if it might work
+PlayerStore.beforeSave = function(profile)
+	for _, room in pairs(rooms) do
+		if room.ownerId == profile.userId then
+			flushRoom(room)
 		end
 	end
 end
 
-local function homeId(userId: number): string
-	return "home:" .. tostring(userId)
+-- Something in this room changed: save its owner soon.
+local function touch(room: Room)
+	local profile = room.ownerId and PlayerStore.get(room.ownerId)
+	if profile then
+		profile.dirty = true
+	end
 end
 
--- Gets a room, building it if nobody is in it yet. Homes are loaded from
--- the DataStore (or get a few starter pieces the first time).
+local function homeId(userId: number, number: number?): string
+	return string.format("home:%d:%d", userId, number or 1)
+end
+
+local STARTER = {
+	{ "rug", 3, 3, 0 },
+	{ "sofa", 2, 2, 1 },
+	{ "lamp", 7, 0, 0, 1 },
+	{ "fireplace", 3, 0, 1, 1 },
+	{ "bookshelf", 0, 5, 0 },
+	{ "plant", 0, 0, 0 },
+}
+
+-- Gets a room, building it if nobody is in it yet.
 local function getRoom(id: string): Room?
 	local existing = rooms[id]
 	if existing then
 		return existing
 	end
 	if id == LOUNGE_ID then
-		local room = createRoom(LOUNGE_ID, "Sunset Lounge", "lounge", nil)
+		local room = createRoom(LOUNGE_ID, Layouts.lounge)
 		addItem(room, "rug", 5, 5, 0)
 		addItem(room, "sofa", 4, 4, 1)
 		addItem(room, "table", 6, 4, 0)
@@ -311,42 +336,41 @@ local function getRoom(id: string): Room?
 		addItem(room, "teleporter", 9, 9, 0)
 		return room
 	end
-	local userId = tonumber(string.match(id, "^home:(%-?%d+)$"))
+	local who, which = string.match(id, "^home:(%-?%d+):(%d+)$")
+	local userId, number = tonumber(who), tonumber(which)
 	local owner = userId and Players:GetPlayerByUserId(userId)
-	if not userId or not owner then
-		return nil -- only the homes of people who are here can be visited
+	local profile = userId and PlayerStore.get(userId)
+	if not owner or not profile or not number then
+		return nil -- only the suites of people who are here can be visited
 	end
-	local saved = RoomStore.load(userId)
-	if rooms[id] then
-		return rooms[id] -- built by someone else while we were loading
+	local data = Suites.room(profile.data.suite, number)
+	if not data then
+		return nil
 	end
-	local room = createRoom(id, owner.DisplayName .. "'s room", "home", userId)
-	if saved then
-		for _, s in ipairs(saved.items) do
-			if type(s) == "table" and type(s.type) == "string" then
-				addItem(room, s.type, tonumber(s.x) or 0, tonumber(s.y) or 0, tonumber(s.rot) or 0, tonumber(s.state))
-			end
+	local room = createRoom(id, Suites.layout(profile.data.suite, data), owner, data)
+	if number == 1 and not profile.data.furnished then
+		profile.data.furnished = true
+		for _, s in ipairs(STARTER) do
+			addItem(room, s[1] :: any, s[2] :: any, s[3] :: any, s[4] :: any, s[5] :: any)
 		end
 	else
-		addItem(room, "rug", 3, 3, 0)
-		addItem(room, "sofa", 2, 2, 1)
-		addItem(room, "lamp", 7, 0, 0, 1)
-		addItem(room, "fireplace", 3, 0, 1, 1)
-		addItem(room, "bookshelf", 0, 5, 0)
-		addItem(room, "plant", 0, 0, 0)
+		for _, s in ipairs(data.items) do
+			if not addItem(room, s.type, s.x, s.y, s.rot, s.state) then
+				table.insert(profile.data.stored, s.type) -- no longer fits: keep it for the bag
+			end
+		end
 	end
+	profile.dirty = true
 	return room
 end
 
--- Nobody left in a room: save it and take it down (the lounge stays).
+-- Nobody left in a room: keep its furniture and take it down (the lounge stays).
 local function maybeUnload(room: Room)
 	if rooms[room.id] ~= room or room.id == LOUNGE_ID or not isEmpty(room) then
 		return
 	end
-	saveRoom(room)
-	if rooms[room.id] ~= room or not isEmpty(room) then
-		return -- someone came in (or it closed) while we were saving
-	end
+	flushRoom(room)
+	touch(room)
 	rooms[room.id] = nil
 	usedSlots[room.slot] = nil
 	room.folder:Destroy()
@@ -358,21 +382,6 @@ local function canEdit(player: Player, room: Room): boolean
 	end
 	return room.ownerId == player.UserId
 end
-
-task.spawn(function()
-	while true do
-		task.wait(SAVE_EVERY)
-		for _, room in pairs(rooms) do
-			saveRoom(room)
-		end
-	end
-end)
-
-game:BindToClose(function()
-	for _, room in pairs(rooms) do
-		saveRoom(room)
-	end
-end)
 
 -- Chat stays inside a room: only people in the same room see a message.
 task.spawn(function()
@@ -393,9 +402,20 @@ end)
 -- Helpers
 ----------------------------------------------------------------------------
 
+local function isId(n: any): boolean
+	return type(n) == "number" and n == n and math.floor(n) == n
+end
+
 local function isInt(n: any): boolean
 	return type(n) == "number" and n == n and math.floor(n) == n and math.abs(n) < 10000
 end
+
+-- A short message on one player's screen, in their language (shared/Text).
+local function notice(player: Player, key: string, args: { [string]: any }?)
+	remote:FireClient(player, "notice", { key = key, args = args })
+end
+
+local lastActive: { [number]: number } = {} -- when each player last did something
 
 local buckets: { [Player]: { tokens: number, last: number } } = {}
 local function allow(player: Player): boolean
@@ -635,30 +655,43 @@ end)
 ----------------------------------------------------------------------------
 
 local function sendSnapshot(player: Player, room: Room)
+	local profile = room.ownerId and PlayerStore.get(room.ownerId)
 	remote:FireClient(player, "snapshot", {
 		roomId = room.id,
-		name = room.name,
-		layout = if room.ownerId then "home" else "lounge",
+		ownerId = room.ownerId,
+		ownerName = room.ownerName,
+		number = room.data and room.data.id,
+		floor = room.data and room.data.floor,
+		layout = room.layout,
 		origin = room.state.grid.origin,
 		canEdit = canEdit(player, room),
 		mine = room.ownerId == player.UserId,
-		saving = if room.ownerId then RoomStore.isAvailable() else nil,
+		saving = profile and profile.canSave,
 		items = list(room.state.items),
 		avatars = list(room.state.avatars),
 	})
 end
 
--- Puts a player's character on the room's door tile.
-local function placeAtDoor(room: Room, avatar: any)
-	local door = room.state.grid.door
-	avatar.x, avatar.y, avatar.dir, avatar.seatZ = door.x, door.y, 0, 0
-	pose(room, avatar, "warp", World3D.standSpot(room.state.grid, door.x, door.y), World3D.FACING[0], 0)
+-- Puts a player's character by a door: the one that leads to room `from`,
+-- or the room's entrance.
+local function placeAtDoor(room: Room, avatar: any, from: number?)
+	local grid = room.state.grid
+	local x, y, dir = grid.door.x, grid.door.y, 0
+	for _, door in ipairs(grid.doors) do
+		if from and door.to == from then
+			x, y, dir = door.x, door.y, if door.wall == "z" then 1 else 0
+		end
+	end
+	avatar.x, avatar.y, avatar.dir, avatar.seatZ = x, y, dir, 0
+	pose(room, avatar, "warp", World3D.standSpot(grid, x, y), World3D.FACING[dir], 0)
 	syncBody(avatar)
 end
 
-local function enterRoom(player: Player, roomId: string): boolean
+-- Moves a player into a room. This does NOT check permission: go through
+-- requestEnter for anything a player asks for.
+local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	local room = getRoom(roomId)
-	if not room then
+	if not room or player.Parent ~= Players then
 		return false
 	end
 	local userId = player.UserId
@@ -684,19 +717,15 @@ local function enterRoom(player: Player, roomId: string): boolean
 			seatZ = 0,
 		}
 	end
-	local door = room.state.grid.door
-	avatar.x, avatar.y, avatar.dir, avatar.sit, avatar.seatZ = door.x, door.y, 0, false, 0
+	avatar.sit = false
 	room.state.avatars[userId] = avatar
 	avatarRoom[userId] = room
 	walkers[userId] = newWalker()
-	placeAtDoor(room, avatar)
+	placeAtDoor(room, avatar, from)
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
 	if old then
 		maybeUnload(old)
-	end
-	if room.ownerId == userId and not RoomStore.isAvailable() then
-		remote:FireClient(player, "notice", "Saving is off until the game is published (see README)")
 	end
 	return true
 end
@@ -876,7 +905,7 @@ local uses: { [string]: UseHandler } = {}
 
 function uses.toggle(_player, room, _avatar, item)
 	setState(room, item, 1 - item.state)
-	room.dirty = true
+	touch(room)
 end
 
 function uses.sit(_player, room, avatar, item)
@@ -897,7 +926,7 @@ end
 function uses.roll(player, room, avatar, item)
 	local x, y = tileNextTo(room, avatar, item)
 	if not x or not y then
-		remote:FireClient(player, "notice", "Can't get to the dice")
+		notice(player, "notice.noWay")
 		return
 	end
 	walkThen(room, avatar, x, y, function()
@@ -916,7 +945,7 @@ end
 function uses.vend(player, room, avatar, item)
 	local x, y = tileNextTo(room, avatar, item)
 	if not x or not y then
-		remote:FireClient(player, "notice", "Can't get to the machine")
+		notice(player, "notice.noWay")
 		return
 	end
 	walkThen(room, avatar, x, y, function()
@@ -924,7 +953,7 @@ function uses.vend(player, room, avatar, item)
 		broadcast(room, "vend", { id = item.id })
 		task.wait(0.8)
 		giveDrink(player)
-		remote:FireClient(player, "notice", "Enjoy your drink!")
+		notice(player, "notice.drink")
 	end)
 end
 
@@ -944,13 +973,13 @@ function uses.teleport(player, room, avatar, item)
 			return a.id < b.id
 		end)
 		if #booths < 2 then
-			remote:FireClient(player, "notice", "Place a second booth to link them!")
+			notice(player, "notice.secondBooth")
 			return
 		end
 		local index = table.find(booths, item) or 1
 		local target = booths[(index % #booths) + 1]
 		if othersTiles(room, avatar.userId)[Pathfinder.key(target.x, target.y)] then
-			remote:FireClient(player, "notice", "Someone is in the other booth")
+			notice(player, "notice.boothBusy")
 			return
 		end
 		setState(room, item, 1)
@@ -974,16 +1003,443 @@ function uses.teleport(player, room, avatar, item)
 end
 
 ----------------------------------------------------------------------------
+-- Permission: who may come into a suite
+----------------------------------------------------------------------------
+
+type Ring = { ownerId: number, at: number }
+local rings: { [number]: Ring } = {} -- visitor -> whose bell they rang
+local lastRing: { [number]: number } = {}
+local friendCache: { [string]: { at: number, yes: boolean } } = {}
+
+-- Are they Roblox friends? (May yield the first time.)
+local function areFriends(visitor: Player, ownerId: number): boolean
+	local key = visitor.UserId .. ":" .. ownerId
+	local known = friendCache[key]
+	if known and os.clock() - known.at < 60 then
+		return known.yes
+	end
+	local ok, yes = pcall(function()
+		return visitor:IsFriendsWithAsync(ownerId)
+	end)
+	friendCache[key] = { at = os.clock(), yes = ok and yes == true }
+	return ok and yes == true
+end
+
+-- "in", "ring" or "closed" for a suite that isn't theirs.
+local function mayEnter(visitor: Player, ownerId: number): string
+	local profile = PlayerStore.get(ownerId)
+	if not profile then
+		return "closed"
+	end
+	local friends = profile.data.access.mode == "friends" and areFriends(visitor, ownerId)
+	return Access.check(profile.data.access, visitor.UserId, friends, os.time())
+end
+
+local function endRing(visitorId: number, key: string?)
+	local ring = rings[visitorId]
+	if not ring then
+		return
+	end
+	rings[visitorId] = nil
+	local owner = Players:GetPlayerByUserId(ring.ownerId)
+	if owner then
+		remote:FireClient(owner, "bellGone", visitorId)
+	end
+	local visitor = Players:GetPlayerByUserId(visitorId)
+	if visitor and key then
+		notice(visitor, key)
+	end
+end
+
+local function ringBell(visitor: Player, owner: Player)
+	local now = os.clock()
+	local visitorId = visitor.UserId
+	if rings[visitorId] and rings[visitorId].ownerId == owner.UserId then
+		notice(visitor, "notice.rang", { name = owner.DisplayName })
+		return
+	end
+	if now - (lastRing[visitorId] or -math.huge) < 5 then
+		notice(visitor, "notice.ringSlow")
+		return
+	end
+	endRing(visitorId)
+	lastRing[visitorId] = now
+	local ring = { ownerId = owner.UserId, at = now }
+	rings[visitorId] = ring
+	remote:FireClient(owner, "bell", { userId = visitorId, name = visitor.DisplayName })
+	notice(visitor, "notice.rang", { name = owner.DisplayName })
+	task.delay(RING_TIME, function()
+		if rings[visitorId] == ring then
+			endRing(visitorId, "notice.noAnswer")
+		end
+	end)
+end
+
+-- The only way players get to choose a room. The entrance of a suite is
+-- always room 1; its other rooms are reached through the doors inside.
+local function requestEnter(player: Player, id: string)
+	if id == LOUNGE_ID then
+		enterRoom(player, LOUNGE_ID)
+		return
+	end
+	local ownerId = tonumber(string.match(id, "^home:(%-?%d+)"))
+	local owner = ownerId and Players:GetPlayerByUserId(ownerId)
+	if not ownerId or not owner or not PlayerStore.get(ownerId) then
+		notice(player, "notice.notOpen")
+		return
+	end
+	local answer = if ownerId == player.UserId then "in" else mayEnter(player, ownerId)
+	if answer == "in" then
+		endRing(player.UserId)
+		if not enterRoom(player, homeId(ownerId)) then
+			notice(player, "notice.notOpen")
+		end
+	elseif answer == "ring" then
+		ringBell(player, owner)
+	else
+		notice(player, "notice.closed")
+	end
+end
+
+----------------------------------------------------------------------------
+-- Coins
+----------------------------------------------------------------------------
+
+local function sendWallet(player: Player)
+	local profile = PlayerStore.get(player.UserId)
+	if profile then
+		remote:FireClient(player, "wallet", { coins = profile.data.coins, credits = profile.data.credits, studio = IS_STUDIO })
+	end
+end
+
+local function giveCoins(player: Player, amount: number)
+	local profile = PlayerStore.get(player.UserId)
+	if profile then
+		profile.data.coins += amount
+		profile.dirty = true
+		sendWallet(player)
+	end
+end
+
+-- A few Coins for hanging out: double with company, nothing when idle.
+local PAY_EVERY, PAY = 5 * 60, 10
+task.spawn(function()
+	local played: { [Player]: number } = {}
+	while true do
+		task.wait(10)
+		for player in pairs(played) do
+			if player.Parent ~= Players then
+				played[player] = nil
+			end
+		end
+		for _, player in ipairs(Players:GetPlayers()) do
+			local room = avatarRoom[player.UserId]
+			if room and PlayerStore.get(player.UserId) and os.clock() - (lastActive[player.UserId] or 0) < PAY_EVERY then
+				played[player] = (played[player] or 0) + 10
+				if played[player] >= PAY_EVERY then
+					played[player] = 0
+					local amount = if countOf(room.state.avatars) >= 3 then PAY * 2 else PAY
+					giveCoins(player, amount)
+					notice(player, "notice.earned", { n = amount })
+				end
+			end
+		end
+	end
+end)
+
+----------------------------------------------------------------------------
+-- Growing a suite
+----------------------------------------------------------------------------
+
+-- Rebuilds a room after its shape or doors changed. dx, dy = how far the
+-- tiles moved on the grid; nothing moves in the world.
+local function reshape(room: Room, suite: Suites.Suite, dx: number, dy: number)
+	local data = room.data :: Suites.RoomData
+	local origin = World3D.originOf(room.state.grid) - Vector3.new(dx, 0, dy) * World3D.TILE
+	room.layout = Suites.layout(suite, data)
+	local grid = RoomGrid.fromLayout(room.layout)
+	grid.origin = origin
+	room.state.grid = grid
+	for _, item in pairs(room.state.items) do
+		item.x += dx
+		item.y += dy
+	end
+	for userId, theirs in pairs(avatarRoom) do
+		local avatar = theirs == room and (room.state.avatars[userId] or away[userId])
+		if avatar then
+			avatar.x += dx
+			avatar.y += dy
+			local walker = walkers[userId]
+			if walker then
+				walker.path, walker.onArrive = {}, nil
+			end
+		end
+	end
+	local old = room.folder:FindFirstChild("Room")
+	if old then
+		old:Destroy()
+	end
+	World3D.buildRoom(grid).Parent = room.folder
+	for userId, theirs in pairs(avatarRoom) do
+		local player = theirs == room and Players:GetPlayerByUserId(userId)
+		if player then
+			sendSnapshot(player, room)
+		end
+	end
+end
+
+-- Takes the Coins if there are enough. Never yields, so nothing can happen
+-- between paying and getting what was paid for.
+local function pay(player: Player, profile: PlayerStore.Profile, price: number): boolean
+	if profile.data.coins < price then
+		notice(player, "notice.needCoins", { n = price - profile.data.coins })
+		return false
+	end
+	profile.data.coins -= price
+	profile.dirty = true
+	return true
+end
+
+-- The player's own room they're standing in (or editing), and their save.
+local function mySuite(player: Player): (Room?, PlayerStore.Profile?)
+	local room = avatarRoom[player.UserId]
+	local profile = PlayerStore.get(player.UserId)
+	if room and profile and room.data and room.ownerId == player.UserId then
+		return room, profile
+	end
+	return nil, nil
+end
+
+----------------------------------------------------------------------------
 -- Requests from players
 ----------------------------------------------------------------------------
 
 local actions = {}
+
+function actions.grow(player: Player, data: any)
+	local room, profile = mySuite(player)
+	if not room or not profile or type(data) ~= "table" or type(data.side) ~= "string" then
+		return
+	end
+	local roomData = room.data :: Suites.RoomData
+	local price = Pricing.grow(roomData.steps)
+	if not price or not Suites.canGrow(roomData, data.side) then
+		notice(player, "notice.maxSize")
+		return
+	end
+	if pay(player, profile, price) then
+		flushRoom(room)
+		local dx, dy = Suites.grow(roomData, data.side)
+		reshape(room, profile.data.suite, dx, dy)
+		sendWallet(player)
+		notice(player, "notice.grown")
+		actions.suite(player)
+		task.spawn(PlayerStore.save, profile)
+	end
+end
+
+function actions.addRoom(player: Player, data: any)
+	local room, profile = mySuite(player)
+	if not room or not profile or type(data) ~= "table" or type(data.kind) ~= "string" then
+		return
+	end
+	local suite, roomData = profile.data.suite, room.data :: Suites.RoomData
+	local why = Suites.whyNoRoom(suite, roomData, data.kind)
+	local price = Pricing.room(#suite.rooms)
+	if why or not price then
+		notice(player, why or "notice.maxRooms")
+		return
+	end
+	local wall, at = Suites.doorSpot(suite, roomData, function(x, y)
+		return RoomRules.itemAt(room.state, x, y) ~= nil
+	end)
+	if not wall or not at then
+		notice(player, "notice.noDoorSpot")
+		return
+	end
+	if pay(player, profile, price) then
+		Suites.addRoom(suite, roomData, data.kind, wall, at)
+		reshape(room, suite, 0, 0)
+		sendWallet(player)
+		notice(player, "notice.newRoom")
+		actions.suite(player)
+		task.spawn(PlayerStore.save, profile)
+	end
+end
+
+-- Walk to a door and go through it.
+function actions.door(player: Player, data: any)
+	local room = avatarRoom[player.UserId]
+	local avatar = room and room.state.avatars[player.UserId]
+	if not room or not avatar or type(data) ~= "table" or not (isInt(data.x) and isInt(data.y)) then
+		return
+	end
+	local door = RoomGrid.doorAt(room.state.grid, data.x, data.y)
+	if not door then
+		return
+	end
+	-- Someone standing in the doorway doesn't block it: go next to them.
+	local x, y = door.x, door.y
+	local others = othersTiles(room, player.UserId)
+	if others[Pathfinder.key(x, y)] then
+		for _, side in ipairs({ { 1, 0 }, { 0, 1 }, { 0, -1 }, { -1, 0 }, { 1, 1 } }) do
+			local nx, ny = door.x + side[1], door.y + side[2]
+			if not others[Pathfinder.key(nx, ny)] and RoomRules.isWalkable(room.state, nx, ny) then
+				x, y = nx, ny
+				break
+			end
+		end
+	end
+	walkThen(room, avatar, x, y, function()
+		if avatarRoom[player.UserId] ~= room or math.max(math.abs(avatar.x - x), math.abs(avatar.y - y)) > 1 then
+			return
+		end
+		if door.to == Suites.OUT then
+			enterRoom(player, LOUNGE_ID) -- (the hallway, once the hotel is built)
+		elseif room.ownerId and room.data then
+			enterRoom(player, homeId(room.ownerId, door.to), room.data.id)
+		end
+	end)
+end
+
+-- Everything the "My suite" window shows.
+local nameCache: { [number]: string } = {}
+local function nameOf(userId: number): string
+	local here = Players:GetPlayerByUserId(userId)
+	if here then
+		return here.DisplayName
+	end
+	if not nameCache[userId] then
+		local ok, name = pcall(function()
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		if not ok then
+			return tostring(userId)
+		end
+		nameCache[userId] = name
+	end
+	return nameCache[userId]
+end
+
+function actions.suite(player: Player)
+	task.spawn(function()
+		local room, profile = mySuite(player)
+		if not room or not profile then
+			return
+		end
+		local people = {}
+		local now = os.time()
+		for id in pairs(profile.data.access.passes) do
+			table.insert(people, { userId = tonumber(id), kind = "pass" })
+		end
+		for id in pairs(profile.data.access.bans) do
+			if Access.isBanned(profile.data.access, tonumber(id) :: number, now) then
+				table.insert(people, { userId = tonumber(id), kind = "ban" })
+			else
+				profile.data.access.bans[id] = nil
+			end
+		end
+		for _, person in ipairs(people) do
+			(person :: any).name = nameOf(person.userId :: number)
+		end
+		if player.Parent ~= Players then
+			return
+		end
+		local data = room.data :: Suites.RoomData
+		local w, d = Suites.size(data)
+		remote:FireClient(player, "suite", {
+			width = w,
+			depth = d,
+			steps = data.steps,
+			rooms = #profile.data.suite.rooms,
+			floor = data.floor,
+			mode = profile.data.access.mode,
+			people = people,
+		})
+	end)
+end
+
+function actions.setMode(player: Player, data: any)
+	local _, profile = mySuite(player)
+	if profile and type(data) == "table" and table.find(Access.MODES, data.mode) then
+		profile.data.access.mode = data.mode
+		profile.dirty = true
+		actions.suite(player)
+	end
+end
+
+-- The owner's answer to the bell: "in", "always" or "no".
+function actions.answer(player: Player, data: any)
+	if type(data) ~= "table" or not isId(data.userId) then
+		return
+	end
+	local ring = rings[data.userId]
+	local visitor = Players:GetPlayerByUserId(data.userId)
+	local profile = PlayerStore.get(player.UserId)
+	if not ring or ring.ownerId ~= player.UserId or not visitor or not profile then
+		return -- nobody there (any more): an owner can't pull people in
+	end
+	if data.reply == "in" or data.reply == "always" then
+		endRing(visitor.UserId)
+		if data.reply == "always" then
+			if Access.givePass(profile.data.access, visitor.UserId) then
+				profile.dirty = true
+				notice(visitor, "notice.gotPass", { name = player.DisplayName })
+			else
+				notice(player, "notice.passesFull")
+			end
+		end
+		enterRoom(visitor, homeId(player.UserId))
+	else
+		endRing(visitor.UserId, "notice.saidNo")
+	end
+end
+
+-- Sends a guest out of your suite; ban = "hour", "day" or "forever"
+-- keeps them out.
+local BAN_SECONDS = { hour = 3600, day = 24 * 3600 }
+function actions.sendOut(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile or type(data) ~= "table" or not isId(data.userId) or data.userId == player.UserId then
+		return
+	end
+	local room = avatarRoom[data.userId]
+	local guest = Players:GetPlayerByUserId(data.userId)
+	if not guest or not room or room.ownerId ~= player.UserId then
+		return
+	end
+	if data.ban == "forever" or BAN_SECONDS[data.ban] then
+		Access.ban(profile.data.access, guest.UserId, BAN_SECONDS[data.ban], os.time())
+		profile.dirty = true
+	end
+	enterRoom(guest, LOUNGE_ID)
+	notice(guest, "notice.sentOut")
+end
+
+-- Takes back a pass, or lifts a ban.
+function actions.forget(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	if profile and type(data) == "table" and isId(data.userId) then
+		Access.takePass(profile.data.access, data.userId)
+		Access.unban(profile.data.access, data.userId)
+		profile.dirty = true
+		actions.suite(player)
+	end
+end
+
+-- Testing in Studio only: free Coins.
+function actions.testCoins(player: Player)
+	if IS_STUDIO then
+		giveCoins(player, 1000)
+	end
+end
 
 function actions.hello(player: Player)
 	local room = avatarRoom[player.UserId]
 	if room then
 		sendSnapshot(player, room)
 	end
+	sendWallet(player)
 end
 
 function actions.walk(player: Player, data: any)
@@ -1001,7 +1457,7 @@ local function ownRoom(player: Player): Room?
 		return nil
 	end
 	if not canEdit(player, room) then
-		remote:FireClient(player, "notice", "Only the owner can change this room")
+		notice(player, "notice.onlyOwner")
 		return nil
 	end
 	return room
@@ -1038,16 +1494,16 @@ function actions.place(player: Player, data: any)
 		return
 	end
 	if countOf(room.state.items) >= Config.MAX_FURNITURE then
-		remote:FireClient(player, "notice", "The room is full of furniture!")
+		notice(player, "notice.roomFull")
 		return
 	end
 	local item = addItem(room, data.type, data.x, data.y, data.rot)
 	if item then
-		room.dirty = true
+		touch(room)
 		broadcast(room, "itemAdd", item)
 		refreshSeated(room)
 	else
-		remote:FireClient(player, "notice", "Can't place that there")
+		notice(player, "notice.cantPlace")
 	end
 end
 
@@ -1070,7 +1526,7 @@ function actions.rotate(player: Player, data: any)
 		rot = Furniture.nextRotation(def, rot)
 		if rot ~= item.rot and RoomRules.canPlace(room.state, def, item.x, item.y, rot, item.id) then
 			item.rot = rot
-			room.dirty = true
+			touch(room)
 			buildItemModel(room, item)
 			broadcast(room, "itemUpdate", item)
 			refreshSeated(room)
@@ -1086,7 +1542,7 @@ function actions.pickup(player: Player, data: any)
 		return
 	end
 	room.state.items[item.id] = nil
-	room.dirty = true
+	touch(room)
 	if room.models[item.id] then
 		room.models[item.id]:Destroy()
 		room.models[item.id] = nil
@@ -1110,35 +1566,43 @@ function actions.use(player: Player, data: any)
 	end
 end
 
--- The room browser: the lounge, your own room, and everyone else's here.
+-- The room browser: the lounge, your own suite, and everyone else's here.
 function actions.rooms(player: Player)
-	local entries = {}
-	local function add(id: string, name: string, mine: boolean)
-		local room = rooms[id]
-		table.insert(entries, {
-			id = id,
-			name = name,
-			count = if room then countOf(room.state.avatars) else 0,
-			mine = mine,
-			here = avatarRoom[player.UserId] ~= nil and avatarRoom[player.UserId].id == id,
-		})
-	end
-	add(LOUNGE_ID, "Sunset Lounge", false)
-	add(homeId(player.UserId), "My room", true)
-	for _, other in ipairs(Players:GetPlayers()) do
-		if other ~= player then
-			add(homeId(other.UserId), other.DisplayName .. "'s room", false)
+	task.spawn(function()
+		local here = avatarRoom[player.UserId]
+		local entries = {}
+		local function add(id: string, ownerId: number?, ownerName: string?, enter: string)
+			local count = 0
+			for _, room in pairs(rooms) do
+				if room.ownerId == ownerId then
+					count += countOf(room.state.avatars)
+				end
+			end
+			table.insert(entries, {
+				id = id,
+				ownerName = ownerName,
+				mine = ownerId == player.UserId,
+				count = count,
+				enter = enter, -- "in", "ring" or "closed"
+				here = here ~= nil and here.ownerId == ownerId,
+			})
 		end
-	end
-	remote:FireClient(player, "roomList", entries)
+		add(LOUNGE_ID, nil, nil, "in")
+		add(homeId(player.UserId), player.UserId, player.DisplayName, "in")
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and PlayerStore.get(other.UserId) then
+				add(homeId(other.UserId), other.UserId, other.DisplayName, mayEnter(player, other.UserId))
+			end
+		end
+		if player.Parent == Players then
+			remote:FireClient(player, "roomList", entries)
+		end
+	end)
 end
 
 function actions.enter(player: Player, data: any)
-	if type(data) ~= "table" or type(data.id) ~= "string" or #data.id > 40 then
-		return
-	end
-	if not enterRoom(player, data.id) then
-		remote:FireClient(player, "notice", "That room isn't open right now")
+	if type(data) == "table" and type(data.id) == "string" and #data.id <= 40 then
+		requestEnter(player, data.id)
 	end
 end
 
@@ -1148,6 +1612,7 @@ remote.OnServerEvent:Connect(function(player: Player, action: any, data: any)
 	end
 	local handler = actions[action]
 	if handler and allow(player) then
+		lastActive[player.UserId] = os.clock()
 		handler(player, data)
 	end
 end)
@@ -1185,6 +1650,24 @@ local function onPlayerAdded(player: Player)
 	if player.Character then
 		task.spawn(onCharacterAdded, player, player.Character)
 	end
+	task.spawn(function()
+		local profile = PlayerStore.load(player.UserId, function()
+			return player.Parent == Players
+		end)
+		if profile then
+			sendWallet(player)
+			if not profile.canSave then
+				notice(player, "notice.notSaving")
+			end
+		end
+	end)
+end
+
+PlayerStore.onLost = function(userId)
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		player:Kick("Your suite was opened in another server. Please join again.")
+	end
 end
 
 getRoom(LOUNGE_ID)
@@ -1200,23 +1683,26 @@ Players.PlayerRemoving:Connect(function(player)
 	walkers[userId] = nil
 	away[userId] = nil
 	buckets[player] = nil
+	lastActive[userId] = nil
+	lastRing[userId] = nil
+	endRing(userId)
+	for visitorId, ring in pairs(rings) do
+		if ring.ownerId == userId then
+			endRing(visitorId, "notice.noAnswer")
+		end
+	end
 	if room then
 		room.state.avatars[userId] = nil
 		broadcast(room, "leave", userId)
 		maybeUnload(room)
 	end
-	-- Their own room closes once it's empty (it was saved above if it was open).
-	local home = rooms[homeId(userId)]
-	if home then
-		saveRoom(home)
-		-- Visitors are sent back to the lounge.
-		for visitorId in pairs(home.state.avatars) do
-			local visitor = Players:GetPlayerByUserId(visitorId)
-			if visitor then
-				enterRoom(visitor, LOUNGE_ID)
-				remote:FireClient(visitor, "notice", "The owner left, so their room closed")
-			end
+	-- Their suite closes with them: guests go back to the lounge.
+	for guestId, theirs in pairs(table.clone(avatarRoom)) do
+		local guest = theirs.ownerId == userId and Players:GetPlayerByUserId(guestId)
+		if guest then
+			enterRoom(guest, LOUNGE_ID)
+			notice(guest, "notice.ownerLeft")
 		end
-		maybeUnload(home)
 	end
+	PlayerStore.close(userId)
 end)

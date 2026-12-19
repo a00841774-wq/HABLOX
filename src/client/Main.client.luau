@@ -14,6 +14,8 @@ local RoomGrid = require(Shared.RoomGrid)
 local RoomRules = require(Shared.RoomRules)
 local Furniture = require(Shared.Furniture)
 local World3D = require(Shared.World3D)
+local Layouts = require(Shared.Layouts)
+local Text = require(Shared.Text)
 
 local Hud = require(script.Parent.Hud)
 local Feel = require(script.Parent.Feel)
@@ -41,7 +43,7 @@ local ZOOM_DISTANCES = { 200, 150, 110 } -- far, normal, close
 local CAMERA_PITCH = 1.15 -- how steeply the camera looks down
 
 -- The room we're in (replaced when we move to another room).
-local grid = RoomGrid.load("lounge")
+local grid = RoomGrid.fromLayout(Layouts.lounge)
 local roomCenter = World3D.roomCenter(grid)
 local roomId = "lounge"
 Feel.init(grid) -- pixel chat bubbles, tile highlight, dust, sounds
@@ -73,6 +75,9 @@ local camAngle = 0 -- current (smoothed) angle in radians
 local camDistance = ZOOM_DISTANCES[zoomLevel]
 local camFocus = roomCenter
 local hiddenSides: { [string]: boolean } = {}
+local signs = Instance.new("Folder") -- little labels above the doors
+signs.Name = "HabloxSigns"
+signs.Parent = player:WaitForChild("PlayerGui")
 
 -- Walls between the camera and the room are hidden (only on this screen).
 local function setWallsHidden(side: string, hidden: boolean)
@@ -94,10 +99,84 @@ local function setWallsHidden(side: string, hidden: boolean)
 			p.Enabled = not hidden
 		end
 	end
+	for _, sign in ipairs(signs:GetChildren()) do
+		local at = sign:IsA("BillboardGui") and sign.Adornee
+		if at and at:IsDescendantOf(folder) then
+			sign.Enabled = not hidden
+		end
+	end
 	local corner = room:FindFirstChild("Corner")
 	if corner and corner:IsA("BasePart") then
 		corner.LocalTransparencyModifier = if hiddenSides.x or hiddenSides.z then 1 else 0
 	end
+end
+
+-- The room's walls were built (or rebuilt): label the doors, and hide the
+-- walls in front of the camera again.
+local function dressRoom()
+	signs:ClearAllChildren()
+	hiddenSides = {}
+	local roomFolder = currentRoom()
+	local room = roomFolder and roomFolder:FindFirstChild("Room")
+	if not room then
+		return
+	end
+	for _, d in ipairs(room:GetDescendants()) do
+		if d.Name == "DoorSign" and d:IsA("BasePart") then
+			local sign = Instance.new("BillboardGui")
+			sign.Adornee = d
+			sign.Size = UDim2.fromOffset(150, 22)
+			sign.StudsOffset = Vector3.new(0, 0, 4) -- in front of the wall
+			sign.MaxDistance = 1000
+			local label = Instance.new("TextLabel")
+			label.AnchorPoint = Vector2.new(0.5, 0.5)
+			label.Position = UDim2.fromScale(0.5, 0.5)
+			label.AutomaticSize = Enum.AutomaticSize.X
+			label.Size = UDim2.fromOffset(0, 20)
+			label.BackgroundColor3 = Color3.fromRGB(92, 58, 36)
+			label.BorderSizePixel = 0
+			label.Font = Enum.Font.Arcade
+			label.TextSize = 14
+			label.TextColor3 = Color3.fromRGB(255, 232, 190)
+			label.Text = " " .. Text.get("door." .. tostring(d:GetAttribute("Kind")), { n = d:GetAttribute("To") }) .. " "
+			label.Parent = sign
+			sign.Parent = signs
+		end
+	end
+end
+
+-- Rooms arrive from the server in bits: dress again whenever one is (re)built.
+local watching: RBXScriptConnection? = nil
+local dressToken = 0
+local function dressSoon()
+	dressToken += 1
+	local mine = dressToken
+	for _, delay in ipairs({ 0, 0.3, 1.2 }) do
+		task.delay(delay, function()
+			if dressToken == mine then
+				dressRoom()
+			end
+		end)
+	end
+end
+local function watchRoom()
+	if watching then
+		watching:Disconnect()
+		watching = nil
+	end
+	local wanted = roomId
+	task.spawn(function()
+		local world = Workspace:WaitForChild("Hablox")
+		local folder = world:WaitForChild("Rooms"):WaitForChild(wanted, 20)
+		if folder and roomId == wanted then
+			watching = folder.ChildAdded:Connect(function(child)
+				if child.Name == "Room" then
+					dressSoon()
+				end
+			end)
+			dressSoon()
+		end
+	end)
 end
 
 local function zoom(step: number)
@@ -106,6 +185,51 @@ end
 
 local function turnCamera(step: number)
 	turn += step
+	Hud.refreshSuite()
+end
+
+-- Which way a side of the room ("+x", "-y"...) points on the screen now.
+local SIDES = { ["+x"] = Vector3.new(1, 0, 0), ["-x"] = Vector3.new(-1, 0, 0), ["+y"] = Vector3.new(0, 0, 1), ["-y"] = Vector3.new(0, 0, -1) }
+local function sideLabel(side: string): string
+	local toCamera = CFrame.Angles(0, turn * math.pi / 2, 0) * Vector3.new(1, 0, 1)
+	local right = (-toCamera):Cross(Vector3.yAxis)
+	local v = SIDES[side]
+	return "side." .. (if v:Dot(toCamera) > 0 then "front" else "back") .. (if v:Dot(right) > 0 then "Right" else "Left")
+end
+
+-- Glowing tiles where a new row would go (nil hides them).
+local growPreview: Model? = nil
+local function previewGrow(side: string?)
+	if growPreview then
+		growPreview:Destroy()
+		growPreview = nil
+	end
+	if not side then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "GrowPreview"
+	local along = if side == "+x" or side == "-x" then grid.depth else grid.width
+	for i = 0, along - 1 do
+		local x = if side == "+x" then grid.width - 1 elseif side == "-x" then 0 else i
+		local y = if side == "+y" then grid.depth - 1 elseif side == "-y" then 0 else i
+		if RoomGrid.exists(grid, x, y) then
+			local p = Instance.new("Part")
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Material = Enum.Material.Neon
+			p.Color = Color3.fromRGB(120, 230, 170)
+			p.Transparency = 0.35
+			p.Size = Vector3.new(World3D.TILE - 0.3, 0.2, World3D.TILE - 0.3)
+			p.Position = World3D.tileCenter(grid, x, y) + SIDES[side] * World3D.TILE
+			p.Parent = model
+		end
+	end
+	model.Parent = Workspace
+	growPreview = model
 end
 
 RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
@@ -115,7 +239,9 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	end
 	local blend = 1 - math.exp(-dt * 8)
 	camAngle += (turn * math.pi / 2 - camAngle) * blend
-	camDistance += (ZOOM_DISTANCES[zoomLevel] - camDistance) * blend
+	-- Bigger rooms are seen from a little further away.
+	local distance = ZOOM_DISTANCES[zoomLevel] * math.max(1, math.max(grid.width, grid.depth) / 10)
+	camDistance += (distance - camDistance) * blend
 	-- Zoomed in, the camera drifts towards your avatar (but stays on the room).
 	local target = roomCenter
 	local character = player.Character
@@ -263,7 +389,7 @@ local handlers = {}
 
 -- Sent when we arrive in a room (at the start, and after changing rooms).
 function handlers.snapshot(data)
-	local newGrid = RoomGrid.load(data.layout)
+	local newGrid = RoomGrid.fromLayout(data.layout)
 	newGrid.origin = data.origin
 	local changed = data.roomId ~= roomId or state == nil
 	grid = newGrid
@@ -281,16 +407,22 @@ function handlers.snapshot(data)
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
 		hiddenSides = {}
-		Feel.init(grid)
+		signs:ClearAllChildren()
 		setEditing(false)
+		Hud.showSuite(nil)
+		watchRoom()
 	end
-	Hud.setRoom(data.name, data.canEdit, data.mine, data.saving)
+	previewGrow(nil)
+	clearGhost()
+	Feel.hover(nil, nil)
+	Feel.init(grid)
+	Hud.setRoom(data)
 end
 
 function handlers.editing(on)
 	setEditing(on)
 	if on then
-		Hud.toast("Edit mode: pick a piece below, or click one in the room")
+		Hud.toast(Text.get("notice.editHint"))
 	end
 end
 
@@ -371,8 +503,25 @@ function handlers.itemRemove(id)
 	end
 end
 
-function handlers.notice(text)
-	Hud.toast(text)
+function handlers.notice(data)
+	Hud.toast(Text.get(data.key, data.args))
+end
+
+function handlers.wallet(data)
+	Hud.setWallet(data)
+end
+
+function handlers.suite(data)
+	Hud.showSuite(data)
+end
+
+function handlers.bell(visitor)
+	Feel.play("ui")
+	Hud.addBell(visitor)
+end
+
+function handlers.bellGone(userId)
+	Hud.removeBell(userId)
 end
 
 function handlers.roll(data)
@@ -416,8 +565,9 @@ local function screenPoint(input: InputObject?): Vector2
 	return UserInputService:GetMouseLocation()
 end
 
--- Returns the tile under the pointer, and the furniture item (if any) hit first.
-local function pick(point: Vector2): (number?, number?, number?)
+-- Returns the tile under the pointer, the furniture item (if any) hit first,
+-- and whether a door was hit.
+local function pick(point: Vector2): (number?, number?, number?, boolean?)
 	local camera = Workspace.CurrentCamera :: Camera
 	local ray = camera:ViewportPointToRay(point.X, point.Y)
 	local params = RaycastParams.new()
@@ -443,6 +593,10 @@ local function pick(point: Vector2): (number?, number?, number?)
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
 	if not result then
 		return nil, nil, nil
+	end
+	local door = result.Instance:FindFirstAncestor("Door")
+	if door and door:GetAttribute("DoorX") then
+		return door:GetAttribute("DoorX"), door:GetAttribute("DoorY"), nil, true
 	end
 	local model = result.Instance:FindFirstAncestorOfClass("Model")
 	local itemId = model and model:GetAttribute("ItemId")
@@ -530,6 +684,9 @@ Hud.build(gui, {
 				stopEmote()
 				send("walk", { x = avatar.x, y = avatar.y })
 			end
+		elseif action == "out" or action == "hour" or action == "forever" then
+			send("sendOut", { userId = other.UserId, ban = if action == "out" then nil else action })
+			Hud.showPlayer(nil)
 		elseif action == "friend" then
 			pcall(function()
 				StarterGui:SetCore("PromptSendFriendRequest", other)
@@ -544,6 +701,33 @@ Hud.build(gui, {
 		Feel.play("ui")
 		Hud.showRooms(nil)
 		send("enter", { id = id })
+	end,
+	sideLabel = sideLabel,
+	onOpenSuite = function()
+		Feel.play("ui")
+		send("suite")
+	end,
+	onPreviewGrow = previewGrow,
+	onGrow = function(side: string)
+		send("grow", { side = side })
+	end,
+	onAddRoom = function(kind: string)
+		send("addRoom", { kind = kind })
+	end,
+	onSetMode = function(mode: string)
+		Feel.play("ui")
+		send("setMode", { mode = mode })
+	end,
+	onForget = function(userId: number)
+		Feel.play("ui")
+		send("forget", { userId = userId })
+	end,
+	onAnswer = function(userId: number, reply: string)
+		Feel.play("ui")
+		send("answer", { userId = userId, reply = reply })
+	end,
+	onTestCoins = function()
+		send("testCoins")
 	end,
 	onZoom = function(step: number)
 		Feel.play("ui")
@@ -590,7 +774,7 @@ local function onClick(point: Vector2)
 		end
 	end
 	Hud.showPlayer(nil)
-	local tx, ty, itemId = pick(point)
+	local tx, ty, itemId, onDoor = pick(point)
 	if placing then
 		if tx and ty then
 			local def = Furniture.defs[placing.typeId]
@@ -610,6 +794,15 @@ local function onClick(point: Vector2)
 		if item then
 			Feel.play("ui")
 		end
+		return
+	end
+	-- A door, or the tile in front of one whose wall is hidden right now.
+	local door = tx and ty and not itemId and RoomGrid.doorAt(grid, tx, ty)
+	if door and (onDoor or hiddenSides[door.wall]) then
+		stopEmote()
+		send("door", { x = door.x, y = door.y })
+		Feel.flash(door.x, door.y)
+		Feel.play("click")
 		return
 	end
 	-- Playing: furniture does its thing straight away, floor means walk there.
