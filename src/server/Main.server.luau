@@ -2772,9 +2772,13 @@ function actions.exchange(player: Player, data: any)
 	notice(player, "notice.exchanged", { n = pack.amount + pack.bonus })
 end
 
-function actions.crate(player: Player)
+function actions.crate(player: Player, data: any)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile or opening[player.UserId] then
+		return
+	end
+	local crate = Rarity.CRATE[if type(data) == "table" and type(data.crate) == "string" then data.crate else "wood"]
+	if not crate then
 		return
 	end
 	if not mayOpenCrates(player) then
@@ -2785,10 +2789,10 @@ function actions.crate(player: Player)
 		notice(player, "notice.bagFull")
 		return
 	end
-	if not pay(player, profile, Rarity.CRATE_PRICE) then
+	if not pay(player, profile, crate.price) then
 		return
 	end
-	local typeId, finish = Rarity.roll(crateRandom, profile.data.dry or 0)
+	local typeId, finish = Rarity.roll(crateRandom, profile.data.dry or 0, crate.id)
 	local tier = Rarity.of(typeId)
 	profile.data.dry = if Rarity.RANK[tier.id] >= Rarity.RANK.epic then 0 else (profile.data.dry or 0) + 1
 	sendWallet(player)
@@ -2806,7 +2810,7 @@ function actions.crate(player: Player)
 	table.insert(profile.data.stored, code)
 	profile.dirty = true
 	sendBag(player)
-	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry })
+	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry, crate = crate.id })
 	giveXp(player, Levels.XP.crate)
 	task.spawn(PlayerStore.save, profile)
 end

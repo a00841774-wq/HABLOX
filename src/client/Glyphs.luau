@@ -18,6 +18,10 @@ local COLORS: { [string]: Color3 } = {
 	b = Color3.fromRGB(92, 164, 246),
 	p = Color3.fromRGB(246, 108, 196),
 	o = Color3.fromRGB(186, 120, 68), -- wood
+	n = Color3.fromRGB(122, 76, 44), -- dark wood
+	v = Color3.fromRGB(176, 104, 236), -- violet (Habloxs)
+	s = Color3.fromRGB(206, 212, 224), -- silver
+	x = Color3.fromRGB(58, 48, 62), -- shadow (things still to come)
 }
 
 type Canvas = { [number]: string } -- [y * SIZE + x] = colour letter
@@ -265,6 +269,98 @@ DRAW.phone = function(c)
 	R(c, 14, 27, 17, 27, "k")
 end
 DRAW.disco = DRAW.party
+
+----------------------------------------------------------------------------
+-- The store: crates, and packs of Monies and Habloxs that grow with the pack
+----------------------------------------------------------------------------
+
+local function crate(c: Canvas, body: string, band: string, lock: string)
+	R(c, 5, 12, 26, 27, body)
+	R(c, 4, 8, 27, 12, band)
+	R(c, 8, 12, 10, 27, band)
+	R(c, 21, 12, 23, 27, band)
+	R(c, 14, 11, 17, 17, lock)
+end
+DRAW.crate_wood = function(c)
+	crate(c, "o", "n", "y")
+end
+DRAW.crate_silver = function(c)
+	crate(c, "s", "k", "b")
+end
+DRAW.crate_gold = function(c)
+	crate(c, "y", "o", "r")
+	R(c, 12, 3, 13, 5, "w")
+	R(c, 18, 2, 19, 4, "w")
+end
+DRAW.crate_soon = function(c)
+	crate(c, "x", "d", "d")
+	-- a question mark
+	R(c, 13, 15, 18, 16, "k")
+	R(c, 18, 16, 19, 19, "k")
+	R(c, 15, 19, 18, 20, "k")
+	R(c, 15, 21, 16, 22, "k")
+	R(c, 15, 24, 16, 25, "k")
+end
+
+local function coin(c: Canvas, x: number, y: number, r: number)
+	D(c, x, y, r, "y")
+	if r >= 4 then
+		R(c, x - 1, y - 2, x, y + 2, "o")
+	end
+end
+local function gem(c: Canvas, x: number, y: number, r: number)
+	P(c, { x, y - r, x + r, y - 1, x, y + r + 1, x - r, y - 1 }, "v")
+	if r >= 4 then
+		R(c, x - 1, y - 2, x, y - 1, "w")
+	end
+end
+local function chest(c: Canvas, body: string, band: string, lock: string)
+	R(c, 4, 4, 27, 9, band) -- the open lid, behind
+	R(c, 4, 17, 27, 28, body)
+	R(c, 4, 17, 27, 18, band)
+	R(c, 7, 17, 9, 28, band)
+	R(c, 22, 17, 24, 28, band)
+	R(c, 14, 20, 17, 24, lock)
+end
+local function packs(prefix: string, piece: (Canvas, number, number, number) -> (), mark: string)
+	-- 1: a few on the floor.
+	DRAW[prefix .. "1"] = function(c)
+		piece(c, 16, 14, 5)
+		piece(c, 10, 22, 5)
+		piece(c, 22, 22, 5)
+	end
+	-- 2: a tied pouch.
+	DRAW[prefix .. "2"] = function(c)
+		piece(c, 15, 5, 3)
+		D(c, 16, 20, 9, "o")
+		R(c, 12, 8, 20, 12, "o")
+		R(c, 11, 11, 21, 12, "r")
+		R(c, 14, 17, 18, 24, mark)
+		piece(c, 5, 27, 3)
+		piece(c, 27, 27, 3)
+	end
+	-- 3: an open wooden chest.
+	DRAW[prefix .. "3"] = function(c)
+		chest(c, "o", "n", "y")
+		piece(c, 9, 14, 4)
+		piece(c, 16, 12, 5)
+		piece(c, 23, 14, 4)
+	end
+	-- 4: a golden chest that can't hold it all.
+	DRAW[prefix .. "4"] = function(c)
+		chest(c, "y", "o", "r")
+		piece(c, 8, 14, 4)
+		piece(c, 13, 11, 4)
+		piece(c, 19, 10, 5)
+		piece(c, 24, 14, 4)
+		piece(c, 16, 15, 4)
+		piece(c, 2, 28, 2)
+		piece(c, 29, 28, 2)
+		piece(c, 29, 22, 2)
+	end
+end
+packs("pack_monies", coin, "y")
+packs("pack_habloxs", gem, "v")
 
 local function shade(color: Color3, by: number): Color3
 	if by > 0 then

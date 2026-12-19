@@ -58,6 +58,28 @@ end
 
 Rarity.SERIALS = 500 -- how many of each Legendary (or rarer) piece get a number
 Rarity.CRATE_PRICE = 300 -- Monies; crates are never sold for Habloxs or Robux
+
+-- The crates on sale. weights = chance of each rarity, out of 100 (nil = the
+-- weights of the tiers above). finishes = how many times likelier a special
+-- finish is than in a wooden crate.
+export type Crate = { id: string, name: string, price: number, weights: { [string]: number }?, finishes: number }
+Rarity.CRATES = {
+	{ id = "wood", name = "Wooden Crate", price = Rarity.CRATE_PRICE, finishes = 1 },
+	{ id = "silver", name = "Silver Crate", price = 900, finishes = 1.5, weights = { uncommon = 55, rare = 33, epic = 9.5, legendary = 2, exotic = 0.4, mythic = 0.1 } },
+	{ id = "gold", name = "Golden Crate", price = 2500, finishes = 2, weights = { rare = 70, epic = 23, legendary = 5.5, exotic = 1.2, mythic = 0.3 } },
+} :: { Crate }
+Rarity.CRATE = {} :: { [string]: Crate }
+for _, crate in ipairs(Rarity.CRATES) do
+	Rarity.CRATE[crate.id] = crate
+end
+
+-- The chance of a rarity in a crate, out of 100.
+function Rarity.weight(crate: Crate, tierId: string): number
+	if crate.weights then
+		return crate.weights[tierId] or 0
+	end
+	return Rarity.TIER[tierId].weight
+end
 Rarity.PITY = 20 -- this many crates without an Epic or better: the next one is
 
 -- The shop changes by the clock, the same for everybody on every server.
@@ -154,16 +176,22 @@ function Rarity.onSale(typeId: string, now: number): boolean
 end
 
 -- Opens a crate. `dry` = crates opened since the last Epic or better.
-function Rarity.roll(random: Random, dry: number): (string, string?)
-	local tierId = "common"
+function Rarity.roll(random: Random, dry: number, crateId: string?): (string, string?)
+	local crate = Rarity.CRATE[crateId or "wood"] or Rarity.CRATES[1]
+	local tierId: string? = nil
 	local at = random:NextNumber(0, 100)
 	for _, tier in ipairs(Rarity.TIERS) do
-		at -= tier.weight
-		if at < 0 then
-			tierId = tier.id
-			break
+		local weight = Rarity.weight(crate, tier.id)
+		if weight > 0 then
+			tierId = tierId or tier.id -- (the most common one this crate holds, if the numbers fall short)
+			at -= weight
+			if at < 0 then
+				tierId = tier.id
+				break
+			end
 		end
 	end
+	tierId = tierId or "common"
 	if dry + 1 >= Rarity.PITY and Rarity.RANK[tierId] < Rarity.RANK.epic then
 		tierId = "epic"
 	end
@@ -172,7 +200,7 @@ function Rarity.roll(random: Random, dry: number): (string, string?)
 	local finish: string? = nil
 	local luck = random:NextNumber(0, 1000)
 	for i = #Rarity.FINISHES, 1, -1 do
-		luck -= Rarity.FINISHES[i].chance
+		luck -= Rarity.FINISHES[i].chance * crate.finishes
 		if luck < 0 then
 			finish = Rarity.FINISHES[i].id
 			break

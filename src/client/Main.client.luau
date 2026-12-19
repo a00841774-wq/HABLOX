@@ -1497,9 +1497,9 @@ Hud.build(gui, {
 		Feel.play("ui")
 		send("exchange", { pack = pack })
 	end,
-	onCrate = function()
+	onCrate = function(crate: string)
 		Feel.play("ui")
-		send("crate")
+		send("crate", { crate = crate })
 	end,
 	onFounder = function(data)
 		Feel.play("ui")

@@ -40,6 +40,7 @@ local editOnly: { GuiObject } = {} -- shown while editing the room
 local playOnly: { GuiObject } = {} -- hidden while editing the room
 local rotateButton: TextButton
 local playerPanel: Frame
+local lastCrate = "wood" -- the crate picked in the store
 local muteButton: TextButton
 local reportPanel: Frame
 local reportTitle: TextLabel
@@ -1069,7 +1070,8 @@ function Hud.build(gui: ScreenGui, cb)
 	stageScale.Parent = stage
 	local function fitStage()
 		local size = gui.AbsoluteSize
-		stageScale.Scale = math.clamp(math.min(size.X / 1180, size.Y / 660), 0.45, 1.5)
+		-- (Smaller than the screen on purpose: the room shows all around it.)
+		stageScale.Scale = math.clamp(math.min(size.X / 1480, size.Y / 800), 0.45, 1.2)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
 	fitStage()
@@ -1104,8 +1106,8 @@ function Hud.build(gui: ScreenGui, cb)
 	tabBar.BackgroundTransparency = 1
 	makeRow(tabBar, 8)
 	tabBar.Parent = stage
-	for i, id in ipairs({ "monies", "items", "habloxs" }) do
-		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 220 else 180)
+	for i, id in ipairs({ "monies", "items", "crates", "habloxs" }) do
+		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 200 else 160)
 		b.Name = "Tab_" .. id
 		b.Size = UDim2.fromOffset(b.Size.X.Offset, 40)
 		b.TextSize = 20
@@ -1300,55 +1302,11 @@ function Hud.build(gui: ScreenGui, cb)
 		holder.Parent = items
 		shelves[shelfInfo.id] = { clock = clockLabel, holder = holder, upTo = 0 }
 	end
-	-- Under the shelves: the crate on the left, the buy button on the right.
-	local crateBox = Instance.new("Frame")
-	crateBox.Name = "Crate"
-	crateBox.Position = UDim2.fromOffset(0, 446)
-	crateBox.Size = UDim2.fromOffset(660, 108)
-	crateBox.BackgroundColor3 = DARK
-	crateBox.BackgroundTransparency = 0.15
-	crateBox.BorderSizePixel = 0
-	round(crateBox, 10)
-	crateBox.Parent = items
-	local crateIcon = makeIcon("gift", 56)
-	crateIcon.Position = UDim2.fromOffset(12, 10)
-	crateIcon.Parent = crateBox
-	local crateName = text(crateBox, 20, ACCENT, Text.get("shop.crate"))
-	crateName.Position = UDim2.fromOffset(80, 8)
-	crateName.Size = UDim2.fromOffset(200, 20)
-	crateName.TextXAlignment = Enum.TextXAlignment.Left
-	local odds = text(crateBox, 12, LIGHT, "")
-	odds.Position = UDim2.fromOffset(80, 30)
-	odds.Size = UDim2.fromOffset(340, 74)
-	odds.TextWrapped = true
-	odds.RichText = true
-	odds.TextXAlignment = Enum.TextXAlignment.Left
-	odds.TextYAlignment = Enum.TextYAlignment.Top
-	local parts = {}
-	for _, tier in ipairs(Rarity.TIERS) do
-		table.insert(parts, string.format('<font color="#%s">%s %s%%</font>', tier.color:ToHex(), tier.name, tostring(tier.weight)))
-	end
-	local finishOdds = {}
-	for _, finish in ipairs(Rarity.FINISHES) do
-		table.insert(finishOdds, string.format('<font color="#%s">%s %s%%</font>', finish.color:ToHex(), finish.name, tostring(finish.chance / 10)))
-	end
-	odds.Text = Text.get("shop.odds", { odds = table.concat(parts, "  "), finishes = table.concat(finishOdds, "  "), n = Rarity.PITY })
-	local open = makeButton(Text.get("shop.open", { n = Rarity.CRATE_PRICE }), 216)
-	open.Name = "OpenCrate"
-	open.Size = UDim2.fromOffset(216, 44)
-	open.AnchorPoint = Vector2.new(1, 0.5)
-	open.Position = UDim2.new(1, -12, 0.5, 0)
-	open.BackgroundColor3 = ACCENT
-	open.TextSize = 13
-	open.Parent = crateBox
-	open.Activated:Connect(function()
-		callbacks.onCrate()
-	end)
 	-- Always for sale: a door, which is how a suite gets another room.
 	local doorCard = Instance.new("TextButton")
 	doorCard.Name = "Door"
-	doorCard.Position = UDim2.fromOffset(680, 446)
-	doorCard.Size = UDim2.fromOffset(440, 50)
+	doorCard.Position = UDim2.fromOffset(0, 446)
+	doorCard.Size = UDim2.fromOffset(540, 50)
 	doorCard.BackgroundColor3 = Color3.fromRGB(120, 78, 44)
 	doorCard.BorderSizePixel = 0
 	doorCard.Text = ""
@@ -1389,8 +1347,8 @@ function Hud.build(gui: ScreenGui, cb)
 		paintBuy()
 	end)
 	buyBar.Name = "Buy"
-	buyBar.Size = UDim2.fromOffset(440, 50)
-	buyBar.Position = UDim2.fromOffset(680, 504)
+	buyBar.Size = UDim2.fromOffset(552, 50)
+	buyBar.Position = UDim2.fromOffset(568, 446)
 	buyBar.BackgroundColor3 = ACCENT
 	buyBar.TextSize = 18
 	buyBar.Parent = items
@@ -1400,16 +1358,222 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end)
 	local hint = text(items, 16, LIGHT, Text.get("shop.pick"))
-	hint.Position = UDim2.fromOffset(680, 504)
-	hint.Size = UDim2.fromOffset(440, 50)
+	hint.Position = UDim2.fromOffset(568, 446)
+	hint.Size = UDim2.fromOffset(552, 50)
 	buyBar:GetPropertyChangedSignal("Visible"):Connect(function()
 		hint.Visible = not buyBar.Visible
 	end)
 	paintBuy()
 	hint.Visible = true
 
-	-- The two money stores: four packs, the chosen one framed.
-	local function packPage(id: string, packs: { any }, icon: string, color: Color3)
+	-- Things that move, to make the big things look big. All of it is
+	-- tweens that repeat by themselves: no code runs while they play.
+	local function forever(object: Instance, seconds: number, goal: any, back: boolean, wait: number?)
+		TweenService:Create(object, TweenInfo.new(seconds, if back then Enum.EasingStyle.Sine else Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, back, wait or 0), goal):Play()
+	end
+	local function sparkle(parent: Instance, x: number, y: number, size: number, wait: number, z: number)
+		local star = Instance.new("Frame")
+		star.Name = "Sparkle"
+		star.AnchorPoint = Vector2.new(0.5, 0.5)
+		star.Position = UDim2.new(0.5, x, 0.42, y)
+		star.Size = UDim2.fromOffset(size, size)
+		star.BackgroundTransparency = 1
+		star.ZIndex = z
+		for _, shape in ipairs({ Vector2.new(1, 0.28), Vector2.new(0.28, 1) }) do
+			local bar = Instance.new("Frame")
+			bar.AnchorPoint = Vector2.new(0.5, 0.5)
+			bar.Position = UDim2.fromScale(0.5, 0.5)
+			bar.Size = UDim2.fromScale(shape.X, shape.Y)
+			bar.BackgroundColor3 = Color3.new(1, 1, 1)
+			bar.BorderSizePixel = 0
+			bar.ZIndex = z
+			bar.Parent = star
+		end
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.1
+		scale.Parent = star
+		star.Parent = parent
+		forever(scale, 0.7, { Scale = 1 }, true, wait)
+	end
+	-- Light fanning out from behind the picture, turning slowly.
+	local function rays(parent: Instance, color: Color3, z: number)
+		local wheel = Instance.new("Frame")
+		wheel.Name = "Rays"
+		wheel.AnchorPoint = Vector2.new(0.5, 0.5)
+		wheel.Position = UDim2.fromScale(0.5, 0.42)
+		wheel.Size = UDim2.fromOffset(10, 10)
+		wheel.BackgroundTransparency = 1
+		wheel.ZIndex = z
+		for i = 1, 8 do
+			local ray = Instance.new("Frame")
+			ray.AnchorPoint = Vector2.new(0.5, 0.5)
+			ray.Position = UDim2.fromScale(0.5, 0.5)
+			ray.Size = UDim2.fromOffset(360, 26)
+			ray.Rotation = i * 22.5
+			ray.BackgroundColor3 = color
+			ray.BackgroundTransparency = 0.8
+			ray.BorderSizePixel = 0
+			ray.ZIndex = z
+			ray.Parent = wheel
+		end
+		wheel.Parent = parent
+		forever(wheel, 24, { Rotation = 360 }, false)
+	end
+	-- A ribbon across the corner of a card.
+	local function ribbon(parent: Instance, words: string, color: Color3)
+		local tag = text(parent, 13, DARK, words)
+		tag.Name = "Ribbon"
+		tag.BackgroundTransparency = 0
+		tag.BackgroundColor3 = color
+		tag.AnchorPoint = Vector2.new(0.5, 0.5)
+		tag.Position = UDim2.new(1, -44, 0, 26)
+		tag.Size = UDim2.fromOffset(170, 22)
+		tag.Rotation = 35
+		tag.ZIndex = 25
+	end
+
+	-- The crates. Left: the special ones that are still to come. Right: the
+	-- ones on sale, each with its own chances written out.
+	do
+		local page = pagesOf.crates
+		local soon = Instance.new("Frame")
+		soon.Name = "Soon"
+		soon.Size = UDim2.fromOffset(340, 496)
+		soon.BackgroundColor3 = Color3.fromRGB(44, 30, 60)
+		soon.BackgroundTransparency = 0.1
+		soon.BorderSizePixel = 0
+		soon.ClipsDescendants = true
+		round(soon, 10)
+		outline(soon, Color3.fromRGB(176, 104, 236), 2, 0.4)
+		soon.Parent = page
+		local soonTitle = text(soon, 20, Color3.fromRGB(214, 170, 255), Text.get("store.soon.title"))
+		soonTitle.Position = UDim2.fromOffset(0, 12)
+		soonTitle.Size = UDim2.new(1, 0, 0, 22)
+		rays(soon, Color3.fromRGB(176, 104, 236), 1)
+		-- A table with three covered crates on it.
+		local top = Instance.new("Frame")
+		top.Position = UDim2.fromOffset(24, 290)
+		top.Size = UDim2.fromOffset(292, 18)
+		top.BackgroundColor3 = Color3.fromRGB(122, 76, 44)
+		top.BorderSizePixel = 0
+		top.ZIndex = 3
+		round(top, 4)
+		top.Parent = soon
+		for _, x in ipairs({ 44, 280 }) do
+			local leg = Instance.new("Frame")
+			leg.Position = UDim2.fromOffset(x, 306)
+			leg.Size = UDim2.fromOffset(16, 70)
+			leg.BackgroundColor3 = Color3.fromRGB(96, 58, 34)
+			leg.BorderSizePixel = 0
+			leg.ZIndex = 2
+			leg.Parent = soon
+		end
+		for i, spot in ipairs({ { 78, 250, 3 }, { 262, 250, 3 }, { 170, 226, 4 } }) do
+			local box = Glyphs.make("crate_soon", spot[3])
+			box.Position = UDim2.fromOffset(spot[1], spot[2])
+			box.ZIndex = 3 + i
+			for _, dot in ipairs(box:GetChildren()) do
+				(dot :: GuiObject).ZIndex = 3 + i
+			end
+			box.Parent = soon
+			sparkle(soon, spot[1] - 170 + 20, spot[2] - 208 - 50, 14, i * 0.5, 9)
+		end
+		local soonWord = text(soon, 34, Color3.fromRGB(255, 226, 140), Text.get("store.soon"))
+		soonWord.Position = UDim2.fromOffset(0, 396)
+		soonWord.Size = UDim2.new(1, 0, 0, 36)
+		soonWord.ZIndex = 9
+		local soonNote = text(soon, 13, LIGHT, Text.get("store.soon.note"))
+		soonNote.Position = UDim2.fromOffset(20, 438)
+		soonNote.Size = UDim2.new(1, -40, 0, 44)
+		soonNote.TextWrapped = true
+		soonNote.ZIndex = 9
+
+		local CRATE_COLORS = { wood = Color3.fromRGB(150, 98, 58), silver = Color3.fromRGB(120, 130, 150), gold = Color3.fromRGB(206, 150, 44) }
+		local odds = text(page, 13, LIGHT, "")
+		odds.Name = "Odds"
+		odds.Position = UDim2.fromOffset(372, 330)
+		odds.Size = UDim2.fromOffset(748, 96)
+		odds.BackgroundTransparency = 0.15
+		odds.BackgroundColor3 = DARK
+		odds.TextWrapped = true
+		odds.RichText = true
+		odds.TextXAlignment = Enum.TextXAlignment.Left
+		odds.TextYAlignment = Enum.TextYAlignment.Top
+		pad(odds, 12, 10)
+		round(odds, 10)
+		local open = makeButton("", 420)
+		open.Name = "OpenCrate"
+		open.Size = UDim2.fromOffset(748, 56)
+		open.Position = UDim2.fromOffset(372, 440)
+		open.BackgroundColor3 = ACCENT
+		open.TextSize = 18
+		open.Parent = page
+		local function paintCrate()
+			local crate = Rarity.CRATE[lastCrate]
+			local parts = {}
+			for _, tier in ipairs(Rarity.TIERS) do
+				local weight = Rarity.weight(crate, tier.id)
+				if weight > 0 then
+					table.insert(parts, string.format('<font color="#%s">%s %s%%</font>', tier.color:ToHex(), tier.name, tostring(weight)))
+				end
+			end
+			local finishOdds = {}
+			for _, finish in ipairs(Rarity.FINISHES) do
+				table.insert(finishOdds, string.format('<font color="#%s">%s %s%%</font>', finish.color:ToHex(), finish.name, tostring(finish.chance * crate.finishes / 10)))
+			end
+			odds.Text = Text.get("shop.odds", { odds = table.concat(parts, "   "), finishes = table.concat(finishOdds, "   "), n = Rarity.PITY })
+			open.Text = Text.get("shop.open", { name = crate.name, n = crate.price })
+		end
+		for i, crate in ipairs(Rarity.CRATES) do
+			local b, band = card(page, 372 + (i - 1) * 254, 0, 240, 316, CRATE_COLORS[crate.id] or TILE)
+			b.Name = "Crate_" .. crate.id
+			if i >= 2 then
+				rays(b, Color3.new(1, 1, 1), 1)
+			end
+			local picture = Glyphs.make("crate_" .. crate.id, 4 + math.min(i, 2))
+			picture.Position = UDim2.new(0.5, 0, 0.42, 0)
+			picture.ZIndex = 3
+			for _, dot in ipairs(picture:GetChildren()) do
+				(dot :: GuiObject).ZIndex = 3
+			end
+			picture.Parent = b
+			if i >= 2 then
+				sparkle(b, -70, -60, 16, 0, 6)
+				sparkle(b, 74, -20, 12, 0.4, 6)
+			end
+			if i == 3 then
+				sparkle(b, 50, -84, 20, 0.8, 6)
+				sparkle(b, -80, 30, 12, 1.1, 6)
+			end
+			band.ZIndex = 10
+			local name = text(band, 18, LIGHT, crate.name)
+			name.Position = UDim2.fromOffset(0, 6)
+			name.Size = UDim2.new(1, 0, 0, 20)
+			name.ZIndex = 11
+			priceRow(band, "monies", tostring(crate.price))
+			for _, d in ipairs(band:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					d.ZIndex = 11
+				end
+			end
+			b.Activated:Connect(function()
+				lastCrate = crate.id
+				choose(b)
+				paintCrate()
+			end)
+		end
+		open.Activated:Connect(function()
+			callbacks.onCrate(lastCrate)
+		end)
+		paintCrate()
+		tabButtons.crates.Activated:Connect(function()
+			choose(page:FindFirstChild("Crate_" .. lastCrate) :: GuiObject)
+		end)
+	end
+
+	-- The two money stores: four packs, each drawn bigger than the last (a few
+	-- on the floor, a pouch, a chest, a golden chest that overflows).
+	local function packPage(id: string, packs: { any }, color: Color3)
 		local page = pagesOf[id]
 		local note = text(page, 16, LIGHT, Text.get("store." .. id .. ".note"))
 		note.Position = UDim2.fromOffset(0, 0)
@@ -1422,16 +1586,35 @@ function Hud.build(gui: ScreenGui, cb)
 				then Text.get("store.monies.buy", { n = pack.price })
 				else Text.get("store.habloxs.buy")
 		end
+		local W, GAP = 236, 18
+		local left = (1120 - (#packs * W + (#packs - 1) * GAP)) / 2
 		for i, pack in ipairs(packs) do
-			local b, band = card(page, (i - 1) * 284, 44, 268, 400, color)
+			-- Bigger packs sit on a brighter card.
+			local b, band = card(page, left + (i - 1) * (W + GAP), 44, W, 340, color:Lerp(Color3.new(1, 1, 1), (i - 1) * 0.06))
 			b.Name = "Pack_" .. i
-			-- Bigger packs show a bigger heap.
-			for n = 1, i * 2 + 1 do
-				local coin = makeIcon(icon, 64 + i * 6)
-				coin.AnchorPoint = Vector2.new(0.5, 0.5)
-				coin.Position = UDim2.new(0.5, ((n * 37) % 90) - 45, 0.42, -((n * 23) % (30 + i * 14)) + 10)
-				coin.ZIndex = n
-				coin.Parent = b
+			if i >= 3 then
+				rays(b, Color3.new(1, 1, 1), 1)
+			end
+			local picture = Glyphs.make("pack_" .. id .. i, 4 + math.ceil(i / 2))
+			picture.Position = UDim2.new(0.5, 0, 0.4, 0)
+			picture.ZIndex = 3
+			for _, dot in ipairs(picture:GetChildren()) do
+				(dot :: GuiObject).ZIndex = 3
+			end
+			picture.Parent = b
+			-- A slow breath for the two biggest.
+			if i >= 3 then
+				local breath = Instance.new("UIScale")
+				breath.Parent = picture
+				forever(breath, 1.6, { Scale = 1.05 }, true)
+			end
+			for n = 1, (i - 1) * 2 do
+				sparkle(b, ((n * 53) % 170) - 85, ((n * 37) % 150) - 95, 10 + (n % 3) * 5, n * 0.35, 6)
+			end
+			if i == #packs then
+				ribbon(b, Text.get("store.best"), Color3.fromRGB(255, 226, 140))
+			elseif i == #packs - 1 then
+				ribbon(b, Text.get("store.popular"), LIGHT)
 			end
 			band.Size = UDim2.new(1, 0, 0, 92)
 			band.ZIndex = 20
@@ -1460,7 +1643,7 @@ function Hud.build(gui: ScreenGui, cb)
 		pay.Name = "Pay"
 		pay.Size = UDim2.fromOffset(440, 56)
 		pay.AnchorPoint = Vector2.new(0.5, 0)
-		pay.Position = UDim2.new(0.5, 0, 0, 472)
+		pay.Position = UDim2.new(0.5, 0, 0, 404)
 		pay.BackgroundColor3 = ACCENT
 		pay.TextSize = 18
 		pay.Parent = page
@@ -1473,8 +1656,8 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 		paintPay()
 	end
-	packPage("monies", Config.MONIES_PACKS, "monies", Color3.fromRGB(196, 140, 40))
-	packPage("habloxs", Config.HABLOXS_PACKS, "habloxs", Color3.fromRGB(150, 80, 190))
+	packPage("monies", Config.MONIES_PACKS, Color3.fromRGB(176, 122, 36))
+	packPage("habloxs", Config.HABLOXS_PACKS, Color3.fromRGB(130, 70, 170))
 	tabButtons.monies.Activated:Connect(function()
 		choose(pagesOf.monies:FindFirstChild("Pack_1") :: GuiObject)
 	end)
@@ -1544,7 +1727,7 @@ function Hud.build(gui: ScreenGui, cb)
 	again.LayoutOrder = 1
 	again.Parent = revealRow
 	again.Activated:Connect(function()
-		callbacks.onCrate()
+		callbacks.onCrate(lastCrate)
 	end)
 	local revealClose = makeButton(Text.get("shop.nice"), 84)
 	revealClose.LayoutOrder = 2
@@ -2479,7 +2662,8 @@ function Hud.showReveal(code: string, reward: boolean?)
 		return
 	end
 	local again = revealPanel:FindFirstChild("Again", true)
-	if again and again:IsA("GuiObject") then
+	if again and again:IsA("TextButton") then
+		again.Text = Text.get("shop.again", { n = Rarity.CRATE[lastCrate].price })
 		again.Visible = not reward
 	end
 	local tier = Rarity.of(typeId)
