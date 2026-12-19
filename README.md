@@ -12,7 +12,7 @@ Everything (names, art, rooms) is original.
 
 ## What the 3D version does
 
-- **3D rooms** built from text heightmaps, floating above a neon city, seen
+- **3D rooms** built from text heightmaps, floating in a plain black void, seen
   through an isometric-style camera you can **zoom** (mouse wheel, `+`/`-`)
   and **turn** (`Q`/`E`). The wall nearest the camera hides itself.
 - **Mood lighting** with a day/night cycle (8 minutes per day), glowing lamps,
@@ -28,6 +28,16 @@ Everything (names, art, rooms) is original.
 - **Your own room**: press **Rooms** (top left) to see the lounge, your room
   and the rooms of everyone in the server. Only the owner can change a room.
   Your room is **saved** between visits once the game is published (below).
+
+## Cosy furniture from Blender
+
+The detailed pieces (sofa, chair, table, lamp, plant, rug, fireplace,
+bookshelf, log basket, windows, door, wall panels, floor) are made by a script,
+`tools/blender/cosy_assets.py`, and uploaded to Roblox as one model. They are
+kept **in the place file**, in `ReplicatedStorage > FurnitureModels`, so save
+the place in Studio. If they go missing, run
+`tools/studio/import_cosy_set.luau` in Studio's Command Bar. Without them the
+game draws simple blocks instead.
 
 ## Switching between 2D and 3D
 
@@ -78,8 +88,10 @@ press Connect next time.
 | --- | --- |
 | Walk | Click / tap a floor tile |
 | Chat | Roblox's chat (press `/` or click the chat icon) |
-| Place furniture | Click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
-| Use furniture | Click it: a panel shows Sit / Turn on / Rotate / Pick up |
+| Edit the room | **Edit room** button (bottom left); your avatar steps out until you click **Done** |
+| Place furniture | In edit mode: click a piece in the bar, click a tile. `R` = rotate, `Esc` = cancel |
+| Move furniture | In edit mode: click it, then Rotate / Pick up |
+| Use furniture | While playing: click it to sit, switch it on, roll, get a drink... |
 | See a name | Hover over (or tap) a person |
 | Zoom / turn | Mouse wheel or `+` `-`, and `Q` `E` (or the buttons top right) |
 | Emotes | Buttons in the bottom bar |

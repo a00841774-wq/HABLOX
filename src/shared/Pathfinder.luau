@@ -1,7 +1,8 @@
 --!strict
 -- A* pathfinding on the tile grid, with diagonal moves.
 -- Rules: you can step up or down one height level at a time, and you can't
--- cut a corner diagonally past a blocked tile.
+-- cut a corner diagonally past a blocked tile. Seats are only for sitting:
+-- you get on and off at the front or the sides, and never walk across them.
 
 local RoomGrid = require(script.Parent.RoomGrid)
 local RoomRules = require(script.Parent.RoomRules)
@@ -41,6 +42,27 @@ local function canStep(state: RoomRules.State, fx: number, fy: number, tx: numbe
 		end
 	end
 	return true
+end
+
+-- Directions by rotation, the same as in World3D.
+local FRONT = { [0] = { 1, 0 }, [1] = { 0, 1 }, [2] = { -1, 0 }, [3] = { 0, -1 } }
+
+-- Is going between a seat and the tile next to it (dx, dy away) allowed?
+local function besideSeat(rot: number, dx: number, dy: number): boolean
+	local f = FRONT[rot]
+	if dx ~= 0 and dy ~= 0 then
+		return false
+	end
+	return not (dx == -f[1] and dy == -f[2])
+end
+
+local function seatStepOk(state: RoomRules.State, fx: number, fy: number, tx: number, ty: number, gx: number, gy: number): boolean
+	local to = RoomRules.seatAt(state, tx, ty)
+	if to and (tx ~= gx or ty ~= gy or not besideSeat(to.rot, fx - tx, fy - ty)) then
+		return false
+	end
+	local from = RoomRules.seatAt(state, fx, fy)
+	return not from or besideSeat(from.rot, tx - fx, ty - fy)
 end
 
 -- Small binary heap keyed by f-score.
@@ -88,7 +110,7 @@ end
 -- Returns the list of tiles to walk through (not including the start),
 -- or nil if the goal can't be reached. `avoid` (optional) is a set of
 -- tiles, by Pathfinder.key, to walk around (for example other people).
-function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: number, gy: number, avoid: { [number]: boolean }?): { { number } }?
+local function search(state: RoomRules.State, sx: number, sy: number, gx: number, gy: number, avoid: { [number]: boolean }?, seatRules: boolean): { { number } }?
 	if sx == gx and sy == gy then
 		return {}
 	end
@@ -134,7 +156,7 @@ function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: num
 			for _, n in ipairs(NEIGHBOURS) do
 				local nx, ny = x + n[1], y + n[2]
 				local nk = key(nx, ny)
-				if not closed[nk] and not (avoid and avoid[nk]) and canStep(state, x, y, nx, ny) then
+				if not closed[nk] and not (avoid and avoid[nk]) and canStep(state, x, y, nx, ny) and (not seatRules or seatStepOk(state, x, y, nx, ny, gx, gy)) then
 					local cost = if n[1] ~= 0 and n[2] ~= 0 then 1.414 else 1
 					local g = gScore[k] + cost
 					if gScore[nk] == nil or g < gScore[nk] then
@@ -146,6 +168,11 @@ function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: num
 			end
 		end
 	end
+end
+
+function Pathfinder.find(state: RoomRules.State, sx: number, sy: number, gx: number, gy: number, avoid: { [number]: boolean }?): { { number } }?
+	-- If furniture boxes a seat in, climbing over beats being stuck.
+	return search(state, sx, sy, gx, gy, avoid, true) or search(state, sx, sy, gx, gy, avoid, false)
 end
 
 Pathfinder.canStep = canStep

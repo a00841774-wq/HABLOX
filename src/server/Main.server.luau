@@ -20,6 +20,7 @@ local RoomRules = require(Shared.RoomRules)
 local Pathfinder = require(Shared.Pathfinder)
 local Furniture = require(Shared.Furniture)
 local World3D = require(Shared.World3D)
+local Body = require(Shared.Body)
 local RoomStore = require(script.Parent.RoomStore)
 
 Players.CharacterAutoLoads = true
@@ -66,8 +67,9 @@ local Lighting = game:GetService("Lighting")
 local DAY_LENGTH = 8 * 60 -- seconds for one full day and night
 
 local function ensure(className: string, name: string): any
-	local existing = Lighting:FindFirstChild(name)
-	if existing and existing.ClassName == className then
+	-- Reuse what the place already has: two of the same effect would fight.
+	local existing = Lighting:FindFirstChildOfClass(className)
+	if existing then
 		return existing
 	end
 	local inst = Instance.new(className)
@@ -77,17 +79,16 @@ local function ensure(className: string, name: string): any
 end
 
 Lighting.ClockTime = 17.2 -- start at sunset
-Lighting.Brightness = 2
+Lighting.Brightness = 1.5
 Lighting.EnvironmentDiffuseScale = 0.6
 Lighting.EnvironmentSpecularScale = 0.5
 Lighting.ShadowSoftness = 0.6
 Lighting.GlobalShadows = true
 
 local atmosphere = ensure("Atmosphere", "HabloxAtmosphere")
-atmosphere.Density = 0.32
-atmosphere.Offset = 0.1
-atmosphere.Haze = 1.4
-atmosphere.Glare = 0.4
+atmosphere.Density = 0 -- no haze: everything around the rooms is plain black
+atmosphere.Haze = 0
+atmosphere.Glare = 0
 
 local bloom = ensure("BloomEffect", "HabloxBloom")
 bloom.Intensity = 0.35
@@ -102,8 +103,8 @@ grade.Contrast = 0.06
 local function lerpColor(a: Color3, b: Color3, t: number): Color3
 	return a:Lerp(b, math.clamp(t, 0, 1))
 end
-local NIGHT_AMBIENT = Color3.fromRGB(78, 70, 110)
-local DAY_AMBIENT = Color3.fromRGB(120, 112, 104)
+local NIGHT_AMBIENT = Color3.fromRGB(104, 92, 104)
+local DAY_AMBIENT = Color3.fromRGB(122, 112, 104)
 local NIGHT_HAZE = Color3.fromRGB(40, 36, 80)
 local DUSK_HAZE = Color3.fromRGB(255, 150, 110)
 local DAY_HAZE = Color3.fromRGB(190, 215, 240)
@@ -113,12 +114,12 @@ local function applyTimeOfDay(clock: number)
 	local day = math.clamp((math.cos((clock - 12) / 24 * 2 * math.pi) + 0.25) / 1.1, 0, 1)
 	local dusk = math.max(0, 1 - math.abs(clock - 18) / 1.6) + math.max(0, 1 - math.abs(clock - 6) / 1.6)
 	Lighting.Ambient = lerpColor(NIGHT_AMBIENT, DAY_AMBIENT, day)
-	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(100, 92, 150), Color3.fromRGB(150, 150, 150), day)
+	Lighting.OutdoorAmbient = lerpColor(Color3.fromRGB(96, 84, 112), Color3.fromRGB(138, 130, 120), day)
 	local haze = lerpColor(NIGHT_HAZE, DAY_HAZE, day)
 	haze = lerpColor(haze, DUSK_HAZE, dusk)
 	atmosphere.Color = haze
 	atmosphere.Decay = lerpColor(Color3.fromRGB(30, 24, 60), Color3.fromRGB(120, 110, 140), day)
-	grade.TintColor = lerpColor(Color3.fromRGB(235, 225, 255), Color3.fromRGB(255, 246, 236), day)
+	grade.TintColor = lerpColor(Color3.fromRGB(255, 238, 226), Color3.fromRGB(255, 246, 234), day)
 end
 
 task.spawn(function()
@@ -148,6 +149,7 @@ type Room = {
 
 local rooms: { [string]: Room } = {}
 local avatarRoom: { [number]: Room } = {} -- userId -> the room they're in
+local away: { [number]: RoomRules.Avatar } = {} -- people in edit mode: their avatar, out of the room
 local usedSlots: { [number]: boolean } = {}
 
 local function freeSlot(): number
@@ -175,10 +177,20 @@ local function countOf(map: { [any]: any }): number
 	return n
 end
 
--- Sends a message to everyone in one room.
+-- Nobody here, not even someone editing?
+local function isEmpty(room: Room): boolean
+	for _, theirs in pairs(avatarRoom) do
+		if theirs == room then
+			return false
+		end
+	end
+	return true
+end
+
+-- Sends a message to everyone in one room (also those editing it).
 local function broadcast(room: Room, kind: string, data: any)
-	for userId in pairs(room.state.avatars) do
-		local player = Players:GetPlayerByUserId(userId)
+	for userId, theirs in pairs(avatarRoom) do
+		local player = theirs == room and Players:GetPlayerByUserId(userId)
 		if player then
 			remote:FireClient(player, kind, data)
 		end
@@ -228,8 +240,6 @@ local function createRoom(id: string, name: string, layoutId: string, ownerId: n
 	local itemsFolder = Instance.new("Folder")
 	itemsFolder.Name = "Items"
 	itemsFolder.Parent = folder
-	-- A city far below the floating room, seen around it and through the windows.
-	World3D.buildCity(grid).Parent = folder
 	folder.Parent = roomsFolder
 	local room: Room = {
 		id = id,
@@ -286,12 +296,15 @@ local function getRoom(id: string): Room?
 		addItem(room, "sofa", 4, 4, 1)
 		addItem(room, "table", 6, 4, 0)
 		addItem(room, "chair", 7, 4, 1)
-		addItem(room, "lamp", 9, 3, 0)
+		addItem(room, "lamp", 9, 3, 0, 1)
 		addItem(room, "plant", 0, 3, 0)
 		addItem(room, "plant", 3, 0, 0)
 		addItem(room, "chair", 1, 1, 0)
 		addItem(room, "chair", 2, 1, 2)
-		addItem(room, "jukebox", 6, 0, 1)
+		addItem(room, "fireplace", 4, 0, 1, 1)
+		addItem(room, "logbasket", 6, 0, 0)
+		addItem(room, "bookshelf", 0, 4, 0)
+		addItem(room, "jukebox", 0, 7, 0)
 		addItem(room, "vending", 8, 0, 1)
 		addItem(room, "dice", 8, 6, 0)
 		addItem(room, "teleporter", 0, 9, 0)
@@ -317,7 +330,9 @@ local function getRoom(id: string): Room?
 	else
 		addItem(room, "rug", 3, 3, 0)
 		addItem(room, "sofa", 2, 2, 1)
-		addItem(room, "lamp", 7, 0, 0)
+		addItem(room, "lamp", 7, 0, 0, 1)
+		addItem(room, "fireplace", 3, 0, 1, 1)
+		addItem(room, "bookshelf", 0, 5, 0)
 		addItem(room, "plant", 0, 0, 0)
 	end
 	return room
@@ -325,11 +340,11 @@ end
 
 -- Nobody left in a room: save it and take it down (the lounge stays).
 local function maybeUnload(room: Room)
-	if rooms[room.id] ~= room or room.id == LOUNGE_ID or next(room.state.avatars) ~= nil then
+	if rooms[room.id] ~= room or room.id == LOUNGE_ID or not isEmpty(room) then
 		return
 	end
 	saveRoom(room)
-	if rooms[room.id] ~= room or next(room.state.avatars) ~= nil then
+	if rooms[room.id] ~= room or not isEmpty(room) then
 		return -- someone came in (or it closed) while we were saving
 	end
 	rooms[room.id] = nil
@@ -403,18 +418,22 @@ end
 -- Walking and sitting
 ----------------------------------------------------------------------------
 
+-- Characters are anchored: we move them, physics doesn't. The server picks
+-- each tile and sends the step a moment before the last one ends; every
+-- screen then glides through the steps without stopping (client/Walk).
 type Walker = {
 	path: { { number } },
-	target: Vector3?, -- the tile centre we're walking to right now
-	deadline: number,
-	resumeAt: number,
+	moving: boolean, -- in the middle of a walk
+	endAt: number, -- when the step we sent last is finished
+	nextAt: number, -- when the next step may be sent
 	blockedSince: number?, -- when someone started blocking our next tile
 	onArrive: (() -> ())?, -- something to do when this walk ends (use a piece)
 }
+local STEP_LEAD = 0.18 -- seconds a step is sent ahead, to hide network delay
 local walkers: { [number]: Walker } = {}
 
 local function newWalker(): Walker
-	return { path = {}, target = nil, deadline = 0, resumeAt = 0 }
+	return { path = {}, moving = false, endAt = 0, nextAt = 0 }
 end
 
 local function humanoidOf(userId: number): (Humanoid?, BasePart?)
@@ -426,44 +445,66 @@ local function humanoidOf(userId: number): (Humanoid?, BasePart?)
 	return character:FindFirstChildOfClass("Humanoid"), character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
-local function seatPartAt(room: Room, x: number, y: number): Seat?
-	local item = RoomRules.seatAt(room.state, x, y)
-	local model = item and room.models[item.id]
-	if not model then
-		return nil
+-- Puts the server's copy of a character where its avatar is.
+local function syncBody(avatar: any)
+	local _, root = humanoidOf(avatar.userId)
+	if root and avatar.spot then
+		local character = root.Parent :: Model
+		root.Anchored = true
+		root.CFrame = Body.frame(avatar.spot, avatar.look, Body.height(character, avatar.sit))
 	end
-	for _, s in ipairs(model:GetChildren()) do
-		if s:IsA("Seat") and s:GetAttribute("TileX") == x and s:GetAttribute("TileY") == y then
-			return s
-		end
-	end
-	return nil
 end
 
--- Sit down if standing on a seat, otherwise make sure we're standing.
-local function settle(room: Room, avatar: RoomRules.Avatar)
-	local humanoid = humanoidOf(avatar.userId)
-	local seat = seatPartAt(room, avatar.x, avatar.y)
-	if humanoid and seat then
-		if humanoid.SeatPart ~= seat then
-			seat:Sit(humanoid)
-		end
-		local item, def = RoomRules.seatAt(room.state, avatar.x, avatar.y)
-		avatar.sit, avatar.dir, avatar.seatZ = true, (item :: RoomRules.Item).rot, (def :: any).seatHeight
-	else
-		if humanoid and humanoid.Sit then
-			humanoid.Sit = false
-		end
-		avatar.sit, avatar.seatZ = false, 0
+-- Tells everyone in the room how an avatar moves next.
+-- mode: "walk", "sit", "look" (turn on the spot) or "warp" (appear there).
+local function pose(room: Room, avatar: any, mode: string, spot: Vector3, look: Vector3, time: number)
+	avatar.spot, avatar.look = spot, look
+	if mode ~= "look" then
+		avatar.sit = mode == "sit"
 	end
-	broadcast(room, "avatar", avatar)
+	broadcast(room, "move", {
+		userId = avatar.userId,
+		x = avatar.x,
+		y = avatar.y,
+		dir = avatar.dir,
+		sit = avatar.sit,
+		mode = mode,
+		spot = spot,
+		look = look,
+		time = time,
+	})
+end
+
+-- Where an avatar on tile (x, y) should be: on the seat there, or standing.
+local function spotAt(room: Room, avatar: any, x: number, y: number): (string, Vector3, Vector3)
+	local grid = room.state.grid
+	local seat = RoomRules.seatAt(room.state, x, y)
+	if seat then
+		return "sit", World3D.seatSpot(grid, seat.type, x, y, seat.rot), World3D.FACING[seat.rot]
+	end
+	local item = RoomRules.itemAt(room.state, x, y)
+	return "walk", World3D.standSpot(grid, x, y, item and item.type), avatar.look or World3D.FACING[avatar.dir]
+end
+
+-- Standing still: sit down if there's a seat here, stand up if there isn't.
+local function settle(room: Room, avatar: any)
+	local mode, spot, look = spotAt(room, avatar, avatar.x, avatar.y)
+	if not avatar.spot or (avatar.spot - spot).Magnitude > 0.01 or avatar.sit ~= (mode == "sit") or (mode == "sit" and avatar.look ~= look) then
+		pose(room, avatar, mode, spot, look, if mode == "sit" then 0 else 0.35)
+	end
+	local seat, def = RoomRules.seatAt(room.state, avatar.x, avatar.y)
+	avatar.seatZ = if seat and def then def.seatHeight else 0
+	if seat then
+		avatar.dir = seat.rot
+	end
+	syncBody(avatar)
 end
 
 -- Furniture changed: re-check everyone who is standing still.
 local function refreshSeated(room: Room)
 	for userId, avatar in pairs(room.state.avatars) do
 		local w = walkers[userId]
-		if w and not w.target and #w.path == 0 then
+		if w and not w.moving and #w.path == 0 then
 			settle(room, avatar)
 		end
 	end
@@ -486,6 +527,17 @@ local function walkTo(room: Room, avatar: RoomRules.Avatar, gx: number, gy: numb
 		return
 	end
 	walker.onArrive = nil -- a new walk cancels whatever we were going to do
+	-- Someone already on that seat? Take the free place next to them.
+	local taken = othersTiles(room, avatar.userId)
+	local seat, def = RoomRules.seatAt(room.state, gx, gy)
+	if seat and def and taken[Pathfinder.key(gx, gy)] then
+		for _, t in ipairs(Furniture.tiles(def, seat.x, seat.y, seat.rot)) do
+			if not taken[Pathfinder.key(t[1], t[2])] then
+				gx, gy = t[1], t[2]
+				break
+			end
+		end
+	end
 	-- Walk around other people. If someone stands on the goal itself, head
 	-- there anyway: we'll stop on the tile next to them.
 	local avoid = othersTiles(room, avatar.userId)
@@ -496,18 +548,8 @@ local function walkTo(room: Room, avatar: RoomRules.Avatar, gx: number, gy: numb
 	end
 	walker.blockedSince = nil
 	walker.path = path
-	if #path == 0 then
-		if not walker.target then
-			settle(room, avatar)
-		end
-		return
-	end
-	local humanoid = humanoidOf(avatar.userId)
-	if humanoid and humanoid.Sit then
-		-- Stand up first, then start walking a moment later.
-		humanoid.Sit = false
-		humanoid.Jump = true
-		walker.resumeAt = os.clock() + 0.25
+	if #path == 0 and not walker.moving then
+		settle(room, avatar)
 	end
 end
 
@@ -516,22 +558,9 @@ RunService.Heartbeat:Connect(function()
 	for userId, walker in pairs(walkers) do
 		local room = avatarRoom[userId]
 		local avatar = room and room.state.avatars[userId]
-		local humanoid, root = humanoidOf(userId)
-		if room and avatar and humanoid and root and now >= walker.resumeAt then
+		if room and avatar and now >= walker.nextAt then
 			local state = room.state
-			-- Reached the current tile (or took too long: snap there)?
-			if walker.target then
-				-- With more tiles to go, start the next step a little early so
-				-- the walk glides through tiles instead of stopping on each one.
-				local flat = (root.Position - walker.target) * Vector3.new(1, 0, 1)
-				if flat.Magnitude < (if #walker.path > 0 then 1.8 else 0.6) then
-					walker.target = nil
-				elseif now > walker.deadline then
-					root.Parent:PivotTo(CFrame.new(walker.target + Vector3.new(0, 3, 0)) * root.CFrame.Rotation)
-					walker.target = nil
-				end
-			end
-			if not walker.target then
+			do
 				if #walker.path > 0 then
 					local nextTile = walker.path[1]
 					if not Pathfinder.canStep(state, avatar.x, avatar.y, nextTile[1], nextTile[2]) then
@@ -565,28 +594,30 @@ RunService.Heartbeat:Connect(function()
 					walker.blockedSince = nil
 					if nextTile then
 						table.remove(walker.path, 1)
-						local fromH = RoomGrid.height(state.grid, avatar.x, avatar.y) or 0
-						local toH = RoomGrid.height(state.grid, nextTile[1], nextTile[2]) or 0
-						avatar.dir = RoomRules.directionOf(nextTile[1] - avatar.x, nextTile[2] - avatar.y, avatar.dir)
+						local dx, dy = nextTile[1] - avatar.x, nextTile[2] - avatar.y
+						local wasSitting = avatar.sit
+						avatar.dir = RoomRules.directionOf(dx, dy, avatar.dir)
 						avatar.x, avatar.y = nextTile[1], nextTile[2]
-						avatar.sit, avatar.seatZ = false, 0
-						local target = World3D.tileCenter(state.grid, avatar.x, avatar.y)
-						walker.target = target
-						walker.deadline = now + 2
-						humanoid:MoveTo(target)
-						if toH > fromH then
-							humanoid.Jump = true -- hop up the step
+						avatar.seatZ = 0
+						local mode, spot, look = spotAt(room, avatar, avatar.x, avatar.y)
+						if mode == "walk" then
+							look = Vector3.new(dx, 0, dy).Unit
 						end
-						broadcast(room, "move", { userId = userId, x = avatar.x, y = avatar.y, dir = avatar.dir, time = 0 })
-						if #walker.path == 0 then
-							walker.resumeAt = 0
+						-- The same speed in every direction, so diagonals take longer.
+						local time = math.sqrt(dx * dx + dy * dy) * World3D.TILE / WALK_SPEED
+						if mode == "sit" then
+							time *= 0.4 -- a step towards the seat, then straight onto it
+						elseif wasSitting then
+							time = math.max(time, 0.45)
 						end
-					else
-						settle(room, avatar)
+						walker.endAt = math.max(walker.endAt, now) + time
+						walker.nextAt = walker.endAt - STEP_LEAD
+						walker.moving = true
+						pose(room, avatar, mode, spot, look, time)
 					end
-				elseif walker.target == nil and walker.deadline > 0 then
+				elseif walker.moving and now >= walker.endAt then
 					-- Just finished a walk.
-					walker.deadline = 0
+					walker.moving = false
 					settle(room, avatar)
 					local onArrive = walker.onArrive
 					walker.onArrive = nil
@@ -618,21 +649,11 @@ local function sendSnapshot(player: Player, room: Room)
 end
 
 -- Puts a player's character on the room's door tile.
-local function placeAtDoor(player: Player, room: Room)
-	local character = player.Character
-	if not character then
-		return
-	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.Sit then
-		humanoid.Sit = false
-	end
+local function placeAtDoor(room: Room, avatar: any)
 	local door = room.state.grid.door
-	local spawnAt = World3D.tileCenter(room.state.grid, door.x, door.y) + Vector3.new(0, 3, 0)
-	character:PivotTo(CFrame.lookAt(spawnAt, spawnAt + World3D.FACING[0]))
-	if humanoid then
-		humanoid:MoveTo(spawnAt) -- forget any walk that was going on
-	end
+	avatar.x, avatar.y, avatar.dir, avatar.seatZ = door.x, door.y, 0, 0
+	pose(room, avatar, "warp", World3D.standSpot(room.state.grid, door.x, door.y), World3D.FACING[0], 0)
+	syncBody(avatar)
 end
 
 local function enterRoom(player: Player, roomId: string): boolean
@@ -647,8 +668,9 @@ local function enterRoom(player: Player, roomId: string): boolean
 	end
 	local avatar: RoomRules.Avatar
 	if old then
-		avatar = old.state.avatars[userId]
+		avatar = old.state.avatars[userId] or away[userId]
 		old.state.avatars[userId] = nil
+		away[userId] = nil
 		broadcast(old, "leave", userId)
 	else
 		avatar = {
@@ -667,7 +689,7 @@ local function enterRoom(player: Player, roomId: string): boolean
 	room.state.avatars[userId] = avatar
 	avatarRoom[userId] = room
 	walkers[userId] = newWalker()
-	placeAtDoor(player, room)
+	placeAtDoor(room, avatar)
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
 	if old then
@@ -680,6 +702,55 @@ local function enterRoom(player: Player, roomId: string): boolean
 end
 
 ----------------------------------------------------------------------------
+-- Edit mode: your avatar leaves the room while you move furniture around
+----------------------------------------------------------------------------
+
+-- Keeps a character out of sight, deep below the room.
+local function park(player: Player)
+	local _, root = humanoidOf(player.UserId)
+	local avatar: any = away[player.UserId]
+	if root and avatar and avatar.spot then
+		root.Anchored = true
+		root.CFrame = CFrame.new(avatar.spot - Vector3.new(0, 250, 0))
+	end
+end
+
+local function startEditing(player: Player, room: Room)
+	local userId = player.UserId
+	local avatar = room.state.avatars[userId]
+	if not avatar then
+		return
+	end
+	walkers[userId] = newWalker() -- forget any walk we were on
+	room.state.avatars[userId] = nil
+	away[userId] = avatar
+	broadcast(room, "leave", userId)
+	park(player)
+	remote:FireClient(player, "editing", true)
+end
+
+local function stopEditing(player: Player, room: Room)
+	local userId = player.UserId
+	local avatar: any = away[userId]
+	if not avatar then
+		return
+	end
+	away[userId] = nil
+	-- Back where we were, or at the door if something is there now.
+	if not RoomRules.isWalkable(room.state, avatar.x, avatar.y) or RoomRules.avatarOn(room.state, avatar.x, avatar.y) then
+		local door = room.state.grid.door
+		avatar.x, avatar.y, avatar.dir, avatar.look = door.x, door.y, 0, World3D.FACING[0]
+	end
+	local mode, spot, look = spotAt(room, avatar, avatar.x, avatar.y)
+	avatar.spot, avatar.look, avatar.sit = spot, look, mode == "sit"
+	room.state.avatars[userId] = avatar
+	walkers[userId] = newWalker()
+	settle(room, avatar)
+	broadcast(room, "join", avatar)
+	remote:FireClient(player, "editing", false)
+end
+
+----------------------------------------------------------------------------
 -- Using furniture: walk up to it first, then do its thing
 ----------------------------------------------------------------------------
 
@@ -689,13 +760,13 @@ local function walkThen(room: Room, avatar: RoomRules.Avatar, gx: number, gy: nu
 	if not walker then
 		return
 	end
-	if avatar.x == gx and avatar.y == gy and not walker.target and #walker.path == 0 then
+	if avatar.x == gx and avatar.y == gy and not walker.moving and #walker.path == 0 then
 		walker.onArrive = nil
 		task.spawn(action)
 		return
 	end
 	walkTo(room, avatar, gx, gy)
-	if #walker.path > 0 or walker.target then
+	if #walker.path > 0 or walker.moving then
 		walker.onArrive = action
 	end
 end
@@ -714,7 +785,7 @@ local function tileNextTo(room: Room, avatar: RoomRules.Avatar, item: RoomRules.
 			for dx = -1, 1 do
 				local nx, ny = t[1] + dx, t[2] + dy
 				local k = Pathfinder.key(nx, ny)
-				if not covered[k] and not others[k] and RoomRules.isWalkable(room.state, nx, ny) then
+				if not covered[k] and not others[k] and RoomRules.isWalkable(room.state, nx, ny) and not RoomRules.seatAt(room.state, nx, ny) then
 					if nx == avatar.x and ny == avatar.y then
 						return nx, ny
 					end
@@ -734,14 +805,12 @@ end
 
 -- Turn the avatar to look at a piece.
 local function face(room: Room, avatar: RoomRules.Avatar, item: RoomRules.Item)
-	local _, root = humanoidOf(avatar.userId)
-	if root then
-		local target = World3D.tileCenter(room.state.grid, item.x, item.y)
-		local pos = root.Position
-		local look = Vector3.new(target.X, pos.Y, target.Z)
-		if (look - pos).Magnitude > 0.1 then
-			root.CFrame = CFrame.lookAt(pos, look)
-		end
+	local target = World3D.tileCenter(room.state.grid, item.x, item.y)
+	local here = World3D.tileCenter(room.state.grid, avatar.x, avatar.y)
+	local look = (target - here) * Vector3.new(1, 0, 1)
+	if look.Magnitude > 0.1 then
+		pose(room, avatar, "look", (avatar :: any).spot, look.Unit, 0.2)
+		syncBody(avatar)
 	end
 end
 
@@ -813,9 +882,10 @@ end
 function uses.sit(_player, room, avatar, item)
 	local def = Furniture.defs[item.type]
 	local best, bestDist = nil, math.huge
+	local taken = othersTiles(room, avatar.userId)
 	for _, t in ipairs(Furniture.tiles(def, item.x, item.y, item.rot)) do
 		local d = math.abs(t[1] - avatar.x) + math.abs(t[2] - avatar.y)
-		if d < bestDist then
+		if d < bestDist and not taken[Pathfinder.key(t[1], t[2])] then
 			best, bestDist = t, d
 		end
 	end
@@ -887,12 +957,15 @@ function uses.teleport(player, room, avatar, item)
 		setState(room, target, 1)
 		broadcast(room, "teleport", { from = item.id, to = target.id })
 		task.wait(0.9)
-		local _, root = humanoidOf(avatar.userId)
-		if root and room.state.avatars[avatar.userId] == avatar then
+		if room.state.avatars[avatar.userId] == avatar then
+			local walker = walkers[avatar.userId]
+			if walker then
+				walker.path, walker.moving = {}, false
+			end
 			avatar.x, avatar.y = target.x, target.y
-			local spot = World3D.tileCenter(room.state.grid, target.x, target.y) + Vector3.new(0, 3, 0)
-			root.Parent:PivotTo(CFrame.new(spot) * root.CFrame.Rotation)
-			broadcast(room, "move", { userId = avatar.userId, x = avatar.x, y = avatar.y, dir = avatar.dir, time = 0 })
+			local _, spot, look = spotAt(room, avatar, target.x, target.y)
+			pose(room, avatar, "warp", spot, look, 0)
+			syncBody(avatar)
 		end
 		task.wait(0.5)
 		setState(room, item, 0)
@@ -922,7 +995,7 @@ function actions.walk(player: Player, data: any)
 end
 
 -- The room the player is in, if they may change its furniture.
-local function editableRoom(player: Player): Room?
+local function ownRoom(player: Player): Room?
 	local room = avatarRoom[player.UserId]
 	if not room then
 		return nil
@@ -932,6 +1005,25 @@ local function editableRoom(player: Player): Room?
 		return nil
 	end
 	return room
+end
+
+-- The same, but only while they are in edit mode.
+local function editableRoom(player: Player): Room?
+	return if away[player.UserId] then ownRoom(player) else nil
+end
+
+function actions.edit(player: Player, data: any)
+	if type(data) ~= "table" then
+		return
+	end
+	if data.on == true then
+		local room = ownRoom(player)
+		if room then
+			startEditing(player, room)
+		end
+	elseif avatarRoom[player.UserId] then
+		stopEditing(player, avatarRoom[player.UserId])
+	end
 end
 
 function actions.place(player: Player, data: any)
@@ -1065,9 +1157,9 @@ end)
 ----------------------------------------------------------------------------
 
 local function onCharacterAdded(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
-	humanoid.WalkSpeed = WALK_SPEED
-	humanoid.JumpHeight = 4
+	character:WaitForChild("Humanoid")
+	local root = character:WaitForChild("HumanoidRootPart") :: BasePart
+	root.Anchored = true
 	local room = avatarRoom[player.UserId]
 	if not room then
 		enterRoom(player, LOUNGE_ID)
@@ -1076,11 +1168,10 @@ local function onCharacterAdded(player: Player, character: Model)
 	-- Respawned: back to the door of the same room.
 	local avatar = room.state.avatars[player.UserId]
 	if avatar then
-		local door = room.state.grid.door
-		avatar.x, avatar.y, avatar.sit, avatar.seatZ = door.x, door.y, false, 0
 		walkers[player.UserId] = newWalker()
-		placeAtDoor(player, room)
-		broadcast(room, "avatar", avatar)
+		placeAtDoor(room, avatar)
+	else
+		park(player) -- still editing
 	end
 end
 
@@ -1107,6 +1198,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local room = avatarRoom[userId]
 	avatarRoom[userId] = nil
 	walkers[userId] = nil
+	away[userId] = nil
 	buckets[player] = nil
 	if room then
 		room.state.avatars[userId] = nil

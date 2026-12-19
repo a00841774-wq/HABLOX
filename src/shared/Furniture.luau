@@ -19,6 +19,7 @@ export type Def = {
 	walkable: boolean, -- can avatars stand on / walk through it
 	seat: boolean, -- avatars sit when they stop on it
 	seatHeight: number, -- art pixels above the floor when sitting
+	seatForward: number?, -- studs in front of the tile's middle, clear of the back cushion
 	toggle: boolean, -- "Use" switches state between 0 and 1
 	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
 	useLabel: string?, -- text on the Use button
@@ -85,7 +86,8 @@ add({
 	rotations = { 0, 1, 2, 3 },
 	walkable = true,
 	seat = true,
-	seatHeight = 12,
+	seatHeight = 13,
+	seatForward = 0.3,
 	toggle = false,
 	use = "sit",
 	boxes = function()
@@ -107,7 +109,8 @@ add({
 	rotations = { 0, 1, 2, 3 },
 	walkable = true,
 	seat = true,
-	seatHeight = 12,
+	seatHeight = 13,
+	seatForward = 0.75,
 	toggle = false,
 	use = "sit",
 	boxes = function()
@@ -302,6 +305,81 @@ add({
 			{ 0.86, 0.2, 16, 0.9, 0.8, 40, 0xbfe6ff, "Glass" },
 			{ 0.86, 0.3, 4, 0.9, 0.7, 10, DARK, "Metal" },
 			{ 0.86, 0.15, 41, 0.9, 0.85, 45, YELLOW, "Neon" },
+		}
+	end,
+})
+
+-- These three are drawn from Blender models; the blocks below are their
+-- icons in the furniture bar (and a stand-in if the models are missing).
+add({
+	id = "fireplace",
+	name = "Stone Fireplace",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = true,
+	use = "toggle",
+	boxes = function(state: number)
+		return {
+			{ 0.1, 0.1, 0, 0.88, 1.9, 2, 0x7a7268, "Slate" },
+			{ 0.1, 0.12, 2, 0.6, 0.55, 29, 0x9c9485, "Slate" },
+			{ 0.1, 1.45, 2, 0.6, 1.88, 29, 0x9c9485, "Slate" },
+			{ 0.1, 0.55, 2, 0.2, 1.45, 24, DARK, "Slate" },
+			{ 0.1, 0.55, 23, 0.6, 1.45, 29, 0x8d8578, "Slate" },
+			{ 0.25, 0.65, 3, 0.5, 1.35, 7, WOOD_DARK, "Wood" },
+			{ 0.3, 0.75, 7, 0.45, 1.25, if state == 1 then 16 else 8, if state == 1 then 0xff9a3c else WOOD_DARK, if state == 1 then "Neon" else "Wood" },
+			{ 0.1, 0.05, 29, 0.74, 1.95, 32, WOOD_DARK, "Wood" },
+			{ 0.1, 0.37, 32, 0.44, 1.63, 58, 0x9c9485, "Slate" },
+		}
+	end,
+})
+
+add({
+	id = "bookshelf",
+	name = "Bookshelf",
+	footprint = { w = 1, d = 2 },
+	rotations = { 0, 1, 2, 3 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		local list: { Box } = {
+			{ 0.1, 0.08, 0, 0.2, 1.92, 43, WOOD_DARK, "Wood" },
+			{ 0.2, 0.08, 0, 0.55, 0.16, 43, WOOD, "Wood" },
+			{ 0.2, 1.84, 0, 0.55, 1.92, 43, WOOD, "Wood" },
+			{ 0.2, 0.16, 0, 0.55, 1.84, 12, WOOD, "Wood" },
+			{ 0.1, 0.04, 43, 0.6, 1.96, 45, WOOD_DARK, "Wood" },
+		}
+		local colors = { RED, TEAL, YELLOW, CREAM, GREEN_DARK, PURPLE }
+		for row = 0, 2 do
+			table.insert(list, { 0.2, 0.16, 21 + row * 10, 0.55, 1.84, 22 + row * 10, WOOD, "Wood" })
+			for i = 0, 5 do
+				local v = 0.2 + i * 0.27
+				table.insert(list, { 0.22, v, 12 + row * 10, 0.46, v + 0.25, 19 + row * 10 + (i * 5 + row) % 3, colors[(i + row * 2) % 6 + 1], "SmoothPlastic" })
+			end
+		end
+		return list
+	end,
+})
+
+add({
+	id = "logbasket",
+	name = "Log Basket",
+	footprint = { w = 1, d = 1 },
+	rotations = { 0 },
+	walkable = false,
+	seat = false,
+	seatHeight = 0,
+	toggle = false,
+	boxes = function()
+		return {
+			{ 0.18, 0.18, 0, 0.82, 0.82, 9, 0xc8955a, "Fabric", "cyl" },
+			{ 0.26, 0.28, 9, 0.46, 0.72, 12, WOOD_DARK, "Wood" },
+			{ 0.52, 0.28, 9, 0.72, 0.72, 12, WOOD_DARK, "Wood" },
+			{ 0.4, 0.28, 12, 0.6, 0.72, 15, WOOD, "Wood" },
 		}
 	end,
 })
