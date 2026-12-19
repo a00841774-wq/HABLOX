@@ -2582,8 +2582,58 @@ end
 -- Fills the room browser with the server's entries
 -- (or hides it with nil).
 -- Today's tasks changed (or the day's reward was paid).
+local taskChip: TextButton? = nil
+local taskCount = -1
 function Hud.setTasks(data: any)
 	todayNow = data
+	-- A small chip under the wallet keeps today's goal in sight.
+	if type(data) == "table" and type(data.list) == "table" and #data.list > 0 then
+		local chip = taskChip
+		if not chip then
+			local b = Instance.new("TextButton")
+			b.Name = "TaskChip"
+			b.AnchorPoint = Vector2.new(1, 0)
+			b.Position = UDim2.new(1, -8, 0, 64)
+			b.AutomaticSize = Enum.AutomaticSize.XY
+			b.BackgroundColor3 = PANEL
+			b.BackgroundTransparency = GLASS
+			b.BorderSizePixel = 0
+			b.Font = Enum.Font.Arcade
+			b.TextSize = 14
+			b.TextColor3 = LIGHT
+			b.ZIndex = 19
+			pad(b, 10, 5)
+			round(b, 10)
+			outline(b, Color3.fromRGB(255, 226, 180), 1, 0.8)
+			local scale = Instance.new("UIScale")
+			scale.Parent = b
+			b.Parent = screen
+			b.Activated:Connect(function()
+				levelPanel.Visible = not levelPanel.Visible
+				if levelPanel.Visible then
+					paintLevel()
+				end
+			end)
+			taskChip = b
+			chip = b
+		end
+		local done = 0
+		for _, task in ipairs(data.list) do
+			if task.got then
+				done += 1
+			end
+		end
+		chip.Text = Text.get(if done >= #data.list then "task.chipDone" else "task.chip", { a = done, b = #data.list })
+		chip.TextColor3 = if done >= #data.list then Color3.fromRGB(130, 220, 160) else LIGHT
+		chip.TextTransparency = if done >= #data.list then 0.3 else 0
+		if taskCount >= 0 and done > taskCount then
+			-- One more done: the chip jumps.
+			local scale = chip:FindFirstChildOfClass("UIScale") :: UIScale
+			scale.Scale = 1.35
+			tween(scale, 0.5, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+		taskCount = done
+	end
 	if levelPanel and levelPanel.Visible then
 		paintLevel()
 	end
@@ -3454,7 +3504,7 @@ function Hud.setGiftClock(wait: number, out: boolean)
 	local chip = Instance.new("TextLabel")
 	chip.Name = "GiftChip"
 	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Position = UDim2.new(1, -8, 0, 64)
+	chip.Position = UDim2.new(1, -8, 0, 96)
 	chip.AutomaticSize = Enum.AutomaticSize.XY
 	chip.BackgroundColor3 = PANEL
 	chip.BackgroundTransparency = GLASS
@@ -3474,9 +3524,9 @@ function Hud.setGiftClock(wait: number, out: boolean)
 			local left = math.floor(giftDue - os.clock())
 			local show = giftOut or (left > 0 and left <= 300)
 			if show and not chip.Visible then
-				chip.Position = UDim2.new(1, 200, 0, 64)
+				chip.Position = UDim2.new(1, 200, 0, 96)
 				chip.Visible = true
-				tween(chip, 0.35, { Position = UDim2.new(1, -8, 0, 64) }, Enum.EasingStyle.Back)
+				tween(chip, 0.35, { Position = UDim2.new(1, -8, 0, 96) }, Enum.EasingStyle.Back)
 			elseif not show then
 				chip.Visible = false
 			end
