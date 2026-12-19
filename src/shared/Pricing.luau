@@ -23,6 +23,19 @@ function Pricing.room(count: number): number?
 	return Pricing.ROOM[count]
 end
 
+-- Floor tiles, one at a time. A tile costs 10 Monies while the room is small
+-- and a little more as it gets big (26 for the very last one), so a huge
+-- room costs about what it always did and a few extra tiles cost almost
+-- nothing. `count` = tiles the room has now, `n` = tiles to add.
+-- Taking tiles away gives back exactly what they would cost to add again.
+function Pricing.tiles(count: number, n: number): number
+	local total = 0
+	for i = 0, n - 1 do
+		total += 10 + math.max(0, count + i - 64) // 8
+	end
+	return total
+end
+
 function Pricing.inCredits(coins: number): number
 	return math.floor(coins / Pricing.COINS_PER_CREDIT + 0.5)
 end

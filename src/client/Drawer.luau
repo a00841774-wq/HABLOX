@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local Looks = require(Shared.Looks)
 local Text = require(Shared.Text)
+local Glyphs = require(script.Parent.Glyphs)
 
 local Drawer = {}
 
@@ -17,6 +18,8 @@ local vibe = Looks.defaultVibe()
 local target = "wall" -- what the colours paint: "wall", "floor" or "trim"
 local category = "all"
 local placingType: string? = nil
+local floorMode: string? = nil -- "add", "remove" or no floor tool
+local floorLevel = 0
 local refreshers: { () -> () } = {} -- redraw what is chosen
 
 local function refresh()
@@ -54,6 +57,83 @@ local function chip(parent: Instance, order: number, text: string, isOn: () -> b
 	return b
 end
 
+-- A picture button. Its name shows when the pointer is on it, and for a
+-- moment after it is pressed (so it also shows on a phone). `content` is the
+-- name of a Glyphs picture, or something already made to put inside.
+local function picture(parent: Instance, order: number, content: string | GuiObject, name: string, isOn: () -> boolean, onClick: () -> ()): TextButton
+	local b = Instance.new("TextButton")
+	b.Name = "Chip_" .. name
+	b.LayoutOrder = order
+	b.AutoButtonColor = true
+	b.Size = UDim2.fromOffset(44, 40)
+	b.BorderSizePixel = 0
+	b.Text = ""
+	b.BackgroundColor3 = kit.TILE
+	kit.round(b, 6)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = kit.ACCENT
+	stroke.Parent = b
+	if type(content) == "string" then
+		Glyphs.make(content, 1).Parent = b
+	else
+		content.Parent = b
+	end
+	b:SetAttribute("Tip", name)
+	b.Parent = parent
+	local function paint()
+		local on = isOn()
+		stroke.Thickness = if on then 3 else 0
+		b.BackgroundColor3 = if on then kit.DARK else kit.TILE
+	end
+	paint()
+	table.insert(refreshers, paint)
+	local shown = 0
+	b.MouseEnter:Connect(function()
+		kit.showTip(b, "above")
+	end)
+	b.MouseLeave:Connect(function()
+		kit.hideTip(b)
+	end)
+	b.Activated:Connect(function()
+		onClick()
+		refresh()
+		kit.showTip(b, "above")
+		shown += 1
+		local mine = shown
+		task.delay(1.4, function()
+			if mine == shown then
+				kit.hideTip(b)
+			end
+		end)
+	end)
+	return b
+end
+
+-- A little block of a real material, to pick it by eye.
+local function swatch(material: Enum.Material): ViewportFrame
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundTransparency = 1
+	view.AnchorPoint = Vector2.new(0.5, 0.5)
+	view.Position = UDim2.fromScale(0.5, 0.5)
+	view.Size = UDim2.fromOffset(36, 32)
+	view.Ambient = Color3.fromRGB(200, 200, 200)
+	view.LightColor = Color3.fromRGB(255, 255, 255)
+	view.Active = false
+	local block = Instance.new("Part")
+	block.Anchored = true
+	block.Size = Vector3.new(7.3, 6.5, 1)
+	block.Material = material
+	block.Color = Color3.fromRGB(214, 190, 160)
+	block.Parent = view
+	local camera = Instance.new("Camera")
+	camera.FieldOfView = 30
+	camera.CFrame = CFrame.lookAt(Vector3.new(0, 0, 13), Vector3.zero)
+	camera.Parent = view
+	view.CurrentCamera = camera
+	return view
+end
+
 -- A row that scrolls sideways when it is too long for the drawer.
 local function strip(parent: Instance, order: number, height: number): ScrollingFrame
 	local s = Instance.new("ScrollingFrame")
@@ -66,7 +146,8 @@ local function strip(parent: Instance, order: number, height: number): Scrolling
 	s.AutomaticCanvasSize = Enum.AutomaticSize.X
 	s.CanvasSize = UDim2.new()
 	s.Size = UDim2.new(1, 0, 0, height)
-	kit.makeRow(s, 5).VerticalAlignment = Enum.VerticalAlignment.Top
+	kit.makeRow(s, 6).VerticalAlignment = Enum.VerticalAlignment.Top
+	kit.pad(s, 3, 3) -- room for the ring around the chosen one
 	s.Parent = parent
 	return s
 end
@@ -76,20 +157,20 @@ local function namedStrip(parent: Instance, order: number, name: string): Scroll
 	local row = Instance.new("Frame")
 	row.LayoutOrder = order
 	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, 0, 0, 30)
+	row.Size = UDim2.new(1, 0, 0, 46)
 	row.Parent = parent
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromOffset(76, 24)
+	label.Size = UDim2.fromOffset(76, 46)
 	label.Font = Enum.Font.Arcade
 	label.TextSize = 14
 	label.TextColor3 = kit.ACCENT
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Text = name
 	label.Parent = row
-	local s = strip(row, 1, 30)
+	local s = strip(row, 1, 46)
 	s.Position = UDim2.fromOffset(80, 0)
-	s.Size = UDim2.new(1, -80, 0, 30)
+	s.Size = UDim2.new(1, -80, 0, 46)
 	return s
 end
 
@@ -112,7 +193,7 @@ end
 
 local function furniturePage(parent: Instance): Frame
 	local p = page(parent)
-	local cats = strip(p, 1, 28)
+	local cats = strip(p, 1, 46)
 	local shelf = strip(p, 2, 64)
 	local tiles: { [string]: TextButton } = {}
 	local function filter()
@@ -124,7 +205,7 @@ local function furniturePage(parent: Instance): Frame
 	table.insert(refreshers, filter)
 	local names = { "all", table.unpack(Furniture.CATEGORIES) }
 	for i, name in ipairs(names) do
-		chip(cats, i, Text.get("cat." .. name), function()
+		picture(cats, i, name, Text.get("cat." .. name), function()
 			return category == name
 		end, function()
 			category = name
@@ -161,9 +242,9 @@ end
 
 local function lookPage(parent: Instance): Frame
 	local p = page(parent)
-	local targets = strip(p, 1, 28)
+	local targets = strip(p, 1, 46)
 	for i, name in ipairs({ "wall", "floor", "trim" }) do
-		chip(targets, i, Text.get("look." .. name), function()
+		picture(targets, i, if name == "floor" then "floorOnly" else name, Text.get("look." .. name), function()
 			return target == name
 		end, function()
 			target = name
@@ -175,10 +256,10 @@ local function lookPage(parent: Instance): Frame
 	-- Materials: one strip for the walls, one for the floor (trim is paint only).
 	local materials: { [string]: ScrollingFrame } = {}
 	for name, list in pairs({ wall = Looks.WALLS, floor = Looks.FLOORS }) do
-		local s = strip(p, 2, 28)
+		local s = strip(p, 2, 46)
 		materials[name] = s
 		for i, surface in ipairs(list) do
-			chip(s, i, Text.get("mat." .. surface.id), function()
+			picture(s, i, swatch((Enum.Material :: any)[surface.material]), Text.get("mat." .. surface.id), function()
 				return (look :: any)[name] == surface.id
 			end, function()
 				(look :: any)[name] = surface.id
@@ -244,25 +325,24 @@ local function vibePage(parent: Instance): Frame
 	end
 	local moods = namedStrip(p, 2, Text.get("vibe.light"))
 	for i, mood in ipairs(Looks.MOODS) do
-		local b = chip(moods, i, "   " .. Text.get("mood." .. mood.id), function()
+		local dot = Instance.new("Frame")
+		dot.AnchorPoint = Vector2.new(0.5, 0.5)
+		dot.Position = UDim2.fromScale(0.5, 0.5)
+		dot.Size = UDim2.fromOffset(26, 26)
+		dot.BackgroundColor3 = mood.swatch
+		dot.BorderSizePixel = 0
+		kit.round(dot, 13)
+		kit.outline(dot, kit.DARK, 1, 0.3)
+		picture(moods, i, dot, Text.get("mood." .. mood.id), function()
 			return vibe.mood == mood.id
 		end, function()
 			vibe.mood = mood.id
 			send()
-		end)
-		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0, 0.5)
-		dot.Position = UDim2.new(0, -2, 0.5, 0)
-		dot.Size = UDim2.fromOffset(12, 12)
-		dot.BackgroundColor3 = mood.swatch
-		dot.BorderSizePixel = 0
-		kit.round(dot, 6)
-		kit.outline(dot, kit.DARK, 1, 0.3)
-		dot.Parent = b
+		end).Size = UDim2.fromOffset(40, 40)
 	end
 	local fx = namedStrip(p, 3, Text.get("vibe.fx"))
 	for i, name in ipairs(Looks.EFFECTS) do
-		chip(fx, i, Text.get("fx." .. name), function()
+		picture(fx, i, name, Text.get("fx." .. name), function()
 			return vibe.fx[name] == true
 		end, function()
 			vibe.fx[name] = if vibe.fx[name] then nil else true
@@ -273,6 +353,45 @@ local function vibePage(parent: Instance): Frame
 end
 
 ----------------------------------------------------------------------------
+
+-- Shaping the floor: two tools, and the height of new floor.
+local function floorPage(parent: Instance): Frame
+	local p = page(parent)
+	local function send()
+		callbacks.onFloorTool(floorMode, floorLevel)
+	end
+	local tools = namedStrip(p, 1, Text.get("floor.tool"))
+	for i, mode in ipairs({ "add", "remove" }) do
+		picture(tools, i, mode, Text.get("floor." .. mode), function()
+			return floorMode == mode
+		end, function()
+			floorMode = if floorMode == mode then nil else mode
+			send()
+		end)
+	end
+	local heights = namedStrip(p, 2, Text.get("floor.height"))
+	for i, level in ipairs({ -1, 0, 1 }) do
+		picture(heights, i, ({ [-1] = "sunken", [0] = "normal", [1] = "raised" })[level], Text.get("floor.level" .. level), function()
+			return floorLevel == level
+		end, function()
+			floorLevel = level
+			floorMode = "add"
+			send()
+		end)
+	end
+	local hint = Instance.new("TextLabel")
+	hint.LayoutOrder = 3
+	hint.BackgroundTransparency = 1
+	hint.Size = UDim2.new(1, 0, 0, 20)
+	hint.Font = Enum.Font.Arcade
+	hint.TextSize = 13
+	hint.TextColor3 = kit.LIGHT
+	hint.TextTransparency = 0.3
+	hint.TextXAlignment = Enum.TextXAlignment.Left
+	hint.Text = Text.get("floor.pick")
+	hint.Parent = p
+	return p
+end
 
 function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	kit, callbacks = hudKit, cb
@@ -289,33 +408,38 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	local tabs = Instance.new("Frame")
 	tabs.LayoutOrder = 1
 	tabs.BackgroundTransparency = 1
-	tabs.Size = UDim2.new(1, 0, 0, 26)
+	tabs.Size = UDim2.new(1, 0, 0, 42)
 	kit.makeRow(tabs, 6)
 	tabs.Parent = panel
 	local body = Instance.new("Frame")
 	body.LayoutOrder = 2
 	body.BackgroundTransparency = 1
-	body.Size = UDim2.new(1, 0, 0, 98)
+	body.Size = UDim2.new(1, 0, 0, 148)
 	body.Parent = panel
 
-	local pages = { furniture = furniturePage(body), look = lookPage(body), vibe = vibePage(body) }
+	local pages = { furniture = furniturePage(body), floor = floorPage(body), look = lookPage(body), vibe = vibePage(body) }
 	local open = "furniture"
-	for i, name in ipairs({ "furniture", "look", "vibe" }) do
-		local b = chip(tabs, i, Text.get("tab." .. name), function()
+	for i, name in ipairs({ "furniture", "floor", "look", "vibe" }) do
+		local b = picture(tabs, i, name, Text.get("tab." .. name), function()
 			return open == name
 		end, function()
 			open = name
 			if name ~= "furniture" then
 				callbacks.onLeaveFurniture() -- stop placing while choosing colours or music
 			end
+			if name ~= "floor" and floorMode then
+				floorMode = nil
+				callbacks.onFloorTool(nil, floorLevel)
+			end
 		end)
-		b.Size = UDim2.fromOffset(0, 26)
-		b.TextSize = 16
+		b.Size = UDim2.fromOffset(60, 40)
 	end
 	table.insert(refreshers, function()
 		for name, p in pairs(pages) do
 			p.Visible = open == name
 		end
+		-- Only as tall as the open page needs.
+		body.Size = UDim2.new(1, 0, 0, ({ furniture = 118, floor = 122, look = 132, vibe = 148 })[open])
 	end)
 	refresh()
 	return panel
@@ -329,6 +453,14 @@ function Drawer.setRoom(newLook: any?, newVibe: any?)
 	if newVibe ~= nil then
 		vibe = Looks.cleanVibe(newVibe)
 	end
+	if kit then
+		refresh()
+	end
+end
+
+-- The floor tool was put down some other way (Esc, leaving edit mode).
+function Drawer.clearFloorTool()
+	floorMode = nil
 	if kit then
 		refresh()
 	end

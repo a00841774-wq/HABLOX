@@ -25,6 +25,9 @@ local Walk = require(script.Parent.Walk)
 local Music = require(script.Parent.Music)
 local Vibe = require(script.Parent.Vibe)
 local Drawer = require(script.Parent.Drawer)
+local Leak = require(script.Parent.Leak)
+local Suites = require(Shared.Suites)
+local Pricing = require(Shared.Pricing)
 
 local player = Players.LocalPlayer
 local remote = ReplicatedStorage:WaitForChild("HabloxRemote") :: RemoteEvent
@@ -282,7 +285,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	camera.FieldOfView = CAMERA_FOV
 	-- While editing, the drawer sits over the bottom of the screen: slide the
 	-- view down a little so the whole room stays above it.
-	editShift += ((if editing then 0.16 else 0) - editShift) * blend
+	editShift += ((if editing then 0.14 else 0) - editShift) * blend
 	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus) * CFrame.new(0, -camDistance * EDIT_SHIFT_SPAN * editShift, 0)
 	-- From far away Roblox stops drawing lamp light, and the hotel's dark wood
 	-- needs a little more of it: make up for both.
@@ -472,10 +475,20 @@ local function setPlacing(typeId: string?)
 end
 
 -- Switches between playing (walk, sit, use things) and editing the room.
+-- Stops picking a spot for a new door (filled in further down).
+local stopDoorPick = function() end
+
+local doorPrice: number? = nil -- what a door to a new room costs (nil: not ours, or full)
+local tileCount = 0 -- floor tiles in our room, for the price of more
+-- Puts the floor tool down (filled in further down).
+local stopFloorTool = function() end
+
 local function setEditing(on: boolean)
 	editing = on
 	Vibe.setEditing(on)
 	stopEmote()
+	stopDoorPick()
+	stopFloorTool()
 	setPlacing(nil)
 	selectItem(nil)
 	Hud.showPlayer(nil)
@@ -517,10 +530,14 @@ function handlers.snapshot(data)
 	end
 	previewGrow(nil)
 	clearGhost()
+	stopDoorPick()
+	doorPrice, tileCount = data.doorPrice, data.tiles or 0
+	stopFloorTool()
 	Feel.hover(nil, nil)
 	Feel.init(grid)
 	Hud.setRoom(data)
 	Vibe.set(roomId, grid, data.vibe)
+	Leak.setRoom(roomId)
 	Drawer.setRoom(data.layout.look or {}, data.vibe or {})
 	Music.setHere(data.title ~= nil and data.title.key == "room.lobby")
 end
@@ -542,6 +559,11 @@ end
 function handlers.vibe(vibe)
 	Vibe.set(roomId, grid, vibe)
 	Drawer.setRoom(nil, vibe)
+end
+
+-- A suite's door opened in this hallway.
+function handlers.doorBurst(spot)
+	Leak.burst(spot)
 end
 
 function handlers.roomList(entries)
@@ -780,6 +802,350 @@ local function rotateNow()
 end
 
 ----------------------------------------------------------------------------
+-- A new door: the owner picks its spot, on any edge of the room
+----------------------------------------------------------------------------
+
+local doorPick: { kind: string, price: number, wall: string?, x: number?, y: number? }? = nil
+local doorGhost: Model? = nil
+local doorGhostKey = ""
+
+local function clearDoorGhost()
+	if doorGhost then
+		doorGhost:Destroy()
+		doorGhost = nil
+	end
+	doorGhostKey = ""
+end
+
+-- Where the pointer is on the floor's own level, as tile numbers with
+-- fractions (also outside the room).
+local function floorPoint(point: Vector2): (number?, number?)
+	local camera = Workspace.CurrentCamera :: Camera
+	local ray = camera:ViewportPointToRay(point.X, point.Y)
+	if math.abs(ray.Direction.Y) < 0.001 then
+		return nil, nil
+	end
+	local origin = World3D.originOf(grid)
+	local hit = ray.Origin + ray.Direction * ((origin.Y - ray.Origin.Y) / ray.Direction.Y)
+	return (hit.X - origin.X) / World3D.TILE, (hit.Z - origin.Z) / World3D.TILE
+end
+
+-- The room's shape, the way shared/Suites reads it.
+local function shapeNow(): any
+	local rows = {}
+	for y = 0, grid.depth - 1 do
+		local row = {}
+		for x = 0, grid.width - 1 do
+			local h = RoomGrid.height(grid, x, y)
+			table.insert(row, if h == nil then "x" elseif h < 0 then "a" else tostring(h))
+		end
+		table.insert(rows, table.concat(row))
+	end
+	return { heights = rows }
+end
+
+-- The door spot under the pointer: an edge tile and the side of it the
+-- pointer is closest to, and what is wrong with it (if anything).
+local SIDE_OF = { x = Vector2.new(-1, 0), fx = Vector2.new(1, 0), z = Vector2.new(0, -1), fz = Vector2.new(0, 1) }
+local function doorSpotAt(point: Vector2): (string?, number?, number?, string?)
+	local fx, fy = floorPoint(point)
+	if not fx or not fy or fx < -1 or fy < -1 or fx > grid.width + 1 or fy > grid.depth + 1 then
+		return nil, nil, nil, nil
+	end
+	local tx, ty = math.clamp(math.floor(fx), 0, grid.width - 1), math.clamp(math.floor(fy), 0, grid.depth - 1)
+	local sides = Suites.openSides(shapeNow(), tx, ty)
+	local wall: string? = nil
+	local best = -math.huge
+	local off = Vector2.new(fx - (tx + 0.5), fy - (ty + 0.5))
+	for _, side in ipairs(sides) do
+		local score = off:Dot(SIDE_OF[side])
+		if score > best then
+			wall, best = side, score
+		end
+	end
+	if not wall then
+		return nil, nil, nil, nil
+	end
+	local why: string? = nil
+	if state and RoomRules.itemAt(state, tx, ty) then
+		why = "notice.doorBlocked"
+	end
+	for _, door in ipairs(grid.doors) do
+		if math.max(math.abs(door.x - tx), math.abs(door.y - ty)) < 2 then
+			why = "notice.doorClose"
+		end
+	end
+	return wall, tx, ty, why
+end
+
+-- A see-through door where the new one would stand.
+local function showDoorGhost(wall: string?, x: number?, y: number?, bad: boolean)
+	if not wall or not x or not y then
+		clearDoorGhost()
+		return
+	end
+	local key = wall .. ":" .. x .. ":" .. y .. ":" .. tostring(bad)
+	if key == doorGhostKey then
+		return
+	end
+	clearDoorGhost()
+	local T = World3D.TILE
+	local mid = World3D.tileCenter(grid, x, y)
+	local color = if bad then Color3.fromRGB(255, 96, 84) else Color3.fromRGB(120, 230, 170)
+	local model = Instance.new("Model")
+	model.Name = "DoorGhost"
+	local function block(size: Vector3, center: Vector3)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		p.Material = Enum.Material.Neon
+		p.Color = color
+		p.Transparency = 0.15
+		p.Size = size
+		p.Position = center
+		p.Parent = model
+	end
+	block(Vector3.new(T - 0.3, 0.2, T - 0.3), mid + Vector3.new(0, 0.1, 0))
+	local out = T / 2 - 0.25
+	if wall == "x" or wall == "fx" then
+		block(Vector3.new(0.5, 7.5, T - 0.6), mid + Vector3.new(if wall == "x" then -out else out, 3.75, 0))
+	else
+		block(Vector3.new(T - 0.6, 7.5, 0.5), mid + Vector3.new(0, 3.75, if wall == "z" then -out else out))
+	end
+	model.Parent = Workspace
+	doorGhost, doorGhostKey = model, key
+end
+
+local function setDoorPick(kind: string?, price: number?)
+	clearDoorGhost()
+	if kind and price then
+		doorPick = { kind = kind, price = price }
+		Hud.showSuite(nil)
+		Hud.showDoorPick({ price = price, chosen = false })
+		Drawer.setPlacing("door")
+	else
+		if doorPick then
+			Drawer.setPlacing(nil)
+		end
+		doorPick = nil
+		Hud.showDoorPick(nil)
+	end
+end
+
+stopDoorPick = function()
+	setDoorPick(nil)
+end
+
+-- The pointer moved (shows where it would go) or clicked (chooses the spot).
+local function doorPickAt(point: Vector2, choose: boolean)
+	local picking = doorPick
+	if not picking then
+		return
+	end
+	local wall, x, y, why = doorSpotAt(point)
+	if choose then
+		if wall and not why then
+			picking.wall, picking.x, picking.y = wall, x, y
+			Feel.play("click")
+		elseif wall then
+			Feel.play("toggle")
+		end
+		Hud.showDoorPick({ price = picking.price, chosen = picking.wall ~= nil, why = if wall then why else nil })
+	end
+	if wall and (choose or not picking.wall) then
+		showDoorGhost(wall, x, y, why ~= nil)
+	elseif picking.wall then
+		showDoorGhost(picking.wall, picking.x, picking.y, false)
+	else
+		clearDoorGhost()
+	end
+end
+
+----------------------------------------------------------------------------
+-- The floor tools: click two squares, and everything between them becomes
+-- floor (or stops being floor). The price shows before anything is bought.
+----------------------------------------------------------------------------
+
+type Corner = { x: number, y: number }
+local floorTool: { mode: string, level: number, first: Corner?, second: Corner? }? = nil
+local floorSquares: Model? = nil -- where floor could go
+local floorPreview: Model? = nil -- what the two corners would change
+local floorPreviewKey = ""
+local MAX_SIDE = Suites.MAX_SIZE
+
+local function flat(parent: Instance, x: number, y: number, color: Color3, transparency: number, lift: number)
+	local T = World3D.TILE
+	local origin = World3D.originOf(grid)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Transparency = transparency
+	p.Size = Vector3.new(T - 0.5, 0.15, T - 0.5)
+	p.Position = Vector3.new(origin.X + (x + 0.5) * T, origin.Y + lift, origin.Z + (y + 0.5) * T)
+	p.Parent = parent
+end
+
+local function clearFloorPreview()
+	if floorPreview then
+		floorPreview:Destroy()
+		floorPreview = nil
+	end
+	floorPreviewKey = ""
+end
+
+-- Faint squares in the dark around the room: every place floor could go.
+local function showFloorSquares(on: boolean)
+	if floorSquares then
+		floorSquares:Destroy()
+		floorSquares = nil
+	end
+	if not on then
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "FloorSquares"
+	for y = grid.depth - MAX_SIDE, MAX_SIDE - 1 do
+		for x = grid.width - MAX_SIDE, MAX_SIDE - 1 do
+			if not RoomGrid.exists(grid, x, y) then
+				-- Only near the room: a wall of squares would be too much.
+				local near = false
+				for dy = -2, 2 do
+					for dx = -2, 2 do
+						near = near or RoomGrid.exists(grid, x + dx, y + dy)
+					end
+				end
+				if near then
+					flat(model, x, y, Color3.fromRGB(150, 160, 190), 0.82, 0)
+				end
+			end
+		end
+	end
+	model.Parent = Workspace
+	floorSquares = model
+end
+
+-- What the rectangle between two corners would do, and what it costs.
+local function floorOffer(tool: any, a: Corner, b: Corner): (number, number, number)
+	local added, changed, removed = 0, 0, 0
+	for y = math.min(a.y, b.y), math.max(a.y, b.y) do
+		for x = math.min(a.x, b.x), math.max(a.x, b.x) do
+			local h = RoomGrid.height(grid, x, y)
+			if tool.mode == "add" and h == nil then
+				added += 1
+			elseif tool.mode == "add" and h ~= tool.level then
+				changed += 1
+			elseif tool.mode == "remove" and h ~= nil then
+				removed += 1
+			end
+		end
+	end
+	return added, changed, removed
+end
+
+local function showFloorOffer()
+	local tool = floorTool
+	if not tool then
+		Hud.showOffer(nil)
+		return
+	end
+	local title = Text.get(if tool.mode == "add" then "floor.titleAdd" else "floor.titleRemove")
+	if not tool.first or not tool.second then
+		Hud.showOffer({ title = title, help = Text.get(if tool.first then "floor.second" else "floor.first"), button = "", ready = false })
+		return
+	end
+	local added, changed, removed = floorOffer(tool, tool.first, tool.second)
+	local button = if added > 0
+		then Text.get("floor.buy", { tiles = added, n = Pricing.tiles(tileCount, added) })
+		elseif changed > 0 then Text.get("floor.level")
+		elseif removed > 0 then Text.get("floor.refund", { tiles = removed, n = Pricing.tiles(tileCount - removed, removed) })
+		else ""
+	Hud.showOffer({ title = title, help = Text.get(if button == "" then "floor.none" else "floor.ready"), button = button, ready = button ~= "" })
+end
+
+local function showFloorPreview(tool: any, a: Corner, b: Corner)
+	local key = string.format("%s:%d:%d:%d:%d:%d", tool.mode, tool.level, a.x, a.y, b.x, b.y)
+	if key == floorPreviewKey then
+		return
+	end
+	clearFloorPreview()
+	local model = Instance.new("Model")
+	model.Name = "FloorPreview"
+	local x0, x1, y0, y1 = math.min(a.x, b.x), math.max(a.x, b.x), math.min(a.y, b.y), math.max(a.y, b.y)
+	if x1 - x0 < MAX_SIDE and y1 - y0 < MAX_SIDE then
+		for y = y0, y1 do
+			for x = x0, x1 do
+				local h = RoomGrid.height(grid, x, y)
+				if tool.mode == "add" and h ~= tool.level then
+					flat(model, x, y, Color3.fromRGB(120, 230, 170), 0.25, tool.level * World3D.STEP + 0.12)
+				elseif tool.mode == "remove" and h ~= nil then
+					flat(model, x, y, Color3.fromRGB(255, 96, 84), 0.25, h * World3D.STEP + 0.12)
+				end
+			end
+		end
+	end
+	model.Parent = Workspace
+	floorPreview, floorPreviewKey = model, key
+end
+
+local function setFloorTool(mode: string?, level: number?)
+	clearFloorPreview()
+	if mode then
+		floorTool = { mode = mode, level = level or 0 }
+		showFloorSquares(mode == "add")
+		showFloorOffer()
+	else
+		if floorTool then
+			Hud.showOffer(nil)
+			Drawer.clearFloorTool()
+		end
+		floorTool = nil
+		showFloorSquares(false)
+	end
+end
+stopFloorTool = function()
+	setFloorTool(nil)
+end
+
+-- The pointer moved (shows the rectangle so far) or clicked (sets a corner).
+local function floorToolAt(point: Vector2, choose: boolean)
+	local tool = floorTool
+	local fx, fy = floorPoint(point)
+	if not tool or not fx or not fy then
+		return
+	end
+	local at: Corner = { x = math.floor(fx), y = math.floor(fy) }
+	if at.x < grid.width - MAX_SIDE or at.y < grid.depth - MAX_SIDE or at.x >= MAX_SIDE or at.y >= MAX_SIDE then
+		return
+	end
+	if choose then
+		Feel.play("click")
+		if tool.first and not tool.second then
+			tool.second = at
+		else
+			tool.first, tool.second = at, nil
+		end
+		showFloorOffer()
+	end
+	if tool.first then
+		showFloorPreview(tool, tool.first, tool.second or at)
+	else
+		showFloorPreview(tool, at, at)
+	end
+end
+
+local function buyFloor()
+	local tool = floorTool
+	if tool and tool.first and tool.second then
+		send("tiles", { mode = tool.mode, level = tool.level, x0 = tool.first.x, y0 = tool.first.y, x1 = tool.second.x, y1 = tool.second.y })
+		tool.first, tool.second = nil, nil
+		clearFloorPreview()
+		showFloorOffer()
+	end
+end
+
+----------------------------------------------------------------------------
 -- Controls
 ----------------------------------------------------------------------------
 
@@ -866,8 +1232,29 @@ Hud.build(gui, {
 	onGrow = function(side: string)
 		send("grow", { side = side })
 	end,
-	onAddRoom = function(kind: string)
-		send("addRoom", { kind = kind })
+	onAddRoom = function(kind: string, price: number)
+		Feel.play("ui")
+		setPlacing(nil)
+		selectItem(nil)
+		setDoorPick(kind, price)
+	end,
+	onDoorBuy = function()
+		local picking = doorPick
+		if picking and picking.wall then
+			send("addRoom", { kind = picking.kind, wall = picking.wall, x = picking.x, y = picking.y })
+			setDoorPick(nil)
+		elseif floorTool then
+			buyFloor()
+		end
+	end,
+	onDoorCancel = function()
+		Feel.play("ui")
+		setDoorPick(nil)
+		setFloorTool(nil)
+	end,
+	onFounder = function(data)
+		Feel.play("ui")
+		send("founder", data)
 	end,
 	onSetMode = function(mode: string)
 		Feel.play("ui")
@@ -882,7 +1269,7 @@ Hud.build(gui, {
 		send("answer", { userId = userId, reply = reply })
 	end,
 	onTestCoins = function()
-		send("testCoins")
+		send("founder", { power = "money", kind = "monies", amount = 1000 })
 	end,
 	onZoom = function(step: number)
 		Feel.play("ui")
@@ -901,6 +1288,22 @@ Hud.build(gui, {
 Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
 	onPickFurniture = function(typeId: string)
 		Feel.play("ui")
+		if Furniture.defs[typeId].special == "door" then
+			-- Not placed like the rest: it opens a new room, and costs Monies.
+			setPlacing(nil)
+			selectItem(nil)
+			setFloorTool(nil)
+			if doorPick then
+				setDoorPick(nil)
+			elseif doorPrice then
+				setDoorPick("room", doorPrice)
+			else
+				Hud.toast(Text.get("notice.maxRooms"))
+			end
+			return
+		end
+		setDoorPick(nil)
+		setFloorTool(nil)
 		if placing and placing.typeId == typeId then
 			setPlacing(nil)
 		else
@@ -909,6 +1312,18 @@ Hud.addEditOnly(Drawer.build(gui, Hud.kit, {
 	end,
 	onLeaveFurniture = function()
 		setPlacing(nil)
+		setDoorPick(nil)
+	end,
+	onFloorTool = function(mode: string?, level: number)
+		Feel.play("ui")
+		setPlacing(nil)
+		selectItem(nil)
+		setDoorPick(nil)
+		if mode then
+			setFloorTool(mode, level)
+		else
+			setFloorTool(nil)
+		end
 	end,
 	onLook = function(look)
 		Feel.play("ui")
@@ -956,6 +1371,14 @@ local function onClick(point: Vector2)
 	end
 	Hud.showPlayer(nil)
 	Hud.showLift(nil)
+	if doorPick then
+		doorPickAt(point, true)
+		return
+	end
+	if floorTool then
+		floorToolAt(point, true)
+		return
+	end
 	local tx, ty, itemId, onDoor = pick(point)
 	if placing then
 		if tx and ty then
@@ -1033,6 +1456,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		elseif input.KeyCode == Enum.KeyCode.Escape then
 			cancelDrag()
 			setPlacing(nil)
+			setDoorPick(nil)
+			setFloorTool(nil)
 			selectItem(nil)
 			Hud.showPlayer(nil)
 		end
@@ -1098,6 +1523,16 @@ UserInputService.InputChanged:Connect(function(input, processed)
 	elseif input.UserInputType == Enum.UserInputType.MouseMovement then
 		if drag then
 			dragTo(screenPoint(nil))
+			return
+		end
+		if doorPick then
+			Feel.hover(nil, nil)
+			doorPickAt(screenPoint(nil), false)
+			return
+		end
+		if floorTool then
+			Feel.hover(nil, nil)
+			floorToolAt(screenPoint(nil), false)
 			return
 		end
 		if placing then

@@ -192,6 +192,10 @@ function Music.setHere(on: boolean)
 	end
 end
 
+function Music.isMuted(): boolean
+	return muted
+end
+
 function Music.setMuted(on: boolean)
 	if muted ~= on then
 		muted = on

@@ -21,7 +21,7 @@ local PANEL = Color3.fromRGB(38, 29, 31)
 local TILE = Color3.fromRGB(72, 56, 56)
 local LIGHT = Color3.fromRGB(240, 232, 214)
 local ACCENT = Color3.fromRGB(255, 196, 61)
-local BAR_HEIGHT = 64
+local BAR_HEIGHT = 78
 local GLASS = 0.14 -- how see-through the dark panels are
 
 local callbacks
@@ -51,6 +51,11 @@ local bellPanel: Frame
 local bells: { any } = {} -- visitors waiting at our door, first come first served
 local ownerButtons: { GuiObject } = {} -- in the player menu, only in our own suite
 local placingPanel: Frame
+local doorPanel: Frame
+local doorHelp: TextLabel
+local doorTitle: TextLabel
+local doorBuy: TextButton
+local founderPanel: Frame
 local placingLabel: TextLabel
 local toastLabel: TextLabel
 local toastToken = 0
@@ -259,6 +264,27 @@ local function makeTitle(parent: Instance): TextLabel
 	return t
 end
 
+-- Writes a button's name under its picture, so nobody has to guess.
+local function labelled(b: GuiObject, text: string, width: number)
+	local size = b.Size.Y.Offset
+	b.Size = UDim2.fromOffset(width, size + 14)
+	local image = b:FindFirstChild("Icon")
+	if image and image:IsA("GuiObject") then
+		image.Position = UDim2.new(0.5, 0, 0.5, -7)
+	end
+	local t = Instance.new("TextLabel")
+	t.Name = "Label"
+	t.BackgroundTransparency = 1
+	t.AnchorPoint = Vector2.new(0.5, 1)
+	t.Position = UDim2.new(0.5, 0, 1, -2)
+	t.Size = UDim2.new(1, 0, 0, 14)
+	t.Font = Enum.Font.Arcade
+	t.TextSize = 13
+	t.TextColor3 = LIGHT
+	t.Text = text
+	t.Parent = b
+end
+
 -- A small picture of a furniture piece for its button.
 local function preview(typeId: string, size: number): Frame
 	local def = Furniture.defs[typeId]
@@ -311,6 +337,7 @@ function Hud.build(gui: ScreenGui, cb)
 	end)
 	editButton.Name = "EditRoom"
 	editButton.Visible = false
+	labelled(editButton, Text.get("dock.edit"), 84)
 	local emotes = dockButton("smile", "tip.emotes", function()
 		sayTray.Visible = false
 		emoteTray.Visible = not emoteTray.Visible
@@ -319,26 +346,30 @@ function Hud.build(gui: ScreenGui, cb)
 		Hud.focusChat()
 	end)
 	playOnly = { emotes, say } -- their trays sit where the furniture shelf is
-	dockButton("phone", "tip.phone", function()
-		Hud.toast(Text.get("notice.soon.phone"))
-	end)
-	dockOrder += 1
-	local gap = Instance.new("Frame")
-	gap.LayoutOrder = dockOrder
-	gap.Size = UDim2.fromOffset(2, 32)
-	gap.BackgroundColor3 = LIGHT
-	gap.BackgroundTransparency = 0.8
-	gap.BorderSizePixel = 0
-	gap.Parent = dock
-	for _, info in ipairs({
+	labelled(emotes, Text.get("dock.emotes"), 72)
+	labelled(say, Text.get("dock.say"), 72)
+	-- The camera buttons are small and out of the way, on the right edge
+	-- (the mouse wheel and Q / E do the same).
+	local views = glass("Camera", gui)
+	views.AnchorPoint = Vector2.new(1, 0.5)
+	views.Position = UDim2.new(1, -8, 0.5, 0)
+	views.BackgroundTransparency = 0.35
+	pad(views, 3, 3)
+	local viewList = Instance.new("UIListLayout")
+	viewList.Padding = UDim.new(0, 2)
+	viewList.SortOrder = Enum.SortOrder.LayoutOrder
+	viewList.Parent = views
+	for i, info in ipairs({
 		{ "minus", "tip.zoomOut", "onZoom", -1 },
 		{ "plus", "tip.zoomIn", "onZoom", 1 },
 		{ "rotate_left", "tip.turnLeft", "onTurn", -1 },
 		{ "rotate_right", "tip.turnRight", "onTurn", 1 },
 	} :: { { any } }) do
-		dockButton(info[1], info[2], function()
+		local b = iconButton(info[1], Text.get(info[2]), "left", 34, function()
 			callbacks[info[3]](info[4])
-		end).Size = UDim2.fromOffset(40, 40)
+		end)
+		b.LayoutOrder = i
+		b.Parent = views
 	end
 
 	emoteTray = makeTray("Emotes")
@@ -480,6 +511,112 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 	end
 
+	-- Panel while picking the spot for a new door.
+	doorPanel = makePanel("DoorPick", gui)
+	doorPanel.AnchorPoint = Vector2.new(1, 0)
+	doorPanel.Position = UDim2.new(1, -12, 0, 64)
+	doorTitle = makeTitle(doorPanel)
+	doorHelp = makeTitle(doorPanel)
+	doorHelp.TextSize = 14
+	doorHelp.TextColor3 = LIGHT
+	doorHelp.LayoutOrder = 2
+	local doorRow = Instance.new("Frame")
+	doorRow.BackgroundTransparency = 1
+	doorRow.AutomaticSize = Enum.AutomaticSize.XY
+	doorRow.LayoutOrder = 3
+	makeRow(doorRow, 8)
+	doorRow.Parent = doorPanel
+	doorBuy = makeButton("", 250)
+	doorBuy.Name = "Buy"
+	doorBuy.LayoutOrder = 1
+	doorBuy.Parent = doorRow
+	doorBuy.Activated:Connect(function()
+		callbacks.onDoorBuy()
+	end)
+	local doorCancel = makeButton(Text.get("door.cancel"), 90)
+	doorCancel.Name = "Cancel"
+	doorCancel.LayoutOrder = 2
+	doorCancel.Parent = doorRow
+	doorCancel.Activated:Connect(function()
+		callbacks.onDoorCancel()
+	end)
+
+	-- The founder's powers. The button only shows for the founder, and the
+	-- server checks again every time one is used.
+	founderPanel = makePanel("Founder", gui)
+	founderPanel.AnchorPoint = Vector2.new(1, 0)
+	founderPanel.Position = UDim2.new(1, -12, 0, 64)
+	makeTitle(founderPanel).Text = Text.get("founder.title")
+	local gifts = { { "monies", 1000 }, { "monies", 10000 }, { "habloxs", 100 }, { "habloxs", 1000 } }
+	local giftRow = Instance.new("Frame")
+	giftRow.BackgroundTransparency = 1
+	giftRow.AutomaticSize = Enum.AutomaticSize.XY
+	giftRow.LayoutOrder = 2
+	local giftGrid = Instance.new("UIGridLayout")
+	giftGrid.CellSize = UDim2.fromOffset(176, 30)
+	giftGrid.CellPadding = UDim2.fromOffset(8, 8)
+	giftGrid.FillDirectionMaxCells = 2
+	giftGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	giftGrid.Parent = giftRow
+	giftRow.Parent = founderPanel
+	for i, gift in ipairs(gifts) do
+		local b = makeButton(Text.get("founder." .. gift[1], { n = gift[2] }), 176)
+		b.Name = "Give_" .. gift[1] .. "_" .. gift[2]
+		b.LayoutOrder = i
+		b.Parent = giftRow
+		b.Activated:Connect(function()
+			callbacks.onFounder({ power = "money", kind = gift[1], amount = gift[2] })
+		end)
+	end
+	local bagNote = makeTitle(founderPanel)
+	bagNote.TextSize = 14
+	bagNote.TextColor3 = LIGHT
+	bagNote.LayoutOrder = 3
+	bagNote.Text = Text.get("founder.furniture")
+	local shelf = Instance.new("ScrollingFrame")
+	shelf.Name = "Shelf"
+	shelf.BackgroundTransparency = 1
+	shelf.BorderSizePixel = 0
+	shelf.Size = UDim2.fromOffset(360, 60)
+	shelf.CanvasSize = UDim2.new()
+	shelf.AutomaticCanvasSize = Enum.AutomaticSize.X
+	shelf.ScrollingDirection = Enum.ScrollingDirection.X
+	shelf.ScrollBarThickness = 4
+	shelf.ScrollBarImageColor3 = ACCENT
+	shelf.LayoutOrder = 4
+	makeRow(shelf, 6)
+	shelf.Parent = founderPanel
+	for i, typeId in ipairs(Furniture.order) do
+		if not Furniture.defs[typeId].hotel then
+			local b = Instance.new("TextButton")
+			b.Name = typeId
+			b.LayoutOrder = i
+			b.Size = UDim2.fromOffset(50, 50)
+			b.BackgroundColor3 = TILE
+			b.BorderSizePixel = 0
+			b.Text = ""
+			round(b, 8)
+			preview(typeId, 50).Parent = b
+			b:SetAttribute("Tip", Furniture.defs[typeId].name)
+			b.MouseEnter:Connect(function()
+				showTip(b, "below")
+			end)
+			b.MouseLeave:Connect(function()
+				hideTip(b)
+			end)
+			b.Activated:Connect(function()
+				callbacks.onFounder({ power = "item", type = typeId, count = 1 })
+			end)
+			b.Parent = shelf
+		end
+	end
+	local founderClose = makeButton(Text.get("founder.close"), 90)
+	founderClose.LayoutOrder = 5
+	founderClose.Parent = founderPanel
+	founderClose.Activated:Connect(function()
+		founderPanel.Visible = false
+	end)
+
 	-- Panel while placing a piece.
 	placingPanel = makePanel("Placing", gui)
 	placingPanel.AnchorPoint = Vector2.new(1, 0)
@@ -544,19 +681,20 @@ function Hud.build(gui: ScreenGui, cb)
 	stripList.Padding = UDim.new(0, 4)
 	stripList.SortOrder = Enum.SortOrder.LayoutOrder
 	stripList.Parent = strip
-	local function stripButton(order: number, icon: string, tip: string, onClick: () -> ())
+	local function stripButton(order: number, icon: string, tip: string, label: string, onClick: () -> ())
 		local b = iconButton(icon, Text.get(tip), "right", 48, onClick)
 		b.LayoutOrder = order
 		b.Parent = strip
+		labelled(b, Text.get(label), 76)
 	end
-	stripButton(1, "elevator", "tip.places", function()
+	stripButton(1, "elevator", "tip.places", "dock.places", function()
 		if roomsPanel.Visible then
 			Hud.showRooms(nil)
 		else
 			callbacks.onOpenRooms()
 		end
 	end)
-	stripButton(2, "key", "tip.home", function()
+	stripButton(2, "key", "tip.home", "dock.home", function()
 		if suitePanel.Visible then
 			Hud.showSuite(nil)
 		elseif inMySuite then
@@ -565,16 +703,10 @@ function Hud.build(gui: ScreenGui, cb)
 			callbacks.onGoHome()
 		end
 	end)
-	stripButton(3, "bag", "tip.shop", function()
-		Hud.toast(Text.get("notice.soon.shop"))
-	end)
-	stripButton(4, "suitcase", "tip.bag", function()
-		Hud.toast(Text.get("notice.soon.bag"))
-	end)
 
 	roomsPanel = makePanel("RoomBrowser", gui)
 	roomsPanel.AnchorPoint = Vector2.new(0, 0.5)
-	roomsPanel.Position = UDim2.new(0, 76, 0.45, 0)
+	roomsPanel.Position = UDim2.new(0, 104, 0.45, 0)
 	makeTitle(roomsPanel).Text = Text.get("tip.places")
 	roomsList = Instance.new("Frame")
 	roomsList.Name = "List"
@@ -653,10 +785,15 @@ function Hud.build(gui: ScreenGui, cb)
 	off.ZIndex = 2
 	off.Parent = speaker
 
-	testButton = iconButton("gift", Text.get("tip.test"), "below", 32, function()
-		callbacks.onTestCoins()
+	testButton = iconButton("gift", Text.get("tip.founder"), "below", 32, function()
+		founderPanel.Visible = not founderPanel.Visible
+		if founderPanel.Visible then
+			selectionPanel.Visible = false
+			placingPanel.Visible = false
+			Hud.showDoorPick(nil)
+		end
 	end)
-	testButton.Name = "TestCoins"
+	testButton.Name = "Founder"
 	testButton.LayoutOrder = 10
 	testButton.Visible = false
 	testButton.Parent = wallet
@@ -664,7 +801,7 @@ function Hud.build(gui: ScreenGui, cb)
 	-- Smaller on small screens.
 	local function fit()
 		local size = math.clamp(math.min(gui.AbsoluteSize.X / 900, gui.AbsoluteSize.Y / 560), 0.7, 1)
-		for _, piece in ipairs({ dock, strip, card, wallet }) do
+		for _, piece in ipairs({ dock, strip, card, wallet, views }) do
 			local scale = piece:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 			scale.Scale = size
 			scale.Parent = piece
@@ -758,6 +895,10 @@ function Hud.setEditing(on: boolean)
 	icon.ImageRectOffset = IconSheet[if on then "tick" else "hammer"]
 	hideTip(editButton)
 	editButton:SetAttribute("Tip", Text.get(if on then "tip.done" else "tip.edit"))
+	local label = editButton:FindFirstChild("Label")
+	if label and label:IsA("TextLabel") then
+		label.Text = Text.get(if on then "dock.done" else "dock.edit")
+	end
 end
 
 -- Shows which room we're in. data = the server's snapshot.
@@ -808,7 +949,10 @@ function Hud.setWallet(data)
 		end
 		purse.goal = amount
 	end
-	testButton.Visible = data.studio
+	testButton.Visible = data.founder == true
+	if not data.founder then
+		founderPanel.Visible = false
+	end
 end
 
 local function makeLine(order: number): Frame
@@ -881,43 +1025,7 @@ function Hud.showSuite(data)
 	playerPanel.Visible = false
 	makeNote(1, Text.get("suite.info", { w = data.width, d = data.depth, floor = Text.get("floor." .. data.floor), rooms = data.rooms, max = Suites.MAX_ROOMS }))
 
-	local price = Pricing.grow(data.steps)
-	if price then
-		makeNote(2, Text.get("suite.grow", { n = price }), ACCENT)
-		-- Laid out like the room on the screen: back sides above, front below.
-		local lines = { back = makeLine(3), front = makeLine(4) }
-		for _, side in ipairs({ "+x", "-x", "+y", "-y" }) do
-			local size = if side == "+x" or side == "-x" then data.width else data.depth
-			if size < Suites.MAX_SIZE then
-				local label = callbacks.sideLabel(side)
-				local line = if string.find(label, "back") then lines.back else lines.front
-				payButton(line, if string.find(label, "Left") then 1 else 2, "Grow" .. side, Text.get(label), price, function()
-					callbacks.onPreviewGrow(side)
-				end, function()
-					callbacks.onGrow(side)
-				end)
-			end
-		end
-	else
-		makeNote(2, Text.get("suite.growFull"), ACCENT)
-	end
-
-	local roomPrice = if data.rooms < Suites.MAX_ROOMS then Pricing.room(data.rooms) else nil
-	if roomPrice then
-		makeNote(5, Text.get("suite.add", { n = roomPrice }), ACCENT)
-		local line = makeLine(6)
-		payButton(line, 1, "AddBeside", Text.get("suite.beside"), roomPrice, nil, function()
-			callbacks.onAddRoom("room")
-		end)
-		if data.floor + 1 < Suites.MAX_FLOORS then
-			payButton(line, 2, "AddUpstairs", Text.get("suite.upstairs"), roomPrice, nil, function()
-				callbacks.onAddRoom("up")
-			end)
-		end
-	else
-		makeNote(5, Text.get("suite.addFull"), ACCENT)
-	end
-
+	-- Growing the room and adding rooms happen in edit mode now.
 	makeNote(7, Text.get("suite.who"), ACCENT)
 	local modes = makeLine(8)
 	for i, mode in ipairs(Access.MODES) do
@@ -1135,6 +1243,41 @@ function Hud.showPlacing(typeId: string?)
 	else
 		placingPanel.Visible = false
 	end
+end
+
+-- One offer at a time, top right: what is being bought (a door, floor
+-- tiles), a line of help, and the button that pays. ready = the button works;
+-- bad = the help line is a warning. nil hides it.
+function Hud.showOffer(data: { title: string, help: string, button: string, ready: boolean, bad: boolean? }?)
+	if not doorPanel then
+		return
+	end
+	doorPanel.Visible = data ~= nil
+	if not data then
+		return
+	end
+	selectionPanel.Visible = false
+	placingPanel.Visible = false
+	founderPanel.Visible = false
+	doorTitle.Text = data.title
+	doorHelp.Text = data.help
+	doorHelp.TextColor3 = if data.bad then Color3.fromRGB(255, 150, 130) else LIGHT
+	doorBuy.Text = data.button
+	doorBuy.Visible = data.button ~= ""
+	doorBuy.Active = data.ready
+	doorBuy.AutoButtonColor = data.ready
+	doorBuy.BackgroundColor3 = if data.ready then ACCENT else LIGHT
+	doorBuy.BackgroundTransparency = if data.ready then 0 else 0.6
+end
+
+function Hud.showDoorPick(data: { price: number, chosen: boolean, why: string? }?)
+	Hud.showOffer(if data then {
+		title = Text.get("door.title"),
+		help = if data.why then Text.get(data.why) elseif data.chosen then Text.get("door.chosen") else Text.get("door.help"),
+		button = Text.get("door.buy", { n = data.price }),
+		ready = data.chosen,
+		bad = data.why ~= nil,
+	} else nil)
 end
 
 function Hud.toast(text: string)
