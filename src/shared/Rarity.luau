@@ -60,6 +60,8 @@ local OF: { [string]: string } = {
 	japandisofa = "uncommon", japanditable = "uncommon", japandishelf = "uncommon", japandisideboard = "uncommon", japandibonsai = "uncommon", japandiscreen = "rare",
 	-- Industrial (chair, cart table, rug, plant and lamp are Common; the lockers are Rare).
 	indussofa = "uncommon", indusarmchair = "uncommon", industable = "uncommon", indusshelf = "uncommon", induschest = "uncommon", induslocker = "rare",
+	-- Bauhaus (chair, stool, coffee table, rug, plant and lamp are Common; the cabinet is Rare).
+	bausofa = "uncommon", bauarmchair = "uncommon", bautable = "uncommon", baushelf = "uncommon", baucabinet = "rare",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

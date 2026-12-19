@@ -1541,6 +1541,297 @@ def _(p):
         p.tube([(1.4, 2.0, 4.85), (1.4, 2.0 + 0.5 * cos(a), 4.85 + 0.5 * sin(a))], 0.07, C, n=4)
 
 
+# ================================================================== BAUHAUS
+# From the style sheet: one chrome tube bent at right angles does the whole
+# structure, seats and tops are thin flat slabs floating inside it, and flat
+# blocks of red, yellow and blue carry the style from far away.
+
+def bent(p, pts, r=0.1, rad=0.3, closed=False):
+    """A tube through pts with every corner rounded to one radius."""
+    from mathutils import Vector
+    v = [Vector(q) for q in pts]
+    n = len(v)
+    out = []
+    for i in range(n):
+        if not closed and i in (0, n - 1):
+            out.append(v[i])
+            continue
+        a, b, c = v[(i - 1) % n], v[i], v[(i + 1) % n]
+        d1, d2 = (a - b), (c - b)
+        k = min(rad, d1.length * 0.45, d2.length * 0.45)
+        p1, p2 = b + d1.normalized() * k, b + d2.normalized() * k
+        for j in range(5):  # a quadratic curve through the corner
+            t = j / 4
+            out.append(p1.lerp(b, t).lerp(b.lerp(p2, t), t))
+    if closed:
+        out.append(out[0])
+    p.tube([tuple(q) for q in out], r, C, n=8)
+
+
+# ---- sofa (two tiles long): box cushions inside a tube cage
+
+@piece("bau", "bauSofaMetal")
+def _(p):
+    for y in (0.45, 7.55):  # each end: runner, front upright, arm, back upright
+        bent(p, [(0.5, y, 4.3), (0.5, y, 0.1), (3.5, y, 0.1), (3.5, y, 2.7), (0.5, y, 2.7)], 0.1)
+    bent(p, [(0.5, 0.45, 4.3), (0.5, 7.55, 4.3)], 0.1)
+    p.tube([(0.5, 0.45, 1.15), (0.5, 7.55, 1.15)], 0.08, C, n=6)
+    p.tube([(3.5, 0.45, 1.15), (3.5, 7.55, 1.15)], 0.08, C, n=6)
+
+
+@piece("bau", "bauSofaLeather")
+def _(p):
+    for y0 in (0.75, 4.05):
+        p.box(0.75, y0, 1.2, 3.6, y0 + 3.2, 2.0, C, bevel=0.12, seg=2)
+        p.box(0.55, y0, 1.95, 1.2, y0 + 3.2, 4.2, C, bevel=0.12, seg=2, rot=("Y", -6))
+
+
+@piece("bau", "bauSofaAccent")
+def _(p):
+    p.box(1.15, 0.9, 2.0, 1.75, 2.2, 3.3, C, bevel=0.1, seg=2, rot=("Y", -10))  # one square cushion
+    for y in (0.45, 7.55):  # flat arm straps
+        p.box(1.0, y - 0.22, 2.78, 3.0, y + 0.22, 2.86, C, bevel=0.02)
+
+
+# ---- armchair: a cube of tube with slings
+
+@piece("bau", "bauArmchairMetal")
+def _(p):
+    for y in (0.55, 3.45):
+        bent(p, [(0.6, y, 4.4), (0.6, y, 0.1), (3.4, y, 0.1), (3.4, y, 2.8), (0.6, y, 2.8)], 0.1)
+    p.tube([(0.6, 0.55, 4.4), (0.6, 3.45, 4.4)], 0.1, C, n=8)
+    p.tube([(3.3, 0.55, 1.5), (3.3, 3.45, 1.5)], 0.08, C, n=6)
+    p.tube([(0.7, 0.55, 1.2), (0.7, 3.45, 1.2)], 0.08, C, n=6)
+
+
+@piece("bau", "bauArmchairSling")
+def _(p):
+    p.box(0.75, 0.75, 1.15, 3.35, 3.25, 1.4, C, bevel=0.06, rot=("Y", 6))  # the seat, tilted back
+    p.box(0.52, 0.75, 2.2, 0.7, 3.25, 4.35, C, bevel=0.06)  # the back
+    for y in (0.55, 3.45):
+        p.box(0.9, y - 0.2, 2.75, 3.1, y + 0.2, 2.86, C, bevel=0.03)
+
+
+# ---- cantilever chair: no back legs
+
+@piece("bau", "bauChairMetal")
+def _(p):
+    pts = [(1.1, 1.05, 5.0), (1.1, 1.05, 2.4), (3.0, 1.05, 2.4), (3.0, 1.05, 0.1), (1.0, 1.05, 0.1),
+           (1.0, 2.95, 0.1), (3.0, 2.95, 0.1), (3.0, 2.95, 2.4), (1.1, 2.95, 2.4), (1.1, 2.95, 5.0)]
+    bent(p, pts, 0.09, rad=0.28)
+
+
+@piece("bau", "bauChairSling")
+def _(p):
+    p.box(1.05, 1.0, 2.42, 2.95, 3.0, 2.62, C, bevel=0.06)
+    p.box(0.98, 1.0, 3.7, 1.18, 3.0, 4.95, C, bevel=0.06)
+
+
+# ---- loop stool: two closed loops and a square pad
+
+@piece("bau", "bauStoolMetal")
+def _(p):
+    for y in (1.05, 2.95):
+        bent(p, [(1.0, y, 0.1), (3.0, y, 0.1), (3.0, y, 1.7), (1.0, y, 1.7)], 0.09, rad=0.3, closed=True)
+    p.tube([(1.2, 1.05, 1.7), (1.2, 2.95, 1.7)], 0.07, C, n=6)
+    p.tube([(2.8, 1.05, 1.7), (2.8, 2.95, 1.7)], 0.07, C, n=6)
+
+
+@piece("bau", "bauStoolPad")
+def _(p):
+    p.box(0.95, 0.95, 1.72, 3.05, 3.05, 2.15, C, bevel=0.12, seg=2)
+
+
+# ---- dining table (two tiles long): a white top on two U legs and a floor bar
+
+@piece("bau", "bauTableMetal")
+def _(p):
+    for y in (1.0, 7.0):
+        bent(p, [(0.7, y, 3.7), (0.7, y, 0.1), (3.3, y, 0.1), (3.3, y, 3.7)], 0.1, rad=0.35)
+        p.tube([(0.7, y, 3.7), (3.3, y, 3.7)], 0.08, C, n=6)
+    p.tube([(2.0, 1.0, 0.1), (2.0, 7.0, 0.1)], 0.09, C, n=8)
+
+
+@piece("bau", "bauTableTop")
+def _(p):
+    p.box(0.45, 0.3, 3.75, 3.55, 7.7, 3.98, C, bevel=0.05)
+
+
+@piece("bau", "bauTableDecor")
+def _(p):
+    # three plain solids: a ball, a cube and a cone
+    ball(p, 2.0, 2.6, 4.4, 0.42)
+    p.box(1.65, 3.7, 3.98, 2.35, 4.4, 4.68, C, bevel=0.03)
+    p.lathe(2.0, 5.4, [(0, 3.98), (0.45, 3.98), (0, 4.9)], C, n=20)
+
+
+# ---- round glass coffee table on a tube cross
+
+@piece("bau", "bauCoffeeMetal")
+def _(p):
+    bent(p, [(0.9, 0.9, 0.1), (0.9, 0.9, 1.5), (3.1, 3.1, 1.5), (3.1, 3.1, 0.1)], 0.09, rad=0.3)
+    bent(p, [(3.1, 0.9, 0.1), (3.1, 0.9, 1.5), (0.9, 3.1, 1.5), (0.9, 3.1, 0.1)], 0.09, rad=0.3)
+
+
+@piece("bau", "bauCoffeeGlass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 1.6), (1.62, 1.6), (1.65, 1.63), (1.65, 1.75), (1.62, 1.78), (0, 1.78)], C, n=32)
+
+
+# ---- dome lamp: disc, rod, half sphere
+
+@piece("bau", "bauLampMetal")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.95, 0.0), (0.95, 0.16), (0.12, 0.2), (0.1, 6.0), (0, 6.0)], C, n=24)
+    p.lathe(2.0, 2.0, [(1.12, 5.95), (1.24, 5.95), (1.24, 6.15), (1.12, 6.15), (1.12, 5.95)], C, n=28)  # the rim ring
+
+
+@piece("bau", "bauLampShade")
+def _(p):
+    prof = [(1.15 * cos(pi / 2 * i / 8), 6.1 + 1.15 * sin(pi / 2 * i / 8)) for i in range(9)]
+    p.lathe(2.0, 2.0, [(0, 6.1)] + prof, C, n=28)
+
+
+# ---- grid shelf (two tiles long): black tube grid, white shelves, colour backs
+
+BAU_Z = (0.3, 2.6, 4.9, 7.2)
+BAU_Y = (0.4, 2.8, 5.2, 7.6)
+
+
+@piece("bau", "bauShelfMetal")
+def _(p):
+    for y in BAU_Y:
+        for x in (0.5, 2.0):
+            p.tube([(x, y, 0.0), (x, y, 7.45)], 0.08, C, n=6)
+    for z in BAU_Z:
+        for x in (0.5, 2.0):
+            p.tube([(x, 0.4, z), (x, 7.6, z)], 0.06, C, n=6)
+        for y in BAU_Y:
+            p.tube([(0.5, y, z), (2.0, y, z)], 0.06, C, n=6)
+
+
+@piece("bau", "bauShelfWhite")
+def _(p):
+    for z in BAU_Z:
+        p.box(0.45, 0.45, z + 0.06, 2.05, 7.55, z + 0.2, C, bevel=0.03)
+    p.lathe(1.25, 4.0, [(0, 5.1), (0.4, 5.1), (0.4, 6.3), (0.3, 6.3), (0.3, 5.2), (0, 5.2)], C, n=16)  # a cylinder vase
+    books(p, 5.5, 2.6, [1.6, 1.8, 1.5, 1.7])
+
+
+@piece("bau", "bauShelfRed")
+def _(p):
+    p.box(0.42, 0.5, 2.85, 0.52, 2.7, 4.85, C, bevel=0.01)  # a red back panel
+    books(p, 0.7, 4.9, [1.7, 1.5, 1.8])
+    p.box(0.7, 5.5, 0.5, 1.9, 7.3, 1.5, C, bevel=0.04)
+
+
+@piece("bau", "bauShelfYellow")
+def _(p):
+    p.box(0.42, 5.3, 5.15, 0.52, 7.5, 7.15, C, bevel=0.01)
+    ball(p, 1.25, 1.6, 3.3, 0.5)
+    books(p, 3.0, 0.3, [1.6, 1.4])
+
+
+@piece("bau", "bauShelfBlue")
+def _(p):
+    p.box(0.42, 2.9, 0.55, 0.52, 5.1, 2.55, C, bevel=0.01)
+    p.box(0.8, 6.0, 5.1, 1.8, 7.0, 6.1, C, bevel=0.03)
+    p.lathe(1.25, 6.3, [(0, 2.8), (0.5, 2.8), (0, 3.9)], C, n=18)
+
+
+# ---- rug (two by two tiles): a colour-block composition
+
+@piece("bau", "bauRugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.14, C, bevel=0.05)
+
+
+@piece("bau", "bauRugRed")
+def _(p):
+    p.lathe(5.3, 2.7, [(0, 0.12), (1.7, 0.12), (1.7, 0.2), (0, 0.2)], C, n=36)
+
+
+@piece("bau", "bauRugYellow")
+def _(p):
+    plate(p, [(1.0, 4.3), (4.2, 4.3), (2.6, 7.0)], 0.12, 0.19)
+
+
+@piece("bau", "bauRugBlue")
+def _(p):
+    p.box(1.0, 1.0, 0.1, 3.4, 3.4, 0.19, C, bevel=0.02)
+
+
+@piece("bau", "bauRugLine")
+def _(p):
+    p.box(0.7, 3.75, 0.1, 7.3, 3.95, 0.215, C, bevel=0.02)
+    p.box(4.5, 0.7, 0.1, 4.7, 7.3, 0.215, C, bevel=0.02)
+    p.box(5.4, 5.0, 0.1, 7.0, 5.2, 0.2, C, bevel=0.02)
+    p.box(5.4, 5.6, 0.1, 7.0, 5.8, 0.2, C, bevel=0.02)
+    p.box(5.4, 6.2, 0.1, 7.0, 6.4, 0.2, C, bevel=0.02)
+
+
+# ---- plant: straight blades in a plain cylinder
+
+@piece("bau", "bauPlantPot")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.9, 0.0), (0.9, 1.9), (0.78, 1.9), (0.78, 1.7), (0, 1.7)], C, n=24)
+
+
+@piece("bau", "bauPlantLeaf")
+def _(p):
+    for k in range(9):
+        a = k * 2.4
+        tall = 2.6 + 0.6 * (k % 3)
+        p.leaf((2.0 + 0.3 * cos(a), 2.0 + 0.3 * sin(a), 1.7), a, 0.35, 0.34, tall, 0.05, C)
+
+
+# ---- primary block cabinet (two tiles long)
+
+@piece("bau", "bauCabinetBody")
+def _(p):
+    p.box(0.4, 0.35, 0.9, 2.4, 7.65, 3.9, C, bevel=0.05)
+
+
+@piece("bau", "bauCabinetMetal")
+def _(p):
+    for y in (0.9, 7.1):
+        bent(p, [(0.7, y, 0.95), (0.7, y, 0.1), (2.1, y, 0.1), (2.1, y, 0.95)], 0.09, rad=0.25)
+    # dark finger slots between the doors
+    p.box(2.38, 0.5, 2.36, 2.47, 7.5, 2.44, C, bevel=0.01)
+
+
+def bau_door(p, i, j):
+    y0 = 0.5 + j * 1.76
+    z0 = 1.05 + i * 1.42
+    p.box(2.36, y0, z0, 2.5, y0 + 1.7, z0 + 1.3, C, bevel=0.03)
+
+
+@piece("bau", "bauCabinetWhite")
+def _(p):
+    for i, j in ((0, 1), (1, 0), (1, 2), (0, 3)):
+        bau_door(p, i, j)
+
+
+@piece("bau", "bauCabinetRed")
+def _(p):
+    bau_door(p, 0, 0)
+    bau_door(p, 1, 3)
+
+
+@piece("bau", "bauCabinetYellow")
+def _(p):
+    bau_door(p, 1, 1)
+    p.lathe(1.4, 6.2, [(0, 3.9), (0.5, 3.9), (0.5, 4.0), (0.1, 4.05), (0.1, 5.0), (0, 5.0)], C, n=16)  # a small desk lamp stem
+    p.lathe(1.4, 6.2, [(0, 5.5)] + [(0.6 * cos(pi / 2 * k / 6), 5.0 + 0.6 * sin(pi / 2 * k / 6)) for k in range(6, -1, -1)][::-1], C, n=18)
+
+
+@piece("bau", "bauCabinetBlue")
+def _(p):
+    bau_door(p, 0, 2)
+    p.box(1.0, 1.2, 3.9, 1.9, 2.6, 4.15, C, bevel=0.03)  # two flat books
+    p.box(1.05, 1.3, 4.15, 1.85, 2.5, 4.35, C, bevel=0.03)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -1583,3 +1874,4 @@ if __name__ == "__main__":
     run("mcm")
     run("japandi")
     run("indus")
+    run("bau")

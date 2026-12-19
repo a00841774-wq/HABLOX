@@ -13,6 +13,7 @@ Sets.LIST = {
 	{ id = "mcm", name = "Mid-Century", pieces = { "mcmsofa", "mcmarmchair", "mcmchair", "mcmpod", "mcmtable", "mcmcoffee", "mcmlamp", "mcmcredenza", "mcmrug", "mcmplant", "mcmcart" } },
 	{ id = "japandi", name = "Japandi", pieces = { "japandisofa", "japandichair", "japandicushion", "japanditea", "japanditable", "japandilamp", "japandishelf", "japandirug", "japandibonsai", "japandisideboard", "japandiscreen" } },
 	{ id = "indus", name = "Industrial", pieces = { "indussofa", "indusarmchair", "induschair", "industable", "induscart", "induslamp", "indusshelf", "indusrug", "indusplant", "induslocker", "induschest" } },
+	{ id = "bau", name = "Bauhaus", pieces = { "bausofa", "bauarmchair", "bauchair", "baustool", "bautable", "baucoffee", "baulamp", "baushelf", "baurug", "bauplant", "baucabinet" } },
 	{ id = "greenhouse", name = "Greenhouse", pieces = { "cactus", "monstera", "fernstand", "terrarium", "wicker", "planterbench", "birdbath" } },
 	{ id = "neon", name = "Neon Night", pieces = { "neonheart", "lavalamp", "glowcube", "neonpalm", "neonsign" } },
 	{ id = "snow", name = "Snow Days", pieces = { "snowman", "pinetree", "giftpile", "sled", "cocoa", "icelantern" } },

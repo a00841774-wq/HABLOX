@@ -2383,6 +2383,48 @@ styled("induschest", "Drawer Chest", "tables", 1, 2, 20, 2, {
 	{ "indusChestMetal", BLACKSTEEL, "Metal" }, { "indusChestDrawers", GUNMETAL, "Metal" }, { "indusChestWood", PINE, "WoodPlanks" }, { "indusChestAccent", COPPER, "Metal" },
 }, { top = 20 })
 
+-- Bauhaus --------------------------------------------------------------------
+-- One bent chrome tube does the structure; flat red, yellow and blue blocks.
+
+local CHROME, BAUBLACK, STUDIO, SIGNALRED, PRIMYELLOW, PRIMBLUE = 0xc9ced3, 0x1e1e1f, 0xf2f0ea, 0xc8281e, 0xf2c230, 0x1f4e9c
+
+styled("bausofa", "Tube Frame Sofa", "seats", 1, 2, 22, 2, {
+	{ "bauSofaMetal", CHROME, "Metal" }, { "bauSofaLeather", BAUBLACK, "Leather" }, { "bauSofaAccent", SIGNALRED, "Fabric" },
+}, sofaSeat(10, 0.6))
+styled("bauarmchair", "Sling Armchair", "seats", 1, 1, 23, 2, {
+	{ "bauArmchairMetal", CHROME, "Metal" }, { "bauArmchairSling", BAUBLACK, "Leather" },
+}, sofaSeat(7, 0.4))
+styled("bauchair", "Cantilever Chair", "seats", 1, 1, 26, 2, {
+	{ "bauChairMetal", CHROME, "Metal" }, { "bauChairSling", BAUBLACK, "Leather" },
+}, sofaSeat(13, 0.3))
+styled("baustool", "Loop Stool", "seats", 1, 1, 11, 2, {
+	{ "bauStoolMetal", CHROME, "Metal" }, { "bauStoolPad", PRIMYELLOW, "Leather" },
+}, sofaSeat(11, 0))
+styled("bautable", "Workshop Table", "tables", 1, 2, 20, 2, {
+	{ "bauTableMetal", CHROME, "Metal" }, { "bauTableTop", STUDIO, "SmoothPlastic" }, { "bauTableDecor", PRIMBLUE, "SmoothPlastic" },
+}, { top = 20 })
+styled("baucoffee", "Glass Disc Table", "tables", 1, 1, 9, 0, {
+	{ "bauCoffeeMetal", CHROME, "Metal" }, { "bauCoffeeGlass", 0xbfd9da, "Glass", "clear" },
+})
+styled("baulamp", "Dome Lamp", "lights", 1, 1, 37, 0, {
+	{ "bauLampMetal", CHROME, "Metal" }, { "bauLampShade", 0xfff6e0, "Neon" },
+})
+styled("baushelf", "Grid Shelf", "decor", 1, 2, 38, 2, {
+	{ "bauShelfMetal", BAUBLACK, "Metal" }, { "bauShelfWhite", STUDIO, "SmoothPlastic" }, { "bauShelfRed", SIGNALRED, "SmoothPlastic" },
+	{ "bauShelfYellow", PRIMYELLOW, "SmoothPlastic" }, { "bauShelfBlue", PRIMBLUE, "SmoothPlastic" },
+})
+styled("baurug", "Shapes Rug", "decor", 2, 2, 1, 1, {
+	{ "bauRugBase", STUDIO, "Fabric" }, { "bauRugRed", SIGNALRED, "Fabric" }, { "bauRugYellow", PRIMYELLOW, "Fabric" },
+	{ "bauRugBlue", PRIMBLUE, "Fabric" }, { "bauRugLine", BAUBLACK, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("bauplant", "Blade Plant", "decor", 1, 1, 26, 1, {
+	{ "bauPlantPot", STUDIO, "SmoothPlastic" }, { "bauPlantLeaf", 0x3f7f4a, "SmoothPlastic" },
+})
+styled("baucabinet", "Colour Block Cabinet", "tables", 1, 2, 20, 1, {
+	{ "bauCabinetBody", STUDIO, "SmoothPlastic" }, { "bauCabinetMetal", CHROME, "Metal" }, { "bauCabinetWhite", 0xe4e1d8, "SmoothPlastic" },
+	{ "bauCabinetRed", SIGNALRED, "SmoothPlastic" }, { "bauCabinetYellow", PRIMYELLOW, "SmoothPlastic" }, { "bauCabinetBlue", PRIMBLUE, "SmoothPlastic" },
+}, { top = 20 })
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }
