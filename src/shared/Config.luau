@@ -24,7 +24,7 @@ local Config = {
 	WALK_FRAME_TIME = 0.15,
 
 	-- Most furniture pieces allowed in one room.
-	MAX_FURNITURE = 80,
+	MAX_FURNITURE = 120,
 
 	-- Limits on how many requests a player can send per second.
 	ACTIONS_PER_SECOND = 8,

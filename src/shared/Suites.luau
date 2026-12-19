@@ -19,7 +19,7 @@ Suites.MAX_ROOMS = 6
 Suites.MAX_FLOORS = 3 -- the ground floor and two above it
 Suites.OUT = 0 -- "to" of the door that leaves the suite
 
-export type SavedItem = { type: string, x: number, y: number, rot: number, state: number }
+export type SavedItem = { type: string, x: number, y: number, rot: number, state: number, z: number? }
 export type SavedDoor = { wall: string, at: number, to: number } -- wall "x": at = y, wall "z": at = x
 export type RoomData = {
 	id: number,
@@ -30,6 +30,8 @@ export type RoomData = {
 	entrance: number, -- y of the entrance in the left wall
 	doors: { SavedDoor },
 	items: { SavedItem },
+	look: any?, -- walls and floor (shared/Looks); nil = a new room's plain look
+	vibe: any?, -- music, lighting and party effects (shared/Looks)
 }
 export type Suite = { rooms: { RoomData } }
 
@@ -97,7 +99,7 @@ function Suites.layout(suite: Suite, room: RoomData): Layouts.Layout
 			kind = kindOf(d.to),
 		})
 	end
-	return { name = "Suite", heightmap = room.heights, door = { x = 0, y = room.entrance }, doors = doors, style = "plain" }
+	return { name = "Suite", heightmap = room.heights, door = { x = 0, y = room.entrance }, doors = doors, style = "plain", look = room.look }
 end
 
 -- Sides are named after the grid: "+x", "-x", "+y", "-y".
