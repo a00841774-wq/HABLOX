@@ -2304,6 +2304,46 @@ styled("mcmcart", "Boomerang Cart", "decor", 1, 1, 24, 0, {
 	{ "mcmCartWood", TEAK, "Wood" }, { "mcmCartMetal", CAPS, "Metal" }, { "mcmCartGlass", 0xbfe3ee, "Glass" }, { "mcmCartFruit", BURNT, "SmoothPlastic" },
 })
 
+-- Japandi --------------------------------------------------------------------
+-- The lowest line: oak boxes on dark plinths, oat linen, charcoal, paper
+-- lanterns and slatted wood. Nothing shines.
+
+local OAK, SMOKED, OAT, MUSHROOM, SUMI, CLAY, SAGE, RICE = 0xc29a6b, 0x5e4433, 0xdcd2c0, 0xa89a8a, 0x2b2926, 0xb57a5a, 0x8c9479, 0xefeae0
+
+styled("japandisofa", "Low Oak Sofa", "seats", 1, 2, 19, 3, {
+	{ "japandiSofaFrame", OAK, "Wood" }, { "japandiSofaFeet", SUMI, "Wood" }, { "japandiSofaFabric", OAT, "Fabric" }, { "japandiSofaBolster", CLAY, "Fabric" },
+}, sofaSeat(9, 0.6))
+styled("japandichair", "Woven Chair", "seats", 1, 1, 25, 2, {
+	{ "japandiChairFrame", OAK, "Wood" }, { "japandiChairSeat", MUSHROOM, "Fabric" },
+}, sofaSeat(13, 0.3))
+styled("japandicushion", "Floor Cushion", "seats", 1, 1, 6, 2, {
+	{ "japandiCushionBase", OAK, "Wood" }, { "japandiCushionFabric", SAGE, "Fabric" },
+}, sofaSeat(6, 0))
+styled("japanditea", "Tea Table", "tables", 1, 1, 8, 2, {
+	{ "japandiTeaFrame", OAK, "Wood" }, { "japandiTeaTop", SUMI, "Slate" }, { "japandiTeaSet", RICE, "SmoothPlastic" },
+})
+styled("japanditable", "Slab Dining Table", "tables", 1, 2, 20, 1, {
+	{ "japandiTableFrame", OAK, "Wood" }, { "japandiTableDecor", SUMI, "SmoothPlastic" },
+}, { top = 20 })
+styled("japandilamp", "Paper Lantern", "lights", 1, 1, 33, 0, {
+	{ "japandiLampFrame", SMOKED, "Wood" }, { "japandiLampPaper", 0xf6ead0, "Neon" },
+})
+styled("japandishelf", "Low Slat Shelf", "decor", 1, 2, 23, 1, {
+	{ "japandiShelfFrame", OAK, "Wood" }, { "japandiShelfCeramic", RICE, "SmoothPlastic" }, { "japandiShelfDark", SUMI, "SmoothPlastic" },
+})
+styled("japandirug", "Oat Rug", "decor", 2, 2, 1, 1, {
+	{ "japandiRugBase", OAT, "Fabric" }, { "japandiRugLine", SUMI, "Fabric" },
+}, { walkable = true, top = 1 })
+styled("japandibonsai", "Bonsai", "decor", 1, 1, 24, 1, {
+	{ "japandiBonsaiBowl", CLAY, "SmoothPlastic" }, { "japandiBonsaiTrunk", SMOKED, "Wood" }, { "japandiBonsaiLeaf", SAGE, "SmoothPlastic" },
+})
+styled("japandisideboard", "Slat Sideboard", "tables", 1, 2, 18, 2, {
+	{ "japandiSideboardFrame", OAK, "Wood" }, { "japandiSideboardSlats", SMOKED, "Wood" }, { "japandiSideboardDark", SUMI, "SmoothPlastic" }, { "japandiSideboardCeramic", RICE, "SmoothPlastic" },
+}, { top = 18 })
+styled("japandiscreen", "Paper Screen", "decor", 1, 2, 33, 1, {
+	{ "japandiScreenFrame", SMOKED, "Wood" }, { "japandiScreenPaper", RICE, "SmoothPlastic" },
+})
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

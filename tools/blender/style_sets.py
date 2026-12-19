@@ -975,6 +975,266 @@ def _(p):
         ball(p, 2.0 + dx, 2.0 + dy, 1.62, 0.2, nu=10, nv=6)
 
 
+# ================================================================== JAPANDI
+# From the style sheet: the lowest line. Everything sits on a plinth or on
+# short square block feet, so almost no floor shows underneath. Oiled oak and
+# smoked walnut, oat linen, charcoal, paper lanterns, slatted wood, no shine.
+
+def slats(p, x0, x1, y0, y1, z0, z1, n, along="y", thick=0.5):
+    """n flat slats with clear gaps, standing side by side."""
+    span = (y1 - y0) if along == "y" else (x1 - x0)
+    step = span / n
+    for i in range(n):
+        a = (y0 if along == "y" else x0) + i * step + step * (1 - thick) / 2
+        if along == "y":
+            p.box(x0, a, z0, x1, a + step * thick, z1, C, bevel=0.03)
+        else:
+            p.box(a, y0, z0, a + step * thick, y1, z1, C, bevel=0.03)
+
+
+# ---- sofa (two tiles long): a low box of oak with loose flat cushions
+
+@piece("japandi", "japandiSofaFrame")
+def _(p):
+    p.box(0.45, 0.3, 0.25, 3.6, 7.7, 1.05, C, bevel=0.06)  # the platform
+    for y in (0.3, 7.15):  # wide flat arms, good as a shelf
+        p.box(0.45, y, 1.0, 3.6, y + 0.55, 2.45, C, bevel=0.07)
+    p.box(0.3, 0.3, 1.0, 0.55, 7.7, 3.6, C, bevel=0.05)
+    slats(p, 0.22, 0.34, 0.5, 7.5, 1.2, 3.5, 12)
+
+
+@piece("japandi", "japandiSofaFeet")
+def _(p):
+    p.box(0.75, 0.6, 0.0, 3.3, 7.4, 0.3, C, bevel=0.03)  # a dark set-back plinth
+
+
+@piece("japandi", "japandiSofaFabric")
+def _(p):
+    for y0 in (0.92, 3.02, 5.12):
+        p.box(1.0, y0, 1.05, 3.65, y0 + 2.0, 1.6, C, bevel=0.16, seg=3)
+    for y0 in (0.92, 4.05):
+        p.box(0.55, y0, 1.55, 1.2, y0 + 3.05, 3.3, C, bevel=0.18, seg=3, rot=("Y", -6))
+
+
+@piece("japandi", "japandiSofaBolster")
+def _(p):
+    p.lathe(0, 0, [(0, -0.9), (0.32, -0.9), (0.38, -0.8), (0.38, 0.8), (0.32, 0.9), (0, 0.9)], C, n=14, matrix=Matrix.Translation((1.75, 2.0, 1.95)) @ Matrix.Rotation(math.radians(90), 4, "X"))
+
+
+# ---- chair: square legs, one curved back rail, a woven seat
+
+@piece("japandi", "japandiChairFrame")
+def _(p):
+    for x, y in ((1.1, 1.05), (2.9, 1.05), (1.1, 2.95), (2.9, 2.95)):
+        p.box(x - 0.11, y - 0.11, 0.0, x + 0.11, y + 0.11, 2.3 if x > 2 else 4.6, C, bevel=0.03)
+    p.box(1.0, 0.95, 2.05, 3.0, 3.05, 2.3, C, bevel=0.04)
+    pts = [(1.1 - 0.28 * sin(pi * i / 8), 1.05 + 1.9 * i / 8, 4.45) for i in range(9)]
+    for dz in (0.0, 0.26):
+        p.tube([(x, y, z + dz) for x, y, z in pts], 0.12, C, n=6)
+    p.tube([(1.1, 1.05, 1.0), (2.9, 1.05, 1.0)], 0.06, C, n=4)
+    p.tube([(1.1, 2.95, 1.0), (2.9, 2.95, 1.0)], 0.06, C, n=4)
+
+
+@piece("japandi", "japandiChairSeat")
+def _(p):
+    p.box(1.12, 1.07, 2.26, 2.92, 2.93, 2.42, C, bevel=0.05)
+    for i in range(5):  # the weave, as raised bands
+        y = 1.2 + i * 0.36
+        p.box(1.15, y, 2.4, 2.89, y + 0.2, 2.47, C, bevel=0.02)
+
+
+# ---- floor cushion
+
+@piece("japandi", "japandiCushionBase")
+def _(p):
+    p.box(0.9, 0.9, 0.0, 3.1, 3.1, 0.3, C, bevel=0.06)  # a thin woven mat underneath
+
+
+@piece("japandi", "japandiCushionFabric")
+def _(p):
+    p.puff(1.0, 1.0, 0.25, 3.0, 3.0, 1.15, C, e=0.5, nu=20, nv=8)
+    ball(p, 2.0, 2.0, 1.1, 0.12, squash=0.5, nu=8, nv=5)
+
+
+# ---- tea table: a charcoal top set into an oak frame, almost on the floor
+
+@piece("japandi", "japandiTeaFrame")
+def _(p):
+    p.box(0.55, 0.55, 1.05, 3.45, 3.45, 1.4, C, bevel=0.06)
+    p.box(0.95, 0.95, 0.0, 3.05, 3.05, 1.1, C, bevel=0.04)
+
+
+@piece("japandi", "japandiTeaTop")
+def _(p):
+    p.box(0.85, 0.85, 1.36, 3.15, 3.15, 1.45, C, bevel=0.03)
+
+
+@piece("japandi", "japandiTeaSet")
+def _(p):
+    # a round teapot and two cups
+    ball(p, 1.9, 2.1, 1.82, 0.4, squash=0.85)
+    p.lathe(1.9, 2.1, [(0, 2.12), (0.2, 2.12), (0.2, 2.2), (0.06, 2.22), (0.06, 2.3), (0, 2.3)], C, n=10)
+    p.tube([(2.25, 2.1, 1.85), (2.6, 2.1, 2.05)], 0.06, C, n=6)
+    for x, y in ((2.6, 1.35), (1.4, 2.8)):
+        p.lathe(x, y, [(0, 1.45), (0.16, 1.45), (0.2, 1.7), (0.15, 1.7), (0, 1.52)], C, n=10)
+
+
+# ---- dining table (two tiles long): a thick top on two slab ends
+
+@piece("japandi", "japandiTableFrame")
+def _(p):
+    p.box(0.45, 0.3, 3.3, 3.55, 7.7, 3.85, C, bevel=0.08)
+    for y in (1.0, 6.55):
+        p.box(0.8, y, 0.0, 3.2, y + 0.45, 3.32, C, bevel=0.05)
+    p.box(1.8, 1.3, 0.9, 2.2, 6.7, 1.25, C, bevel=0.04)
+
+
+@piece("japandi", "japandiTableDecor")
+def _(p):
+    # a wide dark bowl and a runner
+    p.box(1.4, 1.2, 3.85, 2.6, 6.8, 3.9, C, bevel=0.02)
+    p.lathe(2.0, 4.0, [(0, 3.9), (0.5, 3.9), (0.85, 4.15), (0.9, 4.3), (0.8, 4.3), (0, 4.02)], C, n=18)
+
+
+# ---- paper lantern lamp
+
+@piece("japandi", "japandiLampFrame")
+def _(p):
+    p.box(1.3, 1.3, 0.0, 2.7, 2.7, 0.22, C, bevel=0.05)
+    p.box(1.9, 1.9, 0.2, 2.1, 2.1, 3.2, C, bevel=0.03)
+    p.lathe(2.0, 2.0, [(0.35, 3.1), (0.5, 3.1), (0.5, 3.25), (0.35, 3.25), (0.35, 3.1)], C, n=14)
+    p.lathe(2.0, 2.0, [(0.3, 6.15), (0.45, 6.15), (0.45, 6.3), (0.3, 6.3), (0.3, 6.15)], C, n=14)
+
+
+@piece("japandi", "japandiLampPaper")
+def _(p):
+    prof = []
+    for i in range(13):
+        t = i / 12
+        z = 3.2 + 3.0 * t
+        r = 0.35 + 1.2 * sin(pi * t) ** 0.8 + (0.04 if i % 2 else 0.0)  # soft ribs
+        prof.append((r, z))
+    p.lathe(2.0, 2.0, [(0, 3.2)] + prof + [(0, 6.2)], C, n=24)
+
+
+# ---- low shelf (two tiles long) with slatted ends
+
+@piece("japandi", "japandiShelfFrame")
+def _(p):
+    for z in (0.3, 2.3, 4.2):
+        p.box(0.4, 0.3, z, 2.3, 7.7, z + 0.22, C, bevel=0.05)
+    for y0 in (0.35, 7.4):
+        slats(p, 0.5, 2.2, y0, y0 + 0.25, 0.5, 4.2, 5, along="x")
+    p.box(1.2, 3.9, 0.5, 1.5, 4.1, 4.2, C, bevel=0.03)
+    p.box(0.6, 0.6, 0.0, 2.1, 7.4, 0.32, C, bevel=0.03)
+
+
+@piece("japandi", "japandiShelfCeramic")
+def _(p):
+    p.lathe(1.3, 1.6, [(0, 4.42), (0.35, 4.42), (0.62, 4.9), (0.55, 5.5), (0.25, 5.8), (0.3, 5.95), (0, 5.95)], C, n=16)
+    p.lathe(1.35, 2.7, [(0, 4.42), (0.25, 4.42), (0.42, 4.7), (0.3, 5.05), (0.18, 5.1), (0, 5.1)], C, n=14)
+    p.lathe(1.3, 5.6, [(0, 2.52), (0.4, 2.52), (0.7, 2.9), (0.72, 3.2), (0.62, 3.2), (0, 2.66)], C, n=16)
+    for i in range(3):
+        p.box(0.7, 1.0, 2.52 + 0.28 * i, 1.95, 2.9 - 0.1 * i, 2.76 + 0.28 * i, C, bevel=0.03)
+
+
+@piece("japandi", "japandiShelfDark")
+def _(p):
+    p.box(0.7, 4.6, 0.52, 2.0, 6.9, 1.7, C, bevel=0.08)  # a charcoal box
+    p.lathe(1.3, 6.6, [(0, 4.42), (0.3, 4.42), (0.45, 4.75), (0.2, 5.3), (0.24, 5.4), (0, 5.4)], C, n=12)
+    p.tube([(1.3, 1.6, 5.9), (1.25, 1.5, 6.9), (1.5, 1.2, 7.6)], 0.035, C, n=5)  # a bare branch
+    p.tube([(1.25, 1.5, 6.9), (1.0, 1.9, 7.5)], 0.03, C, n=5)
+
+
+# ---- rug (two by two tiles): oat, one charcoal border line
+
+@piece("japandi", "japandiRugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.15, C, bevel=0.06)
+
+
+@piece("japandi", "japandiRugLine")
+def _(p):
+    outline(p, 0.8, 0.8, 7.2, 7.2, 0.2, z=0.19)
+
+
+# ---- bonsai in a wide clay bowl
+
+@piece("japandi", "japandiBonsaiBowl")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.7, 0.0), (0.75, 0.25), (1.25, 0.6), (1.3, 0.95), (1.18, 0.95), (1.1, 0.75), (0, 0.75)], C, n=24)
+    p.box(1.3, 1.5, 0.0, 2.7, 2.5, 0.1, C, bevel=0.02)
+
+
+@piece("japandi", "japandiBonsaiTrunk")
+def _(p):
+    p.tube([(2.0, 2.0, 0.7), (2.25, 2.1, 1.6), (1.85, 2.3, 2.5), (2.1, 1.9, 3.3)], 0.2, C, n=8)
+    p.tube([(1.85, 2.3, 2.5), (1.3, 2.8, 3.0)], 0.12, C, n=6)
+    p.tube([(2.25, 2.1, 1.6), (2.9, 1.5, 2.3)], 0.12, C, n=6)
+    p.tube([(2.1, 1.9, 3.3), (2.3, 2.2, 4.0)], 0.1, C, n=6)
+
+
+@piece("japandi", "japandiBonsaiLeaf")
+def _(p):
+    for x, y, z, r in ((1.2, 2.9, 3.1, 0.75), (3.0, 1.4, 2.5, 0.7), (2.3, 2.2, 4.2, 0.95), (1.7, 1.7, 3.7, 0.6)):
+        p.puff(x - r, y - r, z - r * 0.45, x + r, y + r, z + r * 0.45, C, e=0.9, nu=14, nv=8)
+
+
+# ---- sideboard (two tiles long): slatted sliding doors, sits on the floor
+
+@piece("japandi", "japandiSideboardFrame")
+def _(p):
+    p.box(0.4, 0.3, 0.3, 2.4, 7.7, 3.4, C, bevel=0.07)
+    p.box(0.35, 0.25, 3.35, 2.45, 7.75, 3.6, C, bevel=0.06)
+
+
+@piece("japandi", "japandiSideboardSlats")
+def _(p):
+    slats(p, 2.38, 2.5, 0.55, 3.95, 0.55, 3.15, 9)
+    slats(p, 2.38, 2.5, 4.05, 7.45, 0.55, 3.15, 9)
+
+
+@piece("japandi", "japandiSideboardDark")
+def _(p):
+    p.box(0.65, 0.55, 0.0, 2.2, 7.45, 0.32, C, bevel=0.03)
+    p.box(2.34, 0.5, 0.5, 2.4, 7.5, 3.2, C, bevel=0.01)
+    p.lathe(1.4, 5.9, [(0, 3.6), (0.45, 3.6), (0.75, 3.95), (0.6, 4.6), (0.3, 4.9), (0.36, 5.05), (0, 5.05)], C, n=16)
+
+
+@piece("japandi", "japandiSideboardCeramic")
+def _(p):
+    p.lathe(1.4, 2.0, [(0, 3.6), (0.5, 3.6), (0.8, 3.8), (0.84, 3.95), (0.74, 3.95), (0, 3.7)], C, n=16)
+    p.lathe(1.3, 3.3, [(0, 3.6), (0.22, 3.6), (0.34, 3.9), (0.2, 4.2), (0, 4.2)], C, n=12)
+
+
+# ---- folding screen (two tiles long): a thin wooden grid with paper panels
+
+SCREEN = [((1.0, 0.4), (1.9, 2.75)), ((1.9, 2.75), (1.0, 5.25)), ((1.0, 5.25), (1.9, 7.6))]
+
+
+def panel(p, a, b, x_off, z0, z1, w):
+    (x0, y0), (x1, y1) = a, b
+    n = math.hypot(x1 - x0, y1 - y0)
+    nx, ny = -(y1 - y0) / n * w, (x1 - x0) / n * w
+    plate(p, [(x0 + nx, y0 + ny), (x1 + nx, y1 + ny), (x1 - nx, y1 - ny), (x0 - nx, y0 - ny)], z0, z1)
+
+
+@piece("japandi", "japandiScreenFrame")
+def _(p):
+    for a, b in SCREEN:
+        for t in (0.0, 0.5, 1.0):  # uprights
+            x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            p.box(x - 0.08, y - 0.08, 0.0, x + 0.08, y + 0.08, 6.6, C, bevel=0.02)
+        for z in (0.25, 1.8, 3.35, 4.9, 6.45):  # rails
+            panel(p, a, b, 0, z - 0.07, z + 0.07, 0.075)
+
+
+@piece("japandi", "japandiScreenPaper")
+def _(p):
+    for a, b in SCREEN:
+        panel(p, a, b, 0, 0.3, 6.4, 0.025)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -1015,3 +1275,4 @@ if __name__ == "__main__":
     run("modern")
     run("scandi")
     run("mcm")
+    run("japandi")
