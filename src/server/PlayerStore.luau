@@ -48,6 +48,9 @@ export type Data = {
 	access: Access.Rules,
 	stored: { string }, -- the bag: a code (shared/Rarity) for every piece owned and not in a room
 	dry: number?, -- crates opened since the last Epic or better
+	likes: number?, -- likes my suite has had
+	liked: any, -- { day, ids }: whose suites I liked today
+	tasks: any, -- { day, n, got, all }: today's three tasks
 	dryL: number?, -- points gathered towards the promised Legendary
 	kit: boolean?, -- got the starter kit
 	xp: number?, -- Hotel Level points (shared/Levels)
@@ -142,7 +145,7 @@ local function check(data: any): { string }
 	if changed then
 		table.insert(fixed, "credits")
 	end
-	for _, field in ipairs({ "xp", "dry", "dryL", "day", "streak", "tour" }) do
+	for _, field in ipairs({ "xp", "dry", "dryL", "day", "streak", "tour", "likes" }) do
 		if data[field] ~= nil then
 			data[field], changed = wholeNumber(data[field], 0, MAX_MONEY)
 			if changed then

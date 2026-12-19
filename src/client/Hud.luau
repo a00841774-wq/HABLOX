@@ -10,6 +10,7 @@ local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Glyphs = require(script.Parent.Glyphs)
+local Tasks = require(Shared.Tasks)
 local Levels = require(Shared.Levels)
 local Pricing = require(Shared.Pricing)
 local Suites = require(Shared.Suites)
@@ -79,6 +80,8 @@ local guideGlow: UIStroke? = nil
 local levelChip: TextButton
 local levelBar: Frame
 local levelPanel: Frame
+local todayNow: any = nil -- today's tasks, the row of days, my likes
+local likeButton: TextButton
 local levelNow = { level = 1, into = 0, need = 100 }
 local paintLevel: () -> ()
 local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
@@ -1790,6 +1793,13 @@ function Hud.build(gui: ScreenGui, cb)
 	roomsPanel.AnchorPoint = Vector2.new(0, 0.5)
 	roomsPanel.Position = UDim2.new(0, 104, 0.45, 0)
 	makeTitle(roomsPanel).Text = Text.get("tip.places")
+	local topButton = makeButton(Text.get("top.button"), 150)
+	topButton.Name = "Top"
+	topButton.LayoutOrder = 3
+	topButton.Parent = roomsPanel
+	topButton.Activated:Connect(function()
+		callbacks.onTop()
+	end)
 	roomsList = Instance.new("Frame")
 	roomsList.Name = "List"
 	roomsList.BackgroundTransparency = 1
@@ -1820,6 +1830,17 @@ function Hud.build(gui: ScreenGui, cb)
 	roomDetail.TextColor3 = LIGHT
 	roomDetail.TextTransparency = 0.25
 	roomDetail.Text = ""
+	-- Likes of the suite we are in; a guest can add one a day.
+	likeButton = makeButton("", 150)
+	likeButton.Name = "Like"
+	likeButton.LayoutOrder = 3
+	likeButton.Visible = false
+	likeButton.Parent = card
+	likeButton.Activated:Connect(function()
+		if likeButton.AutoButtonColor then
+			callbacks.onLike()
+		end
+	end)
 
 	-- The wallet, top right.
 	local wallet = glass("Wallet", gui)
@@ -2259,6 +2280,73 @@ end
 
 -- Fills the room browser with the server's entries
 -- (or hides it with nil).
+-- Today's tasks changed (or the day's reward was paid).
+function Hud.setTasks(data: any)
+	todayNow = data
+	if levelPanel and levelPanel.Visible then
+		paintLevel()
+	end
+end
+
+-- The likes of the suite we are in. nil = not in a suite.
+function Hud.setLikes(data: { likes: number, mine: boolean, liked: boolean }?)
+	likeButton.Visible = data ~= nil
+	if not data then
+		return
+	end
+	local can = not data.mine and not data.liked
+	likeButton.AutoButtonColor = can
+	likeButton.BackgroundColor3 = if can then ACCENT else TILE
+	likeButton.TextColor3 = if can then DARK else LIGHT
+	likeButton.Text = Text.get(if can then "like.button" elseif data.mine then "like.mine" else "like.liked", { n = data.likes })
+end
+
+-- The most liked suites of the whole hotel, in the Places window.
+function Hud.showTop(data: { list: { any }, mine: number })
+	for _, child in ipairs(roomsList:GetChildren()) do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local function line(order: number, words: string, color: Color3): Frame
+		local row = Instance.new("Frame")
+		row.BackgroundTransparency = 1
+		row.AutomaticSize = Enum.AutomaticSize.XY
+		row.LayoutOrder = order
+		makeRow(row, 10)
+		local name = Instance.new("TextLabel")
+		name.BackgroundTransparency = 1
+		name.Size = UDim2.fromOffset(230, 30)
+		name.Font = Enum.Font.Arcade
+		name.TextSize = 16
+		name.TextColor3 = color
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		name.Text = words
+		name.LayoutOrder = 1
+		name.Parent = row
+		row.Parent = roomsList
+		return row
+	end
+	line(0, Text.get("top.title"), ACCENT)
+	if #data.list == 0 then
+		line(1, Text.get("top.empty"), LIGHT)
+	end
+	for i, entry in ipairs(data.list) do
+		local row = line(i, Text.get("top.line", { i = i, name = entry.name, n = entry.likes }), if i <= 3 then ACCENT else LIGHT)
+		if entry.here then
+			local go = makeButton(Text.get("go.visit"), 76)
+			go.Name = "Go_" .. entry.userId
+			go.LayoutOrder = 2
+			go.Parent = row
+			go.Activated:Connect(function()
+				callbacks.onEnterRoom("home:" .. entry.userId .. ":1")
+			end)
+		end
+	end
+	line(99, Text.get("top.mine", { n = data.mine }), LIGHT)
+	roomsPanel.Visible = true
+end
+
 function Hud.showRooms(entries: { any }?)
 	if not roomsPanel then
 		return
@@ -2496,10 +2584,26 @@ paintLevel = function()
 	how.AutomaticSize = Enum.AutomaticSize.Y
 	how.Size = UDim2.fromOffset(330, 0)
 	how.TextWrapped = true
-	note(4, Text.get("level.road"), ACCENT)
+	-- Today's three tasks, and what tomorrow brings.
+	if todayNow then
+		note(4, Text.get("task.title", { m = Tasks.MONIES }), ACCENT)
+		for i, task in ipairs(todayNow.list) do
+			local line = note(4 + i, Text.get(if task.got then "task.done" else "task.line", { text = Text.get("task." .. task.id, { n = task.need }), a = task.n, b = task.need }))
+			line.Name = "Task_" .. i
+			line.TextTransparency = if task.got then 0.45 else 0
+		end
+		note(8, Text.get(if todayNow.all then "task.allDone" else "task.all", { name = Rarity.CRATE[Tasks.CRATE].name })).TextTransparency = 0.25
+		local streak = todayNow.streak or 0
+		if streak > 0 then
+			local nextDay = streak + 1
+			local monies = Levels.DAILY_MONIES[math.min(nextDay, #Levels.DAILY_MONIES)]
+			note(9, Text.get(if nextDay % 7 == 0 then "daily.nextCrate" else "daily.next", { d = streak, m = monies, name = Rarity.CRATE[Levels.WEEK_CRATE].name }), ACCENT)
+		end
+	end
+	note(14, Text.get("level.road"), ACCENT)
 	local road = Instance.new("ScrollingFrame")
 	road.Name = "Road"
-	road.LayoutOrder = 5
+	road.LayoutOrder = 15
 	road.BackgroundTransparency = 1
 	road.BorderSizePixel = 0
 	road.Size = UDim2.fromOffset(330, 86)

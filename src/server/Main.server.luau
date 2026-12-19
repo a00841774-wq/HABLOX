@@ -32,6 +32,7 @@ local Rarity = require(Shared.Rarity)
 local Levels = require(Shared.Levels)
 local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
+local Daily = require(script.Parent.Daily)
 local Founder = require(script.Parent.Founder)
 local Looks = require(Shared.Looks)
 local PlayerStore = require(script.Parent.PlayerStore)
@@ -1373,6 +1374,14 @@ local function endGame(game: Game, result: number?)
 	end
 	game.over = true
 	sendGame(game, result or -1)
+	if result then
+		for seat = 1, 2 do
+			local seated = Players:GetPlayerByUserId(game.seats[seat])
+			if seated then
+				Daily.count(seated, "game")
+			end
+		end
+	end
 	if result and result > 0 then
 		local winner = Players:GetPlayerByUserId(game.seats[result])
 		local name = if winner then winner.DisplayName else nil
@@ -1755,6 +1764,7 @@ local function dailyVisit(player: Player)
 	profile.dirty = true
 	local week = streak % 7 == 0
 	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily, crate = week })
+	Daily.send(player)
 	if week then
 		task.defer(function()
 			freeCrate(player, Levels.WEEK_CRATE)
@@ -1856,6 +1866,7 @@ function uses.gift(player, room, avatar, item)
 		profile.dirty = true
 		remote:FireClient(player, "giftOpen", { monies = monies, id = item.id })
 		giveXp(player, GIFT_XP)
+		Daily.count(player, "gift")
 	end)
 end
 
@@ -1890,6 +1901,7 @@ countVisit = function(guest: Player, hostId: number)
 		return
 	end
 	met[key] = true
+	Daily.count(guest, "visit")
 	giveXp(guest, Levels.XP.visit)
 	local host = Players:GetPlayerByUserId(hostId)
 	if host then
@@ -1927,6 +1939,7 @@ task.spawn(function()
 					giveCoins(player, amount)
 					giveXp(player, if amount > PAY then Levels.XP.minutes * 2 else Levels.XP.minutes)
 					notice(player, "notice.earned", { n = amount })
+					Daily.count(player, "time")
 				end
 			end
 		end
@@ -2567,6 +2580,9 @@ function actions.place(player: Player, data: any)
 		end
 		remember(player, { kind = "pickup", id = item.id })
 		tourTo(player, 6, 5)
+		if not undoing then
+			Daily.count(player, "place")
+		end
 	else
 		notice(player, "notice.cantPlace")
 	end
@@ -2862,6 +2878,7 @@ function actions.crate(player: Player, data: any)
 	opening[player.UserId] = nil
 	if ok then
 		giveXp(player, Levels.XP.crate)
+		Daily.count(player, "crate")
 		local now = PlayerStore.get(player.UserId)
 		if now then
 			task.spawn(PlayerStore.save, now)
@@ -3009,6 +3026,7 @@ function actions.phrase(player: Player, data: any)
 	end
 	lastPhrase[player.UserId] = os.clock()
 	broadcast(room, "phrase", { userId = player.UserId, n = data.n })
+	Daily.count(player, "phrase")
 end
 
 -- A piece on the game table.
@@ -3096,6 +3114,18 @@ function actions.enter(player: Player, data: any)
 end
 
 Phone.install(actions :: any, remote, notice, phoneHooks)
+
+Daily.install(actions :: any, remote, notice, {
+	giveXp = giveXp,
+	sendWallet = sendWallet,
+	freeCrate = function(player: Player, crateId: string)
+		freeCrate(player, crateId)
+	end,
+	roomOwner = function(player: Player): number?
+		local room = avatarRoom[player.UserId]
+		return room and room.ownerId
+	end,
+})
 
 Staff.install(actions :: any, remote, notice, {
 	where = function(player: Player): string
@@ -3220,6 +3250,7 @@ local function onPlayerAdded(player: Player)
 			paintDoorOf(player.UserId)
 			sendTour(player)
 			Staff.greet(player)
+			Daily.send(player)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
 				notice(player, "notice.notSaving")

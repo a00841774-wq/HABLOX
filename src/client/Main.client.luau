@@ -546,6 +546,10 @@ function handlers.snapshot(data)
 	Feel.hover(nil, nil)
 	Feel.init(grid)
 	Hud.setRoom(data)
+	Hud.setLikes(nil)
+	if data.ownerId then
+		send("likes")
+	end
 	Vibe.set(roomId, grid, data.vibe)
 	Leak.setRoom(roomId)
 	Drawer.setRoom(data.layout.look or {}, data.vibe or {})
@@ -681,6 +685,23 @@ function handlers.talk(data)
 	if item then
 		Feel.play("ui", itemSpot(item)) -- the bell on the desk
 	end
+end
+
+function handlers.tasks(data)
+	Hud.setTasks(data)
+end
+
+function handlers.taskDone(data)
+	Feel.play("place")
+	Hud.toast(Text.get("task.toast", { text = Text.get("task." .. data.id, { n = "" }), m = data.monies }))
+end
+
+function handlers.likes(data)
+	Hud.setLikes(data)
+end
+
+function handlers.top(data)
+	Hud.showTop(data)
 end
 
 function handlers.wallet(data)
@@ -1378,6 +1399,14 @@ Hud.build(gui, {
 	end,
 	onRotatePlacing = function()
 		rotateNow()
+	end,
+	onLike = function()
+		Feel.play("ui")
+		send("like")
+	end,
+	onTop = function()
+		Feel.play("ui")
+		send("top")
 	end,
 	onSell = function(code: string)
 		Feel.play("ui")
