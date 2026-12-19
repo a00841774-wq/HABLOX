@@ -414,29 +414,7 @@ local NAVY = 0x2c3350
 local BLACK = 0x17151c
 local GREY = 0x8a8f98
 
-add({
-	id = "bed",
-	name = "Cosy Bed",
-	category = "seats",
-	footprint = { w = 2, d = 1 },
-	rotations = { 0, 1, 2, 3 },
-	walkable = true,
-	seat = true,
-	seatHeight = 10,
-	seatForward = 0,
-	toggle = false,
-	use = "sit",
-	boxes = function()
-		return {
-			{ 0.04, 0.06, 0, 1.96, 0.94, 5, WOOD_DARK, "Wood" },
-			{ 0.04, 0.04, 0, 0.16, 0.96, 22, WOOD, "Wood" },
-			{ 0.16, 0.08, 5, 1.94, 0.92, 9.5, WHITE, "Fabric" },
-			{ 0.2, 0.2, 9.5, 0.55, 0.8, 12, CREAM, "Fabric" },
-			{ 0.7, 0.07, 9.5, 1.95, 0.93, 11, TEAL, "Fabric" },
-			{ 0.7, 0.07, 9.5, 0.82, 0.93, 11.4, TEAL_DARK, "Fabric" },
-		}
-	end,
-})
+-- (There is no bed: rooms are lounges for having people over, not bedrooms.)
 
 add({
 	id = "beanbag",
@@ -480,7 +458,7 @@ add({
 
 add({
 	id = "stool",
-	name = "Bar Stool",
+	name = "Counter Stool",
 	category = "seats",
 	footprint = { w = 1, d = 1 },
 	rotations = { 0, 1, 2, 3 },
@@ -501,7 +479,7 @@ add({
 
 add({
 	id = "bar",
-	name = "Bar Counter",
+	name = "Juice Counter",
 	category = "tables",
 	footprint = { w = 1, d = 2 },
 	rotations = { 0, 1, 2, 3 },

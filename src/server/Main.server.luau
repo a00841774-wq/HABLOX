@@ -2418,7 +2418,7 @@ function founderPowers.restore(player, _, data)
 	remote:FireClient(player, "restored", { userId = userId, result = result })
 	local target = Players:GetPlayerByUserId(userId)
 	if result == "online" and target then
-		target:Kick("Your suite was put back to an earlier save. Please join again.")
+		target:Kick("Your lounge was put back to an earlier save. Please join again.")
 	end
 end
 
@@ -3273,7 +3273,7 @@ end
 PlayerStore.onLost = function(userId)
 	local player = Players:GetPlayerByUserId(userId)
 	if player then
-		player:Kick("Your suite was opened in another server. Please join again.")
+		player:Kick("Your lounge was opened in another server. Please join again.")
 	end
 end
 

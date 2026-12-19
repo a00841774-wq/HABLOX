@@ -125,6 +125,10 @@ local function wholeNumber(value: any, fallback: number, max: number): (number, 
 end
 
 -- Can this be used as a save at all?
+-- Pieces that were taken out of the game, and the Monies an owner gets back
+-- for each one they had.
+local RETIRED: { [string]: number } = { bed = 400 }
+
 local function readable(data: any): boolean
 	return type(data) == "table"
 		and type(data.suite) == "table"
@@ -180,6 +184,10 @@ local function check(data: any): { string }
 				if type(item) ~= "table" or type(item.type) ~= "string" then
 					table.remove(room.items, i)
 					table.insert(fixed, "unreadable piece")
+				elseif RETIRED[item.type] then
+					table.remove(room.items, i)
+					data.coins = math.min(MAX_MONEY, data.coins + RETIRED[item.type])
+					table.insert(fixed, "retired " .. item.type)
 				elseif item.serial and copyOf(item.type .. "~" .. tostring(item.finish) .. "#" .. tostring(item.serial)) then
 					table.remove(room.items, i)
 					table.insert(fixed, "copy of " .. item.type .. " #" .. tostring(item.serial))
@@ -192,6 +200,10 @@ local function check(data: any): { string }
 		if type(code) ~= "string" then
 			table.remove(data.stored, i)
 			table.insert(fixed, "unreadable bag piece")
+		elseif RETIRED[string.match(code, "^%w+") or ""] then
+			table.remove(data.stored, i)
+			data.coins = math.min(MAX_MONEY, data.coins + RETIRED[string.match(code, "^%w+") :: string])
+			table.insert(fixed, "retired " .. code)
 		elseif string.find(code, "#%d+$") then
 			-- (the same key as a placed piece: type~finish#serial)
 			local typeId, finish, serial = string.match(code, "^(%w+)~?(%a*)#(%d+)$")
