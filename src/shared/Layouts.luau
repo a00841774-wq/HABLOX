@@ -12,7 +12,8 @@
 export type Door = { x: number, y: number, wall: string, to: number, kind: string }
 
 -- A rug on the floor: its corner tile, size in tiles, and picture. A "runner"
--- repeats along its length.
+-- repeats along its length; a "runnerCorner" joins two of them, one going +x
+-- and one going +y.
 export type Rug = { x: number, y: number, w: number, d: number, kind: string }
 
 export type Layout = {

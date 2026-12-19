@@ -220,6 +220,29 @@ def runner():
     save("runner", weave(im, seed=5))
 
 
+def runner_corner():
+    """Where the hallway carpet turns: it comes in from the right and leaves at
+    the bottom, so its borders bend and its pattern carries on through both."""
+    N = 768
+    im = Image.new("RGB", (N, N), hexc("8c2c33"))
+    d = ImageDraw.Draw(im)
+    # each colour as an outer bend (top and left) and an inner one (bottom right)
+    for a, b, c in ((0, 100, "23454a"), (100, 112, "d9b876"), (0, 14, "d9b876")):
+        d.rectangle((a, a, N, b), fill=hexc(c)); d.rectangle((a, a, b, N), fill=hexc(c))
+        d.rectangle((N - b, N - b, N - a, N), fill=hexc(c)); d.rectangle((N - b, N - b, N, N - a), fill=hexc(c))
+    for t in (57 + (736 - 57) * i / 11 for i in range(12)):
+        flower(d, 57, t, 20, "c8695c", "e9d6a6")
+        flower(d, t, 57, 20, "c8695c", "e9d6a6")
+    flower(d, N - 57, N - 57, 20, "c8695c", "e9d6a6")
+    bands = ["d9b876", "23454a", "23454a", "d9b876", "8c2c33"]
+    for x, y in ((N / 2, N / 2), (N, N / 2), (N / 2, N)):
+        motif(d, x, y, 150, bands)
+        flower(d, x, y, 34, "e0a77c", "e9d6a6")
+    for x, y in ((200, 200), (N - 200, 200), (200, N - 200), (N - 200, N - 200)):
+        motif(d, x, y, 62, ["d9b876", "a83c40", "23454a"]); flower(d, x, y, 17, "e9d6a6", "c8695c")
+    save("runnerCorner", weave(im, seed=6))
+
+
 if __name__ == "__main__":
     sofa = load("sofa")
     save("sofaLeather", recolour(sofa, 140, 200, (126, 62, 40)))
@@ -238,6 +261,7 @@ if __name__ == "__main__":
     persian("rugBlue", 1024, 768, "274a5c", "7d2b30", "c98a5a", 2)
     checker()
     runner()
+    runner_corner()
     import hud_art
     for n in ("monies", "habloxs"):
         hud_art.x_up(hud_art.ICONS[n], 8).save(os.path.join(OUT, n + ".png"))

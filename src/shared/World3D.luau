@@ -329,7 +329,7 @@ local function layRug(parent: Instance, grid: RoomGrid.Grid, rug: any)
 	-- when they are laid the other way.
 	local runs = if rug.kind == "runner" then rug.w > rug.d else rug.d > rug.w
 	local p = part("Rug", if runs then Vector3.new(d, 0.1, w) else Vector3.new(w, 0.1, d), Vector3.zero, Color3.fromRGB(110, 40, 44), parent, Enum.Material.Fabric)
-	p.CFrame = CFrame.new(O.X + rug.x * T + w / 2, top + 0.09, O.Z + rug.y * T + d / 2) * CFrame.Angles(0, if runs then math.pi / 2 else 0, 0)
+	p.CFrame = CFrame.new(O.X + rug.x * T + w / 2, top + 0.09, O.Z + rug.y * T + d / 2) * CFrame.Angles(0, if rug.kind == "runnerCorner" then math.pi elseif runs then math.pi / 2 else 0, 0)
 	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
 	local picture: any = Instance.new(if rug.kind == "runner" then "Texture" else "Decal")
 	picture.Texture = Assets[rug.kind]
@@ -337,7 +337,10 @@ local function layRug(parent: Instance, grid: RoomGrid.Grid, rug: any)
 	picture.Color3 = Color3.fromRGB(190, 182, 182)
 	if rug.kind == "runner" then
 		picture.StudsPerTileU = math.min(w, d)
-		picture.StudsPerTileV = math.min(w, d) * 2 / 3
+		-- Half a picture is one diamond. Fit a whole number of them, so that the
+		-- pattern meets a corner piece (or the carpet's end) in the same place.
+		local long, half = math.max(w, d), math.min(w, d) / 3
+		picture.StudsPerTileV = 2 * long / math.max(1, math.round(long / half))
 	end
 	picture.Parent = p
 end

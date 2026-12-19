@@ -59,7 +59,9 @@ function Hotel.hallLayout(floor: number): Layouts.Layout
 		end
 	end
 	return { name = "Floor " .. floor, heightmap = rows, door = { x = 0, y = 1 }, doors = doors, rugs = {
-		{ x = 0, y = 0.3, w = LENGTH, d = 2.4, kind = "runner" },
+		-- one carpet: a corner piece, and a leg along each wall
+		{ x = 0.3, y = 0.3, w = 2.4, d = 2.4, kind = "runnerCorner" },
+		{ x = 2.7, y = 0.3, w = LENGTH - 2.7, d = 2.4, kind = "runner" },
 		{ x = 0.3, y = 2.7, w = 2.4, d = LENGTH - 2.7, kind = "runner" },
 	}, style = "hall" }
 end
