@@ -575,6 +575,46 @@ function Hud.build(gui: ScreenGui, cb)
 			callbacks.onFounder({ power = "money", kind = gift[1], amount = gift[2] })
 		end)
 	end
+	-- Any amount: type it, then pick which coin.
+	local amountBox = Instance.new("TextBox")
+	amountBox.Name = "Amount"
+	amountBox.LayoutOrder = 5
+	amountBox.BackgroundColor3 = DARK
+	amountBox.BorderSizePixel = 0
+	amountBox.Font = Enum.Font.Arcade
+	amountBox.TextSize = 16
+	amountBox.TextColor3 = LIGHT
+	amountBox.PlaceholderText = Text.get("founder.amount")
+	amountBox.PlaceholderColor3 = TILE
+	amountBox.Text = ""
+	amountBox.ClearTextOnFocus = false
+	round(amountBox, 8)
+	outline(amountBox, ACCENT, 1, 0.4)
+	amountBox.Parent = giftRow
+	amountBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local digits = string.sub(string.gsub(amountBox.Text, "%D", ""), 1, 10)
+		if digits ~= amountBox.Text then
+			amountBox.Text = digits
+		end
+	end)
+	local anyRow = Instance.new("Frame")
+	anyRow.Name = "GiveAny"
+	anyRow.LayoutOrder = 6
+	anyRow.BackgroundTransparency = 1
+	anyRow.Parent = giftRow
+	for i, kind in ipairs({ "monies", "habloxs" }) do
+		local b = makeButton(Text.get("founder.give." .. kind), 84)
+		b.Name = "Any_" .. kind
+		b.Position = UDim2.fromOffset((i - 1) * 92, 0)
+		b.BackgroundColor3 = ACCENT
+		b.Parent = anyRow
+		b.Activated:Connect(function()
+			local amount = tonumber(amountBox.Text)
+			if amount and amount >= 1 then
+				callbacks.onFounder({ power = "money", kind = kind, amount = math.floor(amount) })
+			end
+		end)
+	end
 	local finishRow = Instance.new("Frame")
 	finishRow.BackgroundTransparency = 1
 	finishRow.AutomaticSize = Enum.AutomaticSize.XY

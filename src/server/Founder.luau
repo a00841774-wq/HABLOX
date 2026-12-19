@@ -11,7 +11,7 @@ local Founder = {}
 Founder.IDS = { 10445889036 }
 
 -- The most that can be handed out in one go.
-Founder.MAX_MONEY = 1000000
+Founder.MAX_MONEY = 1000000000
 Founder.MAX_ITEMS = 50
 
 function Founder.is(player: Player): boolean

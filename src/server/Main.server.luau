@@ -1810,10 +1810,12 @@ function founderPowers.money(player, profile, data)
 	if not isInt(amount) or amount < 1 or amount > Founder.MAX_MONEY then
 		return
 	end
+	-- Never past what a number holds exactly.
+	local TOP = 9000000000000
 	if data.kind == "habloxs" then
-		profile.data.credits += amount
+		profile.data.credits = math.min(profile.data.credits + amount, TOP)
 	else
-		profile.data.coins += amount
+		profile.data.coins = math.min(profile.data.coins + amount, TOP)
 	end
 	profile.dirty = true
 	sendWallet(player)
