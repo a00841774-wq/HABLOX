@@ -2410,10 +2410,16 @@ function Hud.setRoom(data)
 end
 
 -- The numbers roll to their new value, and the icon hops when you gain some.
+-- 12345 -> "12,345"
+local function grouped(amount: number): string
+	local digits = tostring(math.floor(amount + 0.5))
+	return string.reverse((string.gsub(string.gsub(string.reverse(digits), "(%d%d%d)", "%1,"), ",$", "")))
+end
+
 function Hud.setWallet(data)
 	for kind, amount in pairs({ monies = data.coins, habloxs = data.credits }) do
 		if storeAmounts[kind] then
-			storeAmounts[kind].Text = tostring(amount)
+			storeAmounts[kind].Text = grouped(amount)
 		end
 		local purse = purses[kind]
 		if purse.first then
@@ -3066,7 +3072,7 @@ function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 	if week then
 		line(-20, Text.get("week.title"), ACCENT)
 		local days = math.max(1, math.ceil(week.left / 86400))
-		small(-19, Text.get(if days == 1 then "week.left1" else "week.left", { n = days, m = week.prize }))
+		small(-19, Text.get(if days == 1 then "week.left1" else "week.left", { n = days, m = grouped(week.prize) }))
 		if week.champion then
 			small(-18, Text.get("week.champion", { name = week.champion.name, n = week.champion.likes }))
 		end
@@ -3340,6 +3346,27 @@ paintLevel = function()
 		return t
 	end
 	note(2, if levelNow.need > 0 then Text.get("level.next", { a = levelNow.into, b = levelNow.need, n = levelNow.level + 1 }) else Text.get("level.max"))
+	-- How far into this level, as a bar that fills when the panel opens.
+	if levelNow.need > 0 then
+		local track = Instance.new("Frame")
+		track.Name = "LevelBar"
+		track.LayoutOrder = 2
+		track.Size = UDim2.fromOffset(330, 10)
+		track.BackgroundColor3 = TILE
+		track.BorderSizePixel = 0
+		round(track, 5)
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.BackgroundColor3 = ACCENT
+		fill.BorderSizePixel = 0
+		round(fill, 5)
+		fill.Parent = track
+		track.Parent = levelPanel
+		TweenService:Create(fill, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = UDim2.fromScale(math.clamp(levelNow.into / levelNow.need, 0.02, 1), 1),
+		}):Play()
+	end
 	local how = note(3, Text.get("level.how"))
 	how.AutomaticSize = Enum.AutomaticSize.Y
 	how.Size = UDim2.fromOffset(330, 0)
@@ -3348,9 +3375,58 @@ paintLevel = function()
 	if todayNow then
 		note(4, Text.get("task.title", { m = Tasks.MONIES }), ACCENT)
 		for i, task in ipairs(todayNow.list) do
-			local line = note(4 + i, Text.get(if task.got then "task.done" else "task.line", { text = Text.get("task." .. task.id, { n = task.need }), a = task.n, b = task.need }))
-			line.Name = "Task_" .. i
-			line.TextTransparency = if task.got then 0.45 else 0
+			-- A tick box, the task, and a thin bar for how far along it is.
+			local row = Instance.new("Frame")
+			row.Name = "Task_" .. i
+			row.LayoutOrder = 4 + i
+			row.Size = UDim2.fromOffset(330, 26)
+			row.BackgroundColor3 = TILE
+			row.BackgroundTransparency = 0.35
+			row.BorderSizePixel = 0
+			round(row, 6)
+			local box = Instance.new("Frame")
+			box.Name = "Tick"
+			box.AnchorPoint = Vector2.new(0, 0.5)
+			box.Position = UDim2.new(0, 7, 0.5, 0)
+			box.Size = UDim2.fromOffset(14, 14)
+			box.BackgroundColor3 = if task.got then Color3.fromRGB(110, 220, 130) else DARK
+			box.BorderSizePixel = 0
+			round(box, 4)
+			box.Parent = row
+			local words = Instance.new("TextLabel")
+			words.BackgroundTransparency = 1
+			words.Position = UDim2.fromOffset(29, 0)
+			words.Size = UDim2.new(1, -80, 1, -3)
+			words.Font = Enum.Font.Arcade
+			words.TextSize = 13
+			words.TextXAlignment = Enum.TextXAlignment.Left
+			words.TextTruncate = Enum.TextTruncate.AtEnd
+			words.TextColor3 = LIGHT
+			words.TextTransparency = if task.got then 0.45 else 0
+			words.Text = Text.get("task." .. task.id, { n = task.need })
+			words.Parent = row
+			local count = Instance.new("TextLabel")
+			count.BackgroundTransparency = 1
+			count.AnchorPoint = Vector2.new(1, 0)
+			count.Position = UDim2.new(1, -8, 0, 0)
+			count.Size = UDim2.new(0, 44, 1, -3)
+			count.Font = Enum.Font.Arcade
+			count.TextSize = 13
+			count.TextXAlignment = Enum.TextXAlignment.Right
+			count.TextColor3 = if task.got then Color3.fromRGB(110, 220, 130) else ACCENT
+			count.Text = if task.got then Text.get("task.tick") else task.n .. "/" .. task.need
+			count.Parent = row
+			local bar = Instance.new("Frame")
+			bar.Name = "Bar"
+			bar.AnchorPoint = Vector2.new(0, 1)
+			bar.Position = UDim2.new(0, 6, 1, -2)
+			bar.Size = UDim2.new(0, 0, 0, 2)
+			bar.BackgroundColor3 = if task.got then Color3.fromRGB(110, 220, 130) else ACCENT
+			bar.BorderSizePixel = 0
+			bar.Parent = row
+			row.Parent = levelPanel
+			local share = if task.got then 1 else math.clamp(task.n / math.max(task.need, 1), 0, 1)
+			TweenService:Create(bar, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(share, -12 * share, 0, 2) }):Play()
 		end
 		note(8, Text.get(if todayNow.all then "task.allDone" else "task.all", { name = Rarity.CRATE[Tasks.CRATE].name })).TextTransparency = 0.25
 		local streak = todayNow.streak or 0
