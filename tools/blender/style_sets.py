@@ -3224,6 +3224,369 @@ def _(p):
     bloom(p, 1.9, 2.0, 2.75, 0.2)
 
 
+# ---- neon night
+
+def heart(s, zc, x=2.0, n=36):
+    pts = []
+    for i in range(n + 1):
+        t = 2 * pi * i / n
+        pts.append((x, 2.0 + s * 16 * sin(t) ** 3, zc + s * (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))))
+    return pts
+
+
+@piece("neonsnow", "neonheartStand")
+def _(p):
+    drum(p, 2.0, 2.0, 0.8, 0.0, 0.3, e=0.08, n=20)
+    p.tube([(2.0, 2.0, 0.3), (2.0, 2.0, 3.35)], 0.09, C, n=8)
+    p.box(1.9, 1.2, 4.55, 1.98, 2.8, 4.75, C, bevel=0.03)
+    p.tube([(1.94, 2.0, 3.3), (1.94, 2.0, 4.6)], 0.05, C, n=6)
+
+
+@piece("neonsnow", "neonheartTube")
+def _(p):
+    p.tube(heart(0.088, 4.75), 0.13, C, n=8)
+    p.tube(heart(0.055, 4.7, x=2.02), 0.075, C, n=6)
+
+
+@piece("neonsnow", "lavalampMetal")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.78, 0.0), (0.74, 0.14), (0.46, 1.5), (0, 1.5)], C, n=20)
+    p.lathe(2.0, 2.0, [(0, 5.2), (0.44, 5.2), (0.33, 6.15), (0.14, 6.5), (0, 6.55)], C, n=20)
+
+
+@piece("neonsnow", "lavalampGlass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 1.5), (0.46, 1.5), (0.72, 2.6), (0.64, 4.2), (0.44, 5.2), (0, 5.2)], C, n=20)
+
+
+@piece("neonsnow", "lavalampBlobs")
+def _(p):
+    ball(p, 2.05, 1.95, 2.35, 0.36, squash=1.15, nu=12, nv=8)
+    ball(p, 1.9, 2.1, 3.45, 0.26, squash=1.3, nu=10, nv=6)
+    ball(p, 2.1, 2.0, 4.35, 0.19, nu=10, nv=6)
+    ball(p, 1.95, 1.9, 1.75, 0.3, squash=0.6, nu=10, nv=6)
+
+
+@piece("neonsnow", "glowcubeBase")
+def _(p):
+    p.box(0.62, 0.62, 0.0, 3.38, 3.38, 0.22, C, bevel=0.06)
+    for x, y in ((0.75, 0.75), (3.25, 0.75), (0.75, 3.25), (3.25, 3.25)):
+        p.tube([(x, y, 0.2), (x, y, 2.5)], 0.07, C, n=6)
+
+
+@piece("neonsnow", "glowcubeBody")
+def _(p):
+    p.box(0.74, 0.74, 0.2, 3.26, 3.26, 2.42, C, bevel=0.32, seg=3)
+
+
+@piece("neonsnow", "glowcubeTop")
+def _(p):
+    p.puff(0.68, 0.68, 2.3, 3.32, 3.32, 2.68, C, e=0.3, nu=16, nv=6)
+
+
+PALM = [(0.0, 1.9), (0.9, 1.7), (1.8, 1.95), (2.7, 1.7), (3.6, 1.9), (4.5, 1.7), (5.4, 1.9)]
+PALMTOP = (2.35, 2.2, 6.3)
+
+
+@piece("neonsnow", "neonpalmBase")
+def _(p):
+    drum(p, 2.0, 2.0, 0.85, 0.0, 0.35, e=0.08, n=20)
+
+
+@piece("neonsnow", "neonpalmTrunk")
+def _(p):
+    p.tube([(2.0, 2.0, 0.3), (1.9, 1.95, 1.8), (1.92, 1.98, 3.3), (2.1, 2.08, 4.8), PALMTOP], 0.17, C, n=8)
+    for x, y, z in ((1.93, 1.96, 1.3), (1.9, 1.96, 2.6), (2.0, 2.02, 3.9), (2.2, 2.13, 5.2)):
+        p.lathe(x, y, [(0.16, z - 0.07), (0.26, z), (0.16, z + 0.07), (0.16, z - 0.07)], C, n=8)
+
+
+@piece("neonsnow", "neonpalmLeaves")
+def _(p):
+    tx, ty, tz = PALMTOP
+    for a, out in PALM:
+        pts = []
+        for k in range(7):
+            u = k / 6
+            pts.append((tx + out * u * cos(a), ty + out * u * sin(a), tz + 1.1 * sin(pi * u * 0.85) - 2.0 * u * u))
+        p.tube(pts, 0.11, C, n=6)
+    for a in (0.5, 2.6, 4.4):
+        ball(p, tx + 0.22 * cos(a), ty + 0.22 * sin(a), tz - 0.15, 0.17, nu=8, nv=6)
+
+
+@piece("neonsnow", "neonsignFrame")
+def _(p):
+    for y in (0.8, 7.2):
+        p.box(1.3, y - 0.35, 0.0, 2.7, y + 0.35, 0.28, C, bevel=0.06)
+        p.tube([(2.0, y, 0.25), (2.0, y, 6.3)], 0.08, C, n=8)
+        ball(p, 2.0, y, 6.35, 0.13, nu=8, nv=6)
+    p.box(1.86, 0.5, 3.45, 2.06, 7.5, 6.55, C, bevel=0.06)
+
+
+def sign_pts(pts, x=2.2):
+    # Seen from the front (+x), left to right runs towards -y.
+    return [(x, 8.0 - y, z) for y, z in pts]
+
+
+@piece("neonsnow", "neonsignBorder")
+def _(p):
+    loop = roundrect(0.68, 3.63, 7.32, 6.37, 0.3)
+    p.tube(sign_pts(loop + loop[:1], x=2.14), 0.07, C, n=6)
+
+
+@piece("neonsnow", "neonsignLetters")
+def _(p):
+    lo, mid, hi = 4.2, 5.02, 5.8
+    a = 1.05
+    o = roundrect(a, lo, a + 0.95, hi, 0.3)
+    p.tube(sign_pts(o + o[:1]), 0.09, C, n=6)
+    a = 2.65
+    p.tube(sign_pts([(a, lo), (a, hi), (a + 0.65, hi), (a + 0.92, hi - 0.2), (a + 0.92, mid + 0.2), (a + 0.65, mid), (a, mid)]), 0.09, C, n=6)
+    a = 4.2
+    p.tube(sign_pts([(a + 0.9, hi), (a, hi), (a, lo), (a + 0.9, lo)]), 0.09, C, n=6)
+    p.tube(sign_pts([(a, mid), (a + 0.68, mid)]), 0.09, C, n=6)
+    a = 5.75
+    p.tube(sign_pts([(a, lo), (a, hi), (a + 0.95, lo), (a + 0.95, hi)]), 0.09, C, n=6)
+
+
+# ---- snow days
+
+@piece("neonsnow", "snowmanBody")
+def _(p):
+    ball(p, 2.0, 2.0, 1.25, 1.3, squash=0.96, nu=18, nv=12)
+    ball(p, 2.0, 2.0, 3.0, 1.0, nu=16, nv=10)
+    ball(p, 2.0, 2.0, 4.4, 0.75, nu=16, nv=10)
+
+
+@piece("neonsnow", "snowmanScarf")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.55, 3.62), (0.84, 3.68), (0.86, 3.95), (0.55, 4.02), (0.55, 3.62)], C, n=18)
+    p.box(2.5, 2.4, 2.75, 2.72, 2.78, 3.85, C, bevel=0.06, rot=("X", 8))
+    p.lathe(2.0, 2.0, [(0.5, 5.1), (0.54, 5.1), (0.54, 5.4), (0.5, 5.4), (0.5, 5.1)], C, n=18)
+
+
+@piece("neonsnow", "snowmanHat")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 4.98), (0.82, 4.98), (0.84, 5.05), (0.82, 5.12), (0.5, 5.12), (0.48, 6.05), (0.44, 6.12), (0, 6.12)], C, n=18)
+    for y, z in ((1.72, 4.65), (2.28, 4.65)):
+        ball(p, 2.68, y, z, 0.085, nu=8, nv=5)
+    for k in range(5):
+        y = 1.7 + 0.15 * k
+        ball(p, 2.7 - 0.03 * abs(k - 2), y, 4.12 - 0.07 * (2 - abs(k - 2)), 0.05, nu=6, nv=4)
+    for x, z in ((2.97, 3.3), (2.96, 2.75), (3.27, 1.6), (3.2, 1.0)):
+        ball(p, x, 2.0, z, 0.1, nu=8, nv=5)
+
+
+@piece("neonsnow", "snowmanNose")
+def _(p):
+    p.lathe(0, 0, [(0, 0.0), (0.13, 0.0), (0.1, 0.25), (0, 0.7)], C, n=8, matrix=Matrix.Translation((2.68, 2.0, 4.4)) @ Matrix.Rotation(math.radians(90), 4, "Y"))
+
+
+@piece("neonsnow", "snowmanArms")
+def _(p):
+    for s in (-1, 1):
+        p.tube([(2.0, 2.0 + s * 0.85, 3.2), (2.1, 2.0 + s * 1.5, 3.75), (2.15, 2.0 + s * 1.9, 4.3)], 0.06, C, n=5)
+        p.tube([(2.1, 2.0 + s * 1.5, 3.75), (2.3, 2.0 + s * 1.85, 3.8)], 0.045, C, n=5)
+        p.tube([(2.12, 2.0 + s * 1.7, 4.0), (1.95, 2.0 + s * 1.95, 4.2)], 0.045, C, n=5)
+
+
+TIERS = [(1.75, 1.8, 4.0), (1.45, 3.4, 5.4), (1.15, 4.9, 6.8), (0.8, 6.3, 8.05)]
+
+
+def tier(p, r, z0, z1):
+    p.lathe(2.0, 2.0, [(0, z0 + 0.25), (r * 0.7, z0 + 0.12), (r, z0), (r * 0.96, z0 + 0.22), (r * 0.3, z1 - 0.25), (0, z1)], C, n=12)
+
+
+@piece("neonsnow", "pinetreePot")
+def _(p):
+    pot(p, 2.0, 2.0, 0.7, 1.0, rim=0.1)
+    p.tube([(2.0, 2.0, 0.8), (2.0, 2.0, 2.1)], 0.2, C, n=8)
+
+
+@piece("neonsnow", "pinetreeDark")
+def _(p):
+    tier(p, *TIERS[0])
+    tier(p, *TIERS[2])
+
+
+@piece("neonsnow", "pinetreeLight")
+def _(p):
+    tier(p, *TIERS[1])
+    tier(p, *TIERS[3])
+
+
+@piece("neonsnow", "pinetreeStar")
+def _(p):
+    pts = []
+    for k in range(10):
+        a = pi / 2 + pi * k / 5
+        r = 0.5 if k % 2 == 0 else 0.22
+        pts.append((2.0 + r * cos(a), 8.4 + r * sin(a)))
+    wall(p, pts, 1.9, 2.1)
+
+
+def bulbs(p, odd):
+    for i, (r, z0, z1) in enumerate(TIERS):
+        for k in range(6):
+            if (k + i) % 2 == odd:
+                a = pi * k / 3 + i * 0.5
+                ball(p, 2.0 + r * 0.97 * cos(a), 2.0 + r * 0.97 * sin(a), z0 + 0.02, 0.15, nu=8, nv=6)
+
+
+@piece("neonsnow", "pinetreeBulbsWarm")
+def _(p):
+    bulbs(p, 0)
+
+
+@piece("neonsnow", "pinetreeBulbsCool")
+def _(p):
+    bulbs(p, 1)
+
+
+@piece("neonsnow", "giftpileRed")
+def _(p):
+    p.box(0.4, 0.5, 0.0, 2.4, 2.5, 1.8, C, bevel=0.07)
+
+
+@piece("neonsnow", "giftpileTeal")
+def _(p):
+    p.box(2.5, 2.1, 0.0, 3.7, 3.5, 1.4, C, bevel=0.07)
+
+
+@piece("neonsnow", "giftpilePurple")
+def _(p):
+    p.box(0.8, 1.0, 1.8, 2.0, 2.2, 3.0, C, bevel=0.07, rot=("Z", 20))
+
+
+def bow(p, x, y, z, r=0.3):
+    for s in (-1, 1):
+        p.puff(x - r * 0.45, y + s * r * 0.15 - r * 0.5 + s * r * 0.5, z - 0.02, x + r * 0.45, y + s * r * 0.15 + r * 0.5 + s * r * 0.5, z + r * 0.75, C, e=0.8, nu=10, nv=6)
+    ball(p, x, y, z + r * 0.3, r * 0.36, nu=8, nv=6)
+
+
+@piece("neonsnow", "giftpileRibbon")
+def _(p):
+    p.box(1.25, 0.47, 0.0, 1.55, 2.53, 1.84, C, bevel=0.04)
+    p.box(0.37, 1.35, 0.0, 2.43, 1.65, 1.84, C, bevel=0.04)
+    p.box(2.96, 2.07, 0.0, 3.24, 3.53, 1.44, C, bevel=0.04)
+    p.box(2.47, 2.66, 0.0, 3.73, 2.94, 1.44, C, bevel=0.04)
+    p.box(1.28, 0.97, 1.8, 1.52, 2.23, 3.04, C, bevel=0.04, rot=("Z", 20))
+    p.box(0.77, 1.48, 1.8, 2.03, 1.72, 3.04, C, bevel=0.04, rot=("Z", 20))
+    bow(p, 1.4, 1.6, 3.02)
+    bow(p, 3.1, 2.8, 1.42, r=0.26)
+
+
+@piece("neonsnow", "sledRunners")
+def _(p):
+    for x in (0.95, 3.05):
+        p.tube([(x, 7.5, 0.1), (x, 1.3, 0.1), (x, 0.7, 0.22), (x, 0.38, 0.6), (x, 0.42, 1.05), (x, 0.8, 1.36), (x, 1.2, 1.42)], 0.085, C, n=8)
+        for y in (2.2, 4.3, 6.4):
+            p.tube([(x, y, 0.1), (x, y, 1.35)], 0.06, C, n=6)
+
+
+@piece("neonsnow", "sledWood")
+def _(p):
+    p.box(0.65, 1.0, 1.3, 1.5, 7.2, 1.55, C, bevel=0.06)
+    p.box(2.5, 1.0, 1.3, 3.35, 7.2, 1.55, C, bevel=0.06)
+    for y in (2.2, 6.4):
+        p.box(0.7, y - 0.15, 1.12, 3.3, y + 0.15, 1.3, C, bevel=0.04)
+    p.box(0.65, 7.0, 1.55, 3.35, 7.22, 2.4, C, bevel=0.07)
+    p.box(0.7, 0.95, 1.36, 3.3, 1.2, 1.56, C, bevel=0.05)
+
+
+@piece("neonsnow", "sledRed")
+def _(p):
+    p.box(1.56, 1.0, 1.3, 2.44, 7.2, 1.56, C, bevel=0.06)
+
+
+@piece("neonsnow", "sledRope")
+def _(p):
+    p.tube([(1.0, 1.08, 1.6), (1.3, 0.55, 1.25), (2.0, 0.3, 1.05), (2.7, 0.55, 1.25), (3.0, 1.08, 1.6)], 0.05, C, n=5)
+
+
+@piece("neonsnow", "cocoaCart")
+def _(p):
+    p.box(0.6, 0.4, 0.7, 3.4, 7.6, 3.2, C, bevel=0.1)
+
+
+@piece("neonsnow", "cocoaWood")
+def _(p):
+    p.box(0.7, 0.5, 0.42, 3.3, 7.5, 0.72, C, bevel=0.05)
+    for x in (0.85, 3.15):
+        for y in (0.6, 7.4):
+            p.tube([(x, y, 3.45), (x, y, 7.25)], 0.09, C, n=6)
+    for x in (0.48, 3.52):
+        for y in (1.8, 6.2):
+            wheel(p, x, y, 0.72, 0.72, axis="X")
+    p.tube([(3.0, 7.6, 2.6), (3.0, 8.0, 2.9), (1.0, 8.0, 2.9), (1.0, 7.6, 2.6)], 0.07, C, n=6)
+
+
+@piece("neonsnow", "cocoaTop")
+def _(p):
+    p.box(0.48, 0.28, 3.2, 3.52, 7.72, 3.5, C, bevel=0.08)
+    p.box(3.38, 2.6, 1.3, 3.46, 5.4, 2.6, C, bevel=0.03)
+
+
+def awning(p, odd):
+    for k in range(4):
+        if k % 2 == odd:
+            y0, y1 = 2.0 * k, 2.0 * k + 2.0
+            p.box(0.3, y0 + 0.02, 7.2, 3.7, y1 - 0.02, 7.5, C, bevel=0.05, rot=("Y", -6))
+            p.puff(3.5, y0 + 0.08, 6.65, 3.82, y1 - 0.08, 7.25, C, e=0.7, nu=10, nv=6)
+
+
+@piece("neonsnow", "cocoaAwningRed")
+def _(p):
+    awning(p, 0)
+
+
+@piece("neonsnow", "cocoaAwningWhite")
+def _(p):
+    awning(p, 1)
+
+
+MUGS = [(1.5, 4.3), (2.5, 5.3), (1.6, 6.4)]
+
+
+@piece("neonsnow", "cocoaUrn")
+def _(p):
+    p.lathe(2.0, 1.8, [(0, 3.5), (0.5, 3.5), (0.6, 3.7), (0.62, 4.8), (0.46, 5.1), (0.16, 5.2), (0.12, 5.38), (0, 5.42)], C, n=18)
+    ball(p, 2.0, 1.8, 5.48, 0.12, nu=8, nv=6)
+    p.tube([(2.55, 1.8, 3.95), (2.95, 1.8, 3.95), (2.95, 1.8, 3.78)], 0.06, C, n=6)
+    for s in (-1, 1):
+        p.tube([(2.0, 1.8 + s * 0.58, 4.6), (2.0, 1.8 + s * 0.8, 4.45), (2.0, 1.8 + s * 0.58, 4.15)], 0.05, C, n=5)
+
+
+@piece("neonsnow", "cocoaMugs")
+def _(p):
+    for x, y in MUGS:
+        p.lathe(x, y, [(0, 3.5), (0.24, 3.5), (0.28, 3.56), (0.28, 4.12), (0.22, 4.12), (0.22, 4.0), (0, 4.0)], C, n=12)
+        p.tube([(x + 0.26, y, 4.02), (x + 0.46, y, 3.95), (x + 0.46, y, 3.72), (x + 0.26, y, 3.64)], 0.04, C, n=5)
+        for dx, dy in ((0.06, 0.05), (-0.07, 0.02), (0.0, -0.08)):
+            ball(p, x + dx, y + dy, 4.1, 0.065, squash=0.8, nu=6, nv=4)
+
+
+@piece("neonsnow", "cocoaDrink")
+def _(p):
+    for x, y in MUGS:
+        p.lathe(x, y, [(0, 4.0), (0.23, 4.0), (0.23, 4.07), (0, 4.07)], C, n=12)
+
+
+@piece("neonsnow", "icelanternIce")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (1.02, 0.0), (1.1, 0.25), (1.0, 1.9), (0.88, 2.05), (0, 2.05)], C, n=6)
+
+
+@piece("neonsnow", "icelanternFlame")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.45), (0.3, 0.55), (0.42, 0.95), (0.25, 1.4), (0, 1.75)], C, n=10)
+
+
+@piece("neonsnow", "icelanternSnow")
+def _(p):
+    p.puff(1.05, 1.05, 1.9, 2.95, 2.95, 2.45, C, e=0.7, nu=14, nv=6)
+    p.lathe(2.0, 2.0, [(0.95, 0.0), (1.4, 0.0), (1.3, 0.14), (1.05, 0.26), (0.95, 0.0)], C, n=14)
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -3272,3 +3635,4 @@ if __name__ == "__main__":
     run("contemp")
     run("mini")
     run("green")
+    run("neonsnow")

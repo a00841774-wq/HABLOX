@@ -1504,6 +1504,7 @@ end, { rotations = { 0, 1, 2, 3 } })
 -- Neon Night -------------------------------------------------------------
 
 local NEONS = { PINK, CYAN, YELLOW, 0x9b6bff, 0x6dff8a }
+Furniture.NEONS = NEONS -- the colours "Use" steps a neon piece through
 
 thing("neonheart", "Neon Heart", "lights", 1, 1, function(state: number)
 	local c, m = if state == 0 then 0x6a6470 else NEONS[state], if state == 0 then "Glass" else "Neon"
@@ -2626,6 +2627,43 @@ do
 	remodel("flowers", 1, {
 		{ "flowersVase", 0x6fa8dc, "Glass" }, { "flowersStem", R_LEAF, "SmoothPlastic" }, { "flowersPink", PINK, "SmoothPlastic" },
 		{ "flowersYellow", YELLOW, "SmoothPlastic" }, { "flowersRed", RED, "SmoothPlastic" },
+	})
+end
+
+do
+	local OFF, CHROME, SNOWY = 0x6a6470, 0xc9ccd4, 0xf4f8fb
+
+	remodel("neonheart", 0, { { "neonheartStand", BLACK, "Metal" }, { "neonheartTube", OFF, "Neon", "hue" } })
+	remodel("lavalamp", 0, {
+		{ "lavalampMetal", CHROME, "Metal" }, { "lavalampGlass", 0x8a7f96, "Glass", "hue clear" }, { "lavalampBlobs", 0x8a7f96, "Neon", "hue bob", 0, 0.6 },
+	})
+	remodel("glowcube", 2, { { "glowcubeBase", BLACK, "Metal" }, { "glowcubeBody", CYAN, "Neon" }, { "glowcubeTop", 0xffffff, "Glass" } })
+	remodel("neonpalm", 0, {
+		{ "neonpalmBase", BLACK, "Metal" }, { "neonpalmTrunk", 0xffb347, "Neon", "on" }, { "neonpalmLeaves", 0x6dff8a, "Neon", "on" },
+	})
+	remodel("neonsign", 0, {
+		{ "neonsignFrame", BLACK, "SmoothPlastic" }, { "neonsignBorder", OFF, "Neon", "hue" }, { "neonsignLetters", OFF, "Neon", "hue" },
+	})
+	remodel("snowman", 2, {
+		{ "snowmanBody", SNOWY, "SmoothPlastic" }, { "snowmanScarf", RED, "Fabric" }, { "snowmanHat", BLACK, "SmoothPlastic" },
+		{ "snowmanNose", 0xf08a3c, "SmoothPlastic" }, { "snowmanArms", WOOD_DARK, "Wood" },
+	})
+	remodel("pinetree", 1, {
+		{ "pinetreePot", RED_DARK, "SmoothPlastic" }, { "pinetreeDark", 0x1f5a36, "SmoothPlastic" }, { "pinetreeLight", 0x2f7a4a, "SmoothPlastic" },
+		{ "pinetreeStar", YELLOW, "Neon", "on" }, { "pinetreeBulbsWarm", RED, "Neon", "on twinkle" }, { "pinetreeBulbsCool", CYAN, "Neon", "on twinkle" },
+	})
+	remodel("giftpile", 1, {
+		{ "giftpileRed", RED, "SmoothPlastic" }, { "giftpileTeal", TEAL, "SmoothPlastic" }, { "giftpilePurple", 0x9b6bff, "SmoothPlastic" }, { "giftpileRibbon", YELLOW, "SmoothPlastic" },
+	})
+	remodel("sled", 3, {
+		{ "sledRunners", 0xb0b6c2, "Metal" }, { "sledWood", WOOD, "Wood" }, { "sledRed", RED, "Wood" }, { "sledRope", CREAM, "Fabric" },
+	})
+	remodel("cocoa", 1, {
+		{ "cocoaCart", RED, "Wood" }, { "cocoaWood", WOOD_DARK, "Wood" }, { "cocoaTop", CREAM, "Wood" }, { "cocoaAwningRed", RED, "Fabric" },
+		{ "cocoaAwningWhite", 0xffffff, "Fabric" }, { "cocoaUrn", 0xb0b6c2, "Metal" }, { "cocoaMugs", 0xffffff, "SmoothPlastic" }, { "cocoaDrink", 0x6b3f22, "SmoothPlastic" },
+	})
+	remodel("icelantern", 0, {
+		{ "icelanternIce", 0xa8dcf0, "Glass", "clear" }, { "icelanternFlame", 0xffd58a, "Neon", "on" }, { "icelanternSnow", SNOWY, "SmoothPlastic" },
 	})
 end
 

@@ -1116,47 +1116,56 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 	for i, k in ipairs(kit) do
 		local p = Meshes.place(model, k[1], at) :: MeshPart
 		local material = materialNamed(k[3])
-		local flag = k[4]
+		-- Flags, several allowed ("hue bob"): clear, bob, twinkle, sway, dance,
+		-- on / screen (lit only while switched on), hue (takes the colour the
+		-- player picked with Use), state1, state2... (only shown in that state).
+		local flags: string = if type(k[4]) == "string" then " " .. k[4] .. " " else " "
+		local function has(word: string): boolean
+			return string.find(flags, " " .. word .. " ", 1, true) ~= nil
+		end
+		local now = state or 0
+		local only = string.match(flags, " state(%d+) ")
+		if only and tonumber(only) ~= now then
+			p:Destroy()
+			continue
+		end
 		local colour = hexColor(if i == def.tint and tint and Furniture.TINTS[tint] then Furniture.TINTS[tint] else k[2])
-		-- "on" and "screen" parts only light up while the piece is switched on;
-		-- "state1", "state2"... parts only show in that state.
-		local lit = not def.toggle or (state or 0) >= 1
-		if (flag == "on" or flag == "screen") and not lit then
-			material = Enum.Material.SmoothPlastic
-			colour = colour:Lerp(Color3.fromRGB(40, 36, 44), 0.72)
+		local lit = not def.toggle or now >= 1
+		if has("hue") and lit and Furniture.NEONS[now] then
+			colour = hexColor(Furniture.NEONS[now])
+		elseif (has("on") or has("screen") or has("hue")) and not lit then
+			material = if has("clear") then Enum.Material.Glass else Enum.Material.SmoothPlastic
+			colour = if has("screen") then colour:Lerp(Color3.fromRGB(24, 22, 30), 0.88) else colour:Lerp(Color3.fromRGB(70, 66, 78), if has("hue") then 0.7 else 0.45)
 		end
 		p.Material = material
 		p.Color = colour
 		p.CanCollide = false
-		if type(flag) == "string" and string.sub(flag, 1, 5) == "state" and tonumber(string.sub(flag, 6)) ~= (state or 0) then
-			p:Destroy()
-			continue
-		end
-		if flag == "sway" then
+		if has("sway") then
 			p:SetAttribute("Phase", (i * 3 + #model:GetChildren()) % 10)
 			p:AddTag("HabloxSway")
-		elseif flag == "screen" and lit then
+		elseif has("screen") and lit then
 			p:SetAttribute("Phase", i * 3)
 			p:AddTag("HabloxScreen")
-		elseif flag == "dance" then
+		elseif has("dance") then
 			p:SetAttribute("Phase", i)
 			p:AddTag("HabloxDance")
 		end
-		if flag == "clear" then
+		if has("clear") then
 			p.Transparency = 0.6
 			p.CastShadow = false
-		elseif flag == "bob" then
-			p:SetAttribute("Phase", k[5] or 0)
+		end
+		if has("bob") then
+			p:SetAttribute("Phase", k[5] or i)
 			p:SetAttribute("Reach", k[6] or 1)
 			p:AddTag("HabloxBob")
-		elseif flag == "twinkle" then
+		elseif has("twinkle") and lit then
 			p:SetAttribute("Phase", i)
 			p:SetAttribute("Soft", 0.2)
 			p:AddTag("HabloxTwinkle")
 		end
 		if material == Enum.Material.Neon then
 			p.CastShadow = false
-			if lights < 2 and flag ~= "dance" then
+			if lights < 2 and not has("dance") then
 				lights += 1
 				local light = Instance.new("PointLight")
 				light.Color = p.Color
