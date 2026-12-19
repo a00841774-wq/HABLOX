@@ -2667,6 +2667,53 @@ do
 	})
 end
 
+do
+	local STEELY, GOLDEN, WHITEY, SKY, CHALKY = 0xb0b6c2, 0xe8b84a, 0xffffff, 0x4a90d9, 0x2c3430
+
+	remodel("espresso", 4, {
+		{ "espressoCounter", WOOD_DARK, "Wood" }, { "espressoTop", CREAM, "Marble" }, { "espressoMachine", STEELY, "Metal" }, { "espressoRed", RED, "SmoothPlastic" },
+		{ "espressoBlack", BLACK, "Metal" }, { "espressoCups", WHITEY, "SmoothPlastic" }, { "espressoLight", 0xffd58a, "Neon" },
+	})
+	remodel("pastry", 1, {
+		{ "pastryBase", 0xe8d7b8, "Wood" }, { "pastryTrim", WOOD_DARK, "Wood" }, { "pastryTray", CREAM, "SmoothPlastic" }, { "pastryBrass", GOLDEN, "SmoothPlastic" },
+		{ "pastryGlass", 0xcfe8f0, "Glass", "clear" }, { "pastryPink", PINK, "SmoothPlastic" }, { "pastryBrown", 0xc98a4a, "SmoothPlastic" },
+		{ "pastryRed", RED, "SmoothPlastic" }, { "pastryFrost", 0x9fd6f0, "SmoothPlastic" }, { "pastryYellow", YELLOW, "SmoothPlastic" },
+	})
+	remodel("bistrotable", 2, { { "bistrotableBase", BLACK, "Metal" }, { "bistrotableTop", 0xfaf4e8, "Marble" }, { "bistrotableRim", GOLDEN, "SmoothPlastic" } })
+	remodel("bistrochair", 2, { { "bistrochairFrame", BLACK, "Metal" }, { "bistrochairSeat", RED, "Fabric" }, { "bistrochairCurl", GOLDEN, "SmoothPlastic" } })
+	remodel("menuboard", 1, {
+		{ "menuboardFrame", WOOD, "Wood" }, { "menuboardSlate", CHALKY, "SmoothPlastic" }, { "menuboardChalk", WHITEY, "SmoothPlastic" }, { "menuboardCup", PINK, "SmoothPlastic" },
+	})
+	remodel("teatrolley", 4, {
+		{ "teatrolleyWheels", BLACK, "SmoothPlastic" }, { "teatrolleyFrame", GOLDEN, "SmoothPlastic" }, { "teatrolleyShelves", WOOD, "Wood" },
+		{ "teatrolleyPot", 0x7fc8c0, "SmoothPlastic" }, { "teatrolleyChina", WHITEY, "SmoothPlastic" }, { "teatrolleyBiscuits", 0xd9a45a, "SmoothPlastic" },
+	})
+	remodel("foosball", 2, {
+		{ "foosballLegs", WOOD_DARK, "Wood" }, { "foosballBody", WOOD, "Wood" }, { "foosballFelt", 0x3f9a5a, "Fabric" }, { "foosballRods", STEELY, "Metal" },
+		{ "foosballGrips", BLACK, "SmoothPlastic" }, { "foosballRed", RED, "SmoothPlastic" }, { "foosballBlue", SKY, "SmoothPlastic" }, { "foosballBall", WHITEY, "SmoothPlastic" },
+	})
+	remodel("popcorn", 1, {
+		{ "popcornCart", RED, "SmoothPlastic" }, { "popcornTrim", GOLDEN, "SmoothPlastic" }, { "popcornWheels", BLACK, "SmoothPlastic" }, { "popcornGlass", 0xcfe8f0, "Glass", "clear" },
+		{ "popcornCorn", 0xfff0b8, "SmoothPlastic" }, { "popcornWhite", WHITEY, "SmoothPlastic" }, { "popcornBulb", 0xffd58a, "Neon", "on" },
+	})
+	remodel("pinball", 2, {
+		{ "pinballLegs", STEELY, "Metal" }, { "pinballCabinet", 0x2a3a6a, "SmoothPlastic" }, { "pinballField", 0x38c8b8, "SmoothPlastic" }, { "pinballBack", 0x4a2a6a, "SmoothPlastic" },
+		{ "pinballScreen", PINK, "Neon", "screen" }, { "pinballTrim", GOLDEN, "SmoothPlastic" }, { "pinballBumperPink", PINK, "Neon", "on" },
+		{ "pinballBumperCyan", CYAN, "Neon", "on" }, { "pinballFlippers", RED, "SmoothPlastic" },
+	})
+	remodel("gameshelf", 1, {
+		{ "gameshelfWood", WOOD_DARK, "Wood" }, { "gameshelfRed", RED, "SmoothPlastic" }, { "gameshelfBlue", SKY, "SmoothPlastic" }, { "gameshelfYellow", YELLOW, "SmoothPlastic" },
+		{ "gameshelfGold", GOLDEN, "SmoothPlastic" }, { "gameshelfDie", WHITEY, "SmoothPlastic" },
+	})
+	remodel("snacktable", 2, {
+		{ "snacktableWood", WOOD_DARK, "Wood" }, { "snacktableCloth", 0xd94a4a, "Fabric" }, { "snacktableWhite", WHITEY, "Fabric" }, { "snacktableBowl", SKY, "SmoothPlastic" },
+		{ "snacktableCrisps", 0xffd86a, "SmoothPlastic" }, { "snacktableCrust", 0xe0b070, "SmoothPlastic" }, { "snacktableSweets", PINK, "SmoothPlastic" }, { "snacktableCandy", 0xb98cf0, "SmoothPlastic" },
+	})
+	remodel("puzzlerug", 0, {
+		{ "puzzlerugRed", RED, "Fabric" }, { "puzzlerugBlue", SKY, "Fabric" }, { "puzzlerugYellow", YELLOW, "Fabric" }, { "puzzlerugGreen", 0x3f9a5a, "Fabric" },
+	})
+end
+
 -- The colours a player can give the main part of a styled piece.
 -- (0, or nothing, is the colour it comes in.) Keep the order: rooms save the number.
 Furniture.TINTS = { 0xe4ddd0, 0x4a4e57, 0x2f4b6e, 0x3e8e8a, 0x4f7f52, 0xe0a83a, 0xc9744a, 0xe5a3ae, 0x9b86c9, 0xb9403b, 0x8a5a3c, 0xf4f1ea }

@@ -3587,6 +3587,599 @@ def _(p):
     p.lathe(2.0, 2.0, [(0.95, 0.0), (1.4, 0.0), (1.3, 0.14), (1.05, 0.26), (0.95, 0.0)], C, n=14)
 
 
+# ---- cafe corner
+
+def ring(p, x, y, z, R, r, n=14, m=8):
+    """A doughnut lying flat."""
+    prof = [(R + r * cos(2 * pi * k / m), z + r * sin(2 * pi * k / m)) for k in range(m)]
+    p.lathe(x, y, prof + prof[:1], C, n=n)
+
+
+@piece("cafegames", "espressoCounter")
+def _(p):
+    p.box(0.5, 0.4, 0.0, 3.5, 3.6, 3.2, C, bevel=0.08)
+    for y in (0.75, 2.1):
+        p.box(3.46, y, 0.5, 3.56, y + 1.15, 2.8, C, bevel=0.04)
+    p.box(0.42, 0.32, 0.0, 3.58, 3.68, 0.3, C, bevel=0.05)
+
+
+@piece("cafegames", "espressoTop")
+def _(p):
+    p.box(0.32, 0.24, 3.2, 3.68, 3.76, 3.5, C, bevel=0.09)
+
+
+@piece("cafegames", "espressoMachine")
+def _(p):
+    p.box(0.85, 1.0, 3.5, 2.5, 3.0, 5.4, C, bevel=0.16, seg=2)
+    for y in (1.6, 2.4):
+        p.lathe(2.75, y, [(0, 4.42), (0.16, 4.42), (0.2, 4.6), (0.2, 4.72), (0, 4.72)], C, n=10)
+    p.tube([(2.45, 2.85, 5.0), (2.8, 3.1, 4.9), (2.85, 3.1, 4.0)], 0.045, C, n=6)
+    p.box(2.52, 1.25, 3.64, 3.18, 2.75, 3.7, C, bevel=0.02)
+
+
+@piece("cafegames", "espressoRed")
+def _(p):
+    p.box(0.78, 0.92, 5.38, 2.58, 3.08, 5.68, C, bevel=0.1)
+    p.box(2.48, 1.15, 3.9, 2.54, 2.85, 4.25, C, bevel=0.02)
+
+
+@piece("cafegames", "espressoBlack")
+def _(p):
+    p.box(2.5, 1.3, 4.72, 2.95, 2.7, 5.2, C, bevel=0.06)
+    p.box(2.5, 1.2, 3.5, 3.22, 2.8, 3.64, C, bevel=0.04)
+    for y in (1.6, 2.4):
+        p.tube([(2.9, y, 4.56), (3.35, y, 4.5)], 0.06, C, n=6)
+    ball(p, 2.85, 3.1, 4.0, 0.07, nu=6, nv=4)
+
+
+def cup(p, x, y, z, r=0.2, h=0.4, handle=True):
+    p.lathe(x, y, [(0, z), (r * 0.7, z), (r, z + h), (r * 0.82, z + h), (r * 0.6, z + 0.08), (0, z + 0.08)], C, n=10)
+    if handle:
+        p.tube([(x, y + r * 0.9, z + h * 0.85), (x, y + r * 1.6, z + h * 0.7), (x, y + r * 1.6, z + h * 0.4), (x, y + r * 0.8, z + h * 0.25)], 0.03, C, n=4)
+
+
+@piece("cafegames", "espressoCups")
+def _(p):
+    for y in (1.6, 2.4):
+        cup(p, 2.75, y, 3.7)
+    for x, y in ((1.2, 1.5), (1.85, 1.65), (1.4, 2.4)):
+        cup(p, x, y, 5.68, handle=False)
+    p.lathe(2.1, 2.5, [(0, 5.68), (0.3, 5.68), (0.34, 5.74), (0, 5.74)], C, n=10)
+
+
+@piece("cafegames", "espressoLight")
+def _(p):
+    for z in (4.2, 4.5):
+        ball(p, 0.95, 3.02, z, 0.07, nu=6, nv=4)
+    ball(p, 2.5, 2.9, 5.15, 0.06, nu=6, nv=4)
+
+
+@piece("cafegames", "pastryBase")
+def _(p):
+    p.box(0.6, 0.32, 0.0, 3.4, 7.68, 2.8, C, bevel=0.08)
+    for y0 in (0.7, 2.95, 5.2):
+        p.box(3.36, y0, 0.5, 3.46, y0 + 1.95, 2.4, C, bevel=0.04)
+
+
+@piece("cafegames", "pastryTrim")
+def _(p):
+    p.box(0.48, 0.2, 2.8, 3.52, 7.8, 3.1, C, bevel=0.07)
+    p.box(0.52, 0.24, 0.0, 3.48, 7.76, 0.3, C, bevel=0.05)
+
+
+@piece("cafegames", "pastryTray")
+def _(p):
+    p.box(0.68, 0.4, 3.1, 3.32, 7.6, 3.19, C, bevel=0.03)
+    for y in (1.4, 3.0, 4.6, 6.2):
+        p.lathe(2.6, y, [(0, 3.19), (0.24, 3.19), (0.36, 3.6), (0, 3.6)], C, n=10)
+    p.lathe(1.4, 4.05, [(0, 3.19), (0.75, 3.19), (0.78, 3.25), (0, 3.25)], C, n=16)
+
+
+@piece("cafegames", "pastryBrass")
+def _(p):
+    for x in (0.62, 3.38):
+        for y in (0.34, 7.66):
+            p.tube([(x, y, 3.1), (x, y, 5.1)], 0.07, C, n=6)
+            ball(p, x, y, 5.16, 0.11, nu=6, nv=4)
+    p.tube([(0.62, 0.34, 5.05), (3.38, 0.34, 5.05), (3.38, 7.66, 5.05), (0.62, 7.66, 5.05), (0.62, 0.34, 5.05)], 0.055, C, n=6)
+
+
+@piece("cafegames", "pastryGlass")
+def _(p):
+    p.box(3.33, 0.42, 3.12, 3.39, 7.58, 5.0, C, bevel=0.0)
+    p.box(0.66, 0.38, 5.0, 3.34, 7.62, 5.06, C, bevel=0.0)
+
+
+@piece("cafegames", "pastryPink")
+def _(p):
+    ring(p, 1.4, 1.25, 3.4, 0.3, 0.17)
+    p.puff(2.3, 1.1, 3.52, 2.9, 1.7, 4.05, C, e=0.8, nu=10, nv=6)
+    ball(p, 2.6, 1.4, 4.08, 0.1, nu=6, nv=4)
+
+
+@piece("cafegames", "pastryBrown")
+def _(p):
+    ring(p, 1.4, 2.4, 3.4, 0.3, 0.17)
+    p.lathe(1.4, 4.05, [(0, 3.25), (0.62, 3.25), (0.7, 3.5), (0.6, 3.5), (0, 3.46)], C, n=16)
+    p.puff(0.95, 5.3, 3.17, 1.9, 7.05, 3.9, C, e=0.6, nu=14, nv=8)
+
+
+@piece("cafegames", "pastryRed")
+def _(p):
+    p.lathe(1.4, 4.05, [(0, 3.46), (0.58, 3.46), (0.58, 3.56), (0, 3.6)], C, n=16)
+    for y in (3.0, 6.2):
+        ball(p, 2.6, y, 4.08, 0.1, nu=6, nv=4)
+    for k in range(3):
+        p.box(1.0, 5.6 + 0.45 * k, 3.84, 1.85, 5.7 + 0.45 * k, 3.92, C, bevel=0.02)
+
+
+@piece("cafegames", "pastryFrost")
+def _(p):
+    for y in (3.0, 6.2):
+        p.puff(2.3, y - 0.3, 3.52, 2.9, y + 0.3, 4.05, C, e=0.8, nu=10, nv=6)
+
+
+@piece("cafegames", "pastryYellow")
+def _(p):
+    p.puff(2.3, 4.3, 3.52, 2.9, 4.9, 4.05, C, e=0.8, nu=10, nv=6)
+    ball(p, 2.6, 4.6, 4.08, 0.1, nu=6, nv=4)
+    for k in range(6):
+        a = pi * k / 3
+        ball(p, 1.4 + 0.3 * cos(a), 1.25 + 0.3 * sin(a), 3.57, 0.045, nu=5, nv=3)
+
+
+@piece("cafegames", "bistrotableBase")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (0.85, 0.0), (0.8, 0.14), (0.22, 0.32), (0.13, 0.6), (0.13, 2.6), (0.2, 2.75), (0.5, 2.95), (0, 2.95)], C, n=18)
+    p.lathe(2.0, 2.0, [(0.12, 1.5), (0.22, 1.6), (0.12, 1.7), (0.12, 1.5)], C, n=12)
+
+
+@piece("cafegames", "bistrotableTop")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 3.0), (1.5, 3.0), (1.56, 3.1), (1.56, 3.24), (1.5, 3.3), (0, 3.3)], C, n=28)
+
+
+@piece("cafegames", "bistrotableRim")
+def _(p):
+    p.lathe(2.0, 2.0, [(1.4, 2.9), (1.62, 2.93), (1.62, 3.08), (1.4, 3.02), (1.4, 2.9)], C, n=28)
+
+
+@piece("cafegames", "bistrochairFrame")
+def _(p):
+    for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        p.tube([(2.0 + sx * 0.65, 2.0 + sy * 0.65, 1.95), (2.0 + sx * 0.9, 2.0 + sy * 0.9, 0.0)], 0.07, C, n=6)
+    p.lathe(2.0, 2.0, [(0.95, 1.8), (1.1, 1.85), (1.1, 1.98), (0.95, 1.98), (0.95, 1.8)], C, n=20)
+    p.lathe(2.0, 2.0, [(0.7, 0.85), (0.78, 0.9), (0.7, 0.95), (0.7, 0.85)], C, n=16)
+    p.tube([(1.2, 1.2, 1.95), (0.95, 1.1, 4.2), (0.85, 1.4, 5.0), (0.8, 2.0, 5.3), (0.85, 2.6, 5.0), (0.95, 2.9, 4.2), (1.2, 2.8, 1.95)], 0.075, C, n=6)
+
+
+@piece("cafegames", "bistrochairSeat")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 1.95), (1.0, 1.95), (1.08, 2.05), (1.0, 2.2), (0, 2.26)], C, n=20)
+
+
+@piece("cafegames", "bistrochairCurl")
+def _(p):
+    p.tube([(1.08, 2.0, 2.1), (0.92, 1.62, 3.5), (0.84, 1.75, 4.35), (0.82, 2.0, 4.1), (0.84, 2.25, 4.35), (0.92, 2.38, 3.5), (1.08, 2.0, 2.1)], 0.05, C, n=5)
+    ball(p, 0.8, 2.0, 5.3, 0.1, nu=6, nv=4)
+
+
+@piece("cafegames", "menuboardFrame")
+def _(p):
+    for y in (0.6, 3.4):
+        p.tube([(2.75, y, 0.0), (2.0, y, 6.3)], 0.09, C, n=6)
+        p.tube([(1.25, y, 0.0), (2.0, y, 6.3)], 0.09, C, n=6)
+        p.tube([(2.45, y, 2.5), (1.55, y, 2.5)], 0.05, C, n=5)
+    p.tube([(2.0, 0.5, 6.3), (2.0, 3.5, 6.3)], 0.11, C, n=6)
+    p.tube([(2.63, 0.6, 1.0), (2.63, 3.4, 1.0)], 0.08, C, n=6)
+
+
+@piece("cafegames", "menuboardSlate")
+def _(p):
+    p.box(2.26, 0.68, 1.05, 2.36, 3.32, 6.15, C, bevel=0.02, rot=("Y", -6.8))
+
+
+def chalk(p, y0, y1, z0, z1):
+    x = 2.63 - (z0 + z1) / 2 * 0.119 + 0.02
+    p.box(x, y0, z0, x + 0.05, y1, z1, C, bevel=0.015, rot=("Y", -6.8))
+
+
+@piece("cafegames", "menuboardChalk")
+def _(p):
+    chalk(p, 1.3, 2.7, 5.2, 5.6)
+    chalk(p, 1.0, 2.5, 4.35, 4.52)
+    chalk(p, 1.0, 2.9, 3.75, 3.92)
+    chalk(p, 1.0, 2.3, 3.15, 3.32)
+    chalk(p, 2.75, 3.0, 4.35, 4.52)
+    chalk(p, 2.6, 3.0, 3.15, 3.32)
+
+
+@piece("cafegames", "menuboardCup")
+def _(p):
+    chalk(p, 1.7, 2.35, 1.6, 2.4)
+    chalk(p, 2.35, 2.55, 1.85, 2.2)
+    chalk(p, 1.55, 2.5, 1.4, 1.5)
+
+
+@piece("cafegames", "teatrolleyWheels")
+def _(p):
+    for x in (1.0, 3.0):
+        for y in (0.85, 3.15):
+            wheel(p, x, y, 0.32, 0.32, axis="Y")
+
+
+@piece("cafegames", "teatrolleyFrame")
+def _(p):
+    for x in (1.0, 3.0):
+        for y in (0.95, 3.05):
+            p.tube([(x, y, 0.32), (x, y, 4.3)], 0.06, C, n=6)
+    p.tube([(1.0, 0.95, 4.3), (0.6, 0.95, 4.55), (0.6, 3.05, 4.55), (1.0, 3.05, 4.3)], 0.06, C, n=6)
+    p.tube([(1.0, 0.95, 4.0), (3.0, 0.95, 4.0), (3.0, 3.05, 4.0), (1.0, 3.05, 4.0), (1.0, 0.95, 4.0)], 0.04, C, n=5)
+    ball(p, 1.85, 1.7, 4.92, 0.09, nu=6, nv=4)
+
+
+@piece("cafegames", "teatrolleyShelves")
+def _(p):
+    p.box(0.85, 0.78, 1.2, 3.15, 3.22, 1.45, C, bevel=0.06)
+    p.box(0.85, 0.78, 3.4, 3.15, 3.22, 3.65, C, bevel=0.06)
+
+
+@piece("cafegames", "teatrolleyPot")
+def _(p):
+    p.lathe(1.85, 1.7, [(0, 3.65), (0.3, 3.65), (0.5, 3.95), (0.5, 4.35), (0.3, 4.7), (0.18, 4.75), (0.2, 4.8), (0, 4.86)], C, n=14)
+    p.tube([(2.25, 1.7, 4.0), (2.6, 1.7, 4.2), (2.75, 1.7, 4.55)], 0.07, C, n=6)
+    p.tube([(1.45, 1.7, 4.5), (1.15, 1.7, 4.5), (1.15, 1.7, 4.0), (1.42, 1.7, 3.95)], 0.045, C, n=5)
+
+
+@piece("cafegames", "teatrolleyChina")
+def _(p):
+    cup(p, 2.6, 2.6, 3.65, r=0.2, h=0.36)
+    cup(p, 1.7, 2.75, 3.65, r=0.2, h=0.36)
+    p.lathe(2.0, 2.0, [(0, 1.45), (0.6, 1.45), (0.7, 1.55), (0, 1.52)], C, n=14)
+    p.lathe(2.6, 2.6, [(0, 3.65), (0.3, 3.65), (0.33, 3.69), (0, 3.69)], C, n=10)
+
+
+@piece("cafegames", "teatrolleyBiscuits")
+def _(p):
+    for k, (x, y) in enumerate(((1.8, 1.85), (2.2, 2.1), (2.0, 2.25), (1.95, 1.95))):
+        p.lathe(x, y, [(0, 1.53 + 0.07 * k), (0.22, 1.53 + 0.07 * k), (0.22, 1.6 + 0.07 * k), (0, 1.6 + 0.07 * k)], C, n=10)
+
+
+# ---- game night
+
+@piece("cafegames", "foosballLegs")
+def _(p):
+    for x in (0.88, 3.12):
+        for y in (0.64, 7.36):
+            p.box(x - 0.2, y - 0.2, 0.0, x + 0.2, y + 0.2, 2.7, C, bevel=0.06)
+    p.box(0.56, 0.32, 3.8, 0.8, 7.68, 4.3, C, bevel=0.05)
+    p.box(3.2, 0.32, 3.8, 3.44, 7.68, 4.3, C, bevel=0.05)
+    p.box(0.56, 0.32, 3.8, 3.44, 0.56, 4.3, C, bevel=0.05)
+    p.box(0.56, 7.44, 3.8, 3.44, 7.68, 4.3, C, bevel=0.05)
+    p.tube([(0.88, 0.64, 1.0), (0.88, 7.36, 1.0)], 0.07, C, n=5)
+    p.tube([(3.12, 0.64, 1.0), (3.12, 7.36, 1.0)], 0.07, C, n=5)
+
+
+@piece("cafegames", "foosballBody")
+def _(p):
+    p.box(0.56, 0.32, 2.6, 3.44, 7.68, 3.82, C, bevel=0.1)
+
+
+@piece("cafegames", "foosballFelt")
+def _(p):
+    p.box(0.8, 0.56, 3.8, 3.2, 7.44, 3.9, C, bevel=0.0)
+
+
+RODS = (1.44, 3.12, 4.88, 6.56)
+
+
+@piece("cafegames", "foosballRods")
+def _(p):
+    for y in RODS:
+        p.tube([(0.2, y, 4.45), (3.8, y, 4.45)], 0.045, C, n=6)
+
+
+@piece("cafegames", "foosballGrips")
+def _(p):
+    for i, y in enumerate(RODS):
+        x0, x1 = (3.75, 4.0) if i % 2 == 0 else (0.0, 0.25)
+        p.tube([(x0, y, 4.45), (x1, y, 4.45)], 0.12, C, n=8)
+        e = 0.12 if i % 2 == 0 else 3.88
+        ball(p, e, y, 4.45, 0.08, nu=6, nv=4)
+
+
+def players(p, rods):
+    for y in rods:
+        for x in (1.3, 2.0, 2.7):
+            p.puff(x - 0.14, y - 0.11, 3.98, x + 0.14, y + 0.11, 4.6, C, e=0.6, nu=8, nv=6)
+            ball(p, x, y, 4.7, 0.12, nu=8, nv=5)
+
+
+@piece("cafegames", "foosballRed")
+def _(p):
+    players(p, (RODS[0], RODS[2]))
+
+
+@piece("cafegames", "foosballBlue")
+def _(p):
+    players(p, (RODS[1], RODS[3]))
+
+
+@piece("cafegames", "foosballBall")
+def _(p):
+    ball(p, 2.2, 4.0, 4.0, 0.11, nu=8, nv=6)
+    p.lathe(2.0, 4.0, [(0.5, 3.9), (0.56, 3.9), (0.56, 3.915), (0.5, 3.915), (0.5, 3.9)], C, n=20)
+    p.box(0.8, 3.98, 3.9, 3.2, 4.02, 3.915, C, bevel=0.0)
+
+
+@piece("cafegames", "popcornCart")
+def _(p):
+    p.box(0.64, 0.56, 0.8, 3.36, 3.44, 3.2, C, bevel=0.1)
+    p.box(0.48, 0.4, 6.2, 3.52, 3.6, 6.6, C, bevel=0.1)
+    p.puff(1.1, 1.0, 6.85, 2.9, 3.0, 7.3, C, e=0.5, nu=12, nv=6)
+
+
+@piece("cafegames", "popcornTrim")
+def _(p):
+    p.box(0.56, 0.48, 3.2, 3.44, 3.52, 3.5, C, bevel=0.07)
+    for x in (0.72, 3.28):
+        for y in (0.64, 3.36):
+            p.tube([(x, y, 3.5), (x, y, 6.2)], 0.07, C, n=6)
+    ball(p, 2.0, 2.0, 7.35, 0.14, nu=8, nv=6)
+
+
+@piece("cafegames", "popcornWheels")
+def _(p):
+    wheel(p, 1.2, 0.45, 0.8, 0.8, axis="Y")
+    wheel(p, 1.2, 3.55, 0.8, 0.8, axis="Y")
+    p.box(2.65, 1.75, 0.0, 2.9, 2.25, 0.85, C, bevel=0.05)
+    p.tube([(0.64, 0.9, 2.8), (0.2, 0.9, 3.0), (0.2, 3.1, 3.0), (0.64, 3.1, 2.8)], 0.06, C, n=6)
+
+
+@piece("cafegames", "popcornGlass")
+def _(p):
+    p.box(0.74, 0.66, 3.5, 3.26, 3.34, 6.2, C, bevel=0.0)
+
+
+@piece("cafegames", "popcornCorn")
+def _(p):
+    p.puff(0.85, 0.78, 3.45, 3.15, 3.22, 4.5, C, e=0.6, nu=14, nv=6)
+    import random
+    rnd = random.Random(7)
+    for _ in range(26):
+        a, r = rnd.uniform(0, 2 * pi), rnd.uniform(0, 0.95)
+        ball(p, 2.0 + r * cos(a), 2.0 + r * sin(a), 4.35 + 0.35 * (1 - r) + rnd.uniform(0, 0.15), rnd.uniform(0.12, 0.19), nu=6, nv=4)
+
+
+@piece("cafegames", "popcornWhite")
+def _(p):
+    p.box(0.72, 0.62, 6.6, 3.28, 3.38, 6.88, C, bevel=0.08)
+    for y in (0.95, 1.75, 2.55):
+        p.box(3.33, y, 1.05, 3.4, y + 0.42, 2.95, C, bevel=0.02)
+    p.lathe(2.0, 2.0, [(0, 5.4), (0.35, 5.4), (0.42, 5.9), (0.1, 6.0), (0.08, 6.2), (0, 6.2)], C, n=12)
+
+
+@piece("cafegames", "popcornBulb")
+def _(p):
+    ball(p, 2.0, 2.0, 5.25, 0.2, nu=8, nv=6)
+
+
+SLOPE = (4.1 - 3.3) / (6.5 - 0.24)
+
+
+def field(y):
+    return 3.3 + (y - 0.24) * SLOPE
+
+
+@piece("cafegames", "pinballLegs")
+def _(p):
+    for x in (0.85, 3.15):
+        p.tube([(x, 0.55, 0.0), (x, 0.6, 2.5)], 0.09, C, n=6)
+        p.tube([(x, 7.3, 0.0), (x, 7.25, 2.5)], 0.09, C, n=6)
+    ball(p, 2.0, 1.95, field(1.95) + 0.2, 0.11, nu=8, nv=6)
+    p.tube([(3.0, 0.24, 3.0), (3.0, -0.1, 2.95)], 0.05, C, n=6)
+    ball(p, 3.0, -0.12, 2.95, 0.1, nu=6, nv=4)
+    for x in (0.62, 3.38):
+        p.tube([(x, 0.3, field(0.3) + 0.42), (x, 6.45, field(6.45) + 0.42)], 0.05, C, n=5)
+
+
+@piece("cafegames", "pinballCabinet")
+def _(p):
+    wall(p, [(0.24, 2.3), (6.5, 2.3), (6.5, 4.1), (0.24, 3.3)], 0.56, 3.44)
+    for x0, x1 in ((0.56, 0.74), (3.26, 3.44)):
+        wall(p, [(0.24, 3.3), (6.5, 4.1), (6.5, 4.5), (0.24, 3.7)], x0, x1)
+    p.box(0.56, 0.24, 3.25, 3.44, 0.42, 3.7, C, bevel=0.03)
+
+
+@piece("cafegames", "pinballField")
+def _(p):
+    wall(p, [(0.42, field(0.42)), (6.45, field(6.45)), (6.45, field(6.45) + 0.08), (0.42, field(0.42) + 0.08)], 0.74, 3.26)
+
+
+@piece("cafegames", "pinballBack")
+def _(p):
+    p.box(0.48, 6.48, 2.3, 3.52, 7.68, 7.6, C, bevel=0.1)
+
+
+@piece("cafegames", "pinballScreen")
+def _(p):
+    p.box(0.74, 6.4, 4.7, 3.26, 6.5, 7.25, C, bevel=0.03)
+
+
+@piece("cafegames", "pinballTrim")
+def _(p):
+    p.box(0.4, 6.4, 7.6, 3.6, 7.76, 7.9, C, bevel=0.07)
+    p.box(0.66, 6.36, 4.6, 3.34, 6.46, 4.7, C, bevel=0.02)
+    p.box(0.5, 0.2, 2.3, 3.5, 0.3, 2.9, C, bevel=0.03)
+
+
+def bumper(p, x, y):
+    z = field(y) + 0.08
+    p.lathe(x, y, [(0, z), (0.2, z), (0.2, z + 0.22), (0.34, z + 0.26), (0.34, z + 0.38), (0.2, z + 0.46), (0, z + 0.48)], C, n=12)
+
+
+@piece("cafegames", "pinballBumperPink")
+def _(p):
+    bumper(p, 1.45, 3.6)
+    bumper(p, 2.0, 5.35)
+    for y in (2.6, 2.9, 3.2):
+        ball(p, 3.0, y, field(y) + 0.1, 0.07, nu=6, nv=4)
+
+
+@piece("cafegames", "pinballBumperCyan")
+def _(p):
+    bumper(p, 2.55, 3.85)
+    bumper(p, 1.2, 4.9)
+    for y in (2.6, 2.9, 3.2):
+        ball(p, 1.0, y, field(y) + 0.1, 0.07, nu=6, nv=4)
+
+
+@piece("cafegames", "pinballFlippers")
+def _(p):
+    z = field(1.1) + 0.08
+    p.box(1.1, 1.0, z, 1.85, 1.2, z + 0.16, C, bevel=0.05, rot=("Z", -22))
+    p.box(2.15, 1.0, z, 2.9, 1.2, z + 0.16, C, bevel=0.05, rot=("Z", 22))
+    wall(p, [(1.6, field(1.6) + 0.08), (2.5, field(2.5) + 0.08), (2.5, field(2.5) + 0.3), (1.6, field(1.6) + 0.3)], 0.8, 0.9)
+    wall(p, [(1.6, field(1.6) + 0.08), (2.5, field(2.5) + 0.08), (2.5, field(2.5) + 0.3), (1.6, field(1.6) + 0.3)], 3.1, 3.2)
+
+
+@piece("cafegames", "gameshelfWood")
+def _(p):
+    p.box(0.4, 0.48, 0.0, 2.0, 0.68, 7.2, C, bevel=0.05)
+    p.box(0.4, 3.32, 0.0, 2.0, 3.52, 7.2, C, bevel=0.05)
+    p.box(0.4, 0.48, 0.0, 0.56, 3.52, 7.2, C, bevel=0.04)
+    for z in (0.0, 2.4, 4.8):
+        p.box(0.48, 0.6, z, 2.0, 3.4, z + 0.3, C, bevel=0.04)
+    p.box(0.36, 0.42, 7.2, 2.08, 3.58, 7.5, C, bevel=0.07)
+
+
+GAMES = [  # shelf, stack height order: (colour, height, inset)
+    [(0, 0.5, 0.0), (1, 0.4, 0.12), (2, 0.55, 0.05)],
+    [(2, 0.4, 0.1), (0, 0.6, 0.0), (1, 0.45, 0.14)],
+    [(1, 0.55, 0.04), (2, 0.4, 0.0), (0, 0.45, 0.1)],
+]
+
+
+def games(p, colour):
+    for s, stack in enumerate(GAMES):
+        z = s * 2.4 + 0.3
+        for c, h, inset in stack:
+            if c == colour:
+                p.box(0.66, 0.8 + inset, z, 1.92 - inset * 0.5, 3.2 - inset, z + h - 0.03, C, bevel=0.04)
+            z += h
+
+
+@piece("cafegames", "gameshelfRed")
+def _(p):
+    games(p, 0)
+
+
+@piece("cafegames", "gameshelfBlue")
+def _(p):
+    games(p, 1)
+
+
+@piece("cafegames", "gameshelfYellow")
+def _(p):
+    games(p, 2)
+
+
+@piece("cafegames", "gameshelfGold")
+def _(p):
+    p.lathe(1.2, 1.3, [(0, 7.5), (0.26, 7.5), (0.26, 7.58), (0.08, 7.64), (0.07, 7.85), (0.3, 8.05), (0.32, 8.4), (0.26, 8.4), (0.22, 8.1), (0, 8.0)], C, n=12)
+    for s in (-1, 1):
+        p.tube([(1.2, 1.3 + s * 0.3, 8.32), (1.2, 1.3 + s * 0.48, 8.25), (1.2, 1.3 + s * 0.45, 8.05), (1.2, 1.3 + s * 0.24, 7.98)], 0.03, C, n=4)
+
+
+@piece("cafegames", "gameshelfDie")
+def _(p):
+    p.box(1.0, 2.3, 7.5, 1.55, 2.85, 8.05, C, bevel=0.1, seg=2, rot=("Z", 18))
+
+
+@piece("cafegames", "snacktableWood")
+def _(p):
+    for x in (0.8, 3.2):
+        for y in (0.65, 7.35):
+            p.tube([(x, y, 2.6), (x + (x - 2) * 0.08, y + (y - 4) * 0.03, 0.0)], 0.13, C, n=6)
+    p.box(0.4, 0.24, 2.6, 3.6, 7.76, 2.9, C, bevel=0.07)
+
+
+@piece("cafegames", "snacktableCloth")
+def _(p):
+    p.box(0.36, 0.2, 2.86, 3.64, 7.8, 2.99, C, bevel=0.04)
+    p.box(0.3, 0.2, 2.2, 0.38, 7.8, 2.95, C, bevel=0.03)
+    p.box(3.62, 0.2, 2.2, 3.7, 7.8, 2.95, C, bevel=0.03)
+    for x, y in ((1.2, 6.5), (1.92, 6.72)):
+        p.lathe(x, y, [(0, 2.99), (0.18, 2.99), (0.25, 3.68), (0.2, 3.68), (0.15, 3.1), (0, 3.1)], C, n=10)
+    for x, y in ((1.65, 3.65), (2.35, 4.2), (1.8, 4.5), (2.3, 3.45)):
+        p.lathe(x, y, [(0, 3.2), (0.19, 3.2), (0.19, 3.25), (0, 3.25)], C, n=8)
+
+
+@piece("cafegames", "snacktableWhite")
+def _(p):
+    for y in (2.0, 5.36):
+        p.box(0.34, y, 2.87, 3.66, y + 0.64, 3.0, C, bevel=0.02)
+        p.box(0.28, y, 2.2, 0.36, y + 0.64, 2.96, C, bevel=0.02)
+        p.box(3.64, y, 2.2, 3.72, y + 0.64, 2.96, C, bevel=0.02)
+
+
+@piece("cafegames", "snacktableBowl")
+def _(p):
+    p.lathe(2.0, 1.2, [(0, 2.99), (0.4, 2.99), (0.75, 3.4), (0.8, 3.48), (0.68, 3.48), (0.38, 3.12), (0, 3.12)], C, n=16)
+
+
+@piece("cafegames", "snacktableCrisps")
+def _(p):
+    import random
+    rnd = random.Random(3)
+    for _ in range(12):
+        a, r = rnd.uniform(0, 2 * pi), rnd.uniform(0, 0.5)
+        ball(p, 2.0 + r * cos(a), 1.2 + r * sin(a), 3.45 + 0.2 * (0.5 - r), 0.17, squash=0.45, nu=6, nv=4)
+    p.lathe(2.0, 4.0, [(0, 3.12), (0.95, 3.12), (0.95, 3.2), (0, 3.2)], C, n=18)
+
+
+@piece("cafegames", "snacktableCrust")
+def _(p):
+    p.lathe(2.0, 4.0, [(0, 2.99), (1.1, 2.99), (1.16, 3.08), (1.1, 3.17), (0.95, 3.12), (0, 3.12)], C, n=18)
+
+
+@piece("cafegames", "snacktableSweets")
+def _(p):
+    p.lathe(2.9, 6.6, [(0, 2.99), (0.25, 2.99), (0.48, 3.25), (0.5, 3.3), (0.42, 3.3), (0.24, 3.08), (0, 3.08)], C, n=14)
+
+
+@piece("cafegames", "snacktableCandy")
+def _(p):
+    for dx, dy, dz in ((0, 0, 0.16), (0.18, 0.1, 0.08), (-0.17, 0.08, 0.08), (0.02, -0.2, 0.08), (-0.1, -0.1, 0.22), (0.12, -0.05, 0.24)):
+        ball(p, 2.9 + dx, 6.6 + dy, 3.24 + dz, 0.11, nu=6, nv=4)
+
+
+def jig(p, x0, y0, x1, y1, knobs):
+    plate(p, roundrect(x0, y0, x1, y1, 0.25, n=3), 0.0, 0.16)
+    for x, y in knobs:
+        drum(p, x, y, 0.46, 0.0, 0.18, e=0.03, n=16)
+
+
+@piece("cafegames", "puzzlerugRed")
+def _(p):
+    jig(p, 0.3, 0.3, 4.0, 4.0, [(4.04, 2.2), (2.2, 3.96)])
+
+
+@piece("cafegames", "puzzlerugBlue")
+def _(p):
+    jig(p, 4.0, 0.3, 7.7, 4.0, [])
+
+
+@piece("cafegames", "puzzlerugYellow")
+def _(p):
+    jig(p, 0.3, 4.0, 4.0, 7.7, [])
+
+
+@piece("cafegames", "puzzlerugGreen")
+def _(p):
+    jig(p, 4.0, 4.0, 7.7, 7.7, [(5.88, 4.04), (3.96, 5.88)])
+
+
 # ------------------------------------------------------------------- build
 
 def build(style):
@@ -3636,3 +4229,4 @@ if __name__ == "__main__":
     run("mini")
     run("green")
     run("neonsnow")
+    run("cafegames")
