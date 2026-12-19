@@ -474,17 +474,18 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 			p:SetAttribute("TileX", x)
 			p:SetAttribute("TileY", y)
 		end
-		-- A step edge where a raised floor meets a lower one.
+		-- A step edge where a raised floor meets a lower one. It stands a little
+		-- proud of the tile and the slab: two faces in the same spot would flicker.
 		local function edge(nx: number, ny: number, size: Vector3, offset: Vector3)
 			local nh = RoomGrid.height(grid, nx, ny)
 			if nh and nh < h then
-				local e = part("Edge", size, Vector3.new(cx, top - 0.1, cz) + offset, if old then BRASS else Color3.fromRGB(150, 98, 60), floor, if old then Enum.Material.Metal else Enum.Material.Wood)
+				local e = part("Edge", size, Vector3.new(cx, top - 0.05, cz) + offset, if old then BRASS else Color3.fromRGB(150, 98, 60), floor, if old then Enum.Material.Metal else Enum.Material.Wood)
 				e:SetAttribute("TileX", x)
 				e:SetAttribute("TileY", y)
 			end
 		end
-		edge(x + 1, y, Vector3.new(0.25, 0.3, T), Vector3.new(T / 2 - 0.125, 0, 0))
-		edge(x, y + 1, Vector3.new(T, 0.3, 0.25), Vector3.new(0, 0, T / 2 - 0.125))
+		edge(x + 1, y, Vector3.new(0.25, 0.3, T), Vector3.new(T / 2 - 0.065, 0, 0))
+		edge(x, y + 1, Vector3.new(T, 0.3, 0.25), Vector3.new(0, 0, T / 2 - 0.065))
 	end)
 
 	local wallsX = Instance.new("Folder")
