@@ -125,12 +125,13 @@ local function dressRoom()
 	if not room then
 		return
 	end
-	local lifts = 0
+	local streets = 0
 	for _, d in ipairs(room:GetDescendants()) do
-		if d.Name == "DoorSign" and d:GetAttribute("Kind") == "lift" then
-			lifts += 1 -- side by side: one sign says it for both
+		local street = d.Name == "DoorSign" and d:GetAttribute("Kind") == "street"
+		if street then
+			streets += 1 -- a double door: one sign says it for both
 		end
-		if d.Name == "DoorSign" and d:IsA("BasePart") and not (lifts > 1 and d:GetAttribute("Kind") == "lift") then
+		if d.Name == "DoorSign" and d:IsA("BasePart") and not (street and streets > 1) then
 			local sign = Instance.new("BillboardGui")
 			sign.Adornee = d
 			sign.Size = UDim2.fromOffset(220, 22)

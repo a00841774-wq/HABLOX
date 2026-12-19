@@ -168,7 +168,6 @@ the same shapes the 2D version draws as pixel art, and the room is built in
 
 - Only rooms of people in the same server can be visited.
 - The front doors stay shut until there is an outside.
-- The lounge is shared and not saved (it resets when the server restarts).
 - Furniture can't be stacked, and there is no inventory or shop yet.
 
 ## Next steps (from the design plan)

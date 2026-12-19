@@ -40,13 +40,13 @@ local BRASS = Color3.fromRGB(206, 160, 76)
 type Style = { garland: boolean, floor: string, grand: boolean?, height: number?, walls: ((side: string, i: number) -> string?)?, chandeliers: { [string]: { number } }? }
 local COSY: Style = { garland = true, floor = "wood" }
 local LOBBY_WALLS: { [string]: { [number]: string } } = {
-	x = { [1] = "sconce", [2] = "pictureA", [8] = "sconce", [10] = "tall", [11] = "tall", [15] = "tall", [16] = "tall", [17] = "sconce", [22] = "sconce" },
-	z = { [0] = "sconce", [1] = "pictureB", [10] = "pictureA", [11] = "sconce", [17] = "sconce", [19] = "sconce", [21] = "tall", [22] = "tall", [24] = "tall", [25] = "tall", [27] = "sconce" },
+	x = { [2] = "tall", [3] = "tall", [5] = "tall", [6] = "tall", [9] = "sconce", [12] = "sconce", [16] = "sconce", [20] = "sconce" },
+	z = { [2] = "sconce", [7] = "sconce", [9] = "sconce", [19] = "tall", [20] = "tall", [22] = "tall", [23] = "tall", [25] = "tall", [26] = "tall" },
 }
 local STYLES: { [string]: Style } = {
-	lobby = { garland = false, floor = "dark", grand = true, height = 18, walls = function(side, i)
+	lobby = { garland = false, floor = "dark", grand = true, height = 20, walls = function(side, i)
 		return LOBBY_WALLS[side][i]
-	end, chandeliers = { x = { 18 }, z = { 10, 23 } } },
+	end, chandeliers = { x = { 4.5 }, z = { 21.5, 24.5 } } },
 	hall = { garland = false, floor = "dark", grand = true, height = 13, walls = function(_side, i)
 		return if i >= 4 and i % 4 == 0 then "sconce" elseif i == 2 then nil elseif i > 4 and i % 4 == 2 then "pictureB" else nil
 	end },
@@ -279,8 +279,8 @@ end
 
 -- Reception's wall of pigeonholes, a brass key in each, under the hotel's name.
 local function keyWall(parent: Instance, plane: number, a0: number, a1: number, y0: number)
-	local rows, cols = 4, 14
-	local y1 = y0 + 5.2
+	local rows, cols = 5, 18
+	local y1 = y0 + 6.2
 	wallPiece(parent, "z", plane, a0 - 0.4, a1 + 0.4, y0 - 0.4, y1 + 0.4, 0.2, 0.15, Color3.fromRGB(58, 22, 24), Enum.Material.Wood, "Keys")
 	for r = 0, rows do
 		local y = y0 + (y1 - y0) * r / rows
@@ -306,7 +306,7 @@ local function keyWall(parent: Instance, plane: number, a0: number, a1: number, 
 	local face = Instance.new("SurfaceGui")
 	face.Face = Enum.NormalId.Back
 	face.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	face.PixelsPerStud = 40
+	face.PixelsPerStud = 34
 	face.LightInfluence = 0.1
 	face.Parent = board
 	local letters = Instance.new("TextLabel")
@@ -314,7 +314,7 @@ local function keyWall(parent: Instance, plane: number, a0: number, a1: number, 
 	letters.Size = UDim2.fromScale(1, 1)
 	letters.Font = Enum.Font.Arcade
 	letters.Text = "HABLOX"
-	letters.TextSize = 120
+	letters.TextSize = 100
 	letters.TextColor3 = Color3.fromRGB(255, 208, 104)
 	letters.Parent = face
 end
@@ -325,7 +325,9 @@ local function layRug(parent: Instance, grid: RoomGrid.Grid, rug: any)
 	local w, d = rug.w * T, rug.d * T
 	local top = World3D.tileTop(grid, math.floor(rug.x + 0.5), math.floor(rug.y + 0.5))
 	local O = World3D.originOf(grid)
-	local runs = rug.kind == "runner" and rug.w > rug.d -- its pattern goes along x
+	-- Runners are drawn going along z and the other rugs wide along x: turn them
+	-- when they are laid the other way.
+	local runs = if rug.kind == "runner" then rug.w > rug.d else rug.d > rug.w
 	local p = part("Rug", if runs then Vector3.new(d, 0.1, w) else Vector3.new(w, 0.1, d), Vector3.zero, Color3.fromRGB(110, 40, 44), parent, Enum.Material.Fabric)
 	p.CFrame = CFrame.new(O.X + rug.x * T + w / 2, top + 0.09, O.Z + rug.y * T + d / 2) * CFrame.Angles(0, if runs then math.pi / 2 else 0, 0)
 	p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
@@ -450,14 +452,19 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		local color = if (x + y) % 2 == 0 then level.color else level.alt
 		local cx, cz = O.X + (x + 0.5) * T, O.Z + (y + 0.5) * T
 		-- A darker slab with a slightly smaller top plate makes the tile grid.
-		local slab = part("Slab", Vector3.new(T, top - bottom, T), Vector3.new(cx, (top + bottom) / 2, cz), shade(color, 0.62), floor)
+		local slab = part("Slab", Vector3.new(T, top - bottom, T), Vector3.new(cx, (top + bottom) / 2, cz), if style.floor == "dark" then OLD_WOOD else shade(color, 0.62), floor)
 		-- Real planks downstairs, patterned carpet on the raised parts.
 		local turned = (x * 7 + y * 3) % 4 < 2
 		local corner = CFrame.new(cx, top - 0.15, cz) * CFrame.Angles(0, if turned then math.pi else 0, 0) * CFrame.new(-T / 2, 0, -T / 2)
 		local plate: BasePart?
 		local old = style.floor == "dark"
 		local board = if (x + y) % 2 == 0 then "floorA" else "floorB"
-		plate = Meshes.place(floor, if h > 0 and not old then "carpetTile" else board, corner, nil, if old then Assets[board .. "Dark"] else nil)
+		if old and h > 1 then
+			-- The cafe has its own tiled floor.
+			plate = part("Tile", Vector3.new(T - 0.06, 0.2, T - 0.06), Vector3.new(cx, top - 0.05, cz), if (x + y) % 2 == 0 then Color3.fromRGB(196, 172, 140) else Color3.fromRGB(112, 62, 48), floor, Enum.Material.Marble)
+		else
+			plate = Meshes.place(floor, if h > 0 and not old then "carpetTile" else board, corner, nil, if old then Assets[board .. "Dark"] else nil)
+		end
 		if plate then
 			plate.Name = "Tile"
 		else
@@ -471,7 +478,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		local function edge(nx: number, ny: number, size: Vector3, offset: Vector3)
 			local nh = RoomGrid.height(grid, nx, ny)
 			if nh and nh < h then
-				local e = part("Edge", size, Vector3.new(cx, top - 0.1, cz) + offset, Color3.fromRGB(150, 98, 60), floor, Enum.Material.Wood)
+				local e = part("Edge", size, Vector3.new(cx, top - 0.1, cz) + offset, if old then BRASS else Color3.fromRGB(150, 98, 60), floor, if old then Enum.Material.Metal else Enum.Material.Wood)
 				e:SetAttribute("TileX", x)
 				e:SetAttribute("TileY", y)
 			end
@@ -547,7 +554,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 			if RoomGrid.exists(grid, x, y) then
 				local i = x % PATTERN
 				local door = doorIn("z", x, y)
-				local kind = if door then "door" elseif style.walls then style.walls("z", x) elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
+				local kind = if door then (if door.kind == "lift" then "lift" else "door") elseif style.walls then style.walls("z", x) elseif WINDOWS.z[i] then "window" elseif SCONCES.z[i] then "sconce" else nil
 				local top = World3D.tileTop(grid, x, y)
 				if style.grand then
 					grandTile(if door then doorFolder(wallsZ, door, top) else wallsZ, "z", O.Z + y * T, O.X + x * T, top, bottom, wallTop, kind, x)
@@ -564,7 +571,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		end
 	end
 	if grid.style == "lobby" then
-		keyWall(wallsZ, O.Z, O.X + 2.5 * T, O.X + 8.5 * T, O.Y + 6.8)
+		keyWall(wallsZ, O.Z, O.X + 10.3 * T, O.X + 17.7 * T, World3D.tileTop(grid, 10, 0) + 6.8)
 	end
 	for _, rug in ipairs(grid.rugs) do
 		layRug(floor, grid, rug)

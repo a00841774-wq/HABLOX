@@ -7,7 +7,6 @@ local Text = {}
 
 local EN: { [string]: string } = {
 	["room.lobby"] = "Lobby",
-	["room.lounge"] = "Sunset Lounge",
 	["room.hall"] = "Floor {n}",
 	["room.mine"] = "My suite",
 	["room.theirs"] = "{name}'s suite",
@@ -24,11 +23,9 @@ local EN: { [string]: string } = {
 	["door.down"] = "Downstairs",
 	["door.lift"] = "Elevator",
 	["door.lobby"] = "Lobby",
-	["door.lounge"] = "Sunset Lounge",
 	["door.street"] = "Front doors",
 
 	["card.lobby"] = "Ground floor",
-	["card.lounge"] = "Open to everyone",
 	["card.hall"] = "12 front doors",
 	["card.suite"] = "Suite {n}",
 

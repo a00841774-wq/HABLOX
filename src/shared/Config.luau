@@ -34,10 +34,6 @@ local Config = {
 	BUBBLE_DRIFT_TIME = 5, -- seconds before old bubbles move up a row by themselves
 	MAX_CHAT_LENGTH = 100,
 
-	-- Can anyone move furniture in public rooms (the lounge)? Players can
-	-- always change their own room, and only theirs.
-	PUBLIC_ROOMS_EDITABLE = true,
-
 	-- Music the jukebox plays when it's on, e.g. "rbxassetid://1234567890".
 	-- Pick a free track in the Creator Store (Audio > Music) and paste its id.
 	-- Empty = the jukebox only lights up and shows music notes.

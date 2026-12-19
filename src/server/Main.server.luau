@@ -3,7 +3,7 @@
 -- place this); the server checks every request, moves the avatar one tile
 -- at a time along its own path, and builds furniture in the world.
 --
--- Rooms: the hotel's own ("lobby", "lounge", and a hallway "hall:<floor>" for
+-- Rooms: the hotel's own ("lobby" and a hallway "hall:<floor>" for
 -- every 12 players), plus every player's suite: one or more rooms
 -- joined by doors ("home:<userId>:<room number>"), kept in their one save.
 -- Rooms sit side by side in the world, far apart, and a room is only built
@@ -37,7 +37,7 @@ remote.Name = "HabloxRemote"
 remote.Parent = ReplicatedStorage
 
 local WALK_SPEED = 10
-local LOBBY_ID, LOUNGE_ID = Hotel.LOBBY, Hotel.LOUNGE
+local LOBBY_ID = Hotel.LOBBY
 local RING_TIME = 60 -- seconds a visitor waits at the door
 local IS_STUDIO = RunService:IsStudio()
 
@@ -401,71 +401,62 @@ local STARTER = {
 }
 
 local LOBBY_FURNITURE = {
-	-- reception
-	{ "desk", 2, 2, 1 },
-	{ "desk", 6, 2, 1 },
-	{ "concierge", 5, 1, 1 },
-	{ "palm", 0, 0, 0 },
-	{ "palm", 10, 1, 0 },
-	{ "board", 0, 8, 0 },
-	-- around the fireplace
-	{ "hearth", 13, 0, 1, 1 },
-	{ "logbasket", 16, 0, 0 },
-	{ "palm", 12, 0, 0 },
-	{ "sofaLeather", 13, 7, 3 },
-	{ "sofaRose", 11, 4, 0 },
-	{ "sofaOlive", 17, 4, 2 },
-	{ "coffee", 13, 5, 1 },
-	{ "chairMustard", 15, 7, 3 },
-	{ "chairMustard", 12, 7, 3 },
-	-- the raised cafe
-	{ "vending", 27, 0, 1 },
-	{ "palm", 20, 0, 0 },
-	{ "tableDark", 22, 2, 0 },
-	{ "chairGreen", 21, 2, 0 },
-	{ "chairGreen", 23, 2, 2 },
+	-- reception, at the end of the walkway
+	{ "desk", 10, 2, 1 },
+	{ "desk", 14, 2, 1 },
+	{ "concierge", 13, 1, 1 },
+	-- the elevators, with the notice board between them
+	{ "palm", 1, 0, 0 },
+	{ "palm", 8, 0, 0 },
+	{ "board", 4, 0, 1 },
+	-- either side of the front doors
+	{ "palm", 0, 8, 0 },
+	{ "palm", 0, 13, 0 },
+	{ "fountain", 13, 10, 0 },
+	-- the fireplace lounge, one step down
+	{ "hearth", 0, 17, 0, 1 },
+	{ "shelfDark", 0, 14, 0 },
+	{ "shelfDark", 0, 21, 0 },
+	{ "sofaLeather", 4, 15, 1 },
+	{ "sofaLeather", 7, 15, 1 },
+	{ "sofaLeather", 4, 21, 3 },
+	{ "sofaLeather", 7, 21, 3 },
+	{ "sofaRose", 9, 16, 2 },
+	{ "sofaRose", 9, 19, 2 },
+	{ "coffee", 5, 18, 1 },
+	{ "lamp", 10, 14, 0, 1 },
+	{ "lamp", 10, 22, 0, 1 },
+	-- the cafe, one step up
+	{ "tableDark", 20, 2, 0 },
+	{ "chairMustard", 19, 2, 0 },
+	{ "chairMustard", 21, 2, 2 },
 	{ "tableDark", 25, 2, 0 },
 	{ "chairMustard", 24, 2, 0 },
 	{ "chairMustard", 26, 2, 2 },
-	{ "tableDark", 22, 5, 0 },
-	{ "chairMustard", 21, 5, 0 },
-	{ "chairMustard", 23, 5, 2 },
+	{ "tableDark", 20, 5, 0 },
+	{ "chairMustard", 19, 5, 0 },
+	{ "chairMustard", 21, 5, 2 },
 	{ "tableDark", 25, 5, 0 },
-	{ "chairGreen", 24, 5, 0 },
-	{ "chairGreen", 26, 5, 2 },
-	-- the middle
-	{ "fountain", 12, 12, 0 },
-	{ "palm", 11, 11, 0 },
-	{ "palm", 14, 14, 0 },
-	-- on the checkered rug
-	{ "sofaLeather", 21, 9, 1 },
-	{ "sofaLeather", 21, 14, 3 },
-	{ "coffee", 21, 11, 1 },
-	{ "chairGreen", 19, 11, 0 },
-	{ "chairGreen", 19, 12, 0 },
-	{ "sofaRose", 24, 11, 2 },
-	{ "lamp", 25, 9, 0, 1 },
-	{ "palm", 27, 8, 0 },
-	{ "palm", 27, 17, 0 },
-	-- the library corner
-	{ "shelfDark", 0, 18, 0 },
-	{ "shelfDark", 0, 20, 0 },
-	{ "palm", 0, 22, 0 },
-	{ "sofaOlive", 4, 17, 1 },
-	{ "sofaLeather", 4, 21, 3 },
-	{ "coffee", 4, 19, 1 },
-	{ "chairMustard", 2, 19, 0 },
-	{ "sofaRose", 8, 18, 2 },
-	{ "lamp", 2, 17, 0, 1 },
-	-- at the front
-	{ "sofaRose", 14, 17, 1 },
-	{ "sofaOlive", 14, 21, 3 },
-	{ "coffee", 14, 19, 1 },
-	{ "sofaLeather", 12, 18, 0 },
-	{ "sofaLeather", 18, 18, 2 },
-	{ "lamp", 18, 21, 0, 1 },
-	{ "palm", 20, 23, 0 },
+	{ "chairMustard", 24, 5, 0 },
+	{ "chairMustard", 26, 5, 2 },
+	{ "vending", 27, 0, 1 },
 }
+-- Two sofa corners, exactly alike.
+for _, x in ipairs({ 17, 23 }) do
+	for _, s in ipairs({
+		{ "sofaOlive", x + 1, 15, 1 },
+		{ "sofaOlive", x + 1, 20, 3 },
+		{ "coffee", x + 1, 17, 1 },
+		{ "coffee", x + 1, 18, 1 },
+		{ "chairGreen", x, 17, 0 },
+		{ "chairGreen", x, 18, 0 },
+		{ "chairGreen", x + 3, 17, 2 },
+		{ "chairGreen", x + 3, 18, 2 },
+	}) do
+		table.insert(LOBBY_FURNITURE, s)
+	end
+end
+table.insert(LOBBY_FURNITURE, { "lamp", 21, 14, 0, 1 })
 
 -- Gets a room, building it if nobody is in it yet.
 local function getRoom(id: string): Room?
@@ -494,27 +485,6 @@ local function getRoom(id: string): Room?
 		for spot = 1, Hotel.DOORS do
 			paintDoor({ floor = floor, spot = spot })
 		end
-		return room
-	end
-	if id == LOUNGE_ID then
-		local room = createRoom(LOUNGE_ID, Layouts.lounge)
-		addItem(room, "rug", 5, 5, 0)
-		addItem(room, "sofa", 4, 4, 1)
-		addItem(room, "table", 6, 4, 0)
-		addItem(room, "chair", 7, 4, 1)
-		addItem(room, "lamp", 9, 3, 0, 1)
-		addItem(room, "plant", 0, 3, 0)
-		addItem(room, "plant", 3, 0, 0)
-		addItem(room, "chair", 1, 1, 0)
-		addItem(room, "chair", 2, 1, 2)
-		addItem(room, "fireplace", 4, 0, 1, 1)
-		addItem(room, "logbasket", 6, 0, 0)
-		addItem(room, "bookshelf", 0, 4, 0)
-		addItem(room, "jukebox", 0, 7, 0)
-		addItem(room, "vending", 8, 0, 1)
-		addItem(room, "dice", 8, 6, 0)
-		addItem(room, "teleporter", 0, 9, 0)
-		addItem(room, "teleporter", 9, 9, 0)
 		return room
 	end
 	local who, which = string.match(id, "^home:(%-?%d+):(%d+)$")
@@ -559,7 +529,7 @@ end
 
 local function canEdit(player: Player, room: Room): boolean
 	if room.ownerId == nil then
-		return Config.PUBLIC_ROOMS_EDITABLE and room.id == LOUNGE_ID
+		return false -- the hotel's own rooms
 	end
 	return room.ownerId == player.UserId
 end
@@ -839,8 +809,6 @@ end)
 local function roomTitle(id: string): any
 	if id == LOBBY_ID then
 		return { key = "room.lobby" }
-	elseif id == LOUNGE_ID then
-		return { key = "room.lounge" }
 	end
 	local floor = Hotel.floorOf(id)
 	return if floor then { key = "room.hall", args = { n = floor } } else nil
@@ -1303,7 +1271,7 @@ end
 -- The only way players get to choose a room. The entrance of a suite is
 -- always room 1; its other rooms are reached through the doors inside.
 local function requestEnter(player: Player, id: string)
-	if id == LOBBY_ID or id == LOUNGE_ID or Hotel.floorOf(id) then
+	if id == LOBBY_ID or Hotel.floorOf(id) then
 		if not enterRoom(player, id) then
 			notice(player, "notice.notOpen")
 		end
@@ -1583,8 +1551,6 @@ function actions.door(player: Player, data: any)
 		end
 		if door.kind == "lift" then
 			sendLift(player, room)
-		elseif door.kind == "lounge" then
-			enterRoom(player, LOUNGE_ID)
 		elseif door.kind == "lobby" then
 			enterRoom(player, LOBBY_ID, 2)
 		elseif door.kind == "street" then
@@ -1876,7 +1842,7 @@ function actions.use(player: Player, data: any)
 	end
 end
 
--- The room browser: the lounge, your own suite, and everyone else's here.
+-- The room browser: the lobby, your own suite, and everyone else's here.
 function actions.rooms(player: Player)
 	task.spawn(function()
 		local here = avatarRoom[player.UserId]
@@ -1899,7 +1865,6 @@ function actions.rooms(player: Player)
 			})
 		end
 		add(LOBBY_ID, nil, nil, "in")
-		add(LOUNGE_ID, nil, nil, "in")
 		local home = homes[player.UserId]
 		if home then
 			add(Hotel.hallId(home.floor), nil, nil, "in")
