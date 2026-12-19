@@ -3172,6 +3172,30 @@ Daily.install(actions :: any, remote, notice, {
 
 Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })
 
+-- Petting the hotel cat in the lobby: a few points, once a day. Everyone
+-- else in the lobby sees it purr.
+function actions.pet(player: Player)
+	local room = avatarRoom[player.UserId]
+	local profile = PlayerStore.get(player.UserId)
+	if not room or room.id ~= LOBBY_ID or not profile then
+		return
+	end
+	for userId in pairs(room.state.avatars) do
+		local other = Players:GetPlayerByUserId(userId)
+		if other and other ~= player then
+			remote:FireClient(other, "catPet")
+		end
+	end
+	local data = profile.data :: any
+	local day = os.time() // 86400
+	if data.petDay ~= day then
+		data.petDay = day
+		profile.dirty = true
+		giveXp(player, Levels.XP.pet)
+		notice(player, "cat.pet", { n = Levels.XP.pet })
+	end
+end
+
 Gifting.install(actions :: any, remote, notice, {
 	sendWallet = sendWallet,
 	sendBag = sendBag,

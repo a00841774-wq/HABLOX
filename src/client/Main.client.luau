@@ -29,6 +29,7 @@ local Vibe = require(script.Parent.Vibe)
 local Drawer = require(script.Parent.Drawer)
 local Leak = require(script.Parent.Leak)
 local City = require(script.Parent.City)
+local Cat = require(script.Parent.Cat)
 local Suites = require(Shared.Suites)
 local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
@@ -552,6 +553,14 @@ function handlers.snapshot(data)
 		state.avatars[avatar.userId] = avatar
 		Walk.set(avatar)
 	end
+	-- The hotel cat lives in the lobby.
+	if grid.style == "lobby" then
+		Cat.show(state, function()
+			send("pet")
+		end)
+	else
+		Cat.hide()
+	end
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
 		hiddenSides = {}
@@ -771,6 +780,10 @@ end
 
 function handlers.likes(data)
 	Hud.setLikes(data)
+end
+
+function handlers.catPet()
+	Cat.purr()
 end
 
 function handlers.collection(data)
@@ -1909,7 +1922,11 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 	local t = input.UserInputType
 	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
-		onClick(screenPoint(input))
+		local point = screenPoint(input)
+		-- The hotel cat comes first: a press on it is a pat, not a walk.
+		if editing or not Cat.press(point) then
+			onClick(point)
+		end
 	elseif t == Enum.UserInputType.Keyboard then
 		if input.KeyCode == Enum.KeyCode.R and editing then
 			rotateNow()

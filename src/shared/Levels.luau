@@ -19,6 +19,7 @@ Levels.XP = {
 	host = 5, -- somebody new came into your suite
 	visit = 5, -- you went into somebody's suite
 	game = 5, -- won at the game table against a person
+	pet = 10, -- petted the hotel cat (once a day)
 }
 
 -- Monies for coming back: day 1, 2, 3... of a row of days (then it stays).
