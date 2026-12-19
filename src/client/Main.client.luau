@@ -1016,8 +1016,46 @@ end)
 function handlers.tour(data)
 	Hud.setHints(data.hints)
 	tour = data
+	Hud.setNewcomer((data.step or 7) < 7)
 	paintTour()
 end
+
+-- A hint only when somebody seems stuck: holding a piece without putting it
+-- down, or sitting in edit mode (or in their empty lounge) without doing
+-- anything. Each one is shown once, ever.
+local lastAct = os.clock()
+local heldSince: number? = nil
+local lastPieces = 0
+UserInputService.InputBegan:Connect(function(input)
+	local t = input.UserInputType
+	if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch or t == Enum.UserInputType.Keyboard then
+		lastAct = os.clock()
+	end
+end)
+task.spawn(function()
+	while true do
+		task.wait(2)
+		local now = os.clock()
+		heldSince = if placing then heldSince or now else nil
+		local pieces = 0
+		if state then
+			for _ in pairs(state.items) do
+				pieces += 1
+			end
+		end
+		if pieces ~= lastPieces then
+			lastPieces = pieces
+			heldSince = if placing then now else nil -- they are placing fine
+		end
+		if editing and heldSince and now - heldSince > 20 then
+			Hud.firstHint("stuckPlace")
+		elseif editing and not placing and now - lastAct > 30 and pieces < 3 then
+			Hud.firstHint("stuckEdit")
+		elseif not editing and roomId and string.match(tostring(roomId), "^home:" .. Players.LocalPlayer.UserId .. ":") and pieces < 2 and now - lastAct > 40 then
+			Hud.firstHint("stuckLounge")
+		end
+	end
+end)
 
 function handlers.tourDone(data)
 	Feel.play("place")

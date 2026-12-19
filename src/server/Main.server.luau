@@ -2144,7 +2144,7 @@ end
 local actions = {}
 
 -- A panel's one-line hint was shown: remember it, so it never shows again.
-local HINTS = { tasks = true, level = true, book = true, top = true, places = true, lounge = true, shop = true, edit = true }
+local HINTS = { tasks = true, level = true, book = true, top = true, places = true, lounge = true, shop = true, edit = true, stuckPlace = true, stuckEdit = true, stuckLounge = true }
 function actions.hint(player: Player, data: any)
 	local profile = PlayerStore.get(player.UserId)
 	if profile and type(data) == "table" and type(data.id) == "string" and HINTS[data.id] then

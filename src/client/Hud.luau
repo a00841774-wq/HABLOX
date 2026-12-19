@@ -3932,6 +3932,36 @@ firstHint = function(id: string)
 end
 Hud.firstHint = firstHint
 
+-- While somebody is still on their first visit the goals row shows only
+-- Tasks, Level and Music. The rest arrive when the guide is finished, so a
+-- new player meets a few buttons at a time.
+local newcomer: boolean? = nil
+function Hud.setNewcomer(on: boolean)
+	if not goalsRow or newcomer == on then
+		return
+	end
+	local arrived = newcomer == true and not on
+	newcomer = on
+	for _, name in ipairs({ "Book", "Top", "Goal_effects" }) do
+		local b = goalsRow:FindFirstChild(name)
+		if b and b:IsA("GuiObject") then
+			b.Visible = not on
+			if arrived then
+				local scale = Instance.new("UIScale")
+				scale.Scale = 0.3
+				scale.Parent = b
+				tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+				task.delay(0.6, function()
+					scale:Destroy()
+				end)
+			end
+		end
+	end
+	if arrived then
+		Hud.toast(Text.get("goal.unlocked"))
+	end
+end
+
 -- The game table's board, for the two who are playing (nil hides it).
 -- data = { id, board, seats, names, turn, result? }; me = our userId.
 function Hud.showGame(data: any?, me: number?)
