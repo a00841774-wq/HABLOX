@@ -20,6 +20,7 @@ local Access = require(Shared.Access)
 local Assets = require(Shared.Assets)
 local IconSheet = require(Shared.IconSheet)
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
 local UserInputService = game:GetService("UserInputService")
@@ -111,6 +112,7 @@ local shopPanel: Frame
 local storeAmounts: { [string]: TextLabel } = {}
 local storeBlur: BlurEffect? = nil
 local revealPanel: Frame
+local revealRolling = false -- a crate's strip is rolling right now
 local founderFinish: string? = nil
 local placingLabel: TextLabel
 local toastLabel: TextLabel
@@ -3782,7 +3784,7 @@ function Hud.showReveal(code: string, reward: boolean?)
 	if not typeId then
 		return
 	end
-	if reward and revealPanel.Visible then
+	if reward and (revealPanel.Visible or revealRolling) then
 		table.insert(revealQueue, code)
 		return
 	end
@@ -3806,9 +3808,7 @@ function Hud.showReveal(code: string, reward: boolean?)
 	revealPanel.Visible = false
 	revealPanel.Visible = true
 
-	-- The moment itself: the crate shakes while its glow climbs from Common
-	-- up to what is really inside (never past it), then the piece pops out.
-	-- Rarer pieces climb for longer, so the wait itself says "this is good".
+	-- The moment itself: the strip rolls (below), then the piece pops out.
 	revealRun += 1
 	local run = revealRun
 	local stroke = picture:FindFirstChildOfClass("UIStroke")
@@ -3825,45 +3825,169 @@ function Hud.showReveal(code: string, reward: boolean?)
 	if again and again:IsA("TextButton") then
 		again.Visible = false
 	end
-	local box = Instance.new("TextLabel")
-	box.Name = "Crate"
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	box.Position = UDim2.fromScale(0.5, 0.5)
-	box.Size = UDim2.fromOffset(78, 78)
-	box.BackgroundColor3 = Color3.fromRGB(176, 122, 68)
-	box.BorderSizePixel = 0
-	box.Font = Enum.Font.Arcade
-	box.TextSize = 44
-	box.TextColor3 = Color3.fromRGB(255, 236, 190)
-	box.Text = "?"
-	round(box, 8)
-	outline(box, Color3.fromRGB(104, 66, 34), 3, 0)
-	box.Parent = picture
+	-- The roll: a strip of pieces from this crate races past a marker,
+	-- slows down, ticking, and stops on the prize. The server has already
+	-- chosen the prize; the other pieces on the strip are drawn with the
+	-- crate's real chances, so the strip never teases more than is fair.
+	-- A click skips to the end.
+	revealPanel.Visible = false
+	revealRolling = true
+	local CELL, GAP, COUNT, WIN = 86, 6, 34, 30
+	local reel = Instance.new("TextButton")
+	reel.Name = "Reel"
+	reel.Text = ""
+	reel.AutoButtonColor = false
+	reel.AnchorPoint = Vector2.new(0.5, 0.5)
+	reel.Position = UDim2.fromScale(0.5, 0.4)
+	reel.Size = UDim2.fromOffset(560, 124)
+	reel.BackgroundColor3 = PANEL
+	reel.BackgroundTransparency = 0.05
+	reel.BorderSizePixel = 0
+	reel.ClipsDescendants = true
+	reel.ZIndex = 40
+	round(reel, 12)
+	outline(reel, ACCENT, 2, 0.2)
+	reel.Parent = screen
+	local strip = Instance.new("Frame")
+	strip.Name = "Strip"
+	strip.BackgroundTransparency = 1
+	strip.Size = UDim2.fromOffset(COUNT * (CELL + GAP), 100)
+	strip.Position = UDim2.fromOffset(0, 12)
+	strip.ZIndex = 41
+	strip.Parent = reel
+	local crate = Rarity.CRATE[if reward then "wood" else lastCrate] or Rarity.CRATES[1]
+	local byTier: { [string]: { string } } = {}
+	for _, id in ipairs(Furniture.order) do
+		local def = Furniture.defs[id]
+		if Rarity.ownable(id) and not def.earn then
+			local t = Rarity.of(id).id
+			byTier[t] = byTier[t] or {}
+			table.insert(byTier[t], id)
+		end
+	end
+	local total = 0
+	for _, t in ipairs(Rarity.TIERS) do
+		total += if byTier[t.id] then Rarity.weight(crate, t.id) else 0
+	end
+	local function draw(): string
+		local at = math.random() * total
+		for _, t in ipairs(Rarity.TIERS) do
+			local list = byTier[t.id]
+			if list then
+				at -= Rarity.weight(crate, t.id)
+				if at <= 0 then
+					return list[math.random(1, #list)]
+				end
+			end
+		end
+		return typeId
+	end
+	local winCell: Frame? = nil
+	for i = 1, COUNT do
+		local id = if i == WIN then typeId else draw()
+		local cellTier = Rarity.of(id)
+		local cell = Instance.new("Frame")
+		cell.Name = "Cell" .. i
+		cell.Position = UDim2.fromOffset((i - 1) * (CELL + GAP), 0)
+		cell.Size = UDim2.fromOffset(CELL, 100)
+		cell.BackgroundColor3 = TILE
+		cell.BorderSizePixel = 0
+		cell.ZIndex = 41
+		round(cell, 8)
+		outline(cell, cellTier.color, 2, 0.35)
+		local shown = preview(id, 78)
+		shown.Position = UDim2.fromOffset(4, 4)
+		shown.ZIndex = 42
+		shown.Parent = cell
+		local band = Instance.new("Frame")
+		band.Name = "Band"
+		band.AnchorPoint = Vector2.new(0, 1)
+		band.Position = UDim2.new(0, 6, 1, -5)
+		band.Size = UDim2.new(1, -12, 0, 6)
+		band.BackgroundColor3 = cellTier.color
+		band.BorderSizePixel = 0
+		band.ZIndex = 43
+		round(band, 3)
+		band.Parent = cell
+		cell.Parent = strip
+		if i == WIN then
+			winCell = cell
+		end
+	end
+	local marker = Instance.new("Frame")
+	marker.Name = "Marker"
+	marker.AnchorPoint = Vector2.new(0.5, 0)
+	marker.Position = UDim2.fromScale(0.5, 0)
+	marker.Size = UDim2.new(0, 3, 1, 0)
+	marker.BackgroundColor3 = ACCENT
+	marker.BorderSizePixel = 0
+	marker.ZIndex = 46
+	marker.Parent = reel
+	for _, y in ipairs({ 0, 1 }) do
+		local tip = Instance.new("Frame")
+		tip.AnchorPoint = Vector2.new(0.5, 0.5)
+		tip.Position = UDim2.fromScale(0.5, y)
+		tip.Size = UDim2.fromOffset(16, 16)
+		tip.Rotation = 45
+		tip.BackgroundColor3 = ACCENT
+		tip.BorderSizePixel = 0
+		tip.ZIndex = 46
+		tip.Parent = reel
+	end
+	local skip = false
+	reel.Activated:Connect(function()
+		skip = true
+	end)
 	task.spawn(function()
-		for step = 1, rank do
-			if run ~= revealRun or not revealPanel.Visible then
+		-- Where the strip must end: the prize under the marker, a little off
+		-- centre so no two rolls stop alike.
+		local stopAt = (WIN - 1) * (CELL + GAP) + CELL / 2 + (math.random() - 0.5) * (CELL - 24)
+		local length = 4.4
+		local began = os.clock()
+		local lastCell = 0
+		while true do
+			local k = math.clamp((os.clock() - began) / length, 0, 1)
+			if skip or run ~= revealRun or not reel.Parent then
+				k = 1
+			end
+			local travelled = stopAt * (1 - (1 - k) ^ 4)
+			strip.Position = UDim2.fromOffset(280 - travelled, 12)
+			local cellNow = math.floor(travelled / (CELL + GAP))
+			if cellNow ~= lastCell then
+				lastCell = cellNow
+				if k < 1 then
+					Feel.play("click")
+				end
+			end
+			if k >= 1 then
 				break
 			end
-			local color = Rarity.TIERS[step].color
-			stroke.Color = color
-			box.TextColor3 = color
-			Feel.play("ui")
-			-- a shake that gets harder with every tier it climbs
-			local swing = 5 + step * 2
-			for _ = 1, 3 do
-				box.Rotation = swing
-				task.wait(0.045)
-				box.Rotation = -swing
-				task.wait(0.045)
-			end
-			box.Rotation = 0
-			task.wait(0.07 + step * 0.03)
+			RunService.RenderStepped:Wait()
 		end
 		if run ~= revealRun then
-			box:Destroy()
+			reel:Destroy()
 			return
 		end
-		box:Destroy()
+		-- The prize is held up for a moment before the strip goes away.
+		if winCell then
+			local edge = winCell:FindFirstChildOfClass("UIStroke")
+			if edge then
+				edge.Transparency = 0
+				edge.Thickness = 4
+			end
+			local grow = Instance.new("UIScale")
+			grow.Parent = winCell
+			winCell.ZIndex = 44
+			tween(grow, 0.25, { Scale = 1.1 }, Enum.EasingStyle.Back)
+		end
+		Feel.play("toggle")
+		task.wait(if skip then 0.25 else 0.7)
+		reel:Destroy()
+		if run ~= revealRun then
+			return
+		end
+		revealRolling = false
+		revealPanel.Visible = true
 		stroke.Color = tier.color
 		piece.Visible = true
 		name.Text, tierLabel.Text = finalName, finalTier
