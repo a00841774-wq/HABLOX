@@ -112,6 +112,8 @@ local shopPanel: Frame
 local storeAmounts: { [string]: TextLabel } = {}
 local storeBlur: BlurEffect? = nil
 local revealPanel: Frame
+local roomsTitle: TextLabel
+local goalsRow: Frame
 local revealRolling = false -- a crate's strip is rolling right now
 local founderFinish: string? = nil
 local placingLabel: TextLabel
@@ -433,7 +435,10 @@ local function iconButton(icon: string, tip: string, side: string, size: number,
 		hideTip(b)
 		tween(b, 0.2, { BackgroundTransparency = if b:GetAttribute("On") then 0.2 else 1 })
 	end)
-	b.Activated:Connect(onClick)
+	b.Activated:Connect(function()
+		hideTip(b) -- the name would sit on top of whatever just opened
+		onClick()
+	end)
 	clicks[b] = onClick
 	return b
 end
@@ -940,8 +945,11 @@ function Hud.build(gui: ScreenGui, cb)
 
 	-- "My suite": size, rooms, and who may come in.
 	suitePanel = makePanel("Suite", gui)
+	-- Opens right next to its button, like Places does.
+	suitePanel.AnchorPoint = Vector2.new(0, 0.5)
+	suitePanel.Position = UDim2.new(0, 104, 0.45, 0)
 	local suiteTitle = makeTitle(suitePanel)
-	suiteTitle.Text = Text.get("suite.title")
+	suiteTitle.Text = Text.get("dock.homeIn")
 	suiteBody = Instance.new("Frame")
 	suiteBody.Name = "Body"
 	suiteBody.BackgroundTransparency = 1
@@ -1323,7 +1331,7 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end
 	stripButton(1, "elevator", "tip.places", "dock.places", function()
-		if roomsPanel.Visible then
+		if roomsPanel.Visible and roomsTitle.Text == Text.get("dock.places") then
 			Hud.showRooms(nil)
 		else
 			callbacks.onOpenRooms()
@@ -2045,14 +2053,8 @@ function Hud.build(gui: ScreenGui, cb)
 	roomsPanel = makePanel("RoomBrowser", gui)
 	roomsPanel.AnchorPoint = Vector2.new(0, 0.5)
 	roomsPanel.Position = UDim2.new(0, 104, 0.45, 0)
-	makeTitle(roomsPanel).Text = Text.get("tip.places")
-	local topButton = makeButton(Text.get("top.button"), 150)
-	topButton.Name = "Top"
-	topButton.LayoutOrder = 3
-	topButton.Parent = roomsPanel
-	topButton.Activated:Connect(function()
-		callbacks.onTop()
-	end)
+	roomsTitle = makeTitle(roomsPanel)
+	roomsTitle.Text = Text.get("dock.places")
 	roomsList = Instance.new("Frame")
 	roomsList.Name = "List"
 	roomsList.BackgroundTransparency = 1
@@ -2178,13 +2180,14 @@ function Hud.build(gui: ScreenGui, cb)
 	-- The goals row, under the wallet: one button for each thing to aim for,
 	-- each with a picture, a plain word, and a line of help under the mouse.
 	local goals = glass("Goals", gui)
+	goalsRow = goals
 	goals.AnchorPoint = Vector2.new(1, 0)
 	goals.Position = UDim2.new(1, -8, 0, 58)
 	pad(goals, 4, 2)
 	makeRow(goals, 2)
 	local function goalButton(order: number, icon: string, tip: string, label: string, onClick: () -> ()): any
 		local b = iconButton(icon, Text.get(tip), "below", 40, onClick)
-		b.Name = "Goal_" .. label
+		b.Name = "Goal_" .. string.sub(label, 6) -- "goal.tasks" -> "Goal_tasks"
 		b.LayoutOrder = order
 		b.Parent = goals
 		labelled(b, Text.get(label), 62)
@@ -2192,11 +2195,11 @@ function Hud.build(gui: ScreenGui, cb)
 	end
 	collectionPanel = makePanel("Collection", gui)
 	collectionPanel.AnchorPoint = Vector2.new(1, 0)
-	collectionPanel.Position = UDim2.new(1, -12, 0, 124)
+	collectionPanel.Position = UDim2.new(1, -12, 0, 126)
 	collectionPanel.ZIndex = 30
 	levelPanel = makePanel("LevelRoad", gui)
 	levelPanel.AnchorPoint = Vector2.new(1, 0)
-	levelPanel.Position = UDim2.new(1, -12, 0, 124)
+	levelPanel.Position = UDim2.new(1, -12, 0, 126)
 	levelPanel.ZIndex = 30
 	local function openLevel(mode: string)
 		collectionPanel.Visible = false
@@ -2268,6 +2271,10 @@ function Hud.build(gui: ScreenGui, cb)
 	goalButton(4, "star", "tip.goalTop", "goal.top", function()
 		levelPanel.Visible = false
 		collectionPanel.Visible = false
+		if roomsPanel.Visible and roomsTitle.Text == Text.get("top.button") then
+			roomsPanel.Visible = false
+			return
+		end
 		callbacks.onTop()
 		firstHint("top")
 	end).Name = "Top"
@@ -3082,6 +3089,10 @@ end
 
 -- The most liked suites of the whole hotel, in the Places window.
 function Hud.showTop(data: { list: { any }, mine: number, week: any? })
+	-- The same panel as Places, but under its own button, top right.
+	roomsTitle.Text = Text.get("top.button")
+	roomsPanel.AnchorPoint = Vector2.new(1, 0)
+	roomsPanel.Position = UDim2.new(1, -12, 0, 126)
 	for _, child in ipairs(roomsList:GetChildren()) do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -3168,6 +3179,9 @@ function Hud.showRooms(entries: { any }?)
 		roomsPanel.Visible = false
 		return
 	end
+	roomsTitle.Text = Text.get("dock.places")
+	roomsPanel.AnchorPoint = Vector2.new(0, 0.5)
+	roomsPanel.Position = UDim2.new(0, 104, 0.45, 0)
 	for _, child in ipairs(roomsList:GetChildren()) do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -3767,7 +3781,11 @@ function Hud.showShop(on: boolean)
 		storeBlur = blur
 	end
 	tween(blur, 0.25, { Size = if on then 14 else 0 })
+	-- The store has the whole screen to itself (it shows your money itself).
+	goalsRow.Visible = not on and editButton:GetAttribute("On") ~= true
 	if on then
+		levelPanel.Visible = false
+		collectionPanel.Visible = false
 		Hud.showRooms(nil)
 		Hud.showSuite(nil)
 		closeWindows()
@@ -3833,13 +3851,48 @@ function Hud.showReveal(code: string, reward: boolean?)
 	revealPanel.Visible = false
 	revealRolling = true
 	local CELL, GAP, COUNT, WIN = 86, 6, 34, 30
+	-- Everything behind goes dim, so the roll is the only thing to watch.
+	local dim = Instance.new("TextButton")
+	dim.Name = "ReelDim"
+	dim.Text = ""
+	dim.AutoButtonColor = false
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.new(0, 0, 0)
+	dim.BackgroundTransparency = 1
+	dim.BorderSizePixel = 0
+	dim.ZIndex = 39
+	dim.Parent = screen
+	tween(dim, 0.25, { BackgroundTransparency = 0.45 })
+	local heading = Instance.new("TextLabel")
+	heading.BackgroundTransparency = 1
+	heading.AnchorPoint = Vector2.new(0.5, 1)
+	heading.Position = UDim2.new(0.5, 0, 0.4, -78)
+	heading.Size = UDim2.fromOffset(680, 26)
+	heading.Font = Enum.Font.Arcade
+	heading.TextSize = 22
+	heading.TextColor3 = ACCENT
+	heading.Text = Text.get("reveal.rolling", { name = (Rarity.CRATE[if reward then "wood" else lastCrate] or Rarity.CRATES[1]).name })
+	heading.ZIndex = 40
+	heading.Parent = dim
+	local skipNote = Instance.new("TextLabel")
+	skipNote.BackgroundTransparency = 1
+	skipNote.AnchorPoint = Vector2.new(0.5, 0)
+	skipNote.Position = UDim2.new(0.5, 0, 0.4, 76)
+	skipNote.Size = UDim2.fromOffset(680, 18)
+	skipNote.Font = Enum.Font.Arcade
+	skipNote.TextSize = 14
+	skipNote.TextColor3 = LIGHT
+	skipNote.TextTransparency = 0.3
+	skipNote.Text = Text.get("reveal.skip")
+	skipNote.ZIndex = 40
+	skipNote.Parent = dim
 	local reel = Instance.new("TextButton")
 	reel.Name = "Reel"
 	reel.Text = ""
 	reel.AutoButtonColor = false
 	reel.AnchorPoint = Vector2.new(0.5, 0.5)
 	reel.Position = UDim2.fromScale(0.5, 0.4)
-	reel.Size = UDim2.fromOffset(560, 124)
+	reel.Size = UDim2.fromOffset(680, 124)
 	reel.BackgroundColor3 = PANEL
 	reel.BackgroundTransparency = 0.05
 	reel.BorderSizePixel = 0
@@ -3938,6 +3991,12 @@ function Hud.showReveal(code: string, reward: boolean?)
 	reel.Activated:Connect(function()
 		skip = true
 	end)
+	dim.Activated:Connect(function()
+		skip = true
+	end)
+	reel.Destroying:Connect(function()
+		dim:Destroy()
+	end)
 	task.spawn(function()
 		-- Where the strip must end: the prize under the marker, a little off
 		-- centre so no two rolls stop alike.
@@ -3951,7 +4010,7 @@ function Hud.showReveal(code: string, reward: boolean?)
 				k = 1
 			end
 			local travelled = stopAt * (1 - (1 - k) ^ 4)
-			strip.Position = UDim2.fromOffset(280 - travelled, 12)
+			strip.Position = UDim2.fromOffset(340 - travelled, 12)
 			local cellNow = math.floor(travelled / (CELL + GAP))
 			if cellNow ~= lastCell then
 				lastCell = cellNow
@@ -4054,7 +4113,7 @@ function Hud.setGiftClock(wait: number, out: boolean)
 	local chip = Instance.new("TextLabel")
 	chip.Name = "GiftChip"
 	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Position = UDim2.new(1, -8, 0, 124)
+	chip.Position = UDim2.new(1, -8, 0, 126)
 	chip.AutomaticSize = Enum.AutomaticSize.XY
 	chip.BackgroundColor3 = PANEL
 	chip.BackgroundTransparency = GLASS
@@ -4074,9 +4133,9 @@ function Hud.setGiftClock(wait: number, out: boolean)
 			local left = math.floor(giftDue - os.clock())
 			local show = giftOut or (left > 0 and left <= 300)
 			if show and not chip.Visible then
-				chip.Position = UDim2.new(1, 200, 0, 96)
+				chip.Position = UDim2.new(1, 200, 0, 126)
 				chip.Visible = true
-				tween(chip, 0.35, { Position = UDim2.new(1, -8, 0, 96) }, Enum.EasingStyle.Back)
+				tween(chip, 0.35, { Position = UDim2.new(1, -8, 0, 126) }, Enum.EasingStyle.Back)
 			elseif not show then
 				chip.Visible = false
 			end

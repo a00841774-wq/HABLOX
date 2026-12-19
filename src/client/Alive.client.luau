@@ -166,7 +166,7 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 			local phase = (bulb:GetAttribute("Phase") or 0) :: number
 			local k = 0.5 + 0.5 * math.sin(t * 3 + phase * 2.1)
-			bulb.Color = color:Lerp(Color3.new(1, 1, 1), k * 0.55)
+			bulb.Color = color:Lerp(Color3.new(1, 1, 1), k * ((bulb:GetAttribute("Soft") or 0.55) :: number))
 			local light = bulb:FindFirstChildOfClass("PointLight")
 			if light then
 				light.Brightness = 0.15 + 0.35 * k

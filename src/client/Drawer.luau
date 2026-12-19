@@ -115,6 +115,27 @@ local function picture(parent: Instance, order: number, content: string | GuiObj
 end
 
 -- A little block of a real material, to pick it by eye.
+-- The main tools also carry a plain word under their picture, so nobody
+-- has to guess what a tool is for.
+local function worded(b: TextButton, word: string)
+	b.Size = UDim2.fromOffset(92, 56)
+	local glyph = b:FindFirstChild("Glyph")
+	if glyph and glyph:IsA("GuiObject") then
+		glyph.Position = UDim2.new(0.5, 0, 0.5, -8)
+	end
+	local t = Instance.new("TextLabel")
+	t.Name = "Word"
+	t.BackgroundTransparency = 1
+	t.AnchorPoint = Vector2.new(0.5, 1)
+	t.Position = UDim2.new(0.5, 0, 1, -2)
+	t.Size = UDim2.new(1, 0, 0, 14)
+	t.Font = Enum.Font.Arcade
+	t.TextSize = 13
+	t.TextColor3 = kit.LIGHT
+	t.Text = word
+	t.Parent = b
+end
+
 local function swatch(material: Enum.Material): ViewportFrame
 	local view = Instance.new("ViewportFrame")
 	view.BackgroundTransparency = 1
@@ -556,7 +577,7 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	local tabs = Instance.new("Frame")
 	tabs.LayoutOrder = 1
 	tabs.BackgroundTransparency = 1
-	tabs.Size = UDim2.new(1, 0, 0, 42)
+	tabs.Size = UDim2.new(1, 0, 0, 58)
 	kit.makeRow(tabs, 6)
 	tabs.Parent = panel
 	local body = Instance.new("Frame")
@@ -580,13 +601,14 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 				callbacks.onFloorTool(nil, floorLevel)
 			end
 		end)
-		b.Size = UDim2.fromOffset(60, 40)
+		worded(b, Text.get("tabword." .. name))
 	end
 	local undo = picture(tabs, 9, "undo", Text.get("edit.undo"), function()
 		return false
 	end, function()
 		callbacks.onUndo()
 	end)
+	worded(undo, Text.get("edit.undo"))
 	undo.Visible = false
 	undoButton = undo
 	table.insert(refreshers, function()

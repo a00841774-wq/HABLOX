@@ -1051,7 +1051,7 @@ showpiece({
 			local a = i * math.pi / 3
 			local u, v = 0.5 + math.cos(a) * 0.25, 0.5 + math.sin(a) * 0.25
 			local drop = if i % 2 == 0 then 34 else 38
-			table.insert(list, { u - 0.045, v - 0.045, drop, u + 0.045, v + 0.045, 46, if i % 2 == 0 then CYAN else 0xd9c8ff, "Neon" })
+			table.insert(list, { u - 0.045, v - 0.045, drop, u + 0.045, v + 0.045, 46, if i % 2 == 0 then 0x2fb8e6 else 0x8a6cf0, if i % 2 == 0 then "Neon" else "Glass" })
 		end
 		return list
 	end,
@@ -1092,19 +1092,20 @@ showpiece({
 	boxes = function()
 		local list: { Box } = {
 			{ 0.26, 0.26, 0, 0.74, 0.74, 4, 0xe8dcc6, "Marble", "cyl" },
-			{ 0.43, 0.43, 4, 0.57, 0.57, 30, 0xcfd6ea, "Metal", "cyl" },
-			{ 0.3, 0.46, 22, 0.7, 0.54, 25, 0xcfd6ea, "Metal" },
-			{ 0.46, 0.3, 28, 0.54, 0.7, 31, 0xcfd6ea, "Metal" },
+			{ 0.43, 0.43, 4, 0.57, 0.57, 30, 0x5a6a9c, "Metal", "cyl" },
+			{ 0.3, 0.46, 22, 0.7, 0.54, 25, 0x5a6a9c, "Metal" },
+			{ 0.46, 0.3, 28, 0.54, 0.7, 31, 0x5a6a9c, "Metal" },
 		}
-		local colors = { CYAN, 0xd9c8ff, PINK, 0x9be8c8 }
+		local colors = { 0x2fb8e6, 0x8a6cf0, 0xe85aa8, 0x3fc79a }
 		for i = 0, 7 do
 			local a = i * math.pi / 4
 			local r = if i % 2 == 0 then 0.28 else 0.18
 			local u, v = 0.5 + math.cos(a) * r, 0.5 + math.sin(a) * r
 			local low = if i % 2 == 0 then 26 else 34
-			table.insert(list, { u - 0.07, v - 0.07, low, u + 0.07, v + 0.07, low + 12, colors[i % 4 + 1], "Neon" })
+			table.insert(list, { u - 0.07, v - 0.07, low, u + 0.07, v + 0.07, low + 12, colors[i % 4 + 1], if i % 2 == 0 then "Neon" else "Glass" })
 		end
-		table.insert(list, { 0.4, 0.4, 40, 0.6, 0.6, 56, 0xffffff, "Neon" })
+		table.insert(list, { 0.41, 0.41, 40, 0.59, 0.59, 54, 0x2fb8e6, "Glass" })
+		table.insert(list, { 0.45, 0.45, 54, 0.55, 0.55, 60, 0x8a6cf0, "Neon" })
 		return list
 	end,
 })

@@ -1359,6 +1359,7 @@ function World3D.buildItem(grid: RoomGrid.Grid, typeId: string, x: number, y: nu
 			p:AddTag("HabloxBob")
 		elseif material == Enum.Material.Neon and def.twinkle then
 			p:SetAttribute("Phase", #model:GetChildren())
+			p:SetAttribute("Soft", 0.2) -- a gentle shimmer, not a flash
 			p:AddTag("HabloxTwinkle")
 		elseif material == Enum.Material.Neon and (def.id == "tv" or def.id == "arcade" or (def.id == "pinball" and z1 >= 30)) then
 			p:SetAttribute("Phase", x * 3 + y * 5)
