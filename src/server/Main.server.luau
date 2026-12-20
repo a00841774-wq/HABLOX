@@ -1037,6 +1037,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	broadcast(room, "join", avatar)
 	Floors.moved(player, old, room)
 	require(script.Parent.Helping).moved(player, room)
+	require(script.Parent.Hunt).send(player)
 	Gallery.entered(player, room.id)
 	if room.id == "venue:arcade" then
 		Arcade.entered(player)
@@ -3475,6 +3476,19 @@ function actions.enter(player: Player, data: any)
 end
 
 Phone.install(actions :: any, remote, notice, phoneHooks)
+
+require(script.Parent.Hunt).install(actions, {
+	remote = remote,
+	roomOf = function(userId: number): Room?
+		return avatarRoom[userId]
+	end,
+	walkThen = walkThen,
+	giveCoins = giveCoins,
+	giveXp = giveXp,
+	freeCrate = function(player: Player, crateId: string)
+		freeCrate(player, crateId)
+	end,
+})
 
 Daily.install(actions :: any, remote, notice, {
 	giveXp = giveXp,

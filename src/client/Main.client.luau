@@ -49,6 +49,7 @@ local Places = {
 	pets = require(script.Parent.Pets),
 	stay = require(script.Parent.StayCard),
 	helping = require(script.Parent.Helping),
+	hunt = require(script.Parent.Hunt),
 	askGoals = function() end, -- asks the server again, set below
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
@@ -459,6 +460,14 @@ local function send(action: string, data: any?)
 end
 
 Floor.init(send)
+Places.hunt.onTake = function()
+	stopEmote()
+	send("huntTake")
+end
+Places.hunt.onGo = function(there: string)
+	Feel.play("ui")
+	send("enter", { id = there })
+end
 Places.helping.onStop = function(userId: number)
 	send("help", { userId = userId, on = false })
 end
@@ -477,6 +486,7 @@ Places.show = function(on: boolean)
 	Places.goals.setShown(on and not editing)
 	Places.pets.setShown(on and not editing)
 	Places.helping.setShown(on)
+	Places.hunt.setShown(on and not editing)
 end
 
 local function itemModel(id: number): Model?
@@ -627,6 +637,7 @@ local function setEditing(on: boolean, helper: boolean?)
 	Places.passport.setShown(not on)
 	Places.goals.setShown(not on)
 	Places.pets.setShown(not on)
+	Places.hunt.setShown(not on)
 	Vibe.setEditing(on)
 	stopEmote()
 	stopDoorPick()
@@ -683,6 +694,9 @@ function handlers.snapshot(data)
 		Cat.hide()
 	end
 	Places.guests.show(roomId, state)
+	if changed then
+		Places.hunt.setRoom(state)
+	end
 	Places.pets.show(state, data.pet, data.mine and data.number == 1)
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
@@ -959,6 +973,11 @@ end
 -- Our things are still in the server we just left.
 function handlers.saveWait()
 	Hud.toast(Text.get("save.wait"))
+end
+
+-- The lost keys: a hunt began, ended, or we found one.
+function handlers.hunt(data)
+	Places.hunt.set(data)
 end
 
 function handlers.passport(data)
@@ -1259,6 +1278,7 @@ function handlers.tour(data)
 	Hud.setNewcomer((data.step or 7) < 7)
 	Places.passport.setQuiet((data.step or 7) < 7)
 	Places.goals.setQuiet((data.step or 7) < 7)
+	Places.hunt.setQuiet((data.step or 7) < 7)
 	Places.pets.setQuiet((data.step or 7) < 7)
 	paintTour()
 end
@@ -2493,7 +2513,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 		-- The hotel cat comes first: a press on it is a pat, not a walk.
-		if editing or not (Cat.press(point) or Places.pets.press(point) or Places.guests.press(point)) then
+		if editing or not (Places.hunt.press(point) or Cat.press(point) or Places.pets.press(point) or Places.guests.press(point)) then
 			onClick(point)
 		end
 	elseif t == Enum.UserInputType.Keyboard then
