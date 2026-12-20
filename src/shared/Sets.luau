@@ -25,6 +25,8 @@ Sets.LIST = {
 	{ id = "sea", name = "Nautical", pieces = { "seaboat", "seachair", "seabarrel", "seatable", "sealight", "seawheel", "seaanchor", "seaport", "seacrate", "seagull", "seabottle", "searug" } },
 	{ id = "candy", name = "Candy", pieces = { "candysofa", "candychair", "candystool", "candytable", "candylolly", "candyarch", "candyhouse", "candycone", "candybear", "candychoco", "candyrug" } },
 	{ id = "fairy", name = "Fairy Forest", pieces = { "fairysofa", "fairytulip", "fairyswing", "fairystool", "fairytable", "fairylamp", "fairyjar", "fairyhouse", "fairytree", "fairysnail", "fairyrug" } },
+	{ id = "studio", name = "Creator Studio", pieces = { "studiodesk", "studiochair", "studiosofa", "studiomix", "studiomic", "studiospeak", "studiopanel", "studioring", "studiocam", "studiosign", "studiohex", "studiosynth", "studioshelf", "studiocase", "studiorug" } },
+	{ id = "lodge", name = "Winter Lodge", pieces = { "lodgesofa", "lodgechair", "lodgestool", "lodgecar", "lodgesled", "lodgefire", "lodgelamp", "lodgeski", "lodgecocoa", "lodgebear", "lodgepeng", "lodgeigloo", "lodgeglobe", "lodgewood", "lodgerug" } },
 	{ id = "museum", name = "Museum", pieces = { "museumbench", "museumrope", "museumlamp", "museumrug", "museumvase", "museumbust", "museumglobe", "museumeasel", "museumcase", "museumknight", "museummeteor", "museumdino" } },
 	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },

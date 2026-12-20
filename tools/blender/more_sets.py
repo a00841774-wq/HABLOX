@@ -6928,7 +6928,6 @@ def _(p):
 @piece("fairy", "fairyhouseWood")
 def _(p):
     slab(p, [(1.5, 0.1), (2.5, 0.1), (2.5, 1.15), (2.3, 1.6), (2, 1.78), (1.7, 1.6), (1.5, 1.15)], 3.1, 3.42)
-    p.lathe(2, 2, [(0, 0)], C, n=3) if False else None
     p.tube([(1.2, 2.9, 4.4), (1.1, 3.0, 5.6)], 0.22, C, n=10)
     for a, z in ((0.95, 2.0), (-0.95, 2.0)):
         c = Vector((2 + 1.12 * cos(a), 2 + 1.12 * sin(a), z))
@@ -7149,3 +7148,1177 @@ def _(p):
 @piece("fairy", "fairyswingPillow")
 def _(p):
     cushion(p, 1.15, 2.2, 2.15, 3.05, 5.8, 2.6, soft=0.4)
+
+
+# ========================================================== CREATOR STUDIO
+# A room to make videos and music in: dark cases, coloured light.
+
+def hexagon(p, x0, x1, y, z, r, bevel=0.0):
+    pts = [(y + r * cos(pi / 6 + pi * k / 3), z + r * sin(pi / 6 + pi * k / 3)) for k in range(6)]
+    slab(p, pts, x0, x1)
+
+
+# ---- streamer desk
+
+@piece("studio", "studiodeskBody")
+def _(p):
+    p.box(0.3, 0.2, 2.75, 3.7, 7.8, 3.05, C, bevel=0.08)
+    for y in (0.5, 7.5):
+        p.box(0.5, y - 0.15, 0, 3.4, y + 0.15, 2.75, C, bevel=0.06)
+        p.box(0.4, y - 0.2, 0, 3.6, y + 0.2, 0.2, C, bevel=0.05)
+    for y, z in ((2.35, 4.75), (5.65, 4.75)):  # screens
+        p.box(0.95, y - 1.55, z - 0.95, 1.2, y + 1.55, z + 0.95, C, bevel=0.06)
+        p.box(0.75, y - 0.12, 3.05, 0.95, y + 0.12, z, C, bevel=0.04)
+        p.box(0.6, y - 0.6, 3.03, 1.5, y + 0.6, 3.13, C, bevel=0.03)
+    p.box(0.7, 6.2, 0.05, 3.2, 7.2, 2.5, C, bevel=0.08)  # the computer
+
+
+@piece("studio", "studiodeskScreen")
+def _(p):
+    for y in (2.35, 5.65):
+        p.box(1.19, y - 1.42, 3.92, 1.23, y + 1.42, 5.58, C, bevel=0.01)
+
+
+@piece("studio", "studiodeskPicture")
+def _(p):
+    # a level of a little platform game, and a timeline
+    for k, h in enumerate((0.25, 0.25, 0.5, 0.75, 0.5, 0.25, 0.25, 0.6)):
+        p.box(1.22, 1.0 + k * 0.335, 3.95, 1.26, 1.0 + k * 0.335 + 0.335, 3.95 + h, C, bevel=0)
+    for j, row in enumerate(((0.1, 1.2), (0.5, 0.9), (0.0, 0.7), (1.0, 1.4))):
+        p.box(1.22, 4.4 + row[0], 4.15 + j * 0.32, 1.26, 4.4 + row[0] + row[1], 4.37 + j * 0.32, C, bevel=0)
+
+
+@piece("studio", "studiodeskGlow")
+def _(p):
+    p.box(3.68, 0.35, 2.83, 3.76, 7.65, 2.97, C, bevel=0.02)
+    p.box(3.18, 6.35, 0.3, 3.25, 6.45, 2.3, C, bevel=0.01)
+    p.box(3.18, 6.95, 0.3, 3.25, 7.05, 2.3, C, bevel=0.01)
+    for z in (0.75, 1.55):
+        p.lathe(0, 0, [(0.2, 0), (0.28, 0), (0.28, 0.06), (0.2, 0.06), (0.2, 0)], C, n=18, matrix=along(3.19, 6.7, z, (1, 0, 0)))
+
+
+@piece("studio", "studiodeskKeys")
+def _(p):
+    p.box(2.2, 2.9, 3.03, 3.1, 5.1, 3.17, C, bevel=0.04)
+    p.puff(2.3, 5.5, 3.02, 2.95, 5.95, 3.3, C, e=0.8)
+    for i in range(3):
+        for k in range(9):
+            p.box(2.3 + i * 0.25, 3.0 + k * 0.225, 3.16, 2.49 + i * 0.25, 3.18 + k * 0.225, 3.23, C, bevel=0.02)
+
+
+# ---- streamer chair
+
+@piece("studio", "studiochairShell")
+def _(p):
+    p.box(0.9, 0.75, 1.9, 3.35, 3.25, 2.4, C, bevel=0.2)
+    p.puff(0.55, 0.85, 2.3, 1.15, 3.15, 6.1, C, e=0.4, rot=("Y", -6))
+    for s in (1, -1):
+        p.puff(0.6, 2 + s * 1.15 - 0.28, 4.4, 1.5, 2 + s * 1.15 + 0.28, 5.6, C, e=0.6)
+        p.puff(0.75, 2 + s * 1.2 - 0.28, 2.4, 3.2, 2 + s * 1.2 + 0.28, 2.9, C, e=0.6)
+        p.box(1.5, 2 + s * 1.4 - 0.16, 3.4, 2.9, 2 + s * 1.4 + 0.16, 3.6, C, bevel=0.08)
+        p.box(1.9, 2 + s * 1.4 - 0.1, 2.2, 2.15, 2 + s * 1.4 + 0.1, 3.45, C, bevel=0.04)
+
+
+@piece("studio", "studiochairColour")
+def _(p):
+    p.puff(1.2, 1.15, 2.2, 3.3, 2.85, 2.72, C, e=0.45)
+    p.puff(0.85, 1.35, 2.6, 1.35, 2.65, 4.4, C, e=0.45, rot=("Y", -6))
+    p.puff(0.8, 1.35, 5.1, 1.35, 2.65, 5.8, C, e=0.6)
+
+
+@piece("studio", "studiochairBase")
+def _(p):
+    p.lathe(2, 2, [(0, 0.5), (0.2, 0.5), (0.2, 1.95), (0, 1.95)], C, n=12)
+    for k in range(5):
+        a = 2 * pi * k / 5
+        p.tube([(2, 2, 0.6), (2 + 1.4 * cos(a), 2 + 1.4 * sin(a), 0.38)], 0.14, C, n=7)
+        ball(p, 2 + 1.42 * cos(a), 2 + 1.42 * sin(a), 0.2, 0.2, nu=10, nv=7)
+
+
+# ---- sofa with a strip of light underneath
+
+@piece("studio", "studiosofaBody")
+def _(p):
+    p.box(0.3, 0.2, 0.55, 3.7, 7.8, 1.4, C, bevel=0.15)
+    p.box(0.25, 0.2, 1.2, 1.0, 7.8, 3.9, C, bevel=0.22)
+    for y in (0.2, 7.2):
+        p.box(0.4, y, 1.2, 3.65, y + 0.6, 2.85, C, bevel=0.2)
+    p.box(0.7, 0.6, 0, 3.2, 7.4, 0.4, C, bevel=0.05)
+
+
+@piece("studio", "studiosofaCushion")
+def _(p):
+    for k in range(2):
+        cushion(p, 0.9, 0.85 + k * 3.17, 1.35, 3.75, 3.98 + k * 3.17, 2.15, soft=0.35)
+        p.puff(0.85, 0.95 + k * 3.17, 2.1, 1.5, 3.9 + k * 3.17, 3.95, C, e=0.4)
+
+
+@piece("studio", "studiosofaGlow")
+def _(p):
+    p.box(0.4, 0.3, 0.4, 3.62, 7.7, 0.54, C, bevel=0.03)
+
+
+@piece("studio", "studiosofaPillow")
+def _(p):
+    p.puff(1.45, 0.95, 2.1, 1.95, 2.35, 3.4, C, e=0.5, rot=("Y", -14))
+    p.puff(1.45, 5.7, 2.1, 1.95, 7.05, 3.4, C, e=0.5, rot=("Y", -14))
+
+
+# ---- mixing desk
+
+@piece("studio", "studiomixBody")
+def _(p):
+    for y in (0.3, 7.4):  # wooden cheeks
+        slab(p, [(y, 0), (y + 0.3, 0), (y + 0.3, 3.1), (y, 3.1)], 0.7, 3.4)
+        p.box(0.6, y, 2.9, 1.2, y + 0.3, 4.1, C, bevel=0.06)
+
+
+@piece("studio", "studiomixTop")
+def _(p):
+    p.box(0.8, 0.6, 2.75, 3.5, 7.4, 3.1, C, bevel=0.06, rot=("Y", 8))
+    p.box(0.65, 0.6, 2.9, 1.0, 7.4, 4.0, C, bevel=0.06, rot=("Y", -12))
+    p.box(1.0, 0.6, 0.6, 1.2, 7.4, 2.9, C, bevel=0.04)
+
+
+def mix_z(x):
+    return 3.11 + (2.15 - x) * 0.14
+
+
+@piece("studio", "studiomixKnob")
+def _(p):
+    for k in range(14):
+        y = 0.95 + k * 0.47
+        for x in (1.35, 1.75):
+            p.lathe(x, y, [(0, mix_z(x)), (0.11, mix_z(x)), (0.09, mix_z(x) + 0.14), (0, mix_z(x) + 0.14)], C, n=8)
+        x = 2.35 + 0.5 * (0.5 + 0.5 * sin(k * 1.9))
+        p.box(x - 0.14, y - 0.1, mix_z(x), x + 0.14, y + 0.1, mix_z(x) + 0.16, C, bevel=0.03)
+
+
+@piece("studio", "studiomixLine")
+def _(p):
+    for k in range(14):
+        y = 0.95 + k * 0.47
+        p.box(2.15, y - 0.025, 3.0, 3.1, y + 0.025, 3.12, C, bevel=0, rot=("Y", 8))
+
+
+@piece("studio", "studiomixGlow")
+def _(p):
+    for k in range(14):  # level meters
+        y = 0.95 + k * 0.47
+        h = 0.2 + 0.45 * abs(sin(k * 1.3 + 0.6))
+        p.box(0.98, y - 0.12, 3.2, 1.08, y + 0.12, 3.2 + h, C, bevel=0, rot=("Y", -12))
+
+
+# ---- microphone
+
+@piece("studio", "studiomicStand")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.15, 0.16), (0.9, 0.28), (0.2, 0.32), (0, 0.32)], C, n=26)
+    p.tube([(2, 2, 0.3), (2, 2, 4.6)], 0.1, C, n=8)
+    p.tube([(1.3, 2, 4.2), (2, 2, 4.6), (3.0, 2, 5.15)], 0.09, C, n=8)
+    p.lathe(0, 0, [(0.5, -0.05), (0.58, -0.05), (0.58, 0.05), (0.5, 0.05), (0.5, -0.05)], C, n=24, matrix=along(3.75, 2, 4.4, (1, 0, 0)))
+    p.tube([(3.0, 2.0, 5.1), (3.4, 2.4, 4.9), (3.75, 2.52, 4.65)], 0.05, C, n=6)
+
+
+@piece("studio", "studiomicBody")
+def _(p):
+    p.lathe(3.0, 2, [(0, 3.4), (0.36, 3.4), (0.42, 3.5), (0.42, 4.2), (0, 4.2)], C, n=20)
+    p.tube([(3.0, 2, 4.9), (3.0, 2, 5.15)], 0.16, C, n=8)
+
+
+@piece("studio", "studiomicGrill")
+def _(p):
+    p.lathe(3.0, 2, [(0, 4.2), (0.4, 4.2), (0.42, 4.6), (0.34, 4.88), (0, 5.0)], C, n=20)
+
+
+@piece("studio", "studiomicFilter")
+def _(p):
+    p.lathe(0, 0, [(0, -0.03), (0.52, -0.03), (0.52, 0.03), (0, 0.03)], C, n=24, matrix=along(3.75, 2, 4.4, (1, 0, 0)))
+
+
+# ---- tower speaker
+
+@piece("studio", "studiospeakBox")
+def _(p):
+    p.box(0.7, 0.8, 0.3, 3.2, 3.2, 6.6, C, bevel=0.16)
+    p.box(0.5, 0.6, 0, 3.4, 3.4, 0.3, C, bevel=0.08)
+
+
+@piece("studio", "studiospeakCone")
+def _(p):
+    for z, r in ((1.7, 0.9), (3.75, 0.9), (5.55, 0.5)):
+        p.lathe(0, 0, [(0, 0.02), (r * 0.3, 0.02), (r * 0.86, 0.12), (0, 0.06)], C, n=26, matrix=along(3.2, 2, z, (1, 0, 0)))
+
+
+@piece("studio", "studiospeakRing")
+def _(p):
+    for z, r in ((1.7, 0.9), (3.75, 0.9), (5.55, 0.5)):
+        p.lathe(0, 0, [(r * 0.84, 0), (r, 0), (r, 0.16), (r * 0.84, 0.16), (r * 0.84, 0)], C, n=28, matrix=along(3.18, 2, z, (1, 0, 0)))
+
+
+@piece("studio", "studiospeakCap")
+def _(p):
+    for z, r in ((1.7, 0.9), (3.75, 0.9), (5.55, 0.5)):
+        ball(p, 3.24, 2, z, r * 0.32)
+
+
+# ---- foam sound panels
+
+@piece("studio", "studiopanelFrame")
+def _(p):
+    p.box(0.6, 0.2, 0.25, 0.95, 7.8, 7.2, C, bevel=0.06)
+    for y in (0.9, 7.1):
+        p.box(0.1, y - 0.2, 0, 2.2, y + 0.2, 0.25, C, bevel=0.05)
+
+
+def foam(p, odd):
+    s = 1.7
+    for i in range(4):
+        for j in range(4):
+            if (i + j) % 2 != odd:
+                continue
+            y, z = 0.6 + i * s, 0.4 + j * s
+            for k in range(4):
+                b = bmesh.new()
+                w = s * 0.94 / 4
+                q = k * w
+                if odd:
+                    v = [(0.95, y, z + q), (0.95, y, z + q + w), (1.35, y, z + q + w / 2), (0.95, y + s * 0.94, z + q), (0.95, y + s * 0.94, z + q + w), (1.35, y + s * 0.94, z + q + w / 2)]
+                else:
+                    v = [(0.95, y + q, z), (0.95, y + q + w, z), (1.35, y + q + w / 2, z), (0.95, y + q, z + s * 0.94), (0.95, y + q + w, z + s * 0.94), (1.35, y + q + w / 2, z + s * 0.94)]
+                vs = [b.verts.new(c) for c in v]
+                for f in ((0, 2, 5, 3), (2, 1, 4, 5), (0, 1, 2), (3, 5, 4), (0, 3, 4, 1)):
+                    b.faces.new([vs[c] for c in f])
+                bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+                p._take(b, C)
+                for f in list(p.bm.faces)[-5:]:
+                    f.smooth = False
+
+
+@piece("studio", "studiopanelA")
+def _(p):
+    foam(p, 0)
+
+
+@piece("studio", "studiopanelB")
+def _(p):
+    foam(p, 1)
+
+
+# ---- ring light with a phone in it
+
+@piece("studio", "studioringStand")
+def _(p):
+    p.tube([(2, 2, 1.2), (2, 2, 4.6)], 0.11, C, n=8)
+    for k in range(3):
+        a = 2 * pi * k / 3 + pi
+        p.tube([(2, 2, 1.7), (2 + 1.35 * cos(a), 2 + 1.35 * sin(a), 0.05)], 0.1, C, n=7)
+    p.lathe(0, 0, [(1.1, -0.16), (1.72, -0.16), (1.72, 0.05), (1.1, 0.05), (1.1, -0.16)], C, n=40, matrix=along(2, 2, 5.9, (1, 0, 0)))
+    p.box(1.95, 1.65, 5.25, 2.1, 2.35, 6.55, C, bevel=0.06)
+    p.tube([(2, 2, 4.5), (2, 2, 5.3)], 0.07, C, n=6)
+
+
+@piece("studio", "studioringGlow")
+def _(p):
+    p.lathe(0, 0, [(1.18, 0.04), (1.64, 0.04), (1.6, 0.16), (1.22, 0.16), (1.18, 0.04)], C, n=40, matrix=along(2, 2, 5.9, (1, 0, 0)))
+
+
+@piece("studio", "studioringScreen")
+def _(p):
+    p.box(2.09, 1.71, 5.35, 2.13, 2.29, 6.45, C, bevel=0.01)
+
+
+# ---- film camera
+
+@piece("studio", "studiocamBody")
+def _(p):
+    p.box(0.9, 1.45, 4.4, 2.7, 2.55, 5.7, C, bevel=0.12)
+    for x in (1.2, 2.3):  # film reels
+        p.lathe(0, 0, [(0, -0.16), (0.62, -0.16), (0.62, 0.16), (0, 0.16)], C, n=24, matrix=along(x, 2, 6.25, (0, 1, 0)))
+    p.lathe(0, 0, [(0, 0), (0.4, 0), (0.4, 0.45), (0.55, 0.7), (0.55, 0.85), (0.35, 0.85), (0, 0.7)], C, n=20, matrix=along(2.65, 2, 5.05, (1, 0, 0)))
+
+
+@piece("studio", "studiocamLegs")
+def _(p):
+    p.lathe(2, 2, [(0, 3.9), (0.35, 3.9), (0.35, 4.4), (0, 4.4)], C, n=14)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(2 + 0.2 * cos(a), 2 + 0.2 * sin(a), 4.1), (2 + 1.45 * cos(a), 2 + 1.45 * sin(a), 0.05)], 0.12, C, n=7)
+        ball(p, 2 + 1.45 * cos(a), 2 + 1.45 * sin(a), 0.14, 0.16, nu=8, nv=6)
+
+
+@piece("studio", "studiocamHole")
+def _(p):
+    for x in (1.2, 2.3):
+        for s in (1, -1):
+            for k in range(5):
+                a = 2 * pi * k / 5
+                p.lathe(0, 0, [(0, 0), (0.14, 0), (0.14, 0.05), (0, 0.05)], C, n=10, matrix=along(x + 0.34 * cos(a), 2 + s * 0.14, 6.25 + 0.34 * sin(a), (0, s, 0)))
+    p.lathe(0, 0, [(0, 0), (0.34, 0), (0.2, 0.1), (0, 0.13)], C, n=18, matrix=along(3.42, 2, 5.05, (1, 0, 0)))
+
+
+@piece("studio", "studiocamLight")
+def _(p):
+    ball(p, 2.72, 2.35, 5.5, 0.11, nu=10, nv=7)
+
+
+# ---- on air sign
+
+def letters(p, text, y, z, size, x0, x1):
+    """Block letters, read by somebody who looks along -X."""
+    font = {"O": "111101101101111", "N": "1001 1101 1011 1001 1001", "A": "010101111101101", "I": "1 1 1 1 1", "R": "110101110101101"}
+    for ch in text:
+        g = font.get(ch)
+        if not g:
+            y -= size * 2
+            continue
+        rows = g.split() if " " in g else [g[i:i + 3] for i in range(0, 15, 3)]
+        for r, row in enumerate(rows):
+            for c, on in enumerate(row):
+                if on == "1":
+                    p.box(x0, y - (c + 1) * size, z - (r + 1) * size, x1, y - c * size + 0.002, z - r * size + 0.002, C, bevel=0)
+        y -= (len(rows[0]) + 1) * size
+
+
+@piece("studio", "studiosignBox")
+def _(p):
+    p.box(1.5, 0.15, 4.2, 2.3, 3.85, 5.9, C, bevel=0.14)
+    p.tube([(1.9, 2, 0.2), (1.9, 2, 4.3)], 0.14, C, n=8)
+    p.lathe(1.9, 2, [(0, 0), (1.1, 0), (1.05, 0.2), (0, 0.28)], C, n=24)
+
+
+@piece("studio", "studiosignGlow")
+def _(p):
+    # seven letter-widths: O N (gap) A I R
+    letters(p, "ON AIR", 3.45, 5.44, 0.153, 2.3, 2.42)
+
+
+@piece("studio", "studiosignRim")
+def _(p):
+    for z in (4.36, 5.68):
+        p.box(2.28, 0.3, z, 2.38, 3.7, z + 0.08, C, bevel=0.02)
+
+
+# ---- hexagon light wall
+
+HEXES = [(1.4, 1.5), (3.15, 1.5), (4.9, 1.5), (6.65, 1.5), (2.27, 3.02), (4.02, 3.02), (5.77, 3.02), (1.4, 4.54), (3.15, 4.54), (4.9, 4.54), (6.65, 4.54), (2.27, 6.06), (5.77, 6.06)]
+
+
+@piece("studio", "studiohexFrame")
+def _(p):
+    for y, z in HEXES:
+        hexagon(p, 0.8, 1.25, y, z, 1.0)
+    for y in (1.4, 6.65):
+        p.box(0.3, y - 0.3, 0, 2.2, y + 0.3, 0.3, C, bevel=0.06)
+        p.box(0.6, y - 0.15, 0.2, 0.85, y + 0.15, 4.4, C, bevel=0.03)
+
+
+def hexlights(p, which):
+    for k, (y, z) in enumerate(HEXES):
+        if k % 3 == which:
+            hexagon(p, 1.2, 1.36, y, z, 0.82)
+
+
+@piece("studio", "studiohexA")
+def _(p):
+    hexlights(p, 0)
+
+
+@piece("studio", "studiohexB")
+def _(p):
+    hexlights(p, 1)
+
+
+@piece("studio", "studiohexC")
+def _(p):
+    hexlights(p, 2)
+
+
+# ---- synth
+
+@piece("studio", "studiosynthBody")
+def _(p):
+    p.box(1.0, 0.4, 2.9, 3.4, 7.6, 3.4, C, bevel=0.1)
+    p.box(1.0, 0.4, 3.35, 1.9, 7.6, 3.7, C, bevel=0.08)
+    for y0, y1 in ((1.2, 6.8), (6.8, 1.2)):
+        p.tube([(2.2, y0, 0.05), (2.2, y1, 2.9)], 0.12, C, n=7)
+    for y in (1.2, 6.8):
+        p.tube([(1.0, y, 0.1), (3.4, y, 0.1)], 0.12, C, n=7)
+
+
+@piece("studio", "studiosynthWhite")
+def _(p):
+    for k in range(21):
+        y = 0.65 + k * 0.322
+        p.box(2.0, y, 3.38, 3.42, y + 0.295, 3.52, C, bevel=0.02)
+
+
+@piece("studio", "studiosynthBlack")
+def _(p):
+    for k in range(20):
+        if k % 7 in (2, 6):
+            continue
+        y = 0.65 + (k + 1) * 0.322
+        p.box(2.0, y - 0.1, 3.5, 2.85, y + 0.08, 3.64, C, bevel=0.02)
+
+
+@piece("studio", "studiosynthKnob")
+def _(p):
+    for k in range(9):
+        p.lathe(1.45, 0.9 + k * 0.42, [(0, 3.69), (0.13, 3.69), (0.1, 3.85), (0, 3.85)], C, n=10)
+
+
+@piece("studio", "studiosynthGlow")
+def _(p):
+    p.box(1.2, 5.0, 3.69, 1.75, 7.2, 3.74, C, bevel=0.01)
+
+
+# ---- shelf of records and prizes
+
+@piece("studio", "studioshelfBody")
+def _(p):
+    for y in (0.2, 3.9, 7.6):
+        p.box(0.2, y - 0.1 if y > 1 else y, 0, 2.3, y + 0.2, 6.6, C, bevel=0.04)
+    for z in (0.15, 2.2, 4.3, 6.45):
+        p.box(0.2, 0.2, z, 2.3, 7.8, z + 0.18, C, bevel=0.04)
+    p.box(0.2, 0.3, 0.2, 0.32, 7.7, 6.5, C, bevel=0.01)
+
+
+def record_rows(p, odd):
+    rnd = random.Random(12)
+    for y0, z in ((0.5, 0.33), (4.2, 0.33), (0.5, 2.38)):
+        y = y0
+        k = 0
+        while y < y0 + 3.15:
+            w = rnd.uniform(0.12, 0.24)
+            if k % 3 == odd:
+                p.box(0.4, y, z, 2.15, y + w - 0.015, z + 1.68, C, bevel=0.015)
+            y += w
+            k += 1
+
+
+@piece("studio", "studioshelfRecA")
+def _(p):
+    record_rows(p, 0)
+
+
+@piece("studio", "studioshelfRecB")
+def _(p):
+    record_rows(p, 1)
+
+
+@piece("studio", "studioshelfRecC")
+def _(p):
+    record_rows(p, 2)
+
+
+@piece("studio", "studioshelfGold")
+def _(p):
+    # a star plaque, a star, a cup and a golden record
+    p.box(0.9, 4.5, 2.4, 1.2, 6.1, 3.85, C, bevel=0.12)
+    slab(p, star(1.6, 5.5, 0.75, 0.5, 5, pi / 2), 1.0, 1.25)
+    p.lathe(1.2, 1.6, [(0, 4.48), (0.45, 4.48), (0.4, 4.68), (0, 4.7)], C, n=14)
+    p.lathe(1.2, 3.1, [(0, 4.48), (0.35, 4.48), (0.1, 4.75), (0.12, 5.0), (0.45, 5.3), (0.5, 5.95), (0.42, 5.95), (0, 5.4)], C, n=18)
+    p.lathe(0, 0, [(0, 0), (0.75, 0), (0.75, 0.08), (0, 0.08)], C, n=28, matrix=along(0.75, 5.7, 5.3, (1, 0, 0.12)))
+
+
+@piece("studio", "studioshelfMark")
+def _(p):
+    slab(p, star(5.3, 3.12, 0.52, 0.45, 5, pi / 2), 1.18, 1.25)
+    p.lathe(0, 0, [(0, 0), (0.25, 0), (0.25, 0.1), (0, 0.1)], C, n=18, matrix=along(0.77, 5.7, 5.3, (1, 0, 0.12)))
+    p.box(0.9, 6.7, 4.48, 1.9, 7.3, 5.5, C, bevel=0.08)
+
+
+# ---- flight case table
+
+@piece("studio", "studiocaseBody")
+def _(p):
+    p.box(0.45, 0.45, 0.5, 3.55, 3.55, 2.3, C, bevel=0.05)
+
+
+@piece("studio", "studiocaseMetal")
+def _(p):
+    for a in (0.4, 3.45):
+        for b in (0.4, 3.45):
+            p.box(a, b, 0.45, a + 0.15, b + 0.15, 2.35, C, bevel=0.03)
+    for z in (0.45, 1.55, 2.22):
+        for a in (0.4, 3.48):
+            p.box(a, 0.4, z, a + 0.12, 3.6, z + 0.12, C, bevel=0.03)
+            p.box(0.4, a, z, 3.6, a + 0.12, z + 0.12, C, bevel=0.03)
+    for a in (0.5, 3.5):
+        for b in (0.5, 3.5):
+            for z in (0.52, 2.3):
+                ball(p, a, b, z, 0.2, nu=10, nv=7)
+    for y in (1.2, 2.8):
+        p.box(3.52, y - 0.2, 1.35, 3.66, y + 0.2, 1.8, C, bevel=0.04)
+
+
+@piece("studio", "studiocaseWheel")
+def _(p):
+    for a in (0.85, 3.15):
+        for b in (0.85, 3.15):
+            p.lathe(0, 0, [(0, -0.12), (0.25, -0.12), (0.25, 0.12), (0, 0.12)], C, n=14, matrix=along(a, b, 0.25, (0, 1, 0)))
+    # headphones left on top
+    flat_tube(p, [(2, 2 + 0.75 * cos(a), 2.45 + 0.95 * sin(a)) for a in [pi * k / 14 for k in range(15)]], 0.09, n=8)
+
+
+@piece("studio", "studiocaseEar")
+def _(p):
+    for s in (1, -1):
+        p.lathe(0, 0, [(0, -0.16), (0.38, -0.16), (0.42, 0), (0.38, 0.16), (0, 0.16)], C, n=16, matrix=along(2, 2 + s * 0.72, 2.72, (0, 1, 0)))
+    p.box(2.7, 0.9, 2.3, 3.2, 1.9, 2.4, C, bevel=0.03)  # a sticker and a notebook
+
+
+# ---- sound wave rug
+
+@piece("studio", "studiorugBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.1, C, bevel=0.05)
+
+
+def wave_bars(p, odd):
+    for k in range(15):
+        if k % 2 != odd:
+            continue
+        h = 0.5 + 2.5 * abs(sin(k * 0.9 + 0.5)) * (1 - abs(k - 7) / 11)
+        p.box(4 - h, 0.85 + k * 0.43, 0.05, 4 + h, 0.85 + k * 0.43 + 0.28, 0.14, C, bevel=0.03)
+
+
+@piece("studio", "studiorugA")
+def _(p):
+    wave_bars(p, 0)
+
+
+@piece("studio", "studiorugB")
+def _(p):
+    wave_bars(p, 1)
+
+
+# ============================================================ WINTER LODGE
+# Log walls, wool and snow: the mountain at the end of the ski run.
+
+def log(p, a, b, r, n=12):
+    p.tube([a, b], r, C, n=n)
+
+
+def log_end(p, at, d, r):
+    p.lathe(0, 0, [(0, 0), (r * 0.82, 0), (r * 0.82, 0.04), (0, 0.04)], C, n=14, matrix=along(*at, d))
+
+
+# ---- log sofa with a plaid blanket
+
+@piece("lodge", "lodgesofaLog")
+def _(p):
+    for y in (0.45, 7.55):
+        log(p, (3.4, y, 0), (3.4, y, 2.75), 0.3)
+        log(p, (0.6, y, 0), (0.6, y, 4.3), 0.3)
+        log(p, (0.3, y, 2.7), (3.8, y, 2.7), 0.28)
+    for z in (0.95,):
+        log(p, (3.4, 0.3, z), (3.4, 7.7, z), 0.28)
+        log(p, (0.6, 0.3, z), (0.6, 7.7, z), 0.28)
+    for z in (2.1, 2.9, 3.7):
+        log(p, (0.6, 0.3, z), (0.6, 7.7, z), 0.26)
+
+
+@piece("lodge", "lodgesofaEnd")
+def _(p):
+    for y in (0.45, 7.55):
+        log_end(p, (3.8, y, 2.7), (1, 0, 0), 0.28)
+        log_end(p, (0.6, y, 4.3), (0, 0, 1), 0.3)
+
+
+@piece("lodge", "lodgesofaCushion")
+def _(p):
+    for k in range(2):
+        cushion(p, 0.75, 0.75 + k * 3.27, 1.1, 3.75, 3.97 + k * 3.27, 2.1, soft=0.4)
+        p.puff(0.8, 0.85 + k * 3.27, 2.0, 1.45, 3.9 + k * 3.27, 4.2, C, e=0.45)
+
+
+@piece("lodge", "lodgesofaPlaid")
+def _(p):
+    # a blanket over the corner
+    p.box(0.75, 5.3, 4.1, 1.55, 7.1, 4.3, C, bevel=0.08)
+    p.box(1.42, 5.3, 2.1, 1.6, 7.1, 4.25, C, bevel=0.06)
+    p.box(1.5, 5.3, 2.05, 3.85, 7.1, 2.22, C, bevel=0.06)
+    p.box(3.72, 5.3, 1.1, 3.88, 7.1, 2.2, C, bevel=0.05)
+
+
+@piece("lodge", "lodgesofaStripe")
+def _(p):
+    for y in (5.55, 6.1, 6.65):
+        p.box(1.5, y, 2.1, 3.9, y + 0.14, 2.25, C, bevel=0.02)
+        p.box(3.8, y, 1.1, 3.91, y + 0.14, 2.24, C, bevel=0.02)
+        p.box(1.45, y, 2.1, 1.63, y + 0.14, 4.33, C, bevel=0.02)
+    for x in (2.1, 2.75, 3.4):
+        p.box(x, 5.28, 2.1, x + 0.14, 7.12, 2.25, C, bevel=0.02)
+    for z in (2.7, 3.3, 3.9):
+        p.box(1.45, 5.28, z, 1.63, 7.12, z + 0.14, C, bevel=0.02)
+
+
+# ---- sheepskin armchair
+
+@piece("lodge", "lodgechairWood")
+def _(p):
+    for y in (0.7, 3.3):
+        p.tube([(3.3, y, 0), (3.1, y, 2.6), (1.0, y, 2.9)], 0.2, C, n=8)
+        p.tube([(0.5, y, 0), (1.0, y, 2.2), (0.6, y, 5.2)], 0.2, C, n=8)
+    for z, x in ((1.25, 3.2), (1.25, 0.8), (5.0, 0.62)):
+        p.tube([(x, 0.7, z), (x, 3.3, z)], 0.16, C, n=8)
+
+
+@piece("lodge", "lodgechairFleece")
+def _(p):
+    rnd = random.Random(4)
+    p.puff(0.9, 0.9, 1.3, 3.4, 3.1, 2.2, C, e=0.55)
+    p.puff(0.65, 0.85, 1.9, 1.35, 3.15, 5.0, C, e=0.5, rot=("Y", -5))
+    for k in range(26):  # curls of wool
+        if k < 13:
+            c = (rnd.uniform(1.5, 3.2), rnd.uniform(1.1, 2.9), 2.12)
+        else:
+            c = (1.3 - 0.05 * (k % 3), rnd.uniform(1.05, 2.95), rnd.uniform(2.6, 4.8))
+        ball(p, *c, rnd.uniform(0.25, 0.36), squash=0.7, nu=9, nv=6)
+
+
+@piece("lodge", "lodgechairPillow")
+def _(p):
+    p.puff(1.35, 1.35, 2.2, 1.85, 2.65, 3.4, C, e=0.5, rot=("Y", -10))
+
+
+# ---- log stool
+
+@piece("lodge", "lodgestoolBark")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.35, 0), (1.25, 0.3), (1.2, 1.5), (1.28, 1.85), (0, 1.85)], C, n=18)
+
+
+@piece("lodge", "lodgestoolWood")
+def _(p):
+    p.lathe(2, 2, [(0, 1.84), (1.2, 1.84), (1.2, 1.9), (0, 1.9)], C, n=18)
+
+
+@piece("lodge", "lodgestoolWool")
+def _(p):
+    p.puff(0.75, 0.75, 1.85, 3.25, 3.25, 2.45, C, e=0.7)
+    for k in range(14):
+        a = 2 * pi * k / 14
+        ball(p, 2 + 1.2 * cos(a), 2 + 1.2 * sin(a), 2.05, 0.26, nu=9, nv=6)
+
+
+# ---- sled table
+
+@piece("lodge", "lodgesledWood")
+def _(p):
+    for k in range(5):
+        p.box(0.75 + k * 0.52, 0.5, 1.75, 1.2 + k * 0.52, 7.2, 1.95, C, bevel=0.05)
+
+
+@piece("lodge", "lodgesledRun")
+def _(p):
+    for x in (1.0, 3.0):
+        p.tube([(x, 0.3, 0.15), (x, 5.9, 0.15), (x, 7.0, 0.45), (x, 7.6, 1.2), (x, 7.4, 1.85)], 0.13, C, n=8)
+        for y in (1.3, 3.7, 5.9):
+            p.tube([(x, y, 0.15), (x, y, 1.8)], 0.1, C, n=7)
+    p.tube([(1.0, 7.4, 1.85), (3.0, 7.4, 1.85)], 0.13, C, n=8)
+
+
+@piece("lodge", "lodgesledMug")
+def _(p):
+    for x, y in ((1.5, 2.2), (2.5, 3.0)):
+        p.lathe(x, y, [(0, 1.95), (0.3, 1.95), (0.32, 2.6), (0.25, 2.6), (0, 2.45)], C, n=16)
+        flat = [(x, y + 0.3 + 0.18 * sin(pi * k / 8), 2.08 + 0.4 * k / 8) for k in range(9)]
+        p.tube(flat, 0.05, C, n=6)
+
+
+@piece("lodge", "lodgesledWhite")
+def _(p):
+    for x, y in ((1.5, 2.2), (2.5, 3.0)):
+        for dx, dy in ((0.08, 0.05), (-0.1, 0.06), (0.0, -0.1)):
+            p.box(x + dx - 0.08, y + dy - 0.08, 2.5, x + dx + 0.08, y + dy + 0.08, 2.66, C, bevel=0.03)
+    p.lathe(2.0, 5.3, [(0, 1.95), (0.75, 1.95), (0.8, 2.05), (0, 2.02)], C, n=22)
+
+
+@piece("lodge", "lodgesledCookie")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5
+        flat_star(p, 2.0 + 0.4 * cos(a), 5.3 + 0.4 * sin(a), 2.04, 2.16, 0.26, 0.6, 5, a)
+
+
+# ---- stone hearth
+
+@piece("lodge", "lodgefireStone")
+def _(p):
+    rnd = random.Random(21)
+    p.box(0.1, 0.5, 0.3, 1.6, 1.9, 4.2, C, bevel=0.05)
+    p.box(0.1, 6.1, 0.3, 1.6, 7.5, 4.2, C, bevel=0.05)
+    p.box(0.1, 0.5, 3.3, 1.6, 7.5, 4.6, C, bevel=0.05)
+    p.box(0.1, 1.6, 4.9, 1.4, 6.4, 8.4, C, bevel=0.1)
+
+
+@piece("lodge", "lodgefireRock")
+def _(p):
+    rnd = random.Random(22)
+    def rows(y0, y1, z0, z1, x):
+        z = z0
+        while z < z1 - 0.2:
+            h = min(rnd.uniform(0.45, 0.65), z1 - z)
+            y = y0
+            while y < y1 - 0.15:
+                w = min(rnd.uniform(0.6, 1.1), y1 - y)
+                p.box(x - 0.1, y + 0.03, z + 0.03, x + rnd.uniform(0.1, 0.22), y + w - 0.03, z + h - 0.03, C, bevel=0.1)
+                y += w
+            z += h
+    rows(0.5, 1.9, 0.3, 3.4, 1.6)
+    rows(6.1, 7.5, 0.3, 3.4, 1.6)
+    rows(0.5, 7.5, 3.35, 4.5, 1.6)
+    rows(1.6, 6.4, 5.0, 8.3, 1.4)
+
+
+@piece("lodge", "lodgefireWood")
+def _(p):
+    p.box(0.05, 0.2, 4.55, 2.3, 7.8, 4.95, C, bevel=0.08)
+    p.box(0.05, 0.3, 0, 3.3, 7.7, 0.32, C, bevel=0.08)
+    for y0, y1, z in ((3.0, 5.0, 0.6), (3.1, 4.8, 0.95)):
+        log(p, (1.2, y0, z), (1.5, y1, z), 0.22, n=8)
+    log(p, (1.5, 3.3, 0.55), (1.1, 4.7, 1.2), 0.2, n=8)
+
+
+@piece("lodge", "lodgefireDark")
+def _(p):
+    p.box(0.1, 1.85, 0.3, 0.35, 6.15, 3.35, C, bevel=0.01)
+
+
+@piece("lodge", "lodgefireFlame")
+def _(p):
+    for y, r, h in ((4.0, 0.5, 1.8), (3.45, 0.35, 1.2), (4.6, 0.36, 1.35)):
+        flame(p, 1.35, y, 0.8, r, h)
+
+
+@piece("lodge", "lodgefireSock")
+def _(p):
+    for y in (1.6, 3.2, 4.8, 6.4):  # stockings on the shelf
+        p.puff(2.3, y - 0.24, 3.5, 2.6, y + 0.24, 4.6, C, e=0.6)
+        p.puff(2.3, y - 0.24, 3.2, 2.62, y + 0.62, 3.72, C, e=0.7)
+
+
+@piece("lodge", "lodgefireFluff")
+def _(p):
+    for y in (1.6, 3.2, 4.8, 6.4):
+        p.puff(2.25, y - 0.32, 4.4, 2.66, y + 0.32, 4.72, C, e=0.7)
+    p.puff(0.2, 0.3, 4.9, 2.1, 1.4, 5.15, C, e=0.8)
+
+
+# ---- ski rack
+
+@piece("lodge", "lodgeskiRack")
+def _(p):
+    for y in (0.4, 3.6):
+        log(p, (1.6, y, 0), (1.0, y, 5.2), 0.16, n=9)
+        log(p, (0.4, y, 0), (1.1, y, 4.0), 0.14, n=9)
+    log(p, (1.15, 0.2, 3.9), (1.15, 3.8, 3.9), 0.16, n=9)
+    log(p, (1.5, 0.2, 0.8), (1.5, 3.8, 0.8), 0.16, n=9)
+
+
+def ski(p, y, w, top):
+    pts = [(2.1, 0.1), (1.35, top * 0.6), (1.2, top * 0.92), (1.5, top)]
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
+        b = bmesh.new()
+        v = [b.verts.new(c) for c in ((x0, y - w, z0), (x0, y + w, z0), (x1, y + w, z1), (x1, y - w, z1))]
+        u = [b.verts.new((c.co.x + 0.1, c.co.y, c.co.z + 0.02)) for c in v]
+        b.faces.new(v[::-1]); b.faces.new(u)
+        for i in range(4):
+            j = (i + 1) % 4
+            b.faces.new((v[i], v[j], u[j], u[i]))
+        bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+        p._take(b, C)
+
+
+@piece("lodge", "lodgeskiRed")
+def _(p):
+    ski(p, 0.85, 0.17, 7.0)
+    ski(p, 1.25, 0.17, 7.0)
+
+
+@piece("lodge", "lodgeskiBlue")
+def _(p):
+    ski(p, 2.9, 0.45, 6.2)
+
+
+@piece("lodge", "lodgeskiPole")
+def _(p):
+    for y in (1.75, 2.1):
+        p.tube([(2.2, y, 0.05), (1.2, y, 5.2)], 0.06, C, n=6)
+        p.tube([(1.24, y, 5.0), (1.12, y, 5.6)], 0.11, C, n=7)
+    for z, h in ((2.3, 0.5), (4.0, 0.5)):
+        p.box(1.75 if z < 3 else 1.5, 2.6, z, 1.9 if z < 3 else 1.64, 3.2, z + h, C, bevel=0.06)
+
+
+# ---- cable car to sit in
+
+@piece("lodge", "lodgecarShell")
+def _(p):
+    for y in (0.35, 7.35):
+        slab(p, [(y, 0.6), (y + 0.3, 0.6), (y + 0.3, 3.4), (y, 3.4)], 0.4, 3.6)
+        for x in (0.55, 3.45):
+            p.box(x - 0.15, y, 3.3, x + 0.15, y + 0.3, 6.6, C, bevel=0.05)
+    p.box(0.3, 0.35, 0.4, 3.7, 7.65, 0.8, C, bevel=0.12)
+    p.box(0.3, 0.35, 0.6, 0.6, 7.65, 3.4, C, bevel=0.06)
+    p.box(0.2, 0.2, 6.5, 3.8, 7.8, 7.0, C, bevel=0.22)
+
+
+@piece("lodge", "lodgecarSeat")
+def _(p):
+    p.box(0.6, 0.65, 0.8, 2.9, 7.35, 1.6, C, bevel=0.05)
+    cushion(p, 0.65, 0.75, 1.55, 3.0, 7.25, 2.15, soft=0.3)
+    p.puff(0.6, 0.75, 2.1, 1.05, 7.25, 3.5, C, e=0.35)
+
+
+@piece("lodge", "lodgecarMetal")
+def _(p):
+    p.tube([(2, 4, 7.0), (2, 4, 8.3)], 0.14, C, n=8)
+    for s in (1, -1):
+        p.lathe(0, 0, [(0, -0.14), (0.4, -0.14), (0.4, 0.14), (0, 0.14)], C, n=16, matrix=along(2, 4 + s * 0.6, 8.5, (1, 0, 0)))
+    p.box(1.85, 3.0, 8.15, 2.15, 5.0, 8.45, C, bevel=0.05)
+    p.tube([(2, 0.1, 8.95), (2, 7.9, 8.95)], 0.07, C, n=6)
+
+
+@piece("lodge", "lodgecarStripe")
+def _(p):
+    for y in (0.3, 7.6):
+        p.box(0.38, y, 2.4, 3.62, y + 0.1, 2.9, C, bevel=0.02)
+    p.puff(0.4, 0.5, 6.85, 3.6, 7.5, 7.3, C, e=0.5)  # snow on the roof
+
+
+# ---- igloo (two by two)
+
+@piece("lodge", "lodgeiglooSnow")
+def _(p):
+    # rows of blocks, with a gap where the tunnel goes in
+    cx, cy, R = 3.4, 4.0, 3.1
+    b_rows = 6
+    for i in range(b_rows):
+        e0, e1 = (pi / 2) * i / b_rows, (pi / 2) * (i + 1) / b_rows
+        count = max(3, int(round(15 * cos((e0 + e1) / 2))))
+        for k in range(count):
+            a0 = 2 * pi * (k + 0.5 * (i % 2)) / count
+            a1 = a0 + 2 * pi / count
+            mid = ((a0 + a1) / 2 + pi) % (2 * pi) - pi
+            if i < 3 and abs(mid) < 0.36:
+                continue
+            b = bmesh.new()
+            g = 0.035
+            def at(a, e, r):
+                return b.verts.new((cx + r * cos(a) * cos(e), cy + r * sin(a) * cos(e), r * sin(e) * 1.05))
+            ga = g / max(0.25, cos(e1)) if i < b_rows - 1 else 0.0
+            v = [at(a0 + ga, e0 + g / 3, R), at(a1 - ga, e0 + g / 3, R), at(a1 - ga, e1 - g / 3, R), at(a0 + ga, e1 - g / 3, R)]
+            u = [at(a0 + ga, e0 + g / 3, R - 0.35), at(a1 - ga, e0 + g / 3, R - 0.35), at(a1 - ga, e1 - g / 3, R - 0.35), at(a0 + ga, e1 - g / 3, R - 0.35)]
+            b.faces.new(v); b.faces.new(u[::-1])
+            for q in range(4):
+                j = (q + 1) % 4
+                b.faces.new((v[q], u[q], u[j], v[j]))
+            bmesh.ops.remove_doubles(b, verts=b.verts[:], dist=0.01)
+            bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+            p._take(b, C)
+            for f in list(p.bm.faces)[-6:]:
+                f.smooth = False
+
+
+@piece("lodge", "lodgeiglooIce")
+def _(p):
+    p.lathe(3.4, 4.0, [(0, 0), (2.92, 0), (2.92, 0.1), (2.75, 1.2), (2.25, 2.1), (1.4, 2.75), (0, 3.02)], C, n=30)
+
+
+@piece("lodge", "lodgeiglooDoor")
+def _(p):
+    # the tunnel: a half ring of blocks
+    for i in range(3):
+        for k in range(7):
+            a0, a1 = pi * k / 7 + 0.025, pi * (k + 1) / 7 - 0.025
+            x0, x1 = 5.75 + i * 0.6, 5.75 + i * 0.6 + 0.56
+            b = bmesh.new()
+            vs = [b.verts.new((x, 4 + r * cos(a), 1.2 * r * sin(a))) for x in (x0, x1) for r, a in ((0.95, a0), (1.35, a0), (1.35, a1), (0.95, a1))]
+            for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+                b.faces.new([vs[c] for c in f])
+            bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+            p._take(b, C)
+            for f in list(p.bm.faces)[-6:]:
+                f.smooth = False
+
+
+@piece("lodge", "lodgeiglooGlow")
+def _(p):
+    slab(p, [(4 + 0.95 * cos(pi * k / 12), 1.14 * sin(pi * k / 12)) for k in range(13)], 5.9, 6.0)
+
+
+@piece("lodge", "lodgeiglooFlag")
+def _(p):
+    p.tube([(3.4, 4, 3.1), (3.4, 4, 5.4)], 0.07, C, n=6)
+    slab(p, [(4.05, 4.5), (5.4, 4.9), (4.05, 5.3)], 3.37, 3.43)
+
+
+# ---- polar bear with a scarf
+
+@piece("lodge", "lodgebearFur")
+def _(p):
+    p.puff(0.8, 0.75, 0, 3.0, 3.25, 3.6, C, e=0.85, nu=24, nv=16)
+    p.puff(0.95, 0.95, 3.1, 3.0, 3.05, 5.0, C, e=0.9, nu=24, nv=16)
+    p.puff(2.5, 1.5, 3.35, 3.45, 2.5, 4.15, C, e=0.9)
+    for s in (1, -1):
+        ball(p, 1.8, 2 + s * 0.8, 4.85, 0.35)
+        p.puff(1.9, 2 + s * 1.05 - 0.42, 1.2, 3.1, 2 + s * 1.05 + 0.42, 2.5, C, e=0.9)
+        p.puff(2.0, 2 + s * 0.85 - 0.55, 0, 3.6, 2 + s * 0.85 + 0.55, 0.95, C, e=0.9)
+
+
+@piece("lodge", "lodgebearDark")
+def _(p):
+    ball(p, 3.46, 2, 3.95, 0.2, nu=12, nv=8)
+    for s in (1, -1):
+        ball(p, 2.95, 2 + s * 0.45, 4.35, 0.12, nu=10, nv=7)
+        for k in range(3):
+            ball(p, 3.56, 2 + s * 0.85 + (k - 1) * 0.28, 0.7, 0.1, nu=8, nv=6)
+        ball(p, 3.56, 2 + s * 0.85, 0.36, 0.2, nu=10, nv=7)
+
+
+@piece("lodge", "lodgebearScarf")
+def _(p):
+    p.lathe(1.95, 2, [(0.8, 2.95), (1.18, 2.95), (1.24, 3.2), (1.12, 3.42), (0.8, 3.42), (0.8, 2.95)], C, n=24)
+    p.box(2.95, 2.35, 1.7, 3.2, 2.95, 3.2, C, bevel=0.07, rot=("Y", -8))
+
+
+@piece("lodge", "lodgebearFish")
+def _(p):
+    p.box(3.02, 2.33, 2.0, 3.26, 2.97, 2.2, C, bevel=0.03)
+    p.box(3.0, 2.33, 2.5, 3.2, 2.97, 2.7, C, bevel=0.03)
+
+
+# ---- penguin
+
+@piece("lodge", "lodgepengDark")
+def _(p):
+    p.puff(1.0, 0.95, 0.25, 2.9, 3.05, 3.9, C, e=0.9, nu=24, nv=16)
+    for s in (1, -1):
+        p.puff(1.6, 2 + s * 1.1 - 0.16, 1.1, 2.3, 2 + s * 1.1 + 0.16, 2.7, C, e=0.8, rot=("X", s * 18))
+
+
+@piece("lodge", "lodgepengBelly")
+def _(p):
+    p.puff(1.9, 1.25, 0.5, 3.02, 2.75, 2.6, C, e=0.9)
+    for s in (1, -1):
+        p.puff(2.2, 2 + s * 0.4 - 0.42, 2.5, 2.95, 2 + s * 0.4 + 0.42, 3.5, C, e=0.9)
+
+
+@piece("lodge", "lodgepengBeak")
+def _(p):
+    spun(p, (2.85, 2, 2.95), (1, 0, -0.1), [(0, 0), (0.26, 0), (0.15, 0.25), (0, 0.5)], n=10)
+    for s in (1, -1):
+        p.puff(2.1, 2 + s * 0.5 - 0.38, 0, 3.4, 2 + s * 0.5 + 0.38, 0.35, C, e=0.8)
+
+
+@piece("lodge", "lodgepengEye")
+def _(p):
+    for s in (1, -1):
+        ball(p, 2.9, 2 + s * 0.38, 3.1, 0.12, nu=10, nv=7)
+
+
+@piece("lodge", "lodgepengHat")
+def _(p):
+    p.lathe(1.95, 2, [(0, 3.5), (0.92, 3.5), (0.85, 4.0), (0.5, 4.35), (0, 4.45)], C, n=22)
+
+
+@piece("lodge", "lodgepengPom")
+def _(p):
+    p.lathe(1.95, 2, [(0.7, 3.35), (0.98, 3.35), (1.0, 3.62), (0.7, 3.62), (0.7, 3.35)], C, n=22)
+    ball(p, 1.95, 2, 4.6, 0.3)
+
+
+# ---- log lantern
+
+@piece("lodge", "lodgelampWood")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.05, 0.2), (0.95, 2.3), (0, 2.3)], C, n=16)
+    for k in range(4):
+        a = pi / 4 + pi / 2 * k
+        log(p, (2 + 0.75 * cos(a), 2 + 0.75 * sin(a), 2.3), (2 + 0.75 * cos(a), 2 + 0.75 * sin(a), 4.3), 0.1, n=7)
+    p.lathe(2, 2, [(0, 4.2), (1.15, 4.2), (0.95, 4.45), (0.3, 5.0), (0, 5.05)], C, n=4, matrix=Matrix.Rotation(pi / 4, 4, "Z"))
+
+
+@piece("lodge", "lodgelampGlow")
+def _(p):
+    p.lathe(2, 2, [(0, 2.32), (0.58, 2.32), (0.58, 4.2), (0, 4.2)], C, n=14)
+
+
+@piece("lodge", "lodgelampSnow")
+def _(p):
+    p.puff(1.2, 1.2, 4.7, 2.8, 2.8, 5.3, C, e=0.7)
+    p.lathe(2, 2, [(0, 0), (1.5, 0), (1.35, 0.25), (0, 0.4)], C, n=20)
+
+
+@piece("lodge", "lodgelampPine")
+def _(p):
+    for k in range(9):
+        a = 2 * pi * k / 9
+        thick_leaf(p, (2 + 0.85 * cos(a), 2 + 0.85 * sin(a), 2.3), (cos(a), sin(a), 0.1), 0.75, 0.28, 0.4)
+    ball(p, 2.95, 2.1, 2.4, 0.13, nu=8, nv=6)
+
+
+# ---- cocoa stand
+
+@piece("lodge", "lodgecocoaWood")
+def _(p):
+    for z in (0.5, 1.15, 1.8, 2.45):
+        log(p, (2.9, 0.5, z), (2.9, 7.5, z), 0.33, n=10)
+    p.box(0.5, 0.4, 0, 2.8, 7.6, 2.7, C, bevel=0.05)
+    p.box(0.3, 0.2, 2.75, 3.6, 7.8, 3.0, C, bevel=0.07)
+    for y in (0.6, 7.4):
+        log(p, (2.9, y, 0), (2.9, y, 6.2), 0.2, n=8)
+        log(p, (0.7, y, 0), (0.7, y, 6.9), 0.2, n=8)
+
+
+@piece("lodge", "lodgecocoaRoof")
+def _(p):
+    for k in range(8):
+        if k % 2 == 0:
+            p.box(0.2, 0.1 + k * 0.975, 6.45, 3.9, 0.1 + (k + 1) * 0.975, 6.65, C, bevel=0.04, rot=("Y", 12))
+
+
+@piece("lodge", "lodgecocoaWhite")
+def _(p):
+    for k in range(8):
+        if k % 2:
+            p.box(0.2, 0.1 + k * 0.975, 6.45, 3.9, 0.1 + (k + 1) * 0.975, 6.65, C, bevel=0.04, rot=("Y", 12))
+    p.puff(0.2, 0.2, 6.75, 2.2, 7.8, 7.2, C, e=0.6)
+    for y in (4.9, 5.6, 6.3):
+        p.lathe(2.8, y, [(0, 3.0), (0.22, 3.0), (0.24, 3.5), (0, 3.45)], C, n=14)
+
+
+@piece("lodge", "lodgecocoaPot")
+def _(p):
+    p.lathe(1.9, 2.2, [(0, 3.0), (0.75, 3.0), (0.85, 3.3), (0.85, 4.2), (0.7, 4.4), (0.2, 4.5), (0.2, 4.7), (0, 4.75)], C, n=24)
+    p.tube([(2.6, 2.2, 3.35), (3.1, 2.2, 3.35), (3.15, 2.2, 3.15)], 0.1, C, n=7)
+
+
+@piece("lodge", "lodgecocoaSign")
+def _(p):
+    # a board with a steaming mug on it
+    p.box(3.25, 2.9, 0.75, 3.4, 5.1, 2.35, C, bevel=0.04)
+
+
+@piece("lodge", "lodgecocoaMug")
+def _(p):
+    p.box(3.38, 3.6, 1.0, 3.46, 4.3, 1.6, C, bevel=0.02)
+    p.box(3.38, 4.3, 1.1, 3.46, 4.55, 1.2, C, bevel=0)
+    p.box(3.38, 4.3, 1.4, 3.46, 4.55, 1.5, C, bevel=0)
+    p.box(3.38, 4.47, 1.1, 3.46, 4.57, 1.5, C, bevel=0)
+    for y in (3.7, 3.95, 4.2):
+        p.tube([(3.42, y, 1.7), (3.42, y + 0.08, 1.85), (3.42, y - 0.04, 2.0), (3.42, y + 0.03, 2.15)], 0.04, C, n=5)
+
+
+# ---- giant snow globe
+
+@piece("lodge", "lodgeglobeBase")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.75, 0), (1.75, 0.3), (1.5, 0.5), (1.4, 1.2), (1.55, 1.4), (0, 1.4)], C, n=30)
+
+
+@piece("lodge", "lodgeglobeGold")
+def _(p):
+    p.lathe(2, 2, [(1.3, 1.35), (1.62, 1.35), (1.62, 1.55), (1.3, 1.55), (1.3, 1.35)], C, n=30)
+    p.box(3.35, 1.4, 0.65, 3.55, 2.6, 1.1, C, bevel=0.05)
+    slab(p, star(2, 4.95, 0.3, 0.45, 5, pi / 2), 1.95, 2.05)
+
+
+@piece("lodge", "lodgeglobeGlass")
+def _(p):
+    ball(p, 2, 2, 3.25, 1.95, nu=32, nv=20)
+
+
+@piece("lodge", "lodgeglobeSnow")
+def _(p):
+    p.lathe(2, 2, [(0, 1.5), (1.15, 1.5), (1.3, 1.85), (0.6, 2.05), (0, 2.15)], C, n=24)
+    for z, r in ((2.95, 0.62), (3.6, 0.47), (4.2, 0.32)):  # snow on the tree
+        p.lathe(2, 2, [(0, z + 0.35), (r * 0.55, z + 0.1), (r * 0.3, z + 0.42), (0, z + 0.5)], C, n=12)
+
+
+@piece("lodge", "lodgeglobeTree")
+def _(p):
+    for z, r, h in ((2.25, 0.95, 1.0), (2.9, 0.74, 0.95), (3.55, 0.52, 0.95)):
+        p.lathe(2, 2, [(0, z), (r, z), (r * 0.5, z + h * 0.5), (0, z + h + 0.1)], C, n=12)
+
+
+@piece("lodge", "lodgeglobeFlakeA")
+def _(p):
+    rnd = random.Random(31)
+    for k in range(16):
+        a, r = rnd.random() * 2 * pi, rnd.uniform(0.9, 1.6)
+        z = rnd.uniform(2.3, 4.6)
+        r = min(r, (max(0.1, 1.75 ** 2 - (z - 3.25) ** 2)) ** 0.5)
+        ball(p, 2 + r * cos(a), 2 + r * sin(a), z, 0.075, nu=7, nv=5)
+
+
+@piece("lodge", "lodgeglobeFlakeB")
+def _(p):
+    rnd = random.Random(57)
+    for k in range(16):
+        a, r = rnd.random() * 2 * pi, rnd.uniform(0.9, 1.6)
+        z = rnd.uniform(2.3, 4.6)
+        r = min(r, (max(0.1, 1.75 ** 2 - (z - 3.25) ** 2)) ** 0.5)
+        ball(p, 2 + r * cos(a), 2 + r * sin(a), z, 0.075, nu=7, nv=5)
+
+
+# ---- firewood
+
+LOGS = [(0.85 + 1.02 * k, 0.5) for k in range(7)] + [(1.36 + 1.02 * k, 1.38) for k in range(6)] + [(1.87 + 1.02 * k, 2.26) for k in range(5)] + [(2.38 + 1.02 * k, 3.14) for k in range(4)]
+
+
+@piece("lodge", "lodgewoodBark")
+def _(p):
+    for y, z in LOGS:
+        log(p, (0.5, y, z), (3.5, y, z), 0.49, n=12)
+
+
+@piece("lodge", "lodgewoodEnd")
+def _(p):
+    for y, z in LOGS:
+        log_end(p, (3.5, y, z), (1, 0, 0), 0.52)
+        log_end(p, (0.5, y, z), (-1, 0, 0), 0.52)
+
+
+@piece("lodge", "lodgewoodRing")
+def _(p):
+    for y, z in LOGS:
+        p.lathe(0, 0, [(0.2, 0.03), (0.25, 0.03), (0.25, 0.07), (0.2, 0.07), (0.2, 0.03)], C, n=14, matrix=along(3.5, y, z, (1, 0, 0)))
+
+
+@piece("lodge", "lodgewoodSnow")
+def _(p):
+    for y, z in LOGS[-4:]:
+        p.puff(0.6, y - 0.48, z + 0.25, 3.4, y + 0.48, z + 0.68, C, e=0.7)
+    for k in (13, 17, 7, 12):
+        y, z = LOGS[k]
+        p.puff(0.8, y - 0.35, z + 0.3, 3.2, y + 0.35, z + 0.62, C, e=0.8)
+
+
+# ---- snowflake rug
+
+@piece("lodge", "lodgerugBase")
+def _(p):
+    flat_disc(p, 4, 4, 3.75, 0, 0.1, 48)
+
+
+@piece("lodge", "lodgerugFlake")
+def _(p):
+    for k in range(6):
+        a = pi / 6 + pi * k / 3
+        d, s = Vector((cos(a), sin(a), 0)), Vector((-sin(a), cos(a), 0))
+        def bar(u, v, w):
+            e = (v - u).normalized()
+            q = Vector((-e.y, e.x, 0)) * w
+            b = bmesh.new()
+            vs = [b.verts.new(Vector((4, 4, 0.15)) + c) for c in (u - q, v - q, v + q, u + q)]
+            b.faces.new(vs)
+            p._take(b, C)
+        bar(Vector((0, 0, 0)), d * 3.05, 0.14)
+        for t, l in ((1.1, 0.75), (1.85, 0.85), (2.5, 0.5)):
+            for q in (1, -1):
+                bar(d * t, d * (t + l * 0.7) + s * q * l * 0.75, 0.11)
+    p.lathe(4, 4, [(3.4, 0.06), (3.62, 0.06), (3.62, 0.14), (3.4, 0.14), (3.4, 0.06)], C, n=48)

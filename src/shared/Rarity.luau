@@ -101,6 +101,10 @@ local OF: { [string]: string } = {
 	candysofa = "uncommon", candychair = "uncommon", candybear = "uncommon", candylolly = "uncommon", candycone = "rare", candyarch = "rare", candychoco = "rare", candyhouse = "epic",
 	-- Fairy Forest (toadstool, stump table, snail and rug are Common).
 	fairysofa = "uncommon", fairytulip = "uncommon", fairylamp = "uncommon", fairyjar = "rare", fairyhouse = "rare", fairyswing = "epic", fairytree = "legendary",
+	-- Creator Studio (flight case, speaker, sound panels and rug are Common).
+	studiodesk = "epic", studiochair = "uncommon", studiosofa = "rare", studiomix = "rare", studiomic = "uncommon", studioring = "uncommon", studiocam = "rare", studiosign = "uncommon", studiohex = "rare", studiosynth = "uncommon", studioshelf = "uncommon",
+	-- Winter Lodge (log stool, sled table, firewood and rug are Common).
+	lodgesofa = "uncommon", lodgechair = "uncommon", lodgecar = "epic", lodgefire = "rare", lodgelamp = "uncommon", lodgeski = "uncommon", lodgecocoa = "rare", lodgebear = "rare", lodgepeng = "uncommon", lodgeigloo = "epic", lodgeglobe = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

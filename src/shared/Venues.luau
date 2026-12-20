@@ -312,7 +312,7 @@ Venues.LIST = {
 		key = "dance",
 		id = "venue:dance",
 		layout = {
-			name = "Dance hall",
+			name = "Dance stage",
 			heightmap = map(16, 14, 3, 12, 2),
 			door = { x = 0, y = 2 },
 			doors = { { x = 0, y = 2, wall = "x", to = 0, kind = "lift" } },

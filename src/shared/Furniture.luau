@@ -3081,6 +3081,56 @@ do
 	styled("fairyrug", "Meadow Rug", "decor", 2, 2, 1, 1, { { "fairyrugMoss", MOSS, "Fabric" }, { "fairyrugDark", 0x4f9040, "Fabric" }, { "fairyrugFlower", WHITE, "Fabric" }, { "fairyrugDot", 0xffc83a, "Fabric" } }, { walkable = true, top = 1 })
 end
 
+-- Creator Studio (tools/blender/more_sets.py): a room to make videos and music in.
+do
+	local P = "SmoothPlastic"
+	local DARK, GREY, SILVER, VIOLET, PINK, CYAN, WHITE, GOLD = 0x2c2c3a, 0x4a4a5e, 0x9aa8b8, 0x7a5af0, 0xe04a9a, 0x2aa8c8, 0xf4f2fa, 0xf0b83a
+	styled("studiodesk", "Streamer Desk", "tables", 1, 2, 29, 1, {
+		{ "studiodeskBody", DARK, P }, { "studiodeskScreen", 0x3048a0, "Neon", "screen" }, { "studiodeskPicture", 0x40c070, "Neon", "screen" }, { "studiodeskGlow", VIOLET, "Neon", "hue" }, { "studiodeskKeys", WHITE, P },
+	})
+	styled("studiochair", "Streamer Chair", "seats", 1, 1, 31, 2, { { "studiochairShell", DARK, P }, { "studiochairColour", PINK, "Fabric" }, { "studiochairBase", GREY, P } }, sofaSeat(13, 0.4))
+	styled("studiosofa", "Glow Sofa", "seats", 1, 2, 20, 2, { { "studiosofaBody", DARK, "Fabric" }, { "studiosofaCushion", VIOLET, "Fabric" }, { "studiosofaGlow", CYAN, "Neon", "hue" }, { "studiosofaPillow", PINK, "Fabric" } }, sofaSeat(11, 0.5))
+	styled("studiomix", "Mixing Desk", "tables", 1, 2, 21, 1, { { "studiomixBody", 0xa86a40, "Wood" }, { "studiomixTop", DARK, P }, { "studiomixKnob", WHITE, P }, { "studiomixLine", SILVER, P }, { "studiomixGlow", 0x40c070, "Neon", "twinkle" } })
+	styled("studiomic", "Studio Microphone", "decor", 1, 1, 26, 2, { { "studiomicStand", GREY, P }, { "studiomicBody", GOLD, P }, { "studiomicGrill", SILVER, P }, { "studiomicFilter", DARK, P } })
+	styled("studiospeak", "Tower Speaker", "decor", 1, 1, 33, 1, { { "studiospeakBox", DARK, P }, { "studiospeakCone", GREY, P }, { "studiospeakRing", GOLD, P }, { "studiospeakCap", SILVER, P } })
+	styled("studiopanel", "Sound Panels", "decor", 1, 2, 36, 2, { { "studiopanelFrame", DARK, P }, { "studiopanelA", VIOLET, "Fabric" }, { "studiopanelB", GREY, "Fabric" } })
+	styled("studioring", "Ring Light", "lights", 1, 1, 38, 2, { { "studioringStand", DARK, P }, { "studioringGlow", 0xe8d8b8, "Neon", "on" }, { "studioringScreen", 0x4060c0, "Neon", "screen" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("studiocam", "Film Camera", "decor", 1, 1, 34, 1, { { "studiocamBody", GREY, P }, { "studiocamLegs", 0xa86a40, "Wood" }, { "studiocamHole", DARK, P }, { "studiocamLight", 0xe03030, "Neon", "twinkle" } })
+	styled("studiosign", "On Air Sign", "lights", 1, 1, 30, 2, { { "studiosignBox", DARK, P }, { "studiosignGlow", 0xe03038, "Neon", "on" }, { "studiosignRim", SILVER, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("studiohex", "Hexagon Lights", "lights", 1, 2, 36, 2, { { "studiohexFrame", DARK, P }, { "studiohexA", VIOLET, "Neon", "on" }, { "studiohexB", CYAN, "Neon", "on" }, { "studiohexC", PINK, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("studiosynth", "Synthesizer", "decor", 1, 2, 19, 1, { { "studiosynthBody", 0xe04a5a, P }, { "studiosynthWhite", WHITE, P }, { "studiosynthBlack", DARK, P }, { "studiosynthKnob", GOLD, P }, { "studiosynthGlow", CYAN, "Neon", "screen" } })
+	styled("studioshelf", "Record and Prize Shelf", "decor", 1, 2, 33, 1, {
+		{ "studioshelfBody", DARK, P }, { "studioshelfRecA", PINK, P }, { "studioshelfRecB", CYAN, P }, { "studioshelfRecC", WHITE, P }, { "studioshelfGold", GOLD, P }, { "studioshelfMark", 0xe03a4a, P },
+	})
+	styled("studiocase", "Flight Case Table", "tables", 1, 1, 13, 1, { { "studiocaseBody", DARK, P }, { "studiocaseMetal", SILVER, P }, { "studiocaseWheel", GREY, P }, { "studiocaseEar", PINK, P } })
+	styled("studiorug", "Sound Wave Rug", "decor", 2, 2, 1, 2, { { "studiorugBase", DARK, "Fabric" }, { "studiorugA", PINK, "Fabric" }, { "studiorugB", CYAN, "Fabric" } }, { walkable = true, top = 1 })
+end
+
+-- Winter Lodge (tools/blender/more_sets.py): logs, wool and snow.
+do
+	local P = "SmoothPlastic"
+	local LOG, LOGEND, WOOL, RED, SNOW, NAVY, STONE, PINE, GOLD = 0x9a6238, 0xe6bd84, 0xf4ead8, 0xc8383c, 0xf2f8ff, 0x2f4a78, 0x8a93ac, 0x3a7a50, 0xf0b83a
+	styled("lodgesofa", "Log Cabin Sofa", "seats", 1, 2, 22, 2, { { "lodgesofaLog", LOG, "Wood" }, { "lodgesofaEnd", LOGEND, P }, { "lodgesofaCushion", WOOL, "Fabric" }, { "lodgesofaPlaid", RED, "Fabric" }, { "lodgesofaStripe", NAVY, "Fabric" } }, sofaSeat(11, 0.5))
+	styled("lodgechair", "Fleece Armchair", "seats", 1, 1, 26, 2, { { "lodgechairWood", LOG, "Wood" }, { "lodgechairFleece", WOOL, "Fabric" }, { "lodgechairPillow", RED, "Fabric" } }, sofaSeat(12, 0.4))
+	styled("lodgestool", "Log Stool", "seats", 1, 1, 12, 3, { { "lodgestoolBark", LOG, "Wood" }, { "lodgestoolWood", LOGEND, P }, { "lodgestoolWool", WOOL, "Fabric" } }, sofaSeat(12, 0))
+	styled("lodgecar", "Cable Car Seat", "seats", 1, 2, 44, 1, { { "lodgecarShell", RED, P }, { "lodgecarSeat", NAVY, "Fabric" }, { "lodgecarMetal", STONE, P }, { "lodgecarStripe", SNOW, P } }, sofaSeat(11, 0.2))
+	styled("lodgesled", "Sled Table", "tables", 1, 2, 13, 1, { { "lodgesledWood", LOGEND, "Wood" }, { "lodgesledRun", RED, P }, { "lodgesledMug", NAVY, P }, { "lodgesledWhite", SNOW, P }, { "lodgesledCookie", 0xd89a50, P } })
+	styled("lodgefire", "Mountain Hearth", "lights", 1, 2, 42, 2, {
+		{ "lodgefireStone", 0x5f6880, P }, { "lodgefireRock", STONE, P }, { "lodgefireWood", LOG, "Wood" }, { "lodgefireDark", 0x2a2430, P }, { "lodgefireFlame", 0xe07828, "Neon", "on twinkle" }, { "lodgefireSock", RED, "Fabric" }, { "lodgefireFluff", SNOW, "Fabric" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("lodgelamp", "Log Lantern", "lights", 1, 1, 26, 1, { { "lodgelampWood", LOG, "Wood" }, { "lodgelampGlow", 0xe0a040, "Neon", "on" }, { "lodgelampSnow", SNOW, P }, { "lodgelampPine", PINE, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("lodgeski", "Ski Rack", "decor", 1, 1, 35, 2, { { "lodgeskiRack", LOG, "Wood" }, { "lodgeskiRed", RED, P }, { "lodgeskiBlue", 0x3a8ac8, P }, { "lodgeskiPole", 0x3a3f52, P } })
+	styled("lodgecocoa", "Cocoa Stand", "decor", 1, 2, 36, 2, { { "lodgecocoaWood", LOG, "Wood" }, { "lodgecocoaRoof", RED, "Fabric" }, { "lodgecocoaWhite", SNOW, P }, { "lodgecocoaPot", 0xc87a48, P }, { "lodgecocoaSign", 0x2f3a44, P }, { "lodgecocoaMug", WOOL, P } })
+	styled("lodgebear", "Polar Bear Buddy", "decor", 1, 1, 26, 3, { { "lodgebearFur", SNOW, P }, { "lodgebearDark", 0x2a2c3a, P }, { "lodgebearScarf", RED, "Fabric" }, { "lodgebearFish", WOOL, "Fabric" } })
+	styled("lodgepeng", "Penguin Pal", "decor", 1, 1, 24, 5, { { "lodgepengDark", 0x3a4668, P }, { "lodgepengBelly", SNOW, P }, { "lodgepengBeak", 0xf0983a, P }, { "lodgepengEye", 0x1c1c28, P }, { "lodgepengHat", RED, "Fabric" }, { "lodgepengPom", SNOW, "Fabric" } })
+	styled("lodgeigloo", "Igloo", "decor", 2, 2, 27, 1, { { "lodgeiglooSnow", SNOW, P }, { "lodgeiglooIce", 0x8ac4e8, P }, { "lodgeiglooDoor", 0xdcecfa, P }, { "lodgeiglooGlow", 0xd8a048, "Neon" }, { "lodgeiglooFlag", RED, P } })
+	styled("lodgeglobe", "Giant Snow Globe", "decor", 1, 1, 26, 1, {
+		{ "lodgeglobeBase", RED, P }, { "lodgeglobeGold", GOLD, P }, { "lodgeglobeGlass", 0xd8f0ff, "Glass", "clear" }, { "lodgeglobeSnow", SNOW, P }, { "lodgeglobeTree", PINE, P }, { "lodgeglobeFlakeA", 0xd8e4f0, "Neon", "twinkle" }, { "lodgeglobeFlakeB", 0xd8e4f0, "Neon", "twinkle bob" },
+	})
+	styled("lodgewood", "Firewood Stack", "decor", 1, 2, 19, 1, { { "lodgewoodBark", LOG, "Wood" }, { "lodgewoodEnd", LOGEND, P }, { "lodgewoodRing", 0xc08a54, P }, { "lodgewoodSnow", SNOW, P } })
+	styled("lodgerug", "Snowflake Rug", "decor", 2, 2, 1, 1, { { "lodgerugBase", NAVY, "Fabric" }, { "lodgerugFlake", SNOW, "Fabric" } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
