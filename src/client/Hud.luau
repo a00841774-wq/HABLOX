@@ -4328,11 +4328,14 @@ paintLevel = function()
 	end
 	if levelMode ~= "tasks" then
 		local Signature = require(Shared.Signature)
-		local n = #Hud.signature.signed
+		local n, medals = 0, { 0, 0, 0 }
+		for _, medal in pairs(Hud.signature.signed) do
+			n += 1
+			medals[medal] += 1
+		end
 		local at, piece = Signature.next(n)
-		note(3, Text.get("signature.mine", { n = n }), ACCENT)
-		local ways = note(3, Text.get("signature.how", { n = Signature.NEED, stars = Signature.STARS })
-			.. (if at and piece then " " .. Text.get("signature.next", { n = at, name = Furniture.defs[piece].name }) else ""))
+		note(3, Text.get("signature.mine", { a = medals[1], b = medals[2], c = medals[3] }), ACCENT)
+		local ways = note(3, Text.get("signature.how") .. (if at and piece then " " .. Text.get("signature.next", { n = at, name = Furniture.defs[piece].name }) else ""))
 		ways.AutomaticSize = Enum.AutomaticSize.Y
 		ways.Size = UDim2.fromOffset(330, 0)
 		ways.TextWrapped = true

@@ -7,6 +7,8 @@ local Furniture = require(script.Parent.Furniture)
 
 local Levels = {}
 
+-- The last level with something of its own. After it the levels go on for
+-- ever, all the same size and with the same Monies, so it never just stops.
 Levels.MAX = 30
 
 -- Points for the things that earn them.
@@ -33,25 +35,22 @@ Levels.WEEK_CRATE = "gold"
 
 -- Points needed to go from `level` to the next one.
 function Levels.need(level: number): number
-	return 60 + 30 * (level - 1)
+	return 60 + 30 * (math.min(level, Levels.MAX) - 1)
 end
 
 -- Level, points into it, and points it takes, for a total of points.
 function Levels.at(xp: number): (number, number, number)
 	local level = 1
-	while level < Levels.MAX and xp >= Levels.need(level) do
+	while xp >= Levels.need(level) do
 		xp -= Levels.need(level)
 		level += 1
-	end
-	if level >= Levels.MAX then
-		return Levels.MAX, 0, 0
 	end
 	return level, xp, Levels.need(level)
 end
 
 -- Monies for reaching a level.
 function Levels.monies(level: number): number
-	return 100 + 50 * level
+	return 100 + 50 * math.min(level, Levels.MAX)
 end
 
 -- Every level also opens a free crate: a golden one every 5th level.

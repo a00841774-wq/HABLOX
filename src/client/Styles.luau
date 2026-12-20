@@ -24,7 +24,6 @@ local Styles = {}
 local GOLD = Color3.fromRGB(255, 200, 70)
 local LIGHT = Color3.fromRGB(255, 244, 224)
 local DARK = Color3.fromRGB(34, 24, 30)
-local GREEN = Color3.fromRGB(120, 220, 130)
 local TILE = Color3.fromRGB(74, 58, 62)
 local ORIGIN = Vector3.new(4000, 0, 4000) -- the show room stands far from the hotel
 
@@ -55,8 +54,9 @@ local tryButton: TextButton
 local rows: { [string]: TextButton } = {}
 local found: { [string]: boolean } = {}
 local current = "modern"
-local signed: { [string]: boolean } = {} -- the styles we have a signature room of
-local inRoom: { [string]: number } = {} -- the most pieces of each in one room
+local signed: { [string]: number } = {} -- our medal for each style: 1 bronze, 2 silver, 3 gold
+local inRoom: { [string]: number } = {} -- the most pieces in one room that count for the next
+local MEDAL = { Color3.fromRGB(205, 128, 68), Color3.fromRGB(206, 214, 226), Color3.fromRGB(255, 208, 70) }
 local signLabel: TextLabel
 local drawn = 0
 local showing = false
@@ -123,8 +123,15 @@ local function paintButton()
 	restButton.BackgroundTransparency = if on then 0 else 0.35
 	title.Text = Text.get("style.title", { name = set.name, n = Sets.have(set, found), all = #set.pieces })
 	signLabel.Visible = not coming(set, nowTime())
-	signLabel.TextColor3 = if signed[current] then GREEN else LIGHT
-	signLabel.Text = if signed[current] then Text.get("signature.mark") else Text.get("signature.count", { n = math.min(inRoom[current] or 0, Signature.need(set)), m = Signature.need(set) })
+	local medal = signed[current] or 0
+	local after = Signature.MEDALS[medal + 1]
+	signLabel.TextColor3 = if after then LIGHT else MEDAL[3]
+	if after then
+		local need = Signature.need(set, medal + 1)
+		signLabel.Text = Text.get("signature.count." .. after.id, { n = math.min(inRoom[current] or 0, need), m = need })
+	else
+		signLabel.Text = Text.get("signature.mark")
+	end
 end
 
 local function paintRows()
@@ -141,7 +148,9 @@ local function paintRows()
 		when.TextColor3 = if id == current then DARK elseif days == 0 then GOLD else LIGHT
 		when.TextTransparency = if days == 0 or id == current then 0 else 0.35
 		when.Text = if Sets.isNew(set, now) then Text.get("style.new") elseif coming(set, now) then Text.get("style.coming") else waitText(days);
-		(bar:FindFirstChild("Mark") :: Frame).Visible = signed[id] == true;
+		local mark = bar:FindFirstChild("Mark") :: Frame
+		mark.Visible = signed[id] ~= nil
+		mark.BackgroundColor3 = MEDAL[signed[id] or 1];
 		(bar:FindFirstChild("Fill") :: Frame).Size = UDim2.fromScale(have / #set.pieces, 1)
 	end
 end
@@ -374,10 +383,7 @@ function Styles.setFound(ids: { string })
 end
 
 function Styles.setSignature(data: any)
-	signed, inRoom = {}, data.rooms
-	for _, id in ipairs(data.signed) do
-		signed[id] = true
-	end
+	signed, inRoom = data.signed, data.rooms
 	if page then
 		paintRows()
 		paintButton()
@@ -442,7 +448,7 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 		fill.BorderSizePixel = 0
 		fill.Size = UDim2.fromScale(0, 1)
 		fill.Parent = bar
-		-- A golden end on the bar: a signature room of this style.
+		-- The end of the bar: our medal for a room in this style.
 		local mark = Instance.new("Frame")
 		mark.Name = "Mark"
 		mark.AnchorPoint = Vector2.new(0.5, 0.5)

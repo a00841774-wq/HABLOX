@@ -1158,7 +1158,7 @@ do
 	end
 	Places.goals.start(function(goal)
 		Feel.play("ui")
-		if goal.kind == "level" or goal.kind == "designer" or goal.kind == "signature" or goal.kind == "cosyroom" then
+		if goal.kind == "level" or goal.kind == "designer" or goal.kind == "bronze" or goal.kind == "silver" or goal.kind == "gold" or goal.kind == "cosyroom" then
 			Hud.openLevel("level")
 		elseif goal.kind == "season" then
 			Places.season.show()
@@ -1181,11 +1181,15 @@ function handlers.signature(data)
 	Hud.setSignature(data)
 	if #data.fresh > 0 then
 		Feel.play("rare")
-		local sub = Text.get("signature.doneSub")
-		if #data.pieces > 0 then
-			sub = Text.get("signature.piece", { name = Furniture.defs[data.pieces[1]].name })
+		local best = data.fresh[1]
+		for _, one in ipairs(data.fresh) do
+			best = if one.medal > best.medal then one else best
 		end
-		Hud.celebrate(Text.get("signature.done", { name = table.concat(data.fresh, ", ") }), sub)
+		local sub = Text.get("signature.doneSub", { style = best.name })
+		if #data.pieces > 0 then
+			sub = Text.get("signature.piece", { style = best.name, name = Furniture.defs[data.pieces[1]].name })
+		end
+		Hud.celebrate(Text.get("signature.done." .. best.medal), sub)
 	end
 end
 

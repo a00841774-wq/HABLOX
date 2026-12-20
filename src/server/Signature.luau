@@ -10,7 +10,9 @@ local PlayerStore = require(script.Parent.PlayerStore)
 
 local Signature = {}
 
-export type Found = { signed: { [string]: boolean }, rooms: { [string]: number }, close: string?, pieces: number, stars: number }
+-- close = the style nearest to its next medal, next = that medal, pieces and
+-- cosy = how far that room is.
+export type Found = { signed: { [string]: any }, rooms: { [string]: number }, close: string?, next: number, pieces: number, cosy: number }
 
 -- Call after the open rooms were put in the save. ctx: remote, giveXp, sendBag.
 function Signature.check(player: Player, ctx: any): Found?
@@ -23,38 +25,47 @@ function Signature.check(player: Player, ctx: any): Found?
 		data.signed = {}
 	end
 	local signed = data.signed
-	local out: Found = { signed = signed, rooms = {}, close = nil, pieces = 0, stars = 0 }
-	local fresh: { Sets.Set } = {}
-	local bestAt = 0
+	local out: Found = { signed = signed, rooms = {}, close = nil, next = 1, pieces = 0, cosy = 0 }
+	local fresh: { { set: Sets.Set, medal: number } } = {}
+	-- What every room holds: per medal the pieces that count, and how cosy.
+	local rooms: { { counts: { { [string]: number } }, cosy: number } } = {}
 	for _, room in ipairs(data.suite.rooms) do
-		if type(room) == "table" and type(room.items) == "table" then
-			local count = Rules.count(room.items)
-			local stars: number? = nil
-			for _, set in ipairs(Sets.LIST) do
-				local n, need = count[set.id] or 0, Rules.need(set)
+		if type(room) == "table" and type(room.items) == "table" and next(room.items) then
+			local items, counts = {}, {}
+			for i, item in ipairs(room.items) do
+				items[i] = { type = item.type, stars = Polish.stars(data.polish, item.type) }
+			end
+			for i, medal in ipairs(Rules.MEDALS) do
+				counts[i] = Rules.count(room.items, data.polish, medal.polish)
+			end
+			table.insert(rooms, { counts = counts, cosy = Rules.cosy(items) })
+		end
+	end
+	local xp, bestAt = 0, 0
+	for _, set in ipairs(Sets.LIST) do
+		local have = Rules.medal(signed, set.id)
+		for _, room in ipairs(rooms) do
+			while have < #Rules.MEDALS and (room.counts[have + 1][set.id] or 0) >= Rules.need(set, have + 1) and room.cosy >= Rules.MEDALS[have + 1].cosy do
+				have += 1
+				signed[set.id] = have
+				profile.dirty = true
+				xp += Rules.MEDALS[have].xp
+				table.insert(fresh, { set = set, medal = have })
+			end
+		end
+		-- How far the next one is.
+		if have < #Rules.MEDALS then
+			local need = Rules.need(set, have + 1)
+			for _, room in ipairs(rooms) do
+				local n = room.counts[have + 1][set.id] or 0
 				out.rooms[set.id] = math.max(out.rooms[set.id] or 0, n)
-				if n > 0 and not signed[set.id] then
-					if not stars then
-						local items = {}
-						for i, item in ipairs(room.items) do
-							items[i] = { type = item.type, stars = Polish.stars(data.polish, item.type) }
-						end
-						stars = Rules.cosy(items)
-					end
-					if n >= need and (stars :: number) >= Rules.STARS then
-						signed[set.id] = true
-						profile.dirty = true
-						table.insert(fresh, set)
-					elseif n / need > bestAt then
-						bestAt = n / need
-						out.close, out.pieces, out.stars = set.id, n, stars :: number
-					end
+				local at = math.min(n, need) / need + room.cosy / 100
+				if n > 0 and at > bestAt then
+					bestAt = at
+					out.close, out.next, out.pieces, out.cosy = set.id, have + 1, n, room.cosy
 				end
 			end
 		end
-	end
-	if out.close and signed[out.close] then
-		out.close = nil -- (another room of theirs did it)
 	end
 	local total = 0
 	for _ in pairs(signed) do
@@ -75,16 +86,16 @@ function Signature.check(player: Player, ctx: any): Found?
 	if #pieces > 0 then
 		ctx.sendBag(player)
 	end
-	local names, ids = {}, {}
-	for _, set in ipairs(fresh) do
-		table.insert(names, set.name)
-	end
+	local medals, news = {}, {}
 	for id in pairs(signed) do
-		table.insert(ids, id)
+		medals[id] = Rules.medal(signed, id)
 	end
-	ctx.remote:FireClient(player, "signature", { signed = ids, rooms = out.rooms, fresh = names, pieces = pieces })
-	if #fresh > 0 then
-		ctx.giveXp(player, Rules.XP * #fresh)
+	for _, one in ipairs(fresh) do
+		table.insert(news, { name = one.set.name, medal = one.medal })
+	end
+	ctx.remote:FireClient(player, "signature", { signed = medals, rooms = out.rooms, fresh = news, pieces = pieces })
+	if xp > 0 then
+		ctx.giveXp(player, xp)
 	end
 	return out
 end

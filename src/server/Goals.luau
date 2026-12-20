@@ -37,6 +37,9 @@ function Goals.designer(player: Player, count: number): (number, boolean)
 	for typeId in pairs(if type(data.polish) == "table" then data.polish else {}) do
 		points += (Polish.stars(data.polish, typeId) - 1) * Designer.STAR
 	end
+	for id in pairs(if type(data.signed) == "table" then data.signed else {}) do
+		points += Signature.medal(data.signed, id) * Designer.MEDAL
+	end
 	local cosy = 0
 	for _, room in ipairs(data.suite.rooms) do
 		if type(room) == "table" and type(room.items) == "table" then
@@ -83,11 +86,12 @@ function Goals.of(player: Player, theme: number?, signature: any): ({ Goal }, nu
 	end
 	for _, set in ipairs(Sets.LIST) do
 		if signature and signature.close == set.id then
-			local need = Signature.need(set)
+			local medal = Signature.MEDALS[signature.next]
+			local need = Signature.need(set, signature.next)
 			if signature.pieces < need then
-				table.insert(list, { kind = "signature", id = set.name, n = signature.pieces, all = need })
+				table.insert(list, { kind = medal.id, id = set.name, n = signature.pieces, all = need })
 			else
-				table.insert(list, { kind = "cosyroom", id = set.name, n = signature.stars, all = Signature.STARS })
+				table.insert(list, { kind = "cosyroom", id = set.name, n = signature.cosy, all = medal.cosy })
 			end
 		end
 	end
