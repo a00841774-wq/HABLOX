@@ -179,8 +179,9 @@ function Floors.moved(player: Player, old: any, new: any)
 	if venue then
 		local party = partyOf(venue)
 		tell(party, player)
-		for name, does in pairs(party.staff) do
-			if name == "vserver" then
+		for _, serve in pairs(Venues.SERVE) do
+			local does = party.staff[serve.staff]
+			if does then
 				task.delay(1.2, does, "wave")
 			end
 		end
@@ -266,6 +267,7 @@ function Floors.giveDrink(player: Player, id: string)
 	glass.Name = "HabloxDrink"
 	glass:SetAttribute("Drink", id)
 	glass:SetAttribute("Sips", Venues.SIPS)
+	glass:SetAttribute("Food", drink.food == true)
 	-- With the arm held out in front, the hand's -Z side points up.
 	local grip = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2 - 0.05, -0.35) * CFrame.Angles(-math.pi / 2, 0, 0)
 	for _, k in ipairs(drink.kit) do
@@ -292,7 +294,7 @@ end
 -- The counter of the room, whether the counter or the person was clicked.
 local function counterIn(room: any): any
 	for _, item in pairs(room.state.items) do
-		if item.type == "vcounter" then
+		if Venues.SERVE[item.type] then
 			return item
 		end
 	end
@@ -304,7 +306,7 @@ local function atCounter(room: any, avatar: any): boolean
 	if not counter then
 		return false
 	end
-	for _, t in ipairs(Furniture.tiles(Furniture.defs.vcounter, counter.x, counter.y, counter.rot)) do
+	for _, t in ipairs(Furniture.tiles(Furniture.defs[counter.type], counter.x, counter.y, counter.rot)) do
 		if math.max(math.abs(t[1] - avatar.x), math.abs(t[2] - avatar.y)) <= 1 then
 			return true
 		end
@@ -340,7 +342,7 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 
 	function uses.serve(player: Player, room: any, avatar: any, _item: any)
 		if atCounter(room, avatar) and not hooks.walking(player) then
-			remote:FireClient(player, "drinks")
+			remote:FireClient(player, "drinks", counterIn(room).type)
 			return
 		end
 		local counter = counterIn(room)
@@ -354,7 +356,7 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 		end
 		hooks.walkThen(room, avatar, x, y, function()
 			hooks.face(room, avatar, counter)
-			remote:FireClient(player, "drinks")
+			remote:FireClient(player, "drinks", counter.type)
 		end)
 	end
 
@@ -365,13 +367,14 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 		if not avatar or not drink or not atCounter(room, avatar) then
 			return
 		end
-		if (table.find(Venues.DRINKS, drink) or 99) > Venues.MENU or os.clock() - (lastDrink[player.UserId] or 0) < DRINK_WAIT then
+		local serve = Venues.SERVE[counterIn(room).type]
+		if not table.find(serve.menu, drink.id) or os.clock() - (lastDrink[player.UserId] or 0) < DRINK_WAIT then
 			return
 		end
 		lastDrink[player.UserId] = os.clock()
 		local party = parties[room.id]
-		if party and party.staff.vserver then
-			party.staff.vserver("point")
+		if party and party.staff[serve.staff] then
+			party.staff[serve.staff]("point")
 		end
 		task.wait(0.7)
 		Floors.giveDrink(player, drink.id)

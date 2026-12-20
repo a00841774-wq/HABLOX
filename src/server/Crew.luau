@@ -54,6 +54,33 @@ local LOOKS: { [string]: Look } = {
 		wear = { { limb = "Head", mesh = "npcCap", color = rgb(255, 79, 168), material = Enum.Material.Fabric } },
 		between = { "wave", "cheer", "laugh" },
 	},
+	gserver = {
+		skin = rgb(204, 146, 108), top = rgb(250, 246, 236), legs = rgb(92, 122, 170),
+		wear = {
+			{ limb = "UpperTorso", mesh = "npcApron", color = rgb(90, 166, 83), material = Enum.Material.Fabric },
+			{ limb = "Head", mesh = "npcStraw", color = rgb(240, 208, 130), material = Enum.Material.Fabric },
+			{ limb = "Head", mesh = "npcStrawBand", color = rgb(255, 95, 138), material = Enum.Material.Fabric },
+		},
+		between = { "wave", "laugh" },
+	},
+	csnackman = {
+		skin = rgb(150, 98, 70), top = rgb(250, 246, 236), legs = rgb(46, 48, 78),
+		wear = {
+			{ limb = "UpperTorso", mesh = "npcApron", color = rgb(210, 52, 74), material = Enum.Material.Fabric },
+			{ limb = "UpperTorso", mesh = "npcBow", color = rgb(30, 28, 36), material = Enum.Material.Fabric },
+			{ limb = "Head", mesh = "npcDinerHat", color = rgb(210, 52, 74), material = Enum.Material.Fabric },
+			{ limb = "Head", mesh = "npcDinerBand", color = rgb(255, 250, 240), material = Enum.Material.Fabric },
+		},
+		between = { "wave", "cheer" },
+	},
+	gguide = {
+		skin = rgb(234, 184, 146), top = rgb(46, 48, 78), legs = rgb(46, 48, 78),
+		wear = {
+			{ limb = "UpperTorso", mesh = "npcBow", color = rgb(224, 176, 66), material = Enum.Material.Fabric },
+			{ limb = "Head", mesh = "npcCap", color = rgb(46, 48, 78), material = Enum.Material.Fabric },
+		},
+		between = { "point", "point", "wave" },
+	},
 	vpianist = {
 		skin = rgb(120, 78, 56), top = rgb(58, 86, 140), legs = rgb(46, 48, 78), sleeves = rgb(250, 246, 236), sit = true, plays = true,
 		wear = {

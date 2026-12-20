@@ -106,6 +106,11 @@ function Floor.dances(): boolean
 	return venue ~= nil and venue.votes ~= nil
 end
 
+-- Are we on one of the public floors?
+function Floor.here(): boolean
+	return venue ~= nil
+end
+
 function Floor.isDancing(): boolean
 	return dancing
 end
@@ -446,13 +451,14 @@ local function drinkPicture(drink: any, parent: Instance)
 	view.Parent = parent
 end
 
-function Floor.showMenu()
+function Floor.showMenu(counter: string?)
 	closeMenu()
+	local serve = Venues.SERVE[counter or "vcounter"] or Venues.SERVE.vcounter
 	local p = panel("Drinks", 500)
 	p.AnchorPoint = Vector2.new(0.5, 0.5)
 	p.Position = UDim2.fromScale(0.5, 0.45)
 	menu = p
-	label(p, Text.get("drink.title"), 18, ACCENT, 22).LayoutOrder = 1
+	label(p, Text.get(if counter == "csnack" then "drink.titleFood" else "drink.title"), 18, ACCENT, 22).LayoutOrder = 1
 	local holder = Instance.new("Frame")
 	holder.LayoutOrder = 2
 	holder.BackgroundTransparency = 1
@@ -463,8 +469,8 @@ function Floor.showMenu()
 	cellsLayout.CellPadding = UDim2.fromOffset(8, 8)
 	cellsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	cellsLayout.Parent = holder
-	for i = 1, Venues.MENU do
-		local drink = Venues.DRINKS[i]
+	for i, id in ipairs(serve.menu) do
+		local drink = Venues.drink(id)
 		local b = button(holder, "", 130)
 		b.Name = "Drink_" .. drink.id
 		b.LayoutOrder = i
@@ -579,7 +585,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	sip.Visible = glass ~= nil
 	if glass then
-		sip.Text = Text.get(if Floor.dances() then "drink.sipShort" else "drink.sip", { n = glass:GetAttribute("Sips") or 0 })
+		sip.Text = Text.get(if Floor.dances() then "drink.sipShort" elseif glass:GetAttribute("Food") then "drink.bite" else "drink.sip", { n = glass:GetAttribute("Sips") or 0 })
 	end
 end)
 

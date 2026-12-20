@@ -3557,7 +3557,7 @@ function Hud.showLift(data: any?)
 	makeTitle(panel).Text = Text.get("lift.title")
 	local order = 10
 	local function floorButton(floor: number, text: string)
-		local b = makeButton(text, 280)
+		local b = makeButton(text, 388)
 		b.Name = "Floor" .. floor
 		b.LayoutOrder = order
 		order += 1
@@ -3574,17 +3574,27 @@ function Hud.showLift(data: any?)
 		end
 	end
 	floorButton(0, Text.get("lift.lobby"))
-	for _, place in ipairs(data.venues or {}) do
-		-- The public floors: one press and the doors close.
-		local b = makeButton(if place.count > 0 then Text.get("lift.venue", { name = Text.get("room." .. place.key), n = place.count }) else Text.get("room." .. place.key), 280)
+	local pair: Frame? = nil
+	for i, place in ipairs(data.venues or {}) do
+		-- The public floors, two by two: one press and the doors close.
+		if i % 2 == 1 then
+			local line = Instance.new("Frame")
+			line.BackgroundTransparency = 1
+			line.AutomaticSize = Enum.AutomaticSize.XY
+			line.LayoutOrder = order
+			order += 1
+			makeRow(line, 8)
+			line.Parent = panel
+			pair = line
+		end
+		local b = makeButton(if place.count > 0 then Text.get("lift.venue", { name = Text.get("room." .. place.key), n = place.count }) else Text.get("room." .. place.key), 190)
 		b.Name = "Venue_" .. place.key
-		b.LayoutOrder = order
-		order += 1
-		b.Parent = panel
+		b.LayoutOrder = i
+		b.Parent = pair
 		if place.here then
 			b.BackgroundColor3 = ACCENT
 			b.AutoButtonColor = false
-			b.Text = Text.get("room." .. place.key) .. " - " .. Text.get("go.here")
+			b.Text = Text.get("room." .. place.key)
 		else
 			b.BackgroundColor3 = Color3.fromRGB(255, 222, 190)
 			b.Activated:Connect(function()
@@ -3609,7 +3619,7 @@ function Hud.showLift(data: any?)
 	local box = Instance.new("TextBox")
 	box.Name = "FloorBox"
 	box.LayoutOrder = 1
-	box.Size = UDim2.fromOffset(196, 30)
+	box.Size = UDim2.fromOffset(304, 30)
 	box.BackgroundColor3 = DARK
 	box.BorderSizePixel = 0
 	box.Font = Enum.Font.Arcade

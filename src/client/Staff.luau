@@ -230,6 +230,31 @@ function paint.person()
 	end)
 end
 
+-- The line of news on the cinema's screen.
+function paint.news()
+	local r = row()
+	label(r, Text.get("staff.newsHelp"), 14)
+	local line = buttonRow(r)
+	local box = Instance.new("TextBox")
+	box.Name = "News"
+	box.Font = FONT
+	box.TextSize = 14
+	box.TextColor3 = DARK
+	box.BackgroundColor3 = LIGHT
+	box.BorderSizePixel = 0
+	box.Size = UDim2.fromOffset(400, 26)
+	box.TextTruncate = Enum.TextTruncate.AtEnd
+	box.PlaceholderText = Text.get("staff.newsEmpty")
+	box.Text = last.news or ""
+	box.ClearTextOnFocus = false
+	round(box, 7)
+	box.Parent = line
+	button(line, Text.get("staff.newsSave"), GOOD).Activated:Connect(function()
+		last.news = box.Text
+		send("news", { text = box.Text })
+	end)
+end
+
 local function paintInbox(kind: string, list: { any })
 	clear()
 	if #list == 0 then
@@ -260,7 +285,7 @@ local function show(name: string)
 	if name == "report" or name == "bug" then
 		note(Text.get("staff.loading"))
 		send("inbox", { box = name })
-	elseif name == "players" or name == "switches" then
+	elseif name == "players" or name == "switches" or name == "news" then
 		send("open") -- fresh list; paints when it arrives
 		paint[name]()
 	else
@@ -275,7 +300,7 @@ function Staff.event(data: any)
 	end
 	if data.kind == "open" then
 		last = data
-		if tab == "players" or tab == "switches" then
+		if tab == "players" or tab == "switches" or tab == "news" then
 			clear()
 			paint[tab]()
 		end
@@ -367,7 +392,7 @@ function Staff.build(gui: ScreenGui, sendStaff: (what: string, data: { [string]:
 	l.SortOrder = Enum.SortOrder.LayoutOrder
 	l.Parent = tabs
 	tabs.Parent = window
-	for i, id in ipairs({ "players", "report", "bug", "switches", "person" }) do
+	for i, id in ipairs({ "players", "report", "bug", "switches", "person", "news" }) do
 		local b = button(tabs, Text.get("staff.tab." .. id))
 		b.Name = id
 		b.LayoutOrder = i

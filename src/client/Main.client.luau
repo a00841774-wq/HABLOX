@@ -36,6 +36,14 @@ local City = require(script.Parent.City)
 local Floor = require(script.Parent.Floor)
 local Ride = require(script.Parent.Ride)
 local Arcade = require(script.Parent.Arcade)
+local Places = {
+	gallery = require(script.Parent.Gallery),
+	cinema = require(script.Parent.Cinema),
+	skyline = require(script.Parent.Skyline),
+	nature = require(script.Parent.Nature),
+	viewing = false, -- looking through the telescope or at the big screen
+	show = function(_on: boolean) end, -- our buttons, set below
+}
 local Cat = require(script.Parent.Cat)
 local Suites = require(Shared.Suites)
 local Looks = require(Shared.Looks)
@@ -316,8 +324,21 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 		end
 	end
 	-- The lobby looks out on the city: there the sheet is the far-off haze.
-	local lobby = City.shown()
-	void.Color = if lobby then City.haze() else Color3.new(0, 0, 0)
+	-- An eye to the rooftop's telescope: the camera looks out over the city.
+	local view, fov = Places.skyline.view()
+	if not view then
+		view, fov = Places.cinema.view(camera.CFrame, CAMERA_FOV)
+	end
+	if view then
+		camera.CFrame, camera.FieldOfView = view, fov
+	end
+	if (view ~= nil) ~= Places.viewing then
+		Places.viewing = view ~= nil
+		Places.show(not Places.viewing)
+	end
+	local haze = Places.skyline.haze()
+	local lobby = City.shown() or haze ~= nil
+	void.Color = haze or (if lobby then City.haze() else Color3.new(0, 0, 0))
 	void.CFrame = camera.CFrame * CFrame.new(0, 0, -(camDistance + (if lobby then 700 else 70 + (grid.width + grid.depth) * 2)))
 	-- Turned so a wall is between us and the room? Hide that wall.
 	setWallsHidden("x", direction.X < -0.05)
@@ -401,6 +422,10 @@ local function send(action: string, data: any?)
 end
 
 Floor.init(send)
+Places.gallery.init(send)
+Places.show = function(on: boolean)
+	gui.Enabled = on
+end
 
 local function itemModel(id: number): Model?
 	local folder = currentRoom()
@@ -623,6 +648,10 @@ function handlers.snapshot(data)
 	if changed then
 		Floor.setRoom(roomId, grid, data.items)
 		Arcade.setRoom(grid, data.items)
+		Places.gallery.setRoom(roomId, grid, data.items)
+		Places.cinema.setRoom(roomId, grid, data.items)
+		Places.skyline.setRoom(grid)
+		Places.nature.setRoom(roomId, grid, data.items)
 		Ride.arrived()
 	end
 	Leak.setRoom(roomId)
@@ -856,9 +885,32 @@ function handlers.floorParty()
 	Hud.celebrate(Text.get("floor.party"))
 end
 
-function handlers.drinks()
+function handlers.drinks(counter)
 	Feel.play("ui")
-	Floor.showMenu()
+	Floor.showMenu(counter)
+end
+
+-- The gallery, the cinema and the rooftop's telescope.
+function handlers.gallery(data)
+	Places.gallery.set(data)
+end
+
+function handlers.cinema(data)
+	Places.cinema.set(data)
+end
+
+function handlers.picture(itemId)
+	Places.gallery.look(itemId)
+end
+
+function handlers.watch()
+	Feel.play("ui")
+	Places.cinema.watch()
+end
+
+function handlers.stargaze()
+	Feel.play("ui")
+	Places.skyline.look()
 end
 
 -- The arcade.
@@ -1871,7 +1923,7 @@ Hud.build(gui, {
 	onLift = function(floor: number)
 		Feel.play("ui")
 		Hud.showLift(nil)
-		if World3D.walledIn(grid.style) and grid.style ~= "lobby" then
+		if Floor.here() then
 			Ride.to(Ride.name(floor), nil, nil, function()
 				send("lift", { floor = floor })
 			end)
@@ -2234,6 +2286,11 @@ Arcade.init(send, {
 
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or Arcade.isOpen() then
+		return
+	end
+	if Places.viewing then
+		Places.skyline.stop()
+		Places.cinema.stop()
 		return
 	end
 	local t = input.UserInputType

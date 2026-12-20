@@ -162,7 +162,7 @@ end
 
 local WEEK = 7 * 86400
 local WEEK_STORE = "HabloxWeekLikes_"
-local WEEK_COUNT = 5
+local WEEK_COUNT = 6 -- as many as the gallery has frames
 local WEEK_PRIZE = 1500 -- Monies for last week's winner
 local WEEK_NEED = 3 -- likes a winner needs at least, so one like on a quiet week is not a crown
 
@@ -202,6 +202,30 @@ local function readWeek()
 	if not ok then
 		warn("[HABLOX] Lounge of the week: " .. tostring(err))
 	end
+end
+
+-- This week's board, for the gallery's walls (nil while it is switched off).
+function Daily.week(): any
+	if not Staff.on("contest") then
+		return nil
+	end
+	local list = {}
+	for i, entry in ipairs(weekBoard) do
+		list[i] = { userId = entry.userId, name = entry.name, likes = entry.likes + (weekWaiting[entry.userId] or 0) }
+	end
+	for userId, likes in pairs(weekWaiting) do -- their very first likes of the week
+		local known = false
+		for _, entry in ipairs(list) do
+			known = known or entry.userId == userId
+		end
+		if not known then
+			table.insert(list, { userId = userId, name = nameOf(userId), likes = likes })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.likes > b.likes
+	end)
+	return { list = list, left = (thisWeek() + 1) * WEEK - os.time(), prize = WEEK_PRIZE, champion = champion }
 end
 
 local function writeWeek()

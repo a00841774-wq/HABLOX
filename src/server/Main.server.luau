@@ -29,6 +29,7 @@ local Access = require(Shared.Access)
 local Pricing = require(Shared.Pricing)
 local Hotel = require(Shared.Hotel)
 local Venues = require(Shared.Venues)
+local Gallery = require(script.Parent.Gallery)
 local Rarity = require(Shared.Rarity)
 local Levels = require(Shared.Levels)
 local Phone = require(script.Parent.Phone)
@@ -706,7 +707,8 @@ local function spotAt(room: Room, avatar: any, x: number, y: number): (string, V
 	local grid = room.state.grid
 	local seat = RoomRules.seatAt(room.state, x, y)
 	if seat then
-		return "sit", World3D.seatSpot(grid, seat.type, x, y, seat.rot, seat.z), World3D.FACING[seat.rot]
+		local look = World3D.seatLook(seat, x, y)
+		return "sit", World3D.seatSpot(grid, seat.type, x, y, seat.rot, seat.z, look), look
 	end
 	return "walk", World3D.standSpot(grid, x, y, RoomRules.liftAt(room.state, x, y)), avatar.look or World3D.FACING[avatar.dir]
 end
@@ -1022,6 +1024,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
 	Floors.moved(player, old, room)
+	Gallery.entered(player, room.id)
 	if room.id == "venue:arcade" then
 		Arcade.entered(player)
 	end
@@ -3310,7 +3313,10 @@ Daily.install(actions :: any, remote, notice, {
 		local room = avatarRoom[player.UserId]
 		return room and room.ownerId
 	end,
-	liked = Hosting.liked,
+	liked = function(ownerId: number)
+		Hosting.liked(ownerId)
+		Gallery.liked(ownerId)
+	end,
 })
 
 Floors.install(actions :: any, uses :: any, remote, notice, {
@@ -3328,6 +3334,8 @@ Floors.install(actions :: any, uses :: any, remote, notice, {
 		return walker ~= nil and (walker.moving or #walker.path > 0)
 	end,
 })
+
+Gallery.install(uses :: any, remote)
 
 Arcade.install(actions :: any, uses :: any, remote, notice, {
 	defs = Furniture.defs,
@@ -3611,5 +3619,6 @@ Players.PlayerRemoving:Connect(function(player)
 	if home then
 		paintDoor(home)
 	end
+	Gallery.left(userId)
 	PlayerStore.close(userId)
 end)

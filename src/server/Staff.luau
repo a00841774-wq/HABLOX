@@ -74,6 +74,26 @@ local function readSwitches()
 end
 
 ----------------------------------------------------------------------------
+-- The hotel's news: one line a founder writes, shown on the cinema's screen
+----------------------------------------------------------------------------
+
+local NEWS_KEY, NEWS_TOPIC, NEWS_LENGTH = "news", "HabloxNews", 120
+local news: string? = nil
+
+function Staff.news(): string?
+	return news
+end
+
+local function readNews()
+	local ok, saved = pcall(function()
+		return DataStoreService:GetDataStore(SWITCH_STORE):GetAsync(NEWS_KEY)
+	end)
+	if ok then
+		news = if type(saved) == "string" and saved ~= "" then saved else nil
+	end
+end
+
+----------------------------------------------------------------------------
 -- The inbox (reports and bug notes)
 ----------------------------------------------------------------------------
 
@@ -148,6 +168,10 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 
 	task.spawn(function()
 		readSwitches()
+		readNews()
+		pcall(function()
+			MessagingService:SubscribeAsync(NEWS_TOPIC, readNews)
+		end)
 		pcall(function()
 			MessagingService:SubscribeAsync(SWITCH_TOPIC, function(message)
 				takeSwitches(message.Data)
@@ -267,7 +291,7 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		for _, other in ipairs(Players:GetPlayers()) do
 			table.insert(list, { userId = other.UserId, name = other.Name, display = other.DisplayName, where = hooks.where(other) })
 		end
-		remote:FireClient(player, "staff", { kind = "open", players = list, switches = switchList(), order = Staff.SWITCHES })
+		remote:FireClient(player, "staff", { kind = "open", players = list, switches = switchList(), order = Staff.SWITCHES, news = news })
 	end
 
 	function staff.inbox(player, data)
@@ -323,6 +347,30 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 			MessagingService:PublishAsync(SWITCH_TOPIC, saved or {})
 		end)
 		remote:FireClient(player, "staff", { kind = "switches", switches = switchList(), saved = ok })
+	end
+
+	-- The line on the cinema's screen ("" takes it off). Everybody reads it, so
+	-- it goes through Roblox's filter for everybody.
+	function staff.news(player, data)
+		if type(data.text) ~= "string" or utf8.len(data.text) == nil or utf8.len(data.text) > NEWS_LENGTH then
+			return
+		end
+		local ok, err = pcall(function()
+			local text = data.text
+			if text ~= "" then
+				text = TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
+			end
+			DataStoreService:GetDataStore(SWITCH_STORE):SetAsync(NEWS_KEY, text)
+			news = if text ~= "" then text else nil
+		end)
+		if ok then
+			pcall(function()
+				MessagingService:PublishAsync(NEWS_TOPIC, "new")
+			end)
+		else
+			warn("[HABLOX] News: " .. tostring(err))
+		end
+		notice(player, if ok then "staff.newsSaved" else "staff.failed")
 	end
 
 	-- A user id from a name typed by the founder (for people who aren't here).

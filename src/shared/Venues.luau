@@ -23,6 +23,7 @@ export type Style = {
 	floorKit: ((x: number, y: number, h: number) -> (WallKit?, number))?, -- shapes on a tile, and their turn
 	floor: (x: number, y: number, h: number) -> (number, string), -- colour and material
 	sign: { side: string, at: number, y: number, kit: WallKit }?, -- at = its middle, in tiles
+	outdoors: boolean?, -- low walls all round, and the city beyond them (client/Skyline)
 }
 export type Venue = {
 	key: string,
@@ -121,6 +122,96 @@ Venues.STYLES = {
 			{ "vsignArcadeFrame", 0xffd23a, "Neon" },
 		} },
 	},
+	garden = {
+		height = 14,
+		fill = 0xbfe6f2,
+		trim = 0xb9785a,
+		line = 0xf7f3e8,
+		tile = {
+			{ "vwGarBack", 0xc4ecfa, "SmoothPlastic" },
+			{ "vwGarBase", 0xc98a63, "SmoothPlastic" },
+			{ "vwGarFrame", 0xfaf6ec, "SmoothPlastic" },
+			{ "vwGarGlass", 0xd9f5ff, "SmoothPlastic" },
+		},
+		overDoor = {},
+		extras = { { every = 3, from = 1, kit = { { "vwGarIvy", 0x5aa653, "SmoothPlastic" } } } },
+		floor = function(x, y)
+			return if (x + y) % 2 == 0 then 0x86c866 else 0x7dc05e, "SmoothPlastic"
+		end,
+		floorKit = function(x, y)
+			-- a path from the elevator, and a ring of stones round the tree
+			local path = y == 2 or ((x == 7 or x == 8) and (y == 3 or y == 4)) or (x >= 6 and x <= 9 and y >= 5 and y <= 8)
+			if path then
+				return { { "vfPaving", 0xe6d8bc, "SmoothPlastic" } }, (x * 3 + y) % 4
+			end
+			local mix = (x * 5 + y * 11 + x * y) % 4
+			local kit: WallKit? = if mix == 0 then { { "vfGrass", 0x5aa64a, "SmoothPlastic" }, { "vfDaisy", 0xffffff, "SmoothPlastic" } } elseif mix == 2 then { { "vfGrass", 0x5aa64a, "SmoothPlastic" } } else nil
+			return kit, (x + y * 3) % 4
+		end,
+		sign = { side = "z", at = 7.5, y = 11.2, kit = {
+			{ "vsignGardenBoard", 0x1f5238, "SmoothPlastic" },
+			{ "vsignGardenText", 0xfff0c8, "SmoothPlastic" },
+		} },
+	},
+	gallery = {
+		height = 14,
+		fill = 0x8c4452,
+		trim = 0x6a3f26,
+		line = 0xe0b042,
+		tile = {
+			{ "vwGalBack", 0x8c4452, "SmoothPlastic" },
+			{ "vwGalPanel", 0xf4ead8, "SmoothPlastic" },
+			{ "vwGalRail", 0xe0b042, "SmoothPlastic" },
+		},
+		overDoor = { { "vwGalRail", 0xe0b042, "SmoothPlastic" } },
+		floor = function(x, y)
+			return if (x + y) % 2 == 0 then 0xb57c4a else 0xa66f40, "WoodPlanks"
+		end,
+		sign = { side = "x", at = 7, y = 8, kit = { { "vsignGalleryText", 0xffdf9a, "Neon" } } },
+	},
+	cinema = {
+		height = 14,
+		fill = 0x4a1826,
+		trim = 0x4a1826,
+		line = 0xe0b042,
+		tile = {
+			{ "vwCinBack", 0x4a1826, "SmoothPlastic" },
+			{ "vwCinDrape", 0xb02a3c, "Fabric" },
+			{ "vwCinGold", 0xe0b042, "SmoothPlastic" },
+		},
+		overDoor = {},
+		extras = { { on = { x = { 1, 3, 11 }, z = { 1, 14 } }, kit = {
+			{ "cLampGold", 0xe0b042, "SmoothPlastic" },
+			{ "cLampGlow", 0xffe2ae, "Neon", 12 },
+		} } },
+		floor = function(x, y, h)
+			local aisle = x == 7 or x == 8
+			return if aisle then 0xb03044 elseif (x + y) % 2 == 0 then 0x4a2c4a else 0x432843, "Fabric"
+		end,
+		sign = { side = "x", at = 8, y = 10.2, kit = {
+			{ "vsignCinemaBoard", 0x2a1420, "SmoothPlastic" },
+			{ "vsignCinemaText", 0xffb43a, "Neon" },
+			{ "vsignCinemaBulbs", 0xfff2c2, "Neon" },
+		} },
+	},
+	roof = {
+		height = 3,
+		outdoors = true,
+		fill = 0x8a4a3a,
+		trim = 0x8a4a3a,
+		line = 0xffd98a,
+		lineGlows = true,
+		tile = {
+			{ "vwRoofBrick", 0xa85a44, "SmoothPlastic" },
+			{ "vwRoofCap", 0xe0d4be, "SmoothPlastic" },
+			{ "vwRoofLight", 0xffd98a, "Neon" },
+		},
+		overDoor = { { "rHut", 0x9c5440, "SmoothPlastic" }, { "rHutRoof", 0x4a4c5a, "SmoothPlastic" } },
+		floor = function(x, y)
+			return if y % 2 == 0 then 0x9a6a44 else 0x8f613d, "WoodPlanks"
+		end,
+		sign = { side = "z", at = 4.5, y = 1.45, kit = { { "vsignRoofText", 0xff8ab0, "Neon" } } },
+	},
 } :: { [string]: Style }
 
 -- A flat floor of "0", with a raised block ("1").
@@ -159,6 +250,57 @@ for _, y in ipairs({ 4, 7, 10 }) do
 	table.insert(dance, { "vtable", 14, y, 0 })
 	table.insert(dance, { "glowcube", 13, y, 0 })
 	table.insert(dance, { "glowcube", 15, y, 0 })
+end
+
+local garden: { { any } } = {
+	-- along the glass
+	{ "gbed", 2, 0, 1 },
+	{ "ghedge", 4, 0, 1 },
+	{ "gbed", 9, 0, 1 },
+	{ "gserver", 14, 1, 1 },
+	{ "gcart", 11, 1, 1 },
+	{ "fernstand", 0, 4, 0 },
+	{ "gswing", 0, 5, 0 },
+	{ "fernstand", 0, 8, 0 },
+	{ "gswing", 0, 9, 0 },
+	{ "gbed", 0, 12, 0 },
+	-- the blossom tree, and the pond
+	{ "gtree", 7, 6, 0 },
+	{ "gpond", 12, 9, 0 },
+	{ "birdbath", 11, 12, 0 },
+	{ "planterbench", 10, 4, 1 },
+	-- hedges on the sunny sides
+	{ "ghedge", 15, 3, 0 },
+	{ "gbed", 15, 6, 0 },
+	{ "ghedge", 15, 10, 0 },
+	{ "ghedge", 2, 13, 1 },
+	{ "gbed", 5, 13, 1 },
+	{ "ghedge", 8, 13, 1 },
+	{ "gbed", 12, 13, 1 },
+}
+for _, at in ipairs({ { 3, 5 }, { 3, 10 }, { 8, 11 }, { 12, 6 } }) do
+	table.insert(garden, { "bistrotable", at[1], at[2], 0 })
+	table.insert(garden, { "bistrochair", at[1] - 1, at[2], 0 })
+	table.insert(garden, { "bistrochair", at[1] + 1, at[2], 2 })
+end
+
+local cinema: { { any } } = {
+	{ "cscreen", 4, 0, 1 },
+	{ "cposter", 0, 4, 0 },
+	{ "cpostercat", 0, 5, 0 },
+	{ "csnackman", 15, 2, 2 },
+	{ "csnack", 14, 2, 2 },
+	{ "cprojector", 7, 13, 3 },
+}
+for _, y in ipairs({ 6, 8, 10, 12 }) do
+	for _, x in ipairs({ 2, 3, 4, 5, 6, 9, 10, 11, 12, 13 }) do
+		table.insert(cinema, { "cseat", x, y, 3 })
+	end
+end
+-- Each row of seats stands one step higher than the one in front.
+local tiers: { string } = {}
+for y = 0, 13 do
+	table.insert(tiers, string.rep(tostring(math.clamp((y - 5) // 2, 0, 3)), 16))
 end
 
 Venues.LIST = {
@@ -259,6 +401,107 @@ Venues.LIST = {
 		},
 		vibe = { mood = "arcade", song = "mix:retro", fx = {} },
 	},
+	{
+		key = "garden",
+		id = "venue:garden",
+		layout = {
+			name = "Garden cafe",
+			heightmap = map(16, 14, 99, 99, 0),
+			door = { x = 0, y = 2 },
+			doors = { { x = 0, y = 2, wall = "x", to = 0, kind = "lift" } },
+			style = "garden",
+		},
+		furniture = garden,
+		vibe = { mood = "garden", song = "mix:chill", fx = {} },
+	},
+	{
+		key = "gallery",
+		id = "venue:gallery",
+		layout = {
+			name = "Gallery",
+			heightmap = map(14, 12, 99, 99, 0),
+			door = { x = 0, y = 1 },
+			doors = { { x = 0, y = 1, wall = "x", to = 0, kind = "lift" } },
+			style = "gallery",
+		},
+		-- (the pictures are hung in this order: first place first)
+		furniture = {
+			{ "gframe", 5, 0, 1 },
+			{ "gframe", 8, 0, 1 },
+			{ "gframe", 2, 0, 1 },
+			{ "gframe", 11, 0, 1 },
+			{ "gframe", 0, 3, 0 },
+			{ "gframe", 0, 9, 0 },
+			{ "ground", 3, 4, 0 },
+			{ "ground", 9, 4, 0 },
+			{ "ground", 3, 8, 0 },
+			{ "ground", 9, 8, 0 },
+			{ "gcat", 6, 5, 0 },
+			{ "gknot", 7, 9, 0 },
+			{ "gguide", 12, 2, 1 },
+			{ "palm", 13, 0, 0 },
+			{ "palm", 0, 11, 0 },
+			{ "palm", 13, 11, 0 },
+		},
+		vibe = { mood = "gallery", song = "mix:classical", fx = {} },
+	},
+	{
+		key = "cinema",
+		id = "venue:cinema",
+		layout = {
+			name = "Cinema",
+			heightmap = tiers,
+			door = { x = 0, y = 2 },
+			doors = { { x = 0, y = 2, wall = "x", to = 0, kind = "lift" } },
+			style = "cinema",
+		},
+		furniture = cinema,
+		vibe = { mood = "cinema", song = "mix:classical", fx = {} },
+	},
+	{
+		key = "roof",
+		id = "venue:roof",
+		layout = {
+			name = "Rooftop",
+			heightmap = map(16, 14, 99, 99, 0),
+			door = { x = 0, y = 2 },
+			doors = { { x = 0, y = 2, wall = "x", to = 0, kind = "lift" } },
+			rugs = { { x = 5.5, y = 4.5, w = 5, d = 5, kind = "rugRed" } },
+			style = "roof",
+		},
+		furniture = {
+			{ "gserver", 14, 1, 1 },
+			{ "gcart", 11, 1, 1 },
+			{ "rgrass", 7, 0, 1 },
+			{ "rgrass", 9, 0, 1 },
+			{ "rhotel", 0, 5, 0 },
+			{ "rgrass", 0, 7, 0 },
+			{ "rgrass", 0, 9, 0 },
+			-- round the fire
+			{ "rfire", 7, 6, 0 },
+			{ "sofaOlive", 7, 4, 1 },
+			{ "sofaOlive", 7, 9, 3 },
+			{ "sofaOlive", 5, 6, 0 },
+			{ "sofaOlive", 10, 6, 2 },
+			-- long chairs with a view
+			{ "rlounger", 13, 4, 0 },
+			{ "rlounger", 13, 6, 0 },
+			{ "rscope", 15, 8, 0 },
+			{ "rlounger", 13, 10, 0 },
+			{ "vtable", 13, 5, 0 },
+			-- lights on a string
+			{ "rstring", 2, 13, 1 },
+			{ "rstring", 4, 13, 1 },
+			{ "rstring", 6, 13, 1 },
+			{ "rstring", 8, 13, 1 },
+			{ "rstring", 10, 13, 1 },
+			{ "rgrass", 13, 13, 1 },
+			{ "vtable", 3, 10, 0 },
+			{ "chairMustard", 2, 10, 0 },
+			{ "chairMustard", 4, 10, 2 },
+		},
+		vibe = { mood = "rooftop", song = "mix:cafe", fx = {} },
+	},
 } :: { Venue }
 
 local byId: { [string]: Venue } = {}
@@ -270,7 +513,7 @@ function Venues.get(id: any): Venue?
 	return if type(id) == "string" then byId[id] else nil
 end
 
--- The drinks of the juice lounge. kit = Blender parts around the middle of
+-- Drinks and snacks. kit = Blender parts around the middle of
 -- the glass: { mesh, colour, material, see-through? }.
 local function shake(colour: number)
 	return {
@@ -292,6 +535,9 @@ end
 local function mug(cup: number, top: number)
 	return { { "dMugCup", cup, "SmoothPlastic" }, { "dMugFoam", top, "SmoothPlastic" } }
 end
+local function tub(paper: number, corn: number)
+	return { { "dTubPaper", paper, "SmoothPlastic" }, { "dTubStripes", 0xfff8ec, "SmoothPlastic" }, { "dTubCorn", corn, "SmoothPlastic" } }
+end
 Venues.DRINKS = {
 	{ id = "strawberry", kit = shake(0xff8fb4) },
 	{ id = "chocolate", kit = shake(0x8a5232) },
@@ -301,8 +547,20 @@ Venues.DRINKS = {
 	{ id = "cocoa", kit = mug(0xd2463c, 0xfff4e4) },
 	{ id = "coffee", kit = mug(0x3fb8ad, 0xd9b48a) },
 	{ id = "cola", kit = fizz(0x6a2c20, 0x8a3c28, 0xa6d94a) }, -- from the vending machine
-} :: { { id: string, kit: { { any } } } }
-Venues.MENU = 7 -- how many of them the lounge serves
+	{ id = "peach", kit = fizz(0xffb27a, 0xffd2a8, 0xff8a5a) },
+	{ id = "mint", kit = fizz(0x8fe0b0, 0xc8f4d8, 0xa6d94a) },
+	{ id = "mango", kit = shake(0xffb63a) },
+	{ id = "tea", kit = mug(0x8fb8e0, 0xb86a34) },
+	{ id = "popcorn", kit = tub(0xe03a4a, 0xffefb8), food = true },
+	{ id = "caramel", kit = tub(0x8a5232, 0xe0a04a), food = true },
+	{ id = "party", kit = tub(0x46b8dc, 0xff9ac0), food = true },
+} :: { { id: string, kit: { { any } }, food: boolean? } }
+-- Who serves what: by counter, the person behind it and the menu.
+Venues.SERVE = {
+	vcounter = { staff = "vserver", menu = { "strawberry", "chocolate", "rainbow", "lemon", "berry", "cocoa", "coffee" } },
+	gcart = { staff = "gserver", menu = { "peach", "mint", "mango", "tea", "lemon", "strawberry", "coffee" } },
+	csnack = { staff = "csnackman", menu = { "popcorn", "caramel", "party", "cola", "rainbow" } },
+} :: { [string]: { staff: string, menu: { string } } }
 Venues.SIPS = 6 -- in one drink
 
 function Venues.drink(id: any): any

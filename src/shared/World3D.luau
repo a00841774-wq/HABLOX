@@ -69,7 +69,7 @@ end
 
 -- Rooms with four whole walls. Each screen hides the two nearest the camera.
 function World3D.walledIn(name: string?): boolean
-	return name == "lobby" or (name ~= nil and Venues.STYLES[name] ~= nil)
+	return name == "lobby" or (name ~= nil and Venues.STYLES[name] ~= nil and not Venues.STYLES[name].outdoors)
 end
 local PLAIN_WALL, PLAIN_TRIM = Color3.fromRGB(226, 220, 210), Color3.fromRGB(250, 246, 238)
 local PLAIN_FLOOR = { color = Color3.fromRGB(196, 170, 138), alt = Color3.fromRGB(190, 164, 132), material = Enum.Material.SmoothPlastic }
@@ -636,7 +636,9 @@ local function venueTile(parent: Instance, side: string, far: boolean, plane: nu
 	if lift then
 		wallPiece(parent, side, plane, a0, a0 + T, bottom, y0, 0.8, 0, SLAB_COLOR)
 		liftTile(parent, side, plane, a0, y0)
-		wallPiece(parent, side, plane, a0, a0 + T, y0 + 8, wallTop, 0.8, 0, hexColor(look.fill))
+		if wallTop > y0 + 8 then
+			wallPiece(parent, side, plane, a0, a0 + T, y0 + 8, wallTop, 0.8, 0, hexColor(look.fill))
+		end
 		lay(look.overDoor)
 		return
 	end
@@ -914,7 +916,7 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 
 	-- The lobby is a whole room: it has all four walls. The ones nearest the
 	-- camera are hidden on each screen, and a low wall shows where they stand.
-	if World3D.walledIn(grid.style) then
+	if World3D.walledIn(grid.style) or style.venue then
 		local W, D = grid.width, grid.depth
 		local venue = style.venue
 		local lowColor, lineColor = if venue then hexColor(venue.trim) else OLD_WOOD, if venue then hexColor(venue.line) else BRASS
@@ -942,11 +944,15 @@ function World3D.buildRoom(grid: RoomGrid.Grid): Model
 		for _, at in ipairs({ { W, 0, farX }, { 0, D, farZ }, { W, D, farX }, { W, D, farZ } }) do
 			part("Post", Vector3.new(1.1, wallTop + 0.45 - bottom, 1.1), Vector3.new(O.X + at[1] * T + (if at[1] > 0 then 0.4 else -0.4), (wallTop + 0.45 + bottom) / 2, O.Z + at[2] * T + (if at[2] > 0 then 0.4 else -0.4)), lowColor, at[3], Enum.Material.Wood).CanQuery = false
 		end
+		-- (outdoors the walls are low already)
 		local low = Instance.new("Folder")
 		low.Name = "LowWalls"
 		low.Parent = model
 		-- (runs of tiles at one height share one piece)
 		local function lowRun(side: string, far: boolean, n: number, topAt: (number) -> number?)
+			if venue and venue.outdoors then
+				return
+			end
 			local from, h = 0, topAt(0)
 			for i = 1, n do
 				local now = if i < n then topAt(i) else nil
@@ -1211,7 +1217,7 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		* CFrame.new(-def.footprint.w * T / 2, 0, -def.footprint.d * T / 2)
 	local lights = 0
 	for i, k in ipairs(kit) do
-		local p = Meshes.place(model, k[1], if k[7] then at * CFrame.new(k[7]) else at) :: MeshPart
+		local p = Meshes.place(model, k[1], if k[7] then at * CFrame.new(k[7]) * CFrame.Angles(0, k[8] or 0, 0) else at) :: MeshPart
 		local material = materialNamed(k[3])
 		-- Flags, several allowed ("hue bob"): clear, bob, twinkle, sway, dance,
 		-- on / screen (lit only while switched on), hue (takes the colour the
@@ -1768,9 +1774,19 @@ end
 
 -- Where someone sits on a seat's tile: on top of the cushion, in front of
 -- the backrest.
-function World3D.seatSpot(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, z: number?): Vector3
+-- The seat this person is on looks this way. (A round sofa looks outwards.)
+function World3D.seatLook(item: any, x: number, y: number): Vector3
+	local def = Furniture.defs[item.type]
+	if def and def.seatOut then
+		local w, d = Furniture.footprint(def, item.rot)
+		return Vector3.new(x + 0.5 - item.x - w / 2, 0, y + 0.5 - item.y - d / 2).Unit
+	end
+	return FACING[item.rot]
+end
+
+function World3D.seatSpot(grid: RoomGrid.Grid, typeId: string, x: number, y: number, rot: number, z: number?, look: Vector3?): Vector3
 	local def = Furniture.defs[typeId]
-	return World3D.tileCenter(grid, x, y) + Vector3.new(0, (def.seatHeight + (z or 0)) * World3D.PIXEL, 0) + FACING[rot] * (def.seatForward or 0)
+	return World3D.tileCenter(grid, x, y) + Vector3.new(0, (def.seatHeight + (z or 0)) * World3D.PIXEL, 0) + (look or FACING[rot]) * (def.seatForward or 0)
 end
 
 -- Makes a model see-through (for the placing preview).

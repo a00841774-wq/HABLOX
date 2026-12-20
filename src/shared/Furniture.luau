@@ -21,6 +21,7 @@ export type Def = {
 	walkable: boolean, -- can avatars stand on / walk through it
 	seat: boolean, -- avatars sit when they stop on it
 	seatHeight: number, -- art pixels above the floor when sitting
+	seatOut: boolean?, -- a round sofa: everybody looks away from its middle
 	seatForward: number?, -- studs in front of the tile's middle, clear of the back cushion
 	toggle: boolean, -- "Use" switches state between 0 and 1
 	use: string?, -- what the Use button does: "sit", "toggle", "roll", "teleport", "vend"
@@ -2998,7 +2999,72 @@ do
 	venue("vkeeper", "Arcade Keeper", 1, 4, {
 		{ "vplushShelf", WALNUT, "Wood" }, { "vplushA", 0xff9ac0, "Fabric" }, { "vplushB", 0x7ad0ff, "Fabric" }, { "vplushC", 0xffd23a, "Fabric" }, { "vplushFaces", 0x222226, "SmoothPlastic" },
 	})
+	-- The garden cafe.
+	local LEAFY = 0x5aa653
+	venue("gtree", "Blossom Tree", 2, 2, {
+		{ "gTreeBed", 0xe0d0b0, "SmoothPlastic" }, { "gTreeSoil", 0x5a3d2b, "SmoothPlastic" }, { "gTreeTrunk", 0x8a5a3a, "Wood" }, { "gTreeLeaves", 0xffa8c8, "SmoothPlastic" }, { "gTreeBloom", 0xfff0f5, "SmoothPlastic" },
+	})
+	venue("ghedge", "Hedge", 1, 2, { { "gHedgeBox", 0xc98450, "Wood" }, { "gHedgeLeaves", LEAFY, "SmoothPlastic" } })
+	venue("gbed", "Flower Bed", 1, 2, {
+		{ "gHedgeBox", 0xc98450, "Wood" }, { "gBedSoil", 0x5a3d2b, "SmoothPlastic" }, { "gBedLeaves", LEAFY, "SmoothPlastic" }, { "gBedStems", 0xffd23a, "SmoothPlastic" },
+		{ "gBedBloomA", 0xff5f8a, "SmoothPlastic" }, { "gBedBloomB", 0xffffff, "SmoothPlastic" },
+	})
+	venue("gswing", "Garden Swing", 1, 3, {
+		{ "gSwingFrame", 0xfaf6ec, "Wood" }, { "gSwingSeat", 0xb57c4a, "Wood" }, { "gSwingRopes", 0xe8d8b8, "Fabric" }, { "gSwingCushion", 0xffc84a, "Fabric" }, { "gSwingLeaves", LEAFY, "SmoothPlastic" },
+	}, { walkable = true, seat = true, seatHeight = 14, seatForward = 0.3, use = "sit" })
+	venue("gcart", "Garden Cart", 1, 3, {
+		{ "gCartWood", 0x9c6b43, "Wood" }, { "gCartTop", 0xfaf0dc, "SmoothPlastic" }, { "gCartAwningA", 0xff6f91, "Fabric" }, { "gCartAwningB", 0xfff8ec, "Fabric" }, { "gCartWheels", 0x6b4630, "Wood" },
+		{ "gCartJars", 0xffa742, "SmoothPlastic" }, { "gCartFruit", 0xffd23a, "SmoothPlastic" },
+	}, { use = "serve", useLabel = "Order a drink" })
+	venue("gpond", "Lily Pond", 2, 2, {
+		{ "gPondStones", 0xc4beb0, "SmoothPlastic" }, { "gPondWater", 0x5cc4dc, "SmoothPlastic" }, { "gPondLily", LEAFY, "SmoothPlastic" }, { "gPondBloom", 0xffb8d2, "SmoothPlastic" },
+	})
+	-- The gallery. client/Gallery hangs the pictures.
+	venue("gframe", "Picture Frame", 1, 2, {
+		{ "gFrameBack", 0x2a2430, "SmoothPlastic" }, { "gFrameGold", BRASSY, "SmoothPlastic" }, { "gFrameLamp", 0xf0cc70, "SmoothPlastic" }, { "gFramePlaque", 0x3a2a24, "SmoothPlastic" },
+	}, { walkable = true, use = "picture", useLabel = "Look" })
+	venue("ground", "Round Sofa", 2, 2, {
+		{ "gRoundBase", WALNUT_DARK, "Wood" }, { "gRoundSeat", TEAL, "Fabric" }, { "gRoundBack", 0x2f9a90, "Fabric" }, { "gRoundVase", MARBLY, "SmoothPlastic" }, { "gRoundPlant", LEAFY, "SmoothPlastic" },
+	}, { walkable = true, seat = true, seatHeight = 12, seatForward = -0.2, seatOut = true, use = "sit" })
+	venue("gcat", "Proud Cat", 1, 1, { { "gPedestal", MARBLY, "Marble" }, { "gStatueCat", BRASSY, "SmoothPlastic" } })
+	venue("gknot", "Golden Knot", 1, 1, { { "gPedestal", MARBLY, "Marble" }, { "gStatueKnot", HOT, "SmoothPlastic" } })
+	-- The cinema. client/Cinema runs the show.
+	venue("cscreen", "Big Screen", 1, 8, {
+		{ "cScreenFrame", 0x2a1420, "SmoothPlastic" }, { "cScreenCloth", 0x101018, "SmoothPlastic" }, { "cScreenCurtain", 0xc22a3c, "Fabric" }, { "cScreenFringe", BRASSY, "SmoothPlastic" },
+	}, { use = "watch", useLabel = "Watch the show" })
+	venue("cseat", "Cinema Seat", 1, 1, { { "cSeatBody", 0x3a2030, "SmoothPlastic" }, { "cSeatCushion", 0xd2344a, "Fabric" }, { "cSeatGold", BRASSY, "SmoothPlastic" } },
+		{ walkable = true, seat = true, seatHeight = 12, seatForward = 0.3, use = "sit" })
+	venue("cprojector", "Old Projector", 1, 1, {
+		{ "cProjStand", WALNUT_DARK, "Wood" }, { "cProjBody", 0x5a5c6a, "SmoothPlastic" }, { "cProjReels", 0x9a9cac, "SmoothPlastic" }, { "cProjLens", 0xfff2c2, "Neon" },
+	})
+	local bulbs = { "cPosterBulbs", 0xffe2ae, "Neon", "twinkle" }
+	venue("cposter", "Night Poster", 1, 1, {
+		{ "cPosterFrame", BRASSY, "SmoothPlastic" }, { "cPosterSheet", 0x35489a, "SmoothPlastic" }, bulbs, { "cPosterMoon", 0xfff2c2, "SmoothPlastic" }, { "cPosterTown", 0x151c44, "SmoothPlastic" },
+	}, { walkable = true })
+	venue("cpostercat", "Cat Poster", 1, 1, {
+		{ "cPosterFrame", BRASSY, "SmoothPlastic" }, { "cPosterSheet", 0xff8a5a, "SmoothPlastic" }, bulbs, { "cPosterCat", 0x2a1c28, "SmoothPlastic" },
+	}, { walkable = true })
+	venue("csnack", "Popcorn Stand", 1, 3, {
+		{ "cSnackBody", RED, "SmoothPlastic" }, { "cSnackStripes", 0xfff8ec, "SmoothPlastic" }, { "cSnackTop", BRASSY, "SmoothPlastic" }, { "cSnackGlass", 0xe6f6ff, "Glass", "clear" },
+		{ "cSnackCorn", 0xffefb8, "SmoothPlastic" }, { "cSnackSign", 0xfff8ec, "Neon" }, { "cSnackTubs", RED, "SmoothPlastic" }, { "cSnackTubCorn", 0xffefb8, "SmoothPlastic" },
+	}, { use = "serve", useLabel = "Get popcorn" })
+	-- The rooftop.
+	venue("rfire", "Fire Bowl", 2, 2, {
+		{ "rFireBowl", 0x6a6a76, "SmoothPlastic" }, { "rFireStones", 0x2e2c34, "SmoothPlastic" }, { "rFireRed", 0xff6a2a, "Neon", "sway" }, { "rFireGold", 0xffd04a, "Neon", "sway" },
+	})
+	local turn, over = math.pi / 2, Vector3.new(0, 0, 4) -- (drawn lying the other way)
+	venue("rlounger", "Long Chair", 2, 1, {
+		{ "rLoungeWood", 0xb57c4a, "Wood", nil, nil, nil, over, turn }, { "rLoungeBack", 0xb57c4a, "Wood", nil, nil, nil, over, turn }, { "rLoungePad", 0xfaf0dc, "Fabric", nil, nil, nil, over, turn },
+	}, { walkable = true, seat = true, seatHeight = 11, seatForward = 0, use = "sit" })
+	venue("rstring", "String Lights", 1, 2, { { "rStringPosts", 0x3a3a48, "SmoothPlastic" }, { "rStringWire", 0x3a3a48, "SmoothPlastic" }, { "rStringBulbs", 0xffd98a, "Neon", "twinkle" } })
+	venue("rscope", "Telescope", 1, 1, { { "rScopeLegs", WALNUT_DARK, "Wood" }, { "rScopeTube", 0x35589a, "SmoothPlastic" }, { "rScopeBrass", BRASSY, "SmoothPlastic" } },
+		{ use = "stargaze", useLabel = "Look at the city" })
+	venue("rgrass", "Tall Grass", 1, 2, { { "rPlanter", 0x4a4c5a, "SmoothPlastic" }, { "rPlanterGrass", 0x8fc46a, "SmoothPlastic", "sway" } })
+	venue("rhotel", "Hotel Sign", 1, 1, { { "rSignFrame", 0x2a2a36, "SmoothPlastic" }, { "rSignText", 0xff5a7a, "Neon" }, { "rSignLine", 0xffd04a, "Neon", "twinkle" } })
 	-- Where the staff stand (server/Crew adds the person).
+	venue("gserver", "Garden Server", 1, 1, {}, { use = "serve", useLabel = "Order a drink" })
+	venue("csnackman", "Popcorn Seller", 1, 3, {}, { use = "serve", useLabel = "Get popcorn" })
+	venue("gguide", "Gallery Guide", 1, 1, {})
 	venue("vdj", "DJ", 1, 2, {})
 	venue("vserver", "Juice Maker", 1, 5, {}, { use = "serve", useLabel = "Order a drink" })
 	venue("vpianist", "Pianist", 1, 2, {
