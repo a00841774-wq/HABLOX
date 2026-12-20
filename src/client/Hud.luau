@@ -550,6 +550,8 @@ local function closeWindows(except: Frame?)
 end
 
 -- The phone came out: the windows step aside for it.
+Hud.setSeason = (function() end) :: (n: number?) -> () -- (filled in with the goals)
+
 function Hud.clearWindows()
 	closeWindows()
 end
@@ -2678,6 +2680,23 @@ function Hud.build(gui: ScreenGui, cb)
 		hideTip(sparkle)
 		Hud.toast(Text.get(if calm then "goal.effectsCalm" else "goal.effectsFull"))
 	end)
+	-- The season's free rewards; a badge counts those that are ready.
+	local seasonButton = goalButton(0, "star", "tip.season", "goal.season", function()
+		callbacks.onSeason()
+	end)
+	local flake = Glyphs.make("snowflake", 1)
+	flake.Position = UDim2.new(0.5, 0, 0.5, -7);
+	(seasonButton:FindFirstChild("Icon") :: ImageLabel).ImageTransparency = 1
+	flake.Parent = seasonButton
+	local ready = taskBadge:Clone()
+	ready.Size = UDim2.fromOffset(18, 15)
+	ready.Parent = seasonButton
+	seasonButton.Visible = false
+	Hud.setSeason = function(n: number?)
+		seasonButton.Visible = n ~= nil
+		ready.Visible = n ~= nil and n > 0
+		ready.Text = tostring(n)
+	end
 	table.insert(playOnly, goals) -- while editing, only the editing tools show
 
 	testButton = iconButton("gift", Text.get("tip.founder"), "below", 32, function()

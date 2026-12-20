@@ -48,6 +48,7 @@ local Places = {
 	goals = require(script.Parent.Goals),
 	pets = require(script.Parent.Pets),
 	stay = require(script.Parent.StayCard),
+	season = require(script.Parent.Season),
 	helping = require(script.Parent.Helping),
 	hunt = require(script.Parent.Hunt),
 	askGoals = function() end, -- asks the server again, set below
@@ -1158,6 +1159,8 @@ do
 		Feel.play("ui")
 		if goal.kind == "level" or goal.kind == "designer" then
 			Hud.openLevel("level")
+		elseif goal.kind == "season" then
+			Places.season.show()
 		elseif goal.kind == "theme" then
 			send("top")
 		else
@@ -1176,6 +1179,28 @@ end
 function handlers.designer(rank)
 	Feel.play("rare")
 	Hud.celebrate(Text.get("designer." .. rank), Text.get("designer.up"))
+end
+
+-- The season (shared/Season): how far we are, and a reward handed over.
+function handlers.season(data)
+	Places.season.set(data)
+end
+function handlers.seasonGot(reward)
+	if reward.crate then
+		Places.season.close() -- (the crate opens on the whole screen)
+		return
+	end
+	Feel.play("rare")
+	if reward.piece then
+		Places.season.close()
+		Hud.showReveal(reward.piece, true)
+		Hud.celebrate(Furniture.defs[reward.piece].name, Text.get("season.piece"))
+	else
+		Hud.toast(Text.get("season.gotMonies", { n = reward.monies }))
+	end
+end
+Places.season.onTake = function()
+	send("seasonTake")
 end
 
 function handlers.goals(list)
@@ -2113,6 +2138,15 @@ Hud.build(gui, {
 		Phone.show(false)
 		Places.pets.close()
 		Places.stay.close()
+		Places.season.close()
+	end,
+	onSeason = function()
+		Feel.play("ui")
+		if Places.season.isOpen() then
+			Places.season.close()
+		else
+			Places.season.show()
+		end
 	end,
 	onStayCard = function(days: number)
 		Places.stay.show(days)

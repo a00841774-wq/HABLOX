@@ -451,6 +451,19 @@ local function packs(prefix: string, piece: (Canvas, number, number, number) -> 
 	end
 end
 packs("pack_monies", coin, "y")
+-- The winter season: a snowflake.
+DRAW.snowflake = function(c)
+	for k = 0, 5 do
+		local a = k * math.pi / 3
+		local dx, dy = math.sin(a), -math.cos(a)
+		L(c, 15, 15, 15 + dx * 13, 15 + dy * 13, "b", 2)
+		for _, side in ipairs({ -1, 1 }) do
+			local b = a + side * math.pi / 3
+			L(c, 15 + dx * 8, 15 + dy * 8, 15 + dx * 8 + math.sin(b) * 4, 15 + dy * 8 - math.cos(b) * 4, "s", 2)
+		end
+	end
+	D(c, 15.5, 15.5, 2, "w")
+end
 packs("pack_habloxs", gem, "v")
 
 local function shade(color: Color3, by: number): Color3

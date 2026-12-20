@@ -79,6 +79,10 @@ function Goals.of(player: Player, theme: number?): ({ Goal }, number?)
 	if theme and theme > 0 then
 		table.insert(list, { kind = "theme", id = Theme.now(os.time()).name, n = theme, all = Theme.NEED })
 	end
+	local reward, done, whole = require(script.Parent.Season).next(data)
+	if reward then
+		table.insert(list, { kind = "season", id = tostring(reward), n = done, all = whole })
+	end
 	local step = Sets.MILESTONES[(data.foundPaid or 0) + 1]
 	if step then
 		table.insert(list, { kind = "book", id = tostring(step[2]), n = count, all = step[1] })

@@ -1324,7 +1324,7 @@ end
 -- listed get a quiet golden glint.
 local EFFECT: { [string]: string } = {
 	toyduck = "bubbles", harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
-	arcade = "pixels", aquarium = "bubbles", crystaltree = "snow", fountain = "mist",
+	wintrophy = "snow", arcade = "pixels", aquarium = "bubbles", crystaltree = "snow", fountain = "mist",
 	skyballoon = "flame", galaxyorb = "galaxy", throne = "royal",
 	starclock = "dust", raincloud = "rain", emberegg = "embers",
 }

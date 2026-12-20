@@ -111,6 +111,8 @@ local OF: { [string]: string } = {
 	toyblock = "common", toyrug = "common", toyring = "uncommon", toychest = "uncommon", toyhorse = "uncommon", toyrobot = "rare", toyjack = "rare", toyhouse = "rare", toynut = "rare", toysofa = "epic", toytrain = "epic", toyduck = "legendary",
 	-- Bakery (arrives on a Friday).
 	bakcup = "common", bakrug = "common", bakcookie = "common", baktoast = "uncommon", bakdonut = "uncommon", bakmix = "uncommon", bakginger = "uncommon", baksofa = "rare", bakcake = "rare", bakrack = "rare", bakcase = "epic", bakoven = "epic",
+	-- The winter season's rewards (never sold, never in a crate).
+	winowl = "rare", winfish = "rare", winsleigh = "epic", winaurora = "epic", wintrophy = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

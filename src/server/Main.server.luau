@@ -1686,6 +1686,7 @@ local function giveXp(player: Player, amount: number)
 	local before = Levels.at(profile.data.xp or 0)
 	profile.data.xp = (profile.data.xp or 0) + amount
 	profile.dirty = true
+	require(script.Parent.Season).add(player, amount)
 	local now = Levels.at(profile.data.xp)
 	for level = before + 1, now do
 		local monies = Levels.monies(level)
@@ -3698,6 +3699,19 @@ require(script.Parent.Pets).install(actions :: any, remote, {
 	end,
 })
 
+require(script.Parent.Season).install(actions :: any, {
+	remote = remote,
+	notice = notice,
+	giveCoins = giveCoins,
+	sendBag = sendBag,
+	sendGoals = function(player: Player)
+		actions.goals(player)
+	end,
+	freeCrate = function(player: Player, crateId: string)
+		freeCrate(player, crateId)
+	end,
+})
+
 require(script.Parent.OpenHouse).install(actions :: any, {
 	remote = remote,
 	notice = notice,
@@ -3880,6 +3894,7 @@ local function onPlayerAdded(player: Player)
 			sendTour(player)
 			Staff.greet(player)
 			Daily.send(player)
+			task.delay(5, require(script.Parent.Season).joined, player)
 			require(script.Parent.Passport).send(player) -- (they may have been in the lobby before the save came)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then

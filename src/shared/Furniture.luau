@@ -3177,6 +3177,25 @@ do
 	styled("bakrug", "Waffle Rug", "decor", 2, 2, 1, 1, { { "bakrugBase", 0xd0903e, "Fabric" }, { "bakrugGrid", 0xe8b868, "Fabric" }, { "bakrugSyrup", 0x9a5424, "Fabric" }, { "bakrugButter", 0xffe070, "Fabric" } }, { walkable = true, top = 1 })
 end
 
+-- The winter season's free rewards (shared/Season, tools/blender/season_sets.py).
+-- `earn` 0 = not from a level, and never sold.
+do
+	local P = "SmoothPlastic"
+	local GOLD, SNOW, WOOD = 0xf0b83a, 0xf2f8ff, 0x8a5a3c
+	styled("winowl", "Snowy Owl", "decor", 1, 1, 30, 0, { { "winowlStump", WOOD, "Wood" }, { "winowlBody", SNOW, P }, { "winowlWing", 0xb4c0d4, P }, { "winowlGold", GOLD, P }, { "winowlEye", 0x22202c, P } }, { earn = 0 })
+	styled("winfish", "Ice Fishing Hole", "decor", 2, 2, 24, 0, {
+		{ "winfishIce", 0x9ad4ee, P }, { "winfishSnow", SNOW, P }, { "winfishWater", 0x245a8c, P }, { "winfishWood", 0x9a6238, "Wood" }, { "winfishRed", 0xd0403e, P }, { "winfishFish", 0x48b0a4, P }, { "winfishLine", 0x2a2c3a, P },
+	}, { earn = 0 })
+	local sleigh = sofaSeat(12.5, 0.5)
+	sleigh.earn = 0
+	styled("winsleigh", "Grand Sleigh", "seats", 1, 2, 27, 0, { { "winsleighRed", 0xb8283a, P }, { "winsleighGold", GOLD, P }, { "winsleighCushion", 0x2f6a5c, "Fabric" }, { "winsleighFur", SNOW, "Fabric" }, { "winsleighBell", 0xffd860, P } }, sleigh)
+	styled("winaurora", "Northern Lights", "lights", 1, 2, 42, 0, {
+		{ "winauroraBase", 0x2c3450, P }, { "winauroraRock", 0x55628a, P }, { "winauroraSnow", SNOW, P }, { "winauroraTree", 0x2f7a5c, P },
+		{ "winauroraGreen", 0x1f8a52, "Neon", "on" }, { "winauroraTeal", 0x1e5c94, "Neon", "on" }, { "winauroraViolet", 0x5c2c94, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light", earn = 0 })
+	styled("wintrophy", "Winter Trophy", "decor", 1, 1, 36, 0, { { "wintrophyStone", 0x2f4a78, P }, { "wintrophyGold", GOLD, P }, { "wintrophySnow", SNOW, P }, { "wintrophyFlake", 0x8ad0f4, P, "spin" } }, { earn = 0 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
