@@ -3310,6 +3310,26 @@ do
 	styled("ghtrug", "Round Hotel Rug", "decor", 2, 2, 1, 1, { { "ghtrugRed", RED, F }, { "ghtrugGold", GOLD, F }, { "ghtrugGreen", GREEN, F } }, { walkable = true, top = 1 })
 end
 
+-- Pop Star (tools/blender/popstar_set.py): the dance stage's seats and tables, and a dressing room at home.
+do
+	local P, F, N, M = "SmoothPlastic", "Fabric", "Neon", "Metal"
+	local PURPLE, PINK, CYAN, GOLD, DARK, SILVER, SOFT = 0x6a34b8, 0xe04890, 0x2ca8d0, 0xf0b83a, 0x2c2444, 0xb4bccc, 0x584c78
+	local light = { toggle = true, use = "toggle", useLabel = "Light" }
+	styled("popsofa", "Star Sofa", "seats", 1, 2, 30, 1, { { "popsofaVelvet", PURPLE, F }, { "popsofaStar", PINK, F }, { "popsofaGold", GOLD, P } }, sofaSeat(12.7, 0.6))
+	styled("popdrum", "Drum Stool", "seats", 1, 1, 13, 1, { { "popdrumShell", PINK, P }, { "popdrumSilver", SILVER, P }, { "popdrumSeat", PURPLE, F } }, sofaSeat(12.7, 0))
+	styled("poprec", "Record Table", "tables", 1, 1, 14, 3, { { "poprecDisc", DARK, P }, { "poprecGroove", SOFT, P }, { "poprecLabel", PINK, P }, { "poprecGlow", 0x1c90c0, N }, { "poprecSilver", SILVER, P } }, { top = 14 })
+	styled("popcase", "Tour Case Table", "tables", 1, 2, 14, 1, { { "popcaseBody", PURPLE, P }, { "popcaseSilver", SILVER, P }, { "popcaseDark", DARK, P }, { "popcaseStar", GOLD, P } }, { top = 14 })
+	styled("popmic", "Star Microphone", "decor", 1, 1, 33, 3, { { "popmicSilver", SILVER, P }, { "popmicDark", DARK, P }, { "popmicStar", PURPLE, P }, { "popmicScarf", PINK, F } })
+	styled("popball", "Standing Mirror Ball", "lights", 1, 1, 30, 0, { { "popballCore", 0x8078a0, P }, { "popballPink", 0xd860a8, N, "on spin" }, { "popballBlue", 0x3c98d8, N, "on spin" }, { "popballWhite", 0xe8e8f8, P, "spin" }, { "popballStand", DARK, P } }, light)
+	styled("popamp", "Speaker Tower", "fun", 1, 1, 34, 2, { { "popampBody", DARK, P }, { "popampGlow", 0xd83888, N }, { "popampCone", SOFT, P }, { "popampSilver", SILVER, P } })
+	styled("popdress", "Star Dressing Table", "fun", 1, 2, 40, 1, { { "popdressWood", PURPLE, P }, { "popdressMirror", 0xb8e0f4, P }, { "popdressBulb", 0xc88030, N, "on" }, { "popdressGold", GOLD, P }, { "popdressPink", PINK, P }, { "popdressDark", DARK, P } }, light)
+	styled("poprail", "Costume Rail", "decor", 1, 2, 34, 2, { { "poprailSilver", SILVER, P }, { "poprailPink", PINK, F }, { "poprailGold", GOLD, F }, { "poprailPurple", PURPLE, F }, { "poprailBlue", CYAN, F } })
+	styled("popguit", "Star Guitar", "decor", 1, 1, 39, 1, { { "popguitBody", PINK, P }, { "popguitNeck", DARK, P }, { "popguitSilver", SILVER, P }, { "popguitStand", 0x6a6484, P } })
+	styled("popbar", "Stage Lights", "lights", 1, 2, 38, 0, { { "popbarTruss", SILVER, P }, { "popbarDark", DARK, P }, { "popbarPink", 0xd83888, N, "on" }, { "popbarBlue", 0x1c90c0, N, "on" } }, light)
+	styled("popgold", "Gold Record", "decor", 1, 1, 33, 2, { { "popgoldEasel", DARK, P }, { "popgoldFrame", PURPLE, P }, { "popgoldMat", 0xf4f0fa, P }, { "popgoldDisc", GOLD, P }, { "popgoldLabel", 0xb87820, P } })
+	styled("poprug", "Star Rug", "decor", 2, 2, 1, 1, { { "poprugPurple", PURPLE, F }, { "poprugPink", PINK, F }, { "poprugGold", GOLD, F } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

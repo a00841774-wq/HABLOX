@@ -1334,7 +1334,7 @@ end
 -- The effect each top piece has. It fits what the piece is; pieces not
 -- listed get a quiet golden glint.
 local EFFECT: { [string]: string } = {
-	toyduck = "bubbles", wizorb = "stars", movscreen = "dust", harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
+	toyduck = "bubbles", wizorb = "stars", movscreen = "dust", popball = "shimmer", harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
 	wintrophy = "snow", arcade = "pixels", aquarium = "bubbles", crystaltree = "snow", fountain = "mist",
 	skyballoon = "flame", galaxyorb = "galaxy", throne = "royal",
 	starclock = "dust", raincloud = "rain", emberegg = "embers",

@@ -237,9 +237,14 @@ local dance = {
 	{ "vending", 15, 0, 1 },
 	-- booths to rest in, along the wall
 	{ "vseat", 0, 5, 0 },
-	{ "vtable", 1, 6, 0 },
+	{ "poprec", 1, 6, 0 },
 	{ "vseat", 0, 9, 0 },
-	{ "vtable", 1, 10, 0 },
+	{ "poprec", 1, 10, 0 },
+	-- the band's things in the corner, and star sofas to watch from
+	{ "popcase", 0, 0, 1 },
+	{ "popguit", 0, 4, 0 },
+	{ "popsofa", 4, 13, 3 },
+	{ "popsofa", 9, 13, 3 },
 }
 for x = 4, 10, 2 do
 	for y = 4, 10, 2 do
@@ -247,9 +252,9 @@ for x = 4, 10, 2 do
 	end
 end
 for _, y in ipairs({ 4, 7, 10 }) do
-	table.insert(dance, { "vtable", 14, y, 0 })
+	table.insert(dance, { "poprec", 14, y, 0 })
 	table.insert(dance, { "glowcube", 13, y, 0 })
-	table.insert(dance, { "glowcube", 15, y, 0 })
+	table.insert(dance, { "popdrum", 15, y, 2 })
 end
 
 local garden: { { any } } = {
