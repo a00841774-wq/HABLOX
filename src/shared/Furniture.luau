@@ -2656,6 +2656,37 @@ do
 	}, { top = 15 })
 end
 
+-- Space Station (tools/blender/space_set.py): a friendly future in orange and white.
+do
+	local HULL, SAFETY, NIGHT, SILVER, SCREEN = 0xf0ece4, 0xe8702a, 0x2a2c3c, 0xb0b4c0, 0x4ab8dc
+	styled("spacepod", "Star Pod", "seats", 1, 1, 28, 4, {
+		{ "spacepodFoot", SILVER, "SmoothPlastic" }, { "spacepodShell", HULL, "SmoothPlastic" }, { "spacepodRim", SAFETY, "SmoothPlastic" }, { "spacepodCushion", DEEPTEAL, "Fabric" },
+	}, sofaSeat(14, 0.35))
+	styled("spacerocket", "Rocket Lamp", "lights", 1, 1, 38, 4, {
+		{ "spacerocketPad", NIGHT, "SmoothPlastic" }, { "spacerocketFlame", 0xe8962a, "Neon", "on" }, { "spacerocketBody", HULL, "SmoothPlastic" },
+		{ "spacerocketRed", 0xc93a30, "SmoothPlastic" }, { "spacerocketFrame", SILVER, "SmoothPlastic" }, { "spacerocketWindow", SCREEN, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("spacetable", "Planet Table", "tables", 1, 1, 21, 2, {
+		{ "spacetableFoot", NIGHT, "SmoothPlastic" }, { "spacetablePlanet", 0xdb9a48, "SmoothPlastic" }, { "spacetableBands", 0xb86a30, "SmoothPlastic" },
+		{ "spacetableRing", 0xf2dcae, "SmoothPlastic" }, { "spacetableTop", 0xcfe6f0, "Glass" },
+	}, { top = 21 })
+	styled("spacebot", "Robot Buddy", "fun", 1, 1, 30, 5, {
+		{ "spacebotBody", HULL, "SmoothPlastic" }, { "spacebotHead", HULL, "SmoothPlastic" }, { "spacebotDark", NIGHT, "SmoothPlastic" }, { "spacebotEyes", SCREEN, "Neon" },
+		{ "spacebotOrange", SAFETY, "SmoothPlastic" }, { "spacebotPanel", SILVER, "SmoothPlastic" }, { "spacebotHeart", 0xd83a44, "SmoothPlastic" },
+	})
+	styled("spacesuit", "Astronaut Suit", "decor", 1, 1, 34, 3, {
+		{ "spacesuitStand", NIGHT, "SmoothPlastic" }, { "spacesuitCloth", HULL, "Fabric" }, { "spacesuitOrange", SAFETY, "SmoothPlastic" }, { "spacesuitPack", SILVER, "SmoothPlastic" },
+		{ "spacesuitVisor", 0xd89a2c, "Glass" }, { "spacesuitLights", SCREEN, "Neon", "twinkle" },
+	})
+	styled("spaceflag", "Moon Flag", "decor", 1, 1, 29, 4, {
+		{ "spaceflagMoon", 0xb4b4c0, "Concrete" }, { "spaceflagCraters", 0x8c8c9c, "Concrete" }, { "spaceflagPole", SILVER, "SmoothPlastic" }, { "spaceflagCloth", 0x2c356e, "Fabric" },
+		{ "spaceflagStar", 0xffd24a, "SmoothPlastic" },
+	})
+	styled("spacerug", "Orbit Rug", "decor", 2, 2, 1, 1, {
+		{ "spacerugBase", 0x232a52, "Fabric" }, { "spacerugOrbits", 0x9aa4dc, "Fabric" }, { "spacerugSun", 0xffc23a, "Fabric" }, { "spacerugWarm", SAFETY, "Fabric" }, { "spacerugCool", DEEPTEAL, "Fabric" },
+	}, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

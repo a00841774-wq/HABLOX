@@ -24,6 +24,7 @@ Sets.LIST = {
 	{ id = "cafe", name = "Cafe Corner", pieces = { "espresso", "pastry", "bistrotable", "bistrochair", "menuboard", "teatrolley" } },
 	{ id = "games", name = "Game Night", pieces = { "foosball", "popcorn", "pinball", "gameshelf", "snacktable", "puzzlerug" } },
 	{ id = "library", name = "Library Nook", pieces = { "readingchair", "ladder", "globe", "bankerlamp", "writingdesk", "bookstack" } },
+	{ id = "space", name = "Space Station", pieces = { "spacepod", "spacerocket", "spacetable", "spacebot", "spacesuit", "spaceflag", "spacerug" } },
 	{ id = "music", name = "Music Room", pieces = { "piano", "pianostool", "drumkit", "guitarstand", "recordplayer", "musicstand" } },
 } :: { Set }
 
