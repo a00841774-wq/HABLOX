@@ -1613,8 +1613,9 @@ function Hud.build(gui: ScreenGui, cb)
 	local function fitStage()
 		local size = gui.AbsoluteSize
 		-- (Smaller than the screen on purpose: the room shows all around it.)
-		-- On a phone it takes nearly all of it, so the words stay big enough.
-		local room = if Fit.scale() < 0.9 then Vector2.new(1190, 690) else Vector2.new(1480, 800)
+		-- On a phone or a tablet it takes nearly all of it, so the words stay
+		-- big enough.
+		local room = if Fit.scale() < 0.9 or size.X < 1200 then Vector2.new(1190, 690) else Vector2.new(1480, 800)
 		stageScale.Scale = math.clamp(math.min(size.X / room.X, size.Y / room.Y), 0.45, 1.2) / Fit.scale()
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
@@ -5197,8 +5198,15 @@ function Hud.toast(text: string, color: Color3?)
 			toastLabel.Visible = true
 			toastLabel.Position = UDim2.new(0.5, 0, 0, -30)
 			toastLabel.TextTransparency, toastLabel.BackgroundTransparency = 0, 0
-			-- (under the guide's line while there is one)
-			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, if guidePanel.Visible then 20 + guidePanel.AbsoluteSize.Y / Fit.scale() else 20) }, Enum.EasingStyle.Back)
+			-- (under the guide's line while there is one; and a long one on a
+			-- narrow screen goes under the wallet and the buttons)
+			local top = if guidePanel.Visible then 20 + guidePanel.AbsoluteSize.Y / Fit.scale() else 20
+			local screen = toastLabel.Parent :: ScreenGui
+			local wallet = screen:FindFirstChild("Wallet") :: GuiObject?
+			if wallet and (screen.AbsoluteSize.X + toastLabel.AbsoluteSize.X) / 2 > wallet.AbsolutePosition.X - 8 then
+				top = math.max(top, 128)
+			end
+			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, top) }, Enum.EasingStyle.Back)
 			local shown = os.clock()
 			-- Long enough to read; shorter once others are waiting.
 			while os.clock() - shown < (if #toastQueue > 0 then 1.7 else math.max(2.6, #now.text * 0.06)) do
