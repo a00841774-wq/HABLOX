@@ -28,7 +28,15 @@ local floorMode: string? = nil -- "add", "remove" or no floor tool
 local floorLevel = 0
 local refreshers: { () -> () } = {} -- redraw what is chosen
 
+-- Nothing is drawn while the drawer is closed: most visits never open it, and
+-- a full bag is thousands of small pieces. Opening it draws what is needed.
+local drawer: Frame? = nil
+local shelfStale = false
+
 local function refresh()
+	if not drawer or not drawer.Visible then
+		return
+	end
 	for _, fn in ipairs(refreshers) do
 		fn()
 	end
@@ -761,7 +769,9 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	body.Size = UDim2.new(1, 0, 0, 148)
 	body.Parent = panel
 
-	local pages = { furniture = furniturePage(body), floor = floorPage(body), look = lookPage(body), music = musicPage(body), mood = vibePage(body), layouts = layoutsPage(body) }
+	-- Each page is made the first time it is opened.
+	local makers = { furniture = furniturePage, floor = floorPage, look = lookPage, music = musicPage, mood = vibePage, layouts = layoutsPage }
+	local pages: { [string]: Frame } = {}
 	local open = "furniture"
 	for i, name in ipairs({ "furniture", "floor", "look", "music", "mood", "layouts" }) do
 		local b = picture(tabs, i, if name == "music" then "vibe" else name, Text.get("tab." .. name), function()
@@ -798,13 +808,26 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	redo.Visible = false
 	redoButton = redo
 	table.insert(refreshers, function()
+		if not pages[open] then
+			pages[open] = makers[open](body) -- (what it adds to the refreshers runs right after this)
+		end
 		for name, p in pairs(pages) do
 			p.Visible = open == name
 		end
 		-- Only as tall as the open page needs.
 		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, music = 124, mood = 150, layouts = 122 })[open])
 	end)
-	refresh()
+	panel.Visible = false
+	drawer = panel
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		if panel.Visible then
+			if shelfStale then
+				shelfStale = false
+				fillShelf(bag)
+			end
+			refresh()
+		end
+	end)
 	return panel
 end
 
@@ -832,7 +855,11 @@ end
 -- What is in the bag now.
 function Drawer.setBag(codes: { string })
 	bag = codes
-	fillShelf(codes)
+	if drawer and drawer.Visible then
+		fillShelf(codes)
+	else
+		shelfStale = true
+	end
 end
 
 -- How many changes can be taken back.
