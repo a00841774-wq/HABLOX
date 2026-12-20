@@ -4529,17 +4529,25 @@ function Hud.showReveal(code: string, reward: boolean?)
 	end)
 end
 
--- A small chip under the wallet for the next lobby gift. It only shows in
--- the last five minutes, and while a gift is waiting.
-local giftChip: TextLabel? = nil
+-- A small chip under the wallet for the next hotel gift: where and when. It
+-- only shows in the last five minutes, and while a gift is waiting. Pressing
+-- it takes you there.
+local giftChip: TextButton? = nil
 local giftDue, giftOut = 0, false
-function Hud.setGiftClock(wait: number, out: boolean)
+local giftWhere, giftName = "lobby", ""
+function Hud.setGiftClock(wait: number, out: boolean, where: string, name: string)
 	giftDue, giftOut = os.clock() + wait, out
+	giftWhere, giftName = where, name
 	if giftChip then
 		return
 	end
-	local chip = Instance.new("TextLabel")
+	local chip = Instance.new("TextButton")
 	chip.Name = "GiftChip"
+	chip.Activated:Connect(function()
+		if callbacks.where() ~= giftWhere then
+			callbacks.onEnterRoom(giftWhere)
+		end
+	end)
 	chip.AnchorPoint = Vector2.new(1, 0)
 	chip.Position = UDim2.new(1, -8, 0, 126)
 	chip.AutomaticSize = Enum.AutomaticSize.XY
@@ -4568,10 +4576,14 @@ function Hud.setGiftClock(wait: number, out: boolean)
 				chip.Visible = false
 			end
 			if giftOut then
-				chip.Text = Text.get("gift.chipOut")
-				chip.TextColor3 = ACCENT
+				-- Gold while it waits somewhere else: press it to go.
+				local here = callbacks.where() == giftWhere
+				chip.Text = Text.get(if here then "gift.chipHere" else "gift.chipOut", { name = giftName })
+				chip.BackgroundColor3 = if here then PANEL else ACCENT
+				chip.TextColor3 = if here then ACCENT else DARK
 			elseif show then
-				chip.Text = Text.get("gift.chip", { t = string.format("%d:%02d", left // 60, left % 60) })
+				chip.BackgroundColor3 = PANEL
+				chip.Text = Text.get("gift.chip", { name = giftName, t = string.format("%d:%02d", left // 60, left % 60) })
 				chip.TextColor3 = if left <= 30 and left % 2 == 0 then ACCENT else LIGHT
 			end
 			task.wait(1)

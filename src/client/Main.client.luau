@@ -1193,10 +1193,14 @@ function handlers.tourDone(data)
 	end)
 end
 
--- The hotel left a present in the lobby.
+function Places.nameOf(id: string): string
+	return Text.get("room." .. (string.match(id, "^venue:(%w+)$") or "lobby"))
+end
+
+-- The hotel left a present in the lobby or on a public floor.
 function handlers.gift(data)
 	Feel.play("place")
-	Hud.toast(Text.get(if data.here then "gift.here" else "gift.away"))
+	Hud.toast(Text.get(if data.here then "gift.here" else "gift.away", { name = Places.nameOf(data.place) }))
 end
 
 function handlers.giftOpen(data)
@@ -1286,7 +1290,7 @@ function handlers.daily(data)
 end
 
 function handlers.giftClock(data)
-	Hud.setGiftClock(data.wait, data.out)
+	Hud.setGiftClock(data.wait, data.out, data.place, Places.nameOf(data.place))
 end
 
 -- Somebody else unboxed something Epic or better.

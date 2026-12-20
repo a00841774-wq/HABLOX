@@ -32,7 +32,7 @@ local ALONE: { Task } = {
 
 -- Where a task is done, for its Go button (nil = anywhere).
 Tasks.WHERE = {
-	gift = "lobby", pet = "lobby", wish = "lobby",
+	pet = "lobby", wish = "lobby",
 	arcade = "venue:arcade", dance = "venue:dance", drink = "venue:juice", swing = "venue:garden",
 	picture = "venue:gallery", snack = "venue:cinema", stars = "venue:roof",
 } :: { [string]: string }

@@ -570,7 +570,7 @@ end
 
 -- Nobody left in a room: keep its furniture and take it down (the lobby stays).
 local function maybeUnload(room: Room)
-	if rooms[room.id] ~= room or room.id == LOBBY_ID or not isEmpty(room) then
+	if rooms[room.id] ~= room or room.id == LOBBY_ID or not isEmpty(room) or (room :: any).keep then
 		return
 	end
 	flushRoom(room)
@@ -1741,10 +1741,11 @@ local GIFT_SPOTS = { { 8, 7 }, { 10, 8 }, { 16, 6 }, { 11, 13 }, { 16, 13 }, { 9
 local giftItem: RoomRules.Item? = nil
 local giftOpened: { [number]: boolean } = {}
 local giftAt = os.clock() + GIFT_FIRST -- when the next one comes
+local giftPlace = LOBBY_ID -- where it lands: the lobby, then a public floor, and so on
 
--- Everybody can see when the next lobby gift comes, so they can be there.
+-- Everybody can see when and where the next gift comes, so they can be there.
 local function sendGiftClock(player: Player?)
-	local data = { wait = math.max(0, giftAt - os.clock()), out = giftItem ~= nil }
+	local data = { wait = math.max(0, giftAt - os.clock()), out = giftItem ~= nil, place = giftPlace }
 	if player then
 		remote:FireClient(player, "giftClock", data)
 	else
@@ -1753,7 +1754,7 @@ local function sendGiftClock(player: Player?)
 end
 
 local function clearGift()
-	local room, item = rooms[LOBBY_ID], giftItem
+	local room, item = rooms[giftPlace], giftItem
 	giftItem = nil
 	if room and item and room.state.items[item.id] == item then
 		room.state.items[item.id] = nil
@@ -1763,18 +1764,37 @@ local function clearGift()
 		end
 		broadcast(room, "itemRemove", item.id)
 	end
+	if room and (room :: any).keep then
+		(room :: any).keep = nil
+		maybeUnload(room)
+	end
 	sendGiftClock()
 end
 
--- Leaves a present (false if the lobby isn't there or it's too full).
+-- Leaves a present (false if the place is too full).
 local function dropGift(): boolean
-	local room = rooms[LOBBY_ID]
+	local room = getRoom(giftPlace)
 	if not room or giftItem then
 		return false
 	end
-	local start = math.random(1, #GIFT_SPOTS)
-	for i = 0, #GIFT_SPOTS - 1 do
-		local spot = GIFT_SPOTS[(start + i - 1) % #GIFT_SPOTS + 1]
+	local spots = GIFT_SPOTS
+	if giftPlace ~= LOBBY_ID then
+		-- On a public floor: any free tile level with the elevator, not right at it.
+		spots = {}
+		local grid = room.state.grid
+		local doorX, doorY = grid.door.x, grid.door.y
+		RoomGrid.forEachTile(grid, function(x, y)
+			if RoomGrid.height(grid, x, y) == RoomGrid.height(grid, doorX, doorY) and math.abs(x - doorX) + math.abs(y - doorY) > 3 and not RoomRules.itemAt(room.state, x, y) then
+				table.insert(spots, { x, y })
+			end
+		end)
+		if #spots == 0 then
+			return false
+		end
+	end
+	local start = math.random(1, #spots)
+	for i = 0, #spots - 1 do
+		local spot = spots[(start + i - 1) % #spots + 1]
 		local taken = false
 		for _, avatar in pairs(room.state.avatars) do
 			taken = taken or (avatar.x == spot[1] and avatar.y == spot[2])
@@ -1783,10 +1803,15 @@ local function dropGift(): boolean
 		if item then
 			giftItem = item
 			giftOpened = {}
+			if giftPlace ~= LOBBY_ID then
+				(room :: any).keep = true -- (the floor stays open while the gift is on it)
+			end
 			broadcast(room, "itemAdd", item)
-			conciergeDoes("cheer")
+			if giftPlace == LOBBY_ID then
+				conciergeDoes("cheer")
+			end
 			for _, player in ipairs(Players:GetPlayers()) do
-				remote:FireClient(player, "gift", { here = avatarRoom[player.UserId] == room })
+				remote:FireClient(player, "gift", { here = avatarRoom[player.UserId] == room, place = giftPlace })
 			end
 			sendGiftClock()
 			task.delay(GIFT_STAYS, function()
@@ -1868,9 +1893,11 @@ task.spawn(function()
 		if #Players:GetPlayers() > 0 and Staff.on("gifts") then
 			dropGift()
 		end
-		giftAt = os.clock() + GIFT_EVERY
+		task.wait(GIFT_STAYS + 1) -- (it has gone before the next place is told)
+		giftPlace = if giftPlace == LOBBY_ID then Venues.LIST[math.random(1, #Venues.LIST)].id else LOBBY_ID
+		giftAt = os.clock() + GIFT_EVERY - GIFT_STAYS - 1
 		sendGiftClock()
-		task.wait(GIFT_EVERY)
+		task.wait(GIFT_EVERY - GIFT_STAYS - 1)
 	end
 end)
 
@@ -3562,6 +3589,7 @@ local function onPlayerAdded(player: Player)
 			sendTour(player)
 			Staff.greet(player)
 			Daily.send(player)
+			require(script.Parent.Passport).send(player) -- (they may have been in the lobby before the save came)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
 				notice(player, "notice.notSaving")
