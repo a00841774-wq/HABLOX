@@ -464,6 +464,16 @@ DRAW.snowflake = function(c)
 	end
 	D(c, 15.5, 15.5, 2, "w")
 end
+-- Critters: a spotted egg.
+DRAW.egg = function(c)
+	D(c, 15.5, 19, 10, "w")
+	D(c, 15.5, 14.5, 8.5, "w")
+	D(c, 15.5, 10, 6, "w")
+	D(c, 11, 15, 2.5, "r")
+	D(c, 19, 10, 2, "b")
+	D(c, 20, 20, 3, "y")
+	D(c, 11, 24, 2, "g")
+end
 packs("pack_habloxs", gem, "v")
 
 local function shade(color: Color3, by: number): Color3

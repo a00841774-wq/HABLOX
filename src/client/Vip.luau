@@ -87,6 +87,9 @@ end
 local function passes(parent: Frame)
 	local cards: { [string]: TextButton } = {}
 	for i, info in ipairs(Rules.PASSES) do
+		if info.page then
+			continue -- (sold in the Critters window)
+		end
 		local big = i == 1
 		local col, row = (i - 2) % 3, (i - 2) // 3
 		local x, y = if big then 2 else 300 + col * 275, if big then 2 else 2 + row * 168

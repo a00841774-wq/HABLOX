@@ -736,6 +736,7 @@ function handlers.snapshot(data)
 		Places.atrium.setRoom(roomId, grid)
 		Places.nature.setRoom(roomId, grid, data.items)
 		Places.passport.setRoom(roomId)
+		require(script.Parent.Followers).setRoom(state)
 		Ride.arrived()
 	end
 	Leak.setRoom(roomId)
@@ -1570,6 +1571,7 @@ function handlers.teleport(data)
 end
 
 require(script.Parent.Vip).install(handlers, send, Hud) -- (what was bought with Robux)
+require(script.Parent.CritterShop).install(handlers, send, (Hud :: any).kit.monies)
 
 remote.OnClientEvent:Connect(function(kind, data, more)
 	local handler = handlers[kind]
@@ -2509,7 +2511,9 @@ local function onClick(point: Vector2)
 	end
 	-- Playing: furniture does its thing straight away, floor means walk there.
 	local def = item and Furniture.defs[item.type]
-	if item and def and def.use then
+	if item and def and def.use == "eggs" then
+		require(script.Parent.CritterShop).show("eggs")
+	elseif item and def and def.use then
 		stopEmote()
 		Feel.play("ui")
 		if def.use == "sit" and tx and ty and RoomRules.itemCovers(item, tx, ty) then
@@ -2590,7 +2594,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 		-- The hotel cat comes first: a press on it is a pat, not a walk.
-		if editing or not (Places.hunt.press(point) or Cat.press(point) or Places.pets.press(point) or Places.guests.press(point)) then
+		if editing or not (Places.hunt.press(point) or Cat.press(point) or require(script.Parent.Followers).press(point) or Places.pets.press(point) or Places.guests.press(point)) then
 			onClick(point)
 		end
 	elseif t == Enum.UserInputType.Keyboard then

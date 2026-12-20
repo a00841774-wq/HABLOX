@@ -1558,8 +1558,11 @@ function Hud.build(gui: ScreenGui, cb)
 		b.LayoutOrder = order
 		b.Parent = strip
 		labelled(b, Text.get(label), 76)
-		hotkey(b, ({ Enum.KeyCode.M, Enum.KeyCode.H, Enum.KeyCode.B })[order])
-		if order < 3 then
+		hotkey(b, ({ Enum.KeyCode.M, Enum.KeyCode.H, Enum.KeyCode.B, Enum.KeyCode.K })[order])
+		if order == 4 then
+			require(script.Parent.CritterShop).badge(b)
+		end
+		if order ~= 3 then
 			table.insert(playOnly, b) -- going places waits until you are done editing
 		end
 		if order == 2 then
@@ -1590,6 +1593,9 @@ function Hud.build(gui: ScreenGui, cb)
 		if shopPanel.Visible then
 			firstHint("shop")
 		end
+	end)
+	stripButton(4, "bag", "tip.critters", "dock.critters", function()
+		require(script.Parent.CritterShop).toggle()
 	end)
 
 	-- The store fills the screen: tabs on top, the room blurred and dimmed
@@ -2801,6 +2807,9 @@ Hud.kit = {
 	preview = preview,
 	showTip = showTip,
 	hideTip = hideTip,
+	monies = function(): number
+		return purseNow.monies
+	end,
 }
 
 -- Something that only shows while editing the room.

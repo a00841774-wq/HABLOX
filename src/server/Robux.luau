@@ -129,6 +129,7 @@ function Robux.send(player: Player)
 		founder = Founder.is(player),
 		limits = { layouts = Robux.limit(userId, "layouts"), rooms = Robux.limit(userId, "rooms"), furniture = Robux.limit(userId, "furniture") },
 	})
+	require(script.Parent.Critters :: any).send(player) -- (some critters are passes)
 end
 
 -- Has this save the golden track of the season that is on?

@@ -142,6 +142,7 @@ end)
 
 function Names.setShown(on: boolean)
 	gui.Enabled = on
+	require(script.Parent.Followers).setLabels(on)
 end
 
 RunService.RenderStepped:Connect(function()

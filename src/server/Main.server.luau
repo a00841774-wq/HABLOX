@@ -443,6 +443,7 @@ local LOBBY_FURNITURE = {
 	{ "palm", 0, 13, 0 },
 	{ "ghtumb", 0, 12, 0 },
 	{ "ghtclock", 0, 3, 0 },
+	{ "crincu", 0, 5, 0, 1 }, -- critter eggs
 	{ "lobbyfountain", 13, 10, 0 },
 	{ "ghtvase", 11, 8, 0 },
 	{ "ghtvase", 16, 8, 0 },
@@ -3578,6 +3579,21 @@ Robux.install(actions :: any, {
 	notice = notice,
 	sendWallet = sendWallet,
 	sendBag = sendBag,
+	tellRoomOf = function(player: Player, kind: string, data: any)
+		local room = avatarRoom[player.UserId]
+		if room then
+			broadcast(room, kind, data)
+		end
+	end,
+})
+
+require(script.Parent.Critters).install(actions :: any, {
+	remote = remote,
+	notice = notice,
+	sendWallet = sendWallet,
+	pay = pay,
+	giveXp = giveXp,
+	mayOpenCrates = mayOpenCrates,
 	tellRoomOf = function(player: Player, kind: string, data: any)
 		local room = avatarRoom[player.UserId]
 		if room then

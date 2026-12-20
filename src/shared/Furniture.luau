@@ -3374,6 +3374,16 @@ do
 	table.remove(Furniture.order, table.find(Furniture.order, "viprope"))
 end
 
+-- The egg incubator in the lobby (tools/blender/critters.py); pressing it
+-- opens the Critters window (client/Critters).
+styled("crincu", "Critter Incubator", "decor", 1, 2, 37, 0, {
+	{ "crincuWood", 0x6a3c26, "Wood" }, { "crincuGold", 0xe8b040, "SmoothPlastic" }, { "crincuStraw", 0xf0d080, "SmoothPlastic" }, { "crincuGlow", 0xe0b860, "Neon", "on" },
+	{ "crincuCosy", 0xf4e4cc, "SmoothPlastic" }, { "crincuCosyDeco", 0xe0605a, "SmoothPlastic" }, { "crincuWild", 0x7acc6a, "SmoothPlastic" }, { "crincuWildDeco", 0xfff0a0, "SmoothPlastic" },
+	{ "crincuStar", 0x3a2c78, "SmoothPlastic" }, { "crincuStarDeco", 0xe0b840, "Neon" },
+}, { use = "eggs" })
+Furniture.defs.crincu.hotel = true
+table.remove(Furniture.order, table.find(Furniture.order, "crincu"))
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

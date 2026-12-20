@@ -13,7 +13,7 @@
 
 local Robux = {}
 
-export type Pass = { id: string, asset: number, robux: number, name: string, short: string, lines: { string }, icon: string, color: number }
+export type Pass = { id: string, asset: number, robux: number, name: string, short: string, lines: { string }, icon: string, color: number, page: string? }
 export type Product = { id: string, asset: number, robux: number, name: string, habloxs: number? }
 
 -- Passes: bought once, theirs for good.
@@ -52,6 +52,27 @@ Robux.PASSES = {
 		id = "dj", asset = 0, robux = 99, name = "DJ Pass", icon = "pass_dj", color = 0x3a4ab0,
 		short = "Your own playlist",
 		lines = { "Pick up to 10 songs from every genre", "They play in your order, for every guest", "Change the list whenever you like" },
+	},
+	-- Shown in the Critters window, not on the VIP page (shared/Critters).
+	{
+		id = "petplus", asset = 0, robux = 199, name = "Critter Parade", icon = "", color = 0x2c7a5a, page = "critters",
+		short = "Four critters walk with you, not one",
+		lines = { "Up to 4 critters follow you at once", "On every floor, for everybody to see" },
+	},
+	{
+		id = "pet_disco", asset = 0, robux = 249, name = "Discodile", icon = "", color = 0xb83a9a, page = "critters",
+		short = "Turns every room into a show",
+		lines = { "Spinning disco ball with moving lights", "Full grown from the first day", "Never in an egg" },
+	},
+	{
+		id = "pet_cloud", asset = 0, robux = 249, name = "Cloudicorn", icon = "", color = 0x3a8ad0, page = "critters",
+		short = "Draws a rainbow behind you",
+		lines = { "A real rainbow ribbon as it walks", "Full grown from the first day", "Never in an egg" },
+	},
+	{
+		id = "pet_drake", asset = 0, robux = 499, name = "Royal Drake", icon = "", color = 0x6a34c0, page = "critters",
+		short = "The grandest thing in the hotel",
+		lines = { "Flies beside you in crown and cape", "Golden fire when you press it", "Never in an egg" },
 	},
 } :: { Pass }
 
