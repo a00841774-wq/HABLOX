@@ -213,6 +213,9 @@ RunService.RenderStepped:Connect(function(dt)
 					pet.pos = beside(at, pet.slot)
 				end
 				local goal = along(trail, GAP * pet.slot)
+				if goal then
+					goal += Vector3.new(0.99, 0, -0.99) * (if pet.slot % 2 == 1 then 1.1 else -1.1) -- (a step aside, so nobody hides it)
+				end
 				local way = if goal then (goal - pet.pos) * flat else Vector3.zero
 				local far = way.Magnitude
 				local speed = if far > 0.15 then math.min(far * 5, 8 + far * 4) else 0
