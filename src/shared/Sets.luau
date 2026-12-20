@@ -19,6 +19,7 @@ Sets.LIST = {
 	{ id = "contemp", name = "Contemporary", pieces = { "contempsofa", "contemptub", "contempchair", "contemptable", "contempcoffee", "contempside", "contemplamp", "contempshelf", "contemprug", "contempplant", "contempboard" } },
 	{ id = "mini", name = "Minimalist", pieces = { "minisofa", "minicube", "minichair", "minitable", "minicoffee", "minilamp", "minibench", "miniconsole", "minirug", "miniplant", "miniboard" } },
 	{ id = "diner", name = "Diner", pieces = { "dinerbooth", "dinerstool", "dinertable", "dinercounter", "dinerfountain", "dinershake", "dinergum", "dinersign", "dinerfridge", "dinercar", "dinerrug", "dinerfries" } },
+	{ id = "morocco", name = "Moroccan", pieces = { "marosofa", "marochair", "maropouf", "marotea", "marolamp", "maroarch", "maroscreen", "marofount", "maroroll", "marocamel", "marorug", "marotree" } },
 	{ id = "museum", name = "Museum", pieces = { "museumbench", "museumrope", "museumlamp", "museumrug", "museumvase", "museumbust", "museumglobe", "museumeasel", "museumcase", "museumknight", "museummeteor", "museumdino" } },
 	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },

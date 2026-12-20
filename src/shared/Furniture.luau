@@ -2943,7 +2943,37 @@ do
 		{ "dinercarPaint", 0xf08aa8, P }, { "dinercarSeat", CREAM, P }, { "dinercarChrome", CHROME, P }, { "dinercarTyre", 0x2a2a30, P }, { "dinercarLight", RED, P },
 	}, sofaSeat(12, 0.6))
 	styled("dinerrug", "Checkerboard Rug", "decor", 2, 2, 1, 1, { { "dinerrugRed", RED, "Fabric" }, { "dinerrugWhite", WHITE, "Fabric" }, { "dinerrugBlack", 0x2a2a34, "Fabric" } }, { walkable = true, top = 1 })
-	styled("dinerfries", "French Fries Lamp", "lights", 1, 1, 29, 1, { { "dinerfriesBox", RED, P }, { "dinerfriesStripe", WHITE, P }, { "dinerfriesGlow", 0xb87a1c, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("dinerfries", "Giant French Fries", "decor", 1, 1, 29, 1, { { "dinerfriesBox", RED, P }, { "dinerfriesStripe", WHITE, P }, { "dinerfriesGlow", 0xf6c040, P } })
+end
+
+-- Moroccan (tools/blender/more_sets.py): carved wood, brass lanterns, jewel cushions and star tiles.
+do
+	local P = "SmoothPlastic"
+	local WOOD, BRASS, TEAL, RUBY, SAND, SAFFRON, COBALT, WHITE, PLUM = 0x7a4428, 0xd8a03a, 0x1f8f8c, 0xb8304a, 0xe8b888, 0xf0a030, 0x2a5fc0, 0xfff4e0, 0x7a3a8a
+	styled("marosofa", "Courtyard Sofa", "seats", 1, 2, 23, 3, {
+		{ "marosofaBase", WOOD, "Wood" }, { "marosofaGold", BRASS, P }, { "marosofaSeat", TEAL, "Fabric" }, { "marosofaBack", RUBY, "Fabric" }, { "marosofaPillowA", SAFFRON, "Fabric" }, { "marosofaPillowB", PLUM, "Fabric" },
+	}, sofaSeat(12, 0.6))
+	styled("marochair", "Keyhole Chair", "seats", 1, 1, 37, 2, { { "marochairWood", WOOD, "Wood" }, { "marochairCushion", TEAL, "Fabric" }, { "marochairGold", BRASS, P } }, sofaSeat(14, 0.4))
+	styled("maropouf", "Leather Pouf", "seats", 1, 1, 10, 1, { { "maropoufLeather", 0xc8703a, P }, { "maropoufStitch", WHITE, P } }, sofaSeat(10, 0))
+	styled("marotea", "Mint Tea Table", "tables", 1, 1, 17, 2, {
+		{ "maroteaWood", WOOD, "Wood" }, { "maroteaBrass", BRASS, P }, { "maroteaStar", TEAL, P }, { "maroteaGlass", 0x7ac05a, P },
+	})
+	styled("marolamp", "Lantern Hoop", "lights", 1, 1, 41, 1, {
+		{ "marolampBrass", BRASS, P }, { "marolampGlowA", 0xd86a2a, "Neon", "on" }, { "marolampGlowB", 0xc89a3a, "Neon", "on twinkle" }, { "marolampGlowC", 0x2aa8a0, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("maroarch", "Keyhole Arch", "decor", 1, 2, 51, 1, { { "maroarchWall", SAND, P }, { "maroarchTrim", WHITE, P }, { "maroarchTileA", TEAL, P }, { "maroarchTileB", SAFFRON, P } }, { walkable = true })
+	styled("maroscreen", "Carved Star Screen", "decor", 1, 2, 39, 1, { { "maroscreenWood", WOOD, "Wood" }, { "maroscreenPanel", TEAL, P }, { "maroscreenGold", BRASS, P } })
+	styled("marofount", "Courtyard Fountain", "decor", 2, 2, 23, 3, {
+		{ "marofountWall", WHITE, P }, { "marofountRim", SAND, P }, { "marofountTileA", COBALT, P }, { "marofountWater", 0x5ac8e0, P }, { "marofountPetal", 0xf05a7a, P, "bob" },
+	})
+	styled("maroroll", "Basket of Rugs", "decor", 1, 1, 28, 1, {
+		{ "marorollBasket", 0xd8a868, P }, { "marorollA", RUBY, "Fabric" }, { "marorollB", TEAL, "Fabric" }, { "marorollC", SAFFRON, "Fabric" }, { "marorollStripe", WHITE, "Fabric" },
+	})
+	styled("marocamel", "Dressed Up Camel", "decor", 1, 1, 30, 2, { { "marocamelBody", 0xd89a5a, P }, { "marocamelSaddle", RUBY, "Fabric" }, { "marocamelGold", SAFFRON, P }, { "marocamelFace", 0x2a1c18, P } })
+	styled("marorug", "Star Rug", "decor", 2, 2, 1, 1, { { "marorugBase", RUBY, "Fabric" }, { "marorugStar", 0x1a6a78, "Fabric" }, { "marorugGold", SAFFRON, "Fabric" } }, { walkable = true, top = 1 })
+	styled("marotree", "Orange Tree", "decor", 1, 1, 39, 1, {
+		{ "marotreePot", COBALT, P }, { "marotreeTile", WHITE, P }, { "marotreeTrunk", 0x8a5c3a, P }, { "marotreeLeaf", 0x3f8f4a, P }, { "marotreeFruit", 0xf08a2a, P },
+	})
 end
 
 -- Remakes ---------------------------------------------------------------------

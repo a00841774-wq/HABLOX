@@ -3710,6 +3710,7 @@ def _(p):
 @piece("diner", "dinerboothChrome")
 def _(p):
     p.box(0.3, 0.45, 0, 3.6, 7.55, 1.3, C, bevel=0.06)
+    p.box(0.22, 0.4, 0, 0.5, 7.6, 4.9, C, bevel=0.04)  # a plain back
     for y in (0.3, 7.5):
         p.box(0.2, y, 0, 3.75, y + 0.2, 2.2, C, bevel=0.08)
         p.box(0.2, y, 0, 1.2, y + 0.2, 5.0, C, bevel=0.08)
@@ -4139,3 +4140,1053 @@ def _(p):
             h = 4.6 + rnd.uniform(-0.5, 1.2) - i * 0.32
             lean = (rnd.uniform(-7, 7) + (j - 2.5) * 3)
             p.box(x - 0.15, y - 0.15, 2.6, x + 0.15, y + 0.15, h, C, bevel=0.03, rot=("X", -lean))
+
+
+# =============================================================== MOROCCAN
+# A courtyard in the desert sun: carved screens, brass lanterns, deep jewel
+# cushions and star tiles.
+
+def star(cx, cy, r, inner=0.62, points=8, turn=0.0):
+    """The outline of a star, as (y, z) or (x, y) points."""
+    out = []
+    for k in range(points * 2):
+        a = turn + pi * k / points
+        q = r if k % 2 == 0 else r * inner
+        out.append((cx + q * cos(a), cy + q * sin(a)))
+    return out
+
+
+def flat_star(p, x, y, z0, z1, r, inner=0.62, points=8, turn=0.0):
+    b = bmesh.new()
+    pts = star(x, y, r, inner, points, turn)
+    hi = [b.verts.new((u, v, z1)) for u, v in pts]
+    lo = [b.verts.new((u, v, z0)) for u, v in pts]
+    top, bot = b.verts.new((x, y, z1)), b.verts.new((x, y, z0))
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        b.faces.new((hi[i], hi[j], top))
+        b.faces.new((lo[j], lo[i], bot))
+        b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    p._take(b, C)
+    for f in list(p.bm.faces)[-len(pts) * 3:]:
+        f.smooth = False
+
+
+def horseshoe(y0, y1, spring, r_extra=0.22, n=20):
+    """The inside edge of a keyhole arch, from the foot on one side to the
+    other: straight legs, then a circle a little wider than they are."""
+    c = (y0 + y1) / 2
+    half = (y1 - y0) / 2
+    R = half * (1 + r_extra)
+    dip = math.acos(half / R)
+    pts = [(y0, 0.0), (y0, spring)]
+    for k in range(n + 1):
+        a = pi + dip - (pi + 2 * dip) * k / n
+        pts.append((c + R * cos(a), spring + R * sin(dip) + R * sin(a)))
+    pts += [(y1, spring), (y1, 0.0)]
+    return pts
+
+
+def wall_with_hole(p, hole, y0, y1, top, x0, x1):
+    """A flat wall from y0 to y1 and up to `top`, with `hole` cut out."""
+    for (ya, za), (yb, zb) in zip(hole, hole[1:]):
+        if abs(ya - yb) < 1e-4:
+            continue
+    b = bmesh.new()
+    rows = []
+    for x in (x1, x0):
+        inner = [b.verts.new((x, y, z)) for y, z in hole]
+        outer = []
+        n = len(hole) - 1
+        for k, (y, z) in enumerate(hole):
+            t = k / n
+            # walk round the outside: up the left, along the top, down the right
+            total = top * 2 + (y1 - y0)
+            s = t * total
+            if s < top:
+                outer.append(b.verts.new((x, y0, s)))
+            elif s < top + y1 - y0:
+                outer.append(b.verts.new((x, y0 + s - top, top)))
+            else:
+                outer.append(b.verts.new((x, y1, max(0.0, total - s))))
+        rows.append((inner, outer))
+    for i in range(len(hole) - 1):
+        (fi, fo), (bi, bo) = rows
+        b.faces.new((fi[i], fi[i + 1], fo[i + 1], fo[i]))
+        b.faces.new((bi[i + 1], bi[i], bo[i], bo[i + 1]))
+        b.faces.new((fi[i + 1], fi[i], bi[i], bi[i + 1]))
+        b.faces.new((fo[i], fo[i + 1], bo[i + 1], bo[i]))
+    p._take(b, C)
+    for f in list(p.bm.faces)[-4 * (len(hole) - 1):]:
+        f.smooth = False
+
+
+def tassel(p, x, y, z, s=1.0):
+    ball(p, x, y, z, 0.1 * s, nu=8, nv=6)
+    p.lathe(x, y, [(0, z - 0.5 * s), (0.13 * s, z - 0.5 * s), (0.07 * s, z - 0.08 * s), (0, z - 0.06 * s)], C, n=8)
+
+
+# ---- low majlis sofa
+
+@piece("morocco", "marosofaBase")
+def _(p):
+    p.box(0.3, 0.3, 0, 3.7, 7.7, 0.9, C, bevel=0.08)
+
+
+@piece("morocco", "marosofaGold")
+def _(p):
+    p.box(0.25, 0.25, 0.78, 3.76, 7.75, 0.95, C, bevel=0.04)
+    for k in range(9):
+        slab(p, star(0.75 + k * 0.81, 0.42, 0.22), 3.68, 3.76)
+
+
+@piece("morocco", "marosofaSeat")
+def _(p):
+    p.puff(0.35, 0.3, 0.9, 3.75, 7.7, 2.3, C, e=0.25)
+
+
+@piece("morocco", "marosofaBack")
+def _(p):
+    for y in (0.4, 2.85, 5.3):
+        p.puff(0.3, y, 2.0, 1.25, y + 2.32, 4.5, C, e=0.35, rot=("Y", -8))
+
+
+@piece("morocco", "marosofaPillowA")
+def _(p):
+    cushion(p, 1.3, 0.6, 2.25, 1.9, 2.1, 3.75, soft=0.5, rot=(("Y", -18), ("Z", 10)))
+    p.tube([(2.6, 6.9, 2.75), (2.6, 4.95, 2.75)], 0.48, C, n=14)
+    ball(p, 2.6, 6.9, 2.75, 0.48)
+    ball(p, 2.6, 4.95, 2.75, 0.48)
+
+
+@piece("morocco", "marosofaPillowB")
+def _(p):
+    cushion(p, 1.3, 2.7, 2.25, 1.9, 4.1, 3.65, soft=0.5, rot=(("Y", -18), ("Z", -8)))
+    for y in (5.2, 5.92, 6.64):
+        p.lathe(0, 0, [(0.505, -0.1), (0.505, 0.1), (0.45, 0.1), (0.45, -0.1), (0.505, -0.1)], C, n=18, matrix=along(2.6, y, 2.75, (0, 1, 0)))
+
+
+# ---- leather pouf
+
+@piece("morocco", "maropoufLeather")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.2, 0), (1.55, 0.35), (1.65, 0.9), (1.5, 1.6), (1.1, 1.95), (0, 2.05)], C, n=32)
+
+
+@piece("morocco", "maropoufStitch")
+def _(p):
+    for k in range(8):
+        a = pi * k / 4
+        p.tube([(2 + r * cos(a), 2 + r * sin(a), z) for r, z in ((0.5, 2.05), (1.1, 1.98), (1.52, 1.62), (1.68, 0.9), (1.57, 0.35))], 0.045, C, n=5)
+    flat_star(p, 2, 2, 2.0, 2.1, 0.75)
+
+
+# ---- brass tray table with tea
+
+@piece("morocco", "maroteaWood")
+def _(p):
+    for k in range(4):  # folding legs
+        a = pi * k / 4 + 0.2
+        dx, dy = cos(a) * 1.1, sin(a) * 1.1
+        p.tube([(2 - dx, 2 - dy, 0), (2 + dx * 0.85, 2 + dy * 0.85, 1.75)], 0.1, C, n=7)
+        p.tube([(2 + dx, 2 + dy, 0), (2 - dx * 0.85, 2 - dy * 0.85, 1.75)], 0.1, C, n=7)
+
+
+@piece("morocco", "maroteaBrass")
+def _(p):
+    p.lathe(2, 2, [(0, 1.72), (1.55, 1.72), (1.78, 1.95), (1.7, 1.97), (1.5, 1.82), (0, 1.82)], C, n=36)
+    # the tall teapot
+    p.lathe(1.7, 1.75, [(0, 1.82), (0.28, 1.82), (0.22, 1.92), (0.45, 2.2), (0.46, 2.45), (0.25, 2.75), (0.2, 2.95), (0.3, 3.0), (0.16, 3.25), (0.05, 3.38), (0.08, 3.46), (0, 3.52)], C, n=20)
+    p.tube([(2.1, 1.75, 2.3), (2.45, 1.75, 2.45), (2.55, 1.75, 2.8), (2.75, 1.75, 2.95)], 0.07, C, n=7)
+    p.tube([(1.35, 1.75, 2.85), (0.95, 1.75, 2.8), (0.95, 1.75, 2.35), (1.28, 1.75, 2.2)], 0.06, C, n=7)
+
+
+@piece("morocco", "maroteaStar")
+def _(p):
+    flat_star(p, 2, 2, 1.8, 1.85, 1.25)
+
+
+@piece("morocco", "maroteaGlass")
+def _(p):
+    for x, y in ((2.75, 2.5), (2.1, 2.95), (1.3, 2.8)):
+        p.lathe(x, y, [(0, 1.85), (0.16, 1.85), (0.14, 2.05), (0.21, 2.32), (0, 2.32)], C, n=12)
+
+
+# ---- hanging lanterns on a stand
+
+def lantern(p, x, y, z, s, part):
+    if part == "frame":
+        p.lathe(x, y, [(0, z + 0.95 * s), (0.62 * s, z + 0.95 * s), (0.5 * s, z + 1.15 * s), (0.2 * s, z + 1.5 * s), (0.05 * s, z + 1.75 * s), (0, z + 1.75 * s)], C, n=8)
+        p.lathe(x, y, [(0, z - 0.3 * s), (0.1 * s, z - 0.2 * s), (0.45 * s, z), (0.45 * s, z + 0.08 * s), (0, z + 0.08 * s)], C, n=8)
+        for k in range(8):
+            a = 2 * pi * k / 8
+            p.tube([(x + 0.43 * s * cos(a), y + 0.43 * s * sin(a), z + 0.05 * s), (x + 0.6 * s * cos(a), y + 0.6 * s * sin(a), z + 0.55 * s), (x + 0.57 * s * cos(a), y + 0.57 * s * sin(a), z + 0.97 * s)], 0.05 * s, C, n=5)
+    else:
+        p.lathe(x, y, [(0, z + 0.05 * s), (0.38 * s, z + 0.05 * s), (0.54 * s, z + 0.55 * s), (0.5 * s, z + 0.96 * s), (0, z + 0.96 * s)], C, n=8)
+
+
+LAMPS = [(2.0, 0.75, 5.1, 0.95, "A"), (2.0, 3.25, 4.3, 1.15, "B"), (2.0, 2.0, 3.0, 0.85, "C")]
+
+
+@piece("morocco", "marolampBrass")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.1, 0), (1.1, 0.12), (0.5, 0.3), (0.14, 0.5), (0.11, 1.0), (0, 1.0)], C, n=24)
+    # a hoop on a foot; the lanterns hang inside it
+    pts = [(2, 2 - 0.0, 0.5)]
+    p.tube([(2, 2 + 1.75 * sin(a), 5.6 + 2.6 * -cos(a)) for a in [2 * pi * k / 32 for k in range(33)]], 0.1, C, n=7)
+    p.tube([(2, 2, 0.4), (2, 2, 3.02)], 0.12, C, n=8)
+    for x, y, z, s, _n in LAMPS:
+        t = 5.6 + 2.6 * math.sqrt(max(0, 1 - ((y - 2) / 1.75) ** 2))
+        p.tube([(x, y, z + 1.7 * s), (x, y, t)], 0.03, C, n=5)
+        lantern(p, x, y, z, s, "frame")
+
+
+for _x, _y, _z, _s, _n in LAMPS:
+    piece("morocco", "marolampGlow" + _n)(lambda p, _x=_x, _y=_y, _z=_z, _s=_s: lantern(p, _x, _y, _z, _s, "glass"))
+
+
+# ---- keyhole arch
+
+KEY = horseshoe(1.75, 6.25, 4.6)
+
+
+@piece("morocco", "maroarchWall")
+def _(p):
+    wall_with_hole(p, KEY, 0.35, 7.65, 9.4, 1.5, 2.5)
+
+
+@piece("morocco", "maroarchTrim")
+def _(p):
+    p.box(1.4, 0.25, 9.3, 2.6, 7.75, 9.6, C, bevel=0.05)
+    for k in range(8):  # steps along the top
+        y = 0.45 + k * 0.93
+        p.box(1.6, y, 9.55, 2.4, y + 0.6, 10.0, C, bevel=0.03)
+        p.box(1.6, y + 0.15, 9.95, 2.4, y + 0.45, 10.3, C, bevel=0.03)
+    for (ya, za), (yb, zb) in zip(KEY, KEY[1:]):
+        p.tube([(2.52, ya, za), (2.52, yb, zb)], 0.13, C, n=6)
+    for y in (1.75, 6.25):
+        p.box(1.42, y - 0.28, 4.35, 2.68, y + 0.28, 4.65, C, bevel=0.05)
+
+
+@piece("morocco", "maroarchTileA")
+def _(p):
+    for y in (1.05, 6.95):
+        for k in range(5):
+            slab(p, star(y, 0.75 + k * 0.82, 0.36), 2.48, 2.58)
+    for y in (0.95, 7.05):
+        slab(p, star(y, 8.35, 0.5), 2.48, 2.58)
+
+
+@piece("morocco", "maroarchTileB")
+def _(p):
+    for y in (1.05, 6.95):
+        for k in range(5):
+            slab(p, star(y, 0.75 + k * 0.82, 0.17, turn=pi / 8), 2.57, 2.64)
+    for y in (0.95, 7.05):
+        slab(p, star(y, 8.35, 0.24, turn=pi / 8), 2.57, 2.64)
+    for k in range(6):  # tall panels at the foot
+        pass
+
+
+# ---- folding screen of carved stars
+
+@piece("morocco", "maroscreenWood")
+def _(p):
+    for i in range(3):
+        y0 = 0.25 + i * 2.52
+        x = 2.1 + (0.35 if i == 1 else 0.0)
+        w = 2.42
+        for y in (y0, y0 + w - 0.22):
+            p.box(x - 0.14, y, 0, x + 0.14, y + 0.22, 6.2, C, bevel=0.04)
+        for z in (0.3, 1.75, 5.95):
+            p.box(x - 0.12, y0, z, x + 0.12, y0 + w, z + 0.2, C, bevel=0.03)
+        c = y0 + w / 2
+        slab(p, [(y0, 6.1), (y0 + w, 6.1), (y0 + w, 6.4), (c + 0.5, 6.85), (c, 7.45), (c - 0.5, 6.85), (y0, 6.4)], x - 0.12, x + 0.12)
+        # the lattice: stars joined by thin bars
+        for r in range(4):
+            for q in range(2):
+                yy, zz = y0 + 0.66 + q * 1.1, 2.42 + r * 0.99
+                pts = star(yy, zz, 0.42, inner=0.72) + star(yy, zz, 0.42, inner=0.72)[:1]
+                p.tube([(x, u, v) for u, v in pts], 0.055, C, n=5)
+                p.tube([(x, yy, zz - 0.5), (x, yy, zz - 0.4)], 0.05, C, n=5)
+                p.tube([(x, yy, zz + 0.4), (x, yy, zz + 0.5)], 0.05, C, n=5)
+                p.tube([(x, yy - 0.55, zz), (x, yy - 0.4, zz)], 0.05, C, n=5)
+                p.tube([(x, yy + 0.4, zz), (x, yy + 0.55, zz)], 0.05, C, n=5)
+
+
+@piece("morocco", "maroscreenPanel")
+def _(p):
+    for i in range(3):
+        y0 = 0.25 + i * 2.52
+        x = 2.1 + (0.35 if i == 1 else 0.0)
+        p.box(x - 0.08, y0 + 0.2, 0.45, x + 0.08, y0 + 2.24, 1.8, C, bevel=0.02)
+
+
+@piece("morocco", "maroscreenGold")
+def _(p):
+    for i in range(3):
+        y0 = 0.25 + i * 2.52
+        x = 2.1 + (0.35 if i == 1 else 0.0)
+        slab(p, star(y0 + 1.21, 1.12, 0.5), x + 0.06, x + 0.14)
+        ball(p, x, y0 + 1.21, 7.55, 0.16, nu=10, nv=7)
+        for r in range(4):
+            for q in range(2):
+                ball(p, x, y0 + 0.66 + q * 1.1, 2.42 + r * 0.99, 0.13, nu=8, nv=6)
+
+
+# ---- tiled fountain (two by two)
+
+@piece("morocco", "marofountWall")
+def _(p):
+    p.lathe(4, 4, [(0, 0), (3.6, 0), (3.6, 0.3), (3.4, 0.35), (3.4, 1.35), (2.95, 1.35), (2.95, 0.5), (0, 0.5)], C, n=8)
+    p.lathe(4, 4, [(0, 0.4), (0.6, 0.4), (0.42, 0.7), (0.3, 1.2), (0.38, 2.1), (0.6, 2.35), (1.5, 2.75), (1.62, 3.0), (1.45, 3.0), (0.6, 2.6), (0.25, 2.65), (0.2, 3.4), (0.55, 3.75), (0.62, 3.9), (0.5, 3.9), (0, 3.7)], C, n=24)
+
+
+@piece("morocco", "marofountRim")
+def _(p):
+    p.lathe(4, 4, [(2.85, 1.32), (3.6, 1.32), (3.66, 1.42), (3.6, 1.56), (2.85, 1.56), (2.85, 1.32)], C, n=8)
+
+
+@piece("morocco", "marofountTileA")
+def _(p):
+    R = 3.4 * cos(pi / 8)
+    for k in range(8):
+        a = pi / 8 + pi * k / 4
+        n, t = Vector((cos(a), sin(a), 0)), Vector((-sin(a), cos(a), 0))
+        for u in (-0.75, 0.0, 0.75):
+            b = bmesh.new()
+            c = Vector((4, 4, 0.84)) + n * (R + 0.03) + t * u
+            vs = [b.verts.new(c + t * y + Vector((0, 0, z))) for y, z in star(0, 0, 0.36)]
+            mid = b.verts.new(c + n * 0.06)
+            for i in range(16):
+                b.faces.new((vs[i], vs[(i + 1) % 16], mid))
+            p._take(b, C)
+
+
+@piece("morocco", "marofountWater")
+def _(p):
+    p.lathe(4, 4, [(0, 1.1), (3.0, 1.1), (0, 1.12)], C, n=8)
+    p.lathe(4, 4, [(0, 2.88), (1.5, 2.88), (0, 2.9)], C, n=24)
+    for k in range(8):  # thin falls off the bowl
+        a = 2 * pi * k / 8
+        p.tube([(4 + r * cos(a), 4 + r * sin(a), z) for r, z in ((1.5, 2.95), (1.72, 2.8), (1.86, 2.2), (1.95, 1.1))], 0.07, C, n=6)
+    p.tube([(4, 4, 3.7), (4, 4, 4.5)], 0.1, C, n=7)
+
+
+@piece("morocco", "marofountPetal")
+def _(p):
+    rnd = random.Random(8)
+    for k in range(16):
+        a, r = rnd.random() * 2 * pi, rnd.uniform(0.9, 2.6)
+        p.puff(4 + r * cos(a) - 0.16, 4 + r * sin(a) - 0.12, 1.1, 4 + r * cos(a) + 0.16, 4 + r * sin(a) + 0.12, 1.2, C, e=0.9, nu=8, nv=5, rot=("Z", rnd.uniform(0, 180)))
+
+
+# ---- carved chair with a keyhole back
+
+@piece("morocco", "marochairWood")
+def _(p):
+    for y in (0.5, 3.2):
+        p.box(0.5, y, 0, 0.8, y + 0.3, 2.2, C, bevel=0.05)
+        p.box(3.1, y, 0, 3.4, y + 0.3, 2.2, C, bevel=0.05)
+        p.box(0.5, y - 0.02, 3.2, 3.5, y + 0.32, 3.45, C, bevel=0.07)
+        p.box(3.1, y, 2.2, 3.4, y + 0.3, 3.3, C, bevel=0.05)
+    p.box(0.5, 0.5, 1.75, 3.45, 3.5, 2.1, C, bevel=0.06)
+    hole = [(y + 0.0, z + 2.1) for y, z in horseshoe(1.15, 2.85, 1.5)]
+    b = [(q, r - 2.1) for q, r in hole]
+    # back board, moved up to the seat
+    start = len(p.bm.verts)
+    wall_with_hole(p, b, 0.5, 3.5, 4.3, 0.5, 0.75)
+    p.bm.verts.ensure_lookup_table()
+    for v in list(p.bm.verts)[start:]:
+        v.co.z += 2.0
+    slab(p, [(0.5, 6.2), (3.5, 6.2), (2.6, 6.75), (2, 7.35), (1.4, 6.75)], 0.5, 0.75)
+
+
+@piece("morocco", "marochairCushion")
+def _(p):
+    cushion(p, 0.8, 0.65, 2.0, 3.4, 3.35, 2.75, soft=0.4)
+    p.box(0.56, 1.0, 2.1, 0.66, 3.0, 5.6, C, bevel=0.0)
+
+
+@piece("morocco", "marochairGold")
+def _(p):
+    for y in (0.65, 3.35):
+        ball(p, 3.25, y, 3.6, 0.17, nu=10, nv=7)
+        ball(p, 0.62, y, 6.35, 0.17, nu=10, nv=7)
+    slab(p, star(2.0, 6.55, 0.3), 0.74, 0.82)
+    for y in (1.0, 2.0, 3.0):
+        slab(p, star(y, 1.92, 0.17), 3.44, 3.52)
+
+
+# ---- stacked cushions and rugs in a basket
+
+@piece("morocco", "marorollBasket")
+def _(p):
+    prof = [(0, 0), (1.15, 0), (1.45, 0.7), (1.5, 1.5), (1.35, 2.3), (1.22, 2.3), (1.3, 1.5), (1.2, 0.8), (0, 0.4)]
+    p.lathe(2, 2, prof, C, n=28)
+    for z, r in ((0.4, 1.32), (0.9, 1.5), (1.4, 1.53), (1.9, 1.46), (2.3, 1.32)):
+        ring(p, 2, 2, z, r, 0.09, n=28, m=5)
+
+
+def roll(p, x, y, h, r, lean, part):
+    q = Vector((lean[0], lean[1], 1)).normalized()
+    if part == "cloth":
+        p.lathe(0, 0, [(0, 0), (r, 0), (r, h), (r * 0.7, h), (r * 0.7, h - 0.1), (r * 0.5, h - 0.1), (r * 0.5, h), (0, h)], C, n=16, matrix=along(x, y, 0.45, q))
+    else:
+        for z in (h - 0.55, h - 1.1, h - 1.65):
+            p.lathe(0, 0, [(r, z), (r + 0.03, z), (r + 0.03, z + 0.22), (r, z + 0.22), (r, z)], C, n=16, matrix=along(x, y, 0.45, q))
+
+
+ROLLS = [(1.5, 1.6, 4.6, 0.42, (-0.12, -0.12)), (2.5, 1.5, 4.0, 0.4, (0.12, -0.14)), (2.05, 2.6, 5.1, 0.45, (0.02, 0.12))]
+
+for _i, _n in enumerate("ABC"):
+    piece("morocco", "maroroll" + _n)(lambda p, _i=_i: roll(p, *ROLLS[_i], "cloth"))
+
+
+@piece("morocco", "marorollStripe")
+def _(p):
+    for r in ROLLS:
+        roll(p, *r, "stripe")
+
+
+# ---- camel
+
+@piece("morocco", "marocamelBody")
+def _(p):
+    p.puff(0.75, 1.2, 2.2, 3.35, 2.8, 4.1, C, e=0.8)
+    p.puff(1.2, 1.4, 3.3, 2.5, 2.6, 4.85, C, e=0.9)
+    for x, y in ((1.1, 1.5), (1.1, 2.5), (2.95, 1.5), (2.95, 2.5)):
+        p.tube([(x, y, 3.0), (x + 0.04, y, 1.5), (x, y, 0.15)], 0.2, C, n=9)
+        p.lathe(x + 0.03, y, [(0, 0), (0.28, 0), (0.28, 0.14), (0.18, 0.3), (0, 0.3)], C, n=12)
+    p.tube([(3.0, 2, 3.2), (3.45, 2, 3.25), (3.6, 2, 3.9), (3.5, 2, 4.9), (3.45, 2, 5.4)], 0.3, C, n=10)
+    p.puff(3.0, 1.62, 5.15, 4.1, 2.38, 5.85, C, e=0.8)
+    p.puff(3.6, 1.68, 5.05, 4.35, 2.32, 5.6, C, e=0.8)
+    for y in (1.62, 2.38):
+        ball(p, 3.2, y, 5.85, 0.15, squash=1.3, nu=8, nv=6)
+    p.tube([(0.85, 2, 3.3), (0.6, 2, 2.9), (0.62, 2, 2.2)], 0.07, C, n=6)
+
+
+@piece("morocco", "marocamelSaddle")
+def _(p):
+    for y0, y1 in ((1.05, 1.3), (2.7, 2.95)):
+        p.box(1.15, y0, 2.35, 2.6, y1, 3.9, C, bevel=0.08)
+    p.puff(1.08, 1.12, 3.5, 2.66, 2.88, 4.95, C, e=0.75)
+    p.tube([(3.28, 1.68, 5.3), (3.28, 2, 5.12), (3.28, 2.32, 5.3)], 0.06, C, n=5)
+
+
+@piece("morocco", "marocamelGold")
+def _(p):
+    for y in (1.0, 3.0):
+        for x in (1.25, 1.65, 2.1, 2.5):
+            tassel(p, x, y, 2.4, 0.8)
+    for x in (1.2, 1.87, 2.55):
+        for y in (1.04, 2.96):
+            ball(p, x, y, 3.0, 0.1, nu=8, nv=6)
+    tassel(p, 0.62, 2, 2.2, 1.1)
+    p.puff(1.5, 1.5, 4.75, 2.25, 2.5, 5.08, C, e=0.6)
+
+
+@piece("morocco", "marocamelFace")
+def _(p):
+    for y in (1.72, 2.28):
+        ball(p, 3.78, y, 5.62, 0.1, nu=8, nv=6)
+    for y in (1.9, 2.1):
+        ball(p, 4.32, y, 5.4, 0.05, nu=6, nv=4)
+
+
+# ---- star rug
+
+@piece("morocco", "marorugBase")
+def _(p):
+    p.box(0.35, 0.3, 0, 7.65, 7.7, 0.1, C, bevel=0)
+
+
+@piece("morocco", "marorugStar")
+def _(p):
+    flat_star(p, 4, 4, 0.05, 0.15, 2.3)
+    for x in (1.45, 6.55):
+        for y in (1.4, 6.6):
+            flat_star(p, x, y, 0.05, 0.15, 0.72)
+    for a, b2 in ((0.6, 0.78),):
+        p.box(a, a, 0.05, 8 - a, b2, 0.14, C, bevel=0)
+        p.box(a, 8 - b2, 0.05, 8 - a, 8 - a, 0.14, C, bevel=0)
+        p.box(a, a, 0.05, b2, 8 - a, 0.14, C, bevel=0)
+        p.box(8 - b2, a, 0.05, 8 - a, 8 - a, 0.14, C, bevel=0)
+
+
+@piece("morocco", "marorugGold")
+def _(p):
+    flat_star(p, 4, 4, 0.1, 0.18, 1.35, turn=pi / 8)
+    for x in (1.45, 6.55):
+        for y in (1.4, 6.6):
+            flat_star(p, x, y, 0.1, 0.18, 0.35)
+    for k in range(5):
+        for x in (1.45, 6.55):
+            p.lathe(x, 2.6 + k * 0.7, [(0, 0.05), (0.2, 0.05), (0.2, 0.14), (0, 0.14)], C, n=4)
+            p.lathe(2.6 + k * 0.7, x, [(0, 0.05), (0.2, 0.05), (0.2, 0.14), (0, 0.14)], C, n=4)
+    for y in (0.08, 7.7):
+        for k in range(18):
+            p.box(0.5 + k * 0.4, y, 0, 0.66 + k * 0.4, y + 0.22, 0.05, C, bevel=0)
+
+
+# ---- olive tree in a painted pot
+
+@piece("morocco", "marotreePot")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (0.85, 0), (0.95, 0.2), (1.35, 1.3), (1.4, 1.8), (1.55, 1.9), (1.55, 2.15), (1.25, 2.15), (1.2, 1.9), (0, 1.9)], C, n=28)
+
+
+@piece("morocco", "marotreeTile")
+def _(p):
+    for k in range(7):
+        a = 2 * pi * k / 7
+        n, t = Vector((cos(a), sin(a), 0)), Vector((-sin(a), cos(a), 0))
+        b = bmesh.new()
+        c = Vector((2, 2, 1.12)) + n * 1.31
+        up = Vector((0.3 * cos(a), 0.3 * sin(a), 1)).normalized()
+        vs = [b.verts.new(c + t * y + up * z) for y, z in star(0, 0, 0.42)]
+        mid = b.verts.new(c + n * 0.06)
+        for i in range(16):
+            b.faces.new((vs[i], vs[(i + 1) % 16], mid))
+        p._take(b, C)
+
+
+@piece("morocco", "marotreeTrunk")
+def _(p):
+    p.tube([(2, 2, 1.8), (2.15, 1.9, 3.0), (1.85, 2.05, 4.1), (2.0, 2.0, 5.2)], 0.26, C, n=9)
+    p.tube([(2.0, 2.0, 3.8), (2.5, 2.4, 4.7), (2.7, 2.6, 5.6)], 0.14, C, n=7)
+    p.tube([(1.95, 2.0, 4.1), (1.4, 1.5, 4.9), (1.2, 1.3, 5.7)], 0.14, C, n=7)
+
+
+@piece("morocco", "marotreeLeaf")
+def _(p):
+    rnd = random.Random(6)
+    for x, y, z, r in ((2.0, 2.0, 6.6, 1.25), (2.75, 2.75, 6.0, 0.95), (1.15, 1.2, 6.1, 1.0), (2.7, 1.2, 6.1, 0.85), (1.2, 2.7, 6.0, 0.85)):
+        ball(p, x, y, z, r * 0.8, squash=0.85, nu=12, nv=8)
+        for k in range(26):
+            d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 1))).normalized()
+            c = Vector((x, y, z)) + Vector((d.x, d.y, d.z * 0.85)) * r * 0.72
+            leaf(p, c, d + Vector((0, 0, 0.25)), 0.55, 0.2, 0.2)
+
+
+@piece("morocco", "marotreeFruit")
+def _(p):
+    rnd = random.Random(9)
+    for k in range(18):
+        x, y, z, r = rnd.choice(((2.0, 2.0, 6.6, 1.25), (2.75, 2.75, 6.0, 0.95), (1.15, 1.2, 6.1, 1.0), (2.7, 1.2, 6.1, 0.85)))
+        d = Vector((rnd.uniform(-0.2, 1), rnd.uniform(-1, 1), rnd.uniform(-0.8, 0.8))).normalized() * r * 0.98
+        ball(p, x + d.x, y + d.y, z + d.z * 0.85, 0.15, squash=1.2, nu=8, nv=6)
+
+
+# ================================================================= CASTLE
+# A toy castle: grey stone, red banners, gold, and a friendly dragon.
+
+def stones(p, y0, y1, z0, z1, x, row=0.62, w=1.15, seed=1, gone=0.45):
+    """A few stones that stand out of a wall, on the side at x."""
+    rnd = random.Random(seed)
+    k = 0
+    z = z0
+    while z + row * 0.8 <= z1:
+        y = y0 - (w / 2 if k % 2 else 0)
+        while y < y1 - 0.2:
+            a, b = max(y0, y) + 0.04, min(y1, y + w) - 0.04
+            if b - a > 0.3 and rnd.random() > gone:
+                p.box(x - 0.05, a, z + 0.04, x + 0.07, b, z + row - 0.04, C, bevel=0.04)
+            y += w
+        z += row
+        k += 1
+
+
+def merlons(p, spots, z, size=0.7, h=0.75):
+    for x, y in spots:
+        p.box(x - size / 2, y - size / 2, z, x + size / 2, y + size / 2, z + h, C, bevel=0.06)
+
+
+# ---- throne
+
+@piece("castle", "castlethroneStone")
+def _(p):
+    p.box(0.2, 0.2, 0, 3.9, 3.8, 0.5, C, bevel=0.1)
+    p.box(0.45, 0.45, 0.5, 3.4, 3.55, 1.9, C, bevel=0.08)
+    p.box(0.45, 0.45, 1.8, 1.0, 3.55, 6.4, C, bevel=0.08)
+    for y in (0.4, 3.0):
+        p.box(0.5, y, 1.8, 3.3, y + 0.6, 3.1, C, bevel=0.1)
+    slab(p, [(0.45, 6.3), (3.55, 6.3), (2.6, 7.1), (2, 7.5), (1.4, 7.1)], 0.5, 0.95)
+
+
+@piece("castle", "castlethroneCloth")
+def _(p):
+    p.puff(0.9, 1.0, 1.8, 3.45, 3.0, 2.45, C, e=0.35)
+    p.puff(0.9, 0.95, 2.6, 1.2, 3.05, 5.9, C, e=0.3)
+    p.box(3.38, 1.15, 0.52, 3.46, 2.85, 2.1, C, bevel=0.02)
+    p.box(3.38, 1.15, 0.5, 3.92, 2.85, 0.56, C, bevel=0.02)
+
+
+@piece("castle", "castlethroneGold")
+def _(p):
+    for y in (0.7, 3.3):
+        ball(p, 3.2, y, 3.3, 0.3, nu=12, nv=8)
+        p.lathe(0.72, y, [(0, 6.35), (0.28, 6.35), (0.2, 6.6), (0.3, 6.85), (0.1, 7.25), (0, 7.4)], C, n=12)
+    crown_at(p, 0.98, 2.0, 6.5, 0.42)
+    for z in (2.65, 5.85):
+        p.box(1.1, 0.85, z, 1.24, 3.15, z + 0.12, C, bevel=0.03)
+
+
+def crown_at(p, x, y, z, r):
+    pts = [(y - r, z), (y + r, z), (y + r * 1.15, z + r * 1.1), (y + r * 0.5, z + r * 0.6), (y, z + r * 1.35), (y - r * 0.5, z + r * 0.6), (y - r * 1.15, z + r * 1.1)]
+    slab(p, pts, x - 0.05, x + 0.1)
+
+
+@piece("castle", "castlethroneGem")
+def _(p):
+    ball(p, 1.1, 2.0, 6.72, 0.13, nu=8, nv=6)
+    for y in (0.7, 3.3):
+        ball(p, 3.44, y, 3.3, 0.13, nu=8, nv=6)
+    for a, b in ((1.5, 3.4), (2.5, 3.4), (2.0, 4.2), (1.5, 5.0), (2.5, 5.0)):
+        ball(p, 1.22, a, b, 0.11, nu=8, nv=6)
+
+
+# ---- round table of the knights (two by two)
+
+@piece("castle", "castletableWood")
+def _(p):
+    p.lathe(4, 4, [(0, 2.95), (3.5, 2.95), (3.55, 3.1), (3.5, 3.35), (0, 3.35)], C, n=48)
+    p.lathe(4, 4, [(0, 0), (1.9, 0), (1.9, 0.3), (1.0, 0.6), (0.7, 1.2), (0.7, 2.2), (1.4, 2.9), (0, 2.95)], C, n=24)
+
+
+@piece("castle", "castletableRed")
+def _(p):
+    for k in range(6):
+        a0, a1 = 2 * pi * k / 6, 2 * pi * (k + 0.5) / 6
+        n = 6
+        b = bmesh.new()
+        inner = [b.verts.new((4 + 1.05 * cos(a0 + (a1 - a0) * i / n), 4 + 1.05 * sin(a0 + (a1 - a0) * i / n), 3.39)) for i in range(n + 1)]
+        outer = [b.verts.new((4 + 3.25 * cos(a0 + (a1 - a0) * i / n), 4 + 3.25 * sin(a0 + (a1 - a0) * i / n), 3.39)) for i in range(n + 1)]
+        for i in range(n):
+            b.faces.new((inner[i], outer[i], outer[i + 1], inner[i + 1]))
+        p._take(b, C)
+
+
+@piece("castle", "castletableGold")
+def _(p):
+    p.lathe(4, 4, [(3.5, 2.98), (3.6, 2.98), (3.6, 3.36), (3.4, 3.41), (3.25, 3.36), (3.5, 2.98)], C, n=48)
+    flat_star(p, 4, 4, 3.3, 3.44, 0.95, inner=0.5, points=6)
+    for k in range(6):  # goblets
+        a = pi / 6 + 2 * pi * k / 6
+        p.lathe(4 + 2.5 * cos(a), 4 + 2.5 * sin(a), [(0, 3.36), (0.2, 3.36), (0.05, 3.48), (0.05, 3.65), (0.2, 3.8), (0.24, 4.1), (0.18, 4.1), (0, 3.85)], C, n=12)
+
+
+# ---- stone wall with a torch
+
+def wall_slit(p, y0, y1, top, part):
+    if part == "wall":
+        p.box(1.4, y0, 0, 2.6, y1, top, C, bevel=0.05)
+
+
+@piece("castle", "castlewallStone")
+def _(p):
+    p.box(1.4, 0.0, 0, 2.6, 8.0, 6.6, C, bevel=0.04)
+    merlons(p, [(2.0, 0.5 + k * 1.75) for k in range(5)], 6.75, size=0.95, h=0.95)
+
+
+@piece("castle", "castlewallLight")
+def _(p):
+    stones(p, 0.1, 7.9, 0.3, 6.5, 2.6, seed=4)
+    stones(p, 0.1, 7.9, 0.3, 6.5, 1.4, seed=9)
+    p.box(1.25, 0.0, 6.5, 2.75, 8.0, 6.85, C, bevel=0.08)
+    p.box(1.25, 0.0, 0, 2.75, 8.0, 0.35, C, bevel=0.08)
+
+
+@piece("castle", "castlewallBanner")
+def _(p):
+    slab(p, [(2.7, 1.6), (4.0, 0.9), (5.3, 1.6), (5.3, 6.0), (2.7, 6.0)], 2.7, 2.8)
+
+
+@piece("castle", "castlewallGold")
+def _(p):
+    p.tube([(2.75, 2.5, 6.05), (2.75, 5.5, 6.05)], 0.1, C, n=8)
+    ball(p, 2.75, 2.5, 6.05, 0.18, nu=10, nv=7)
+    ball(p, 2.75, 5.5, 6.05, 0.18, nu=10, nv=7)
+    crown_at(p, 2.82, 4.0, 3.6, 0.75)
+    for a, b in (((2.75, 1.75), (4.0, 1.07)), ((4.0, 1.07), (5.25, 1.75))):
+        p.tube([(2.8, *a), (2.8, *b)], 0.06, C, n=6)
+
+
+# ---- wall torch on an iron stand
+
+@piece("castle", "castletorchIron")
+def _(p):
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(2 + 0.95 * cos(a), 2 + 0.95 * sin(a), 0), (2 + 0.5 * cos(a), 2 + 0.5 * sin(a), 0.6), (2, 2, 1.1)], 0.1, C, n=7)
+    p.tube([(2, 2, 0.9), (2, 2, 5.0)], 0.12, C, n=8)
+    ring(p, 2, 2, 2.6, 0.26, 0.07, n=14, m=6)
+    p.lathe(2, 2, [(0, 4.9), (0.3, 4.95), (0.75, 5.5), (0.8, 5.65), (0.65, 5.65), (0.3, 5.25), (0, 5.2)], C, n=20)
+    for k in range(6):
+        a = 2 * pi * k / 6
+        p.tube([(2 + 0.72 * cos(a), 2 + 0.72 * sin(a), 5.6), (2 + 0.82 * cos(a), 2 + 0.82 * sin(a), 6.05)], 0.06, C, n=5)
+
+
+def flame(p, x, y, z, r, h, seed=0):
+    prof = [(0, 0), (0.7, 0.12), (1.0, 0.32), (0.78, 0.55), (0.4, 0.78), (0, 1.0)]
+    p.lathe(x, y, [(r * a, z + h * b) for a, b in prof], C, n=10)
+
+
+@piece("castle", "castletorchFlameA")
+def _(p):
+    flame(p, 2, 2, 5.45, 0.6, 1.9)
+    flame(p, 2.3, 2.25, 5.45, 0.35, 1.3)
+    flame(p, 1.75, 1.7, 5.45, 0.35, 1.25)
+
+
+@piece("castle", "castletorchFlameB")
+def _(p):
+    flame(p, 2.36, 2.2, 5.5, 0.3, 1.0)
+    flame(p, 2.28, 1.86, 5.5, 0.34, 1.25)
+
+
+# ---- treasure chest, open
+
+@piece("castle", "castlechestWood")
+def _(p):
+    p.box(0.8, 0.4, 0, 3.4, 3.6, 1.5, C, bevel=0.06)
+    prof = [(1.3 * cos(a), 1.3 * sin(a)) for a in [pi * k / 10 for k in range(11)]]
+    b = bmesh.new()
+    m = Matrix.Translation((0.8, 0, 1.6)) @ Matrix.Rotation(math.radians(-100), 4, "Y")
+    L = [b.verts.new(m @ Vector((1.3 + u, 0.4, v))) for u, v in prof]
+    R = [b.verts.new(m @ Vector((1.3 + u, 3.6, v))) for u, v in prof]
+    for i in range(10):
+        b.faces.new((L[i], L[i + 1], R[i + 1], R[i]))
+    b.faces.new((L[10], L[0], R[0], R[10]))
+    b.faces.new(L[::-1])
+    b.faces.new(R)
+    p._take(b, C)
+
+
+@piece("castle", "castlechestIron")
+def _(p):
+    for y in (0.36, 1.8, 3.24):
+        p.box(0.74, y, 0, 3.46, y + 0.4, 1.54, C, bevel=0.04)
+    for z in (0.0, 1.32):
+        p.box(0.74, 0.34, z, 3.46, 3.66, z + 0.22, C, bevel=0.04)
+
+
+@piece("castle", "castlechestGold")
+def _(p):
+    p.puff(0.95, 0.55, 0.9, 3.25, 3.45, 2.1, C, e=0.8)
+    rnd = random.Random(2)
+    for k in range(46):
+        x, y = rnd.uniform(1.2, 3.0), rnd.uniform(0.75, 3.25)
+        z = 1.5 + 0.6 * (1 - ((x - 2.1) / 1.15) ** 2) * (1 - ((y - 2) / 1.45) ** 2)
+        d = Vector((rnd.uniform(-0.7, 0.9), rnd.uniform(-0.8, 0.8), 1))
+        spun(p, (x, y, z), d, [(0, 0), (0.2, 0), (0.2, 0.07), (0, 0.07)], n=10)
+    for x, y in ((3.8, 1.0), (3.75, 2.6), (3.65, 3.0)):
+        p.lathe(x, y, [(0, 0), (0.2, 0), (0.2, 0.07), (0, 0.07)], C, n=10)
+    p.box(3.44, 1.72, 0.95, 3.56, 2.28, 1.5, C, bevel=0.05)
+
+
+@piece("castle", "castlechestGem")
+def _(p):
+    for x, y, z, r in ((2.4, 1.3, 2.15, 0.26), (1.7, 2.6, 2.1, 0.22)):
+        p.lathe(x, y, [(0, z - 0.15), (r, z), (r * 0.6, z + 0.18), (0, z + 0.18)], C, n=6)
+
+
+@piece("castle", "castlechestRuby")
+def _(p):
+    for x, y, z, r in ((2.6, 2.5, 2.05, 0.28), (1.75, 1.6, 2.2, 0.2), (3.75, 1.75, 0.15, 0.22)):
+        p.lathe(x, y, [(0, z - 0.15), (r, z), (r * 0.6, z + 0.18), (0, z + 0.18)], C, n=6)
+
+
+# ---- small tower with a pointed roof (a lamp)
+
+@piece("castle", "castletowerStone")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.5, 0), (1.5, 0.35), (1.25, 0.5), (1.15, 5.2), (1.5, 5.6), (1.5, 6.1), (0, 6.1)], C, n=24)
+
+
+@piece("castle", "castletowerLight")
+def _(p):
+    rnd = random.Random(4)
+    for r in range(8):
+        for k in range(9):
+            if rnd.random() < 0.5:
+                continue
+            a = 2 * pi * (k + 0.5 * (r % 2)) / 9
+            if abs((a + pi) % (2 * pi) - pi) < 0.45 and r in (3, 4, 5):
+                continue
+            R = 1.24 - 0.02 * r
+            z = 0.7 + r * 0.56
+            p.box(2 + R - 0.12, 2 - 0.34, z, 2 + R + 0.05, 2 + 0.34, z + 0.46, C, bevel=0.04, rot=None) if False else None
+            b = bmesh.new()
+            vs = []
+            for rr in (R + 0.07,):
+                for zz in (z, z + 0.46):
+                    for i in range(4):
+                        t = a - 0.29 + 0.58 * i / 3
+                        vs.append(b.verts.new((2 + rr * cos(t), 2 + rr * sin(t), zz)))
+            for i in range(3):
+                b.faces.new((vs[i], vs[i + 1], vs[i + 5], vs[i + 4]))
+            p._take(b, C)
+    for k in range(8):
+        a = 2 * pi * k / 8
+        c = Vector((2 + 1.3 * cos(a), 2 + 1.3 * sin(a), 0))
+        p.box(c.x - 0.28, c.y - 0.28, 6.0, c.x + 0.28, c.y + 0.28, 6.65, C, bevel=0.05)
+
+
+@piece("castle", "castletowerRoof")
+def _(p):
+    p.lathe(2, 2, [(0, 6.2), (1.0, 6.2), (1.25, 6.7), (0.65, 8.1), (0.12, 9.5), (0, 9.6)], C, n=20)
+
+
+@piece("castle", "castletowerGlow")
+def _(p):
+    for z0, at in ((2.5, 0.0), (3.7, 1.35), (3.4, -1.3)):
+        n, t = Vector((cos(at), sin(at), 0)), Vector((-sin(at), cos(at), 0))
+        b = bmesh.new()
+        pts = [(-0.26, 0), (0.26, 0), (0.26, 0.75), (0.15, 1.0), (0, 1.1), (-0.15, 1.0), (-0.26, 0.75)]
+        c = Vector((2, 2, z0)) + n * 1.27
+        b.faces.new([b.verts.new(c + t * u + Vector((0, 0, v))) for u, v in pts])
+        p._take(b, C)
+
+
+@piece("castle", "castletowerFlag")
+def _(p):
+    p.tube([(2, 2, 9.4), (2, 2, 10.6)], 0.05, C, n=6)
+    b = bmesh.new()
+    for dy in (-0.03, 0.03):
+        b.faces.new([b.verts.new(v) for v in ((2, 2 + dy, 10.55), (3.3, 2.1 + dy, 10.2), (2, 2 + dy, 9.85))])
+    p._take(b, C)
+    for z0, at in ((2.5, 0.0), (3.7, 1.35), (3.4, -1.3)):  # window sills
+        n, t = Vector((cos(at), sin(at), 0)), Vector((-sin(at), cos(at), 0))
+        c = Vector((2, 2, z0 - 0.08)) + n * 1.28
+        p.tube([tuple(c - t * 0.36), tuple(c + t * 0.36)], 0.09, C, n=6)
+
+
+# ---- baby dragon on a nest of gold
+
+@piece("castle", "castledragonBody")
+def _(p):
+    p.puff(0.9, 1.0, 0.9, 2.9, 3.0, 3.1, C, e=0.95)
+    p.tube([(2.3, 2, 2.6), (2.65, 2, 3.3), (2.7, 2, 3.9)], 0.5, C, n=12)
+    p.puff(1.95, 1.15, 3.6, 3.5, 2.85, 5.1, C, e=0.95)
+    p.puff(2.8, 1.4, 3.65, 3.95, 2.6, 4.45, C, e=0.85)
+    for y in (1.15, 2.85):
+        p.puff(2.0, y - 0.35, 0.75, 3.2, y + 0.35, 1.5, C, e=0.9)
+        p.tube([(2.5, y, 2.4), (2.95, y * 0.9 + 0.2, 1.95), (3.1, y * 0.8 + 0.4, 1.95)], 0.2, C, n=8)
+    p.tube([(1.2, 2, 1.4), (0.7, 2.3, 1.1), (0.55, 3.0, 1.0), (1.1, 3.5, 1.0), (1.9, 3.65, 1.05)], 0.24, C, n=9)
+
+
+@piece("castle", "castledragonBelly")
+def _(p):
+    for k in range(5):
+        z = 1.15 + k * 0.38
+        x = 2.62 + 0.28 * sin(pi * (k + 1) / 6)
+        p.puff(x - 0.35, 1.5, z, x + 0.16, 2.5, z + 0.34, C, e=0.8, nu=14, nv=8)
+    for k in range(5):  # spines
+        x, z = ((2.1, 5.15), (1.85, 4.55), (1.55, 3.3), (1.1, 2.8), (0.85, 2.1))[k]
+        spun(p, (x, 2, z - 0.15), (-0.5, 0, 1), [(0, 0), (0.2, 0), (0, 0.5)], n=6)
+    for y in (1.5, 2.5):
+        spun(p, (2.35, y, 4.85), (-0.5, (y - 2) * 0.4, 1), [(0, 0), (0.17, 0), (0.1, 0.4), (0, 0.65)], n=8)
+
+
+@piece("castle", "castledragonWing")
+def _(p):
+    for s in (-1, 1):
+        b = bmesh.new()
+        pts = [(1.6, 2 + s * 0.8, 2.6), (1.15, 2 + s * 1.35, 4.5), (0.75, 2 + s * 1.95, 4.0), (0.8, 2 + s * 1.8, 3.3), (0.95, 2 + s * 1.75, 2.9), (1.1, 2 + s * 1.5, 2.5), (1.35, 2 + s * 1.1, 2.2)]
+        for dx in (-0.05, 0.05):
+            b.faces.new([b.verts.new((x + dx, y, z)) for x, y, z in pts])
+        p._take(b, C)
+        p.tube([pts[0], pts[1], pts[2]], 0.09, C, n=6)
+        p.tube([pts[1], pts[4]], 0.06, C, n=5)
+
+
+@piece("castle", "castledragonEye")
+def _(p):
+    for y in (1.38, 2.62):
+        ball(p, 3.12, y, 4.62, 0.2, squash=1.15, nu=12, nv=8)
+    for y in (1.85, 2.15):
+        ball(p, 3.93, y, 4.2, 0.06, nu=6, nv=4)
+
+
+@piece("castle", "castledragonShine")
+def _(p):
+    for y, d in ((1.3, -1), (2.7, 1)):
+        ball(p, 3.24, y - d * 0.0, 4.72, 0.075, nu=8, nv=6)
+
+
+@piece("castle", "castledragonGold")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.8, 0), (1.65, 0.45), (1.1, 0.95), (0, 1.1)], C, n=20)
+    rnd = random.Random(7)
+    for k in range(44):
+        a, t = rnd.random() * 2 * pi, rnd.random()
+        r, z = 1.85 - 0.75 * t, 0.05 + 0.85 * t
+        d = Vector((cos(a) * 0.8 + rnd.uniform(-0.4, 0.4), sin(a) * 0.8 + rnd.uniform(-0.4, 0.4), 0.9))
+        spun(p, (2 + r * cos(a), 2 + r * sin(a), z), d, [(0, 0), (0.22, 0), (0.22, 0.07), (0, 0.07)], n=9)
+
+
+# ---- wooden bench with a wolf-grey throw
+
+@piece("castle", "castlebenchWood")
+def _(p):
+    p.box(0.8, 0.3, 1.9, 3.3, 7.7, 2.25, C, bevel=0.08)
+    for y in (0.8, 6.7):
+        slab(p, [(y, 0), (y + 0.5, 0), (y + 0.5, 1.95), (y, 1.95)], 1.0, 3.1)
+    p.box(1.8, 1.2, 0.8, 2.3, 6.8, 1.15, C, bevel=0.05)
+    for y in (0.4, 7.2):
+        p.box(0.6, y, 1.9, 0.95, y + 0.4, 4.8, C, bevel=0.06)
+    for z in (3.0, 4.0):
+        p.box(0.62, 0.4, z, 0.88, 7.6, z + 0.55, C, bevel=0.06)
+
+
+@piece("castle", "castlebenchFur")
+def _(p):
+    p.puff(0.95, 1.1, 2.15, 3.45, 5.2, 2.6, C, e=0.4)
+    p.puff(3.15, 1.2, 1.3, 3.5, 5.1, 2.5, C, e=0.4)
+    for k in range(11):
+        y = 1.3 + k * 0.37
+        spun(p, (3.32, y, 1.5), (0.1, 0.1 * ((k % 3) - 1), -1), [(0, 0), (0.17, 0), (0.1, 0.35), (0, 0.6)], n=6)
+
+
+@piece("castle", "castlebenchPillow")
+def _(p):
+    cushion(p, 1.0, 5.6, 2.2, 1.65, 7.2, 3.8, soft=0.5, rot=("Y", -14))
+    for y in (0.6, 7.4):
+        ball(p, 0.78, y, 5.0, 0.24, nu=10, nv=7)
+
+
+# ---- shield with crossed swords, on a stand
+
+def shield_pts(r, dz=0.0):
+    out = [(2 - r, 5.6 + dz), (2, 5.95 + dz), (2 + r, 5.6 + dz)]
+    for t in (0.25, 0.5, 0.75):
+        out.append((2 + r * cos(t * pi / 2) ** 0.8, 5.6 + dz - r * 2.3 * t - 0.1))
+    out.append((2, 5.6 + dz - r * 2.45))
+    for t in (0.75, 0.5, 0.25):
+        out.append((2 - r * cos(t * pi / 2) ** 0.8, 5.6 + dz - r * 2.3 * t - 0.1))
+    return out[::-1]
+
+
+@piece("castle", "castleshieldGold")
+def _(p):
+    slab(p, shield_pts(1.4), 1.95, 2.2)
+    for s in (-1, 1):  # sword handles, at the bottom
+        c = Vector((1.8, 2 + s * 1.35, 2.0))
+        d = Vector((0, -s * 1.0, 1.35)).normalized()
+        q = Vector((0, d.z, -d.y))
+        p.tube([tuple(c - q * 0.45), tuple(c + q * 0.45)], 0.11, C, n=7)
+        p.tube([tuple(c), tuple(c - d * 0.7)], 0.1, C, n=7)
+        ball(p, *(c - d * 0.75), 0.17, nu=10, nv=7)
+    crown_at(p, 2.34, 2.0, 4.3, 0.5)
+
+
+@piece("castle", "castleshieldRed")
+def _(p):
+    slab(p, shield_pts(1.2, -0.12), 2.15, 2.28)
+
+
+@piece("castle", "castleshieldSteel")
+def _(p):
+    for s in (-1, 1):
+        c = Vector((1.8, 2 + s * 1.35, 2.0))
+        d = Vector((0, -s * 1.0, 1.35)).normalized()
+        q = Vector((0, d.z, -d.y))
+        b = bmesh.new()
+        tip = c + d * 5.9
+        for k in (-0.05, 0.05):
+            b.faces.new([b.verts.new(v + Vector((k, 0, 0))) for v in (c - q * 0.19, c + q * 0.19, tip - d * 0.4 + q * 0.17, tip, tip - d * 0.4 - q * 0.17)])
+        p._take(b, C)
+        p.tube([tuple(c), tuple(tip - d * 0.3)], 0.07, C, n=5)
+
+
+@piece("castle", "castleshieldWood")
+def _(p):
+    p.box(1.2, 0.8, 0, 2.8, 3.2, 0.35, C, bevel=0.08)
+    p.box(1.65, 1.8, 0.3, 1.95, 2.2, 5.0, C, bevel=0.05)
+
+
+# ---- long runner with a crown (two by two)
+
+@piece("castle", "castlerugRed")
+def _(p):
+    p.box(0.3, 1.0, 0, 7.7, 7.0, 0.1, C, bevel=0)
+    for k in range(6):
+        for x, d in ((0.3, -1), (7.7, 1)):
+            b = bmesh.new()
+            y = 1.0 + k
+            b.faces.new([b.verts.new(v) for v in ((x, y, 0.1), (x, y + 1.0, 0.1), (x + d * 0.3, y + 0.5, 0.06))])
+            p._take(b, C)
+
+
+@piece("castle", "castlerugGold")
+def _(p):
+    for y in (1.25, 6.55):
+        p.box(0.3, y, 0.05, 7.7, y + 0.2, 0.14, C, bevel=0)
+    for x in (0.6, 7.2):
+        p.box(x, 1.25, 0.05, x + 0.2, 6.75, 0.14, C, bevel=0)
+    b = bmesh.new()
+    r = 1.5
+    pts = [(-r, -1.0), (r, -1.0), (r * 1.15, 0.9), (r * 0.5, 0.0), (0, 1.35), (-r * 0.5, 0.0), (-r * 1.15, 0.9)]
+    vs = [b.verts.new((4 - v, 4 + u, 0.15)) for u, v in pts]
+    b.faces.new(vs)
+    bmesh.ops.triangulate(b, faces=b.faces[:])
+    p._take(b, C)
+    for u, v in ((r * 1.15, 1.05), (0, 1.5), (-r * 1.15, 1.05)):
+        p.lathe(4 - v, 4 + u, [(0, 0.05), (0.2, 0.05), (0.2, 0.15), (0, 0.15)], C, n=12)
+    for x, y in ((1.5, 2.2), (1.5, 5.8), (6.5, 2.2), (6.5, 5.8)):
+        flat_star(p, x, y, 0.05, 0.15, 0.4, inner=0.45, points=4)
+
+
+# ---- the sword in the stone
+
+@piece("castle", "castleswordRock")
+def _(p):
+    rnd = random.Random(11)
+    for x, y, r, h in ((2, 2, 1.45, 1.9), (3.1, 1.2, 0.6, 0.8), (1.0, 3.0, 0.7, 1.0), (2.9, 2.95, 0.55, 0.6)):
+        b = bmesh.new()
+        rows = []
+        for t, s in ((0, 1.0), (0.45, 0.95), (0.8, 0.75), (1.0, 0.45)):
+            rows.append([b.verts.new((x + r * s * rnd.uniform(0.88, 1.08) * cos(2 * pi * k / 8), y + r * s * rnd.uniform(0.88, 1.08) * sin(2 * pi * k / 8), h * t)) for k in range(8)])
+        for r0, r1 in zip(rows, rows[1:]):
+            for k in range(8):
+                j = (k + 1) % 8
+                b.faces.new((r0[k], r0[j], r1[j], r1[k]))
+        b.faces.new(rows[-1])
+        n = len(b.faces)
+        p._take(b, C)
+        for f in list(p.bm.faces)[-n:]:
+            f.smooth = False
+
+
+@piece("castle", "castleswordMoss")
+def _(p):
+    for x, y, z, r in ((2.75, 2.7, 1.1, 0.42), (1.1, 1.6, 1.35, 0.4), (3.1, 1.2, 0.72, 0.4), (1.0, 3.0, 0.95, 0.42)):
+        ball(p, x, y, z, r, squash=0.4, nu=12, nv=7)
+    for k in range(9):
+        a = 2 * pi * k / 9
+        leaf(p, (2 + 1.45 * cos(a), 2 + 1.45 * sin(a), 0), (cos(a) * 0.4, sin(a) * 0.4, 1), 0.7, 0.2, 0.2)
+
+
+@piece("castle", "castleswordSteel")
+def _(p):
+    slab(p, [(1.72, 1.6), (2.28, 1.6), (2.28, 5.2), (1.72, 5.2)], 1.95, 2.05)
+    p.box(1.88, 1.92, 1.6, 2.12, 2.08, 5.2, C, bevel=0.03)
+
+
+@piece("castle", "castleswordGold")
+def _(p):
+    p.tube([(2, 1.05, 5.4), (2, 1.5, 5.22), (2, 2.5, 5.22), (2, 2.95, 5.4)], 0.17, C, n=9)
+    p.tube([(2, 2, 5.2), (2, 2, 6.2)], 0.13, C, n=8)
+    ball(p, 2, 2, 6.4, 0.28, nu=12, nv=9)
+
+
+@piece("castle", "castleswordGlow")
+def _(p):
+    ball(p, 2.14, 2, 5.25, 0.2, nu=10, nv=7)
+    ring(p, 2, 2, 1.9, 0.5, 0.06, n=20, m=6)
+    for x, y, z in ((2.9, 1.3, 3.2), (1.2, 2.7, 3.9), (2.6, 2.9, 4.6), (1.4, 1.2, 2.9)):
+        for d in ((0, 0.2, 0), (0, 0, 0.2), (0.2, 0, 0)):
+            v = Vector(d)
+            c = Vector((x, y, z))
+            p.tube([tuple(c - v), tuple(c + v)], 0.035, C, n=4)

@@ -87,8 +87,10 @@ local OF: { [string]: string } = {
 	tikisofa = "uncommon", tikisurf = "uncommon", tikipalm = "uncommon", tikicanoe = "uncommon", tikichair = "rare", tikiclam = "rare", tikiparrot = "rare", tikihut = "epic",
 	-- Museum (bench, rope, picture lamp and vase are Common).
 	museumrug = "uncommon", museumglobe = "uncommon", museumeasel = "uncommon", museumbust = "rare", museumknight = "rare", museummeteor = "epic", museumcase = "epic", museumdino = "legendary",
-	-- Diner (stool, rug, fridge and fries lamp are Common).
+	-- Diner (stool, rug, fridge and fries are Common).
 	dinerbooth = "uncommon", dinertable = "uncommon", dinercounter = "uncommon", dinerfountain = "uncommon", dinergum = "rare", dinersign = "rare", dinershake = "epic", dinercar = "legendary",
+	-- Moroccan (pouf, rug, orange tree and basket are Common).
+	marosofa = "uncommon", marochair = "uncommon", marotea = "uncommon", maroscreen = "rare", marolamp = "rare", maroarch = "rare", marocamel = "epic", marofount = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",
