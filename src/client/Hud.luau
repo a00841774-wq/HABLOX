@@ -21,6 +21,7 @@ local Suites = require(Shared.Suites)
 local Access = require(Shared.Access)
 local Assets = require(Shared.Assets)
 local IconSheet = require(Shared.IconSheet)
+local Styles = require(script.Parent.Styles)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -1632,16 +1633,16 @@ function Hud.build(gui: ScreenGui, cb)
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "Tabs"
 	tabBar.AnchorPoint = Vector2.new(0.5, 0)
-	tabBar.Position = UDim2.new(0.5, 18, 0, 0) -- (your money needs its room on the left)
+	tabBar.Position = UDim2.new(0.5, 46, 0, 0) -- (your money needs its room on the left)
 	tabBar.AutomaticSize = Enum.AutomaticSize.XY
 	tabBar.BackgroundTransparency = 1
 	makeRow(tabBar, 8)
 	tabBar.Parent = stage
-	for i, id in ipairs({ "monies", "items", "crates", "habloxs" }) do
-		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 200 else 160)
+	for i, id in ipairs({ "monies", "items", "styles", "crates", "habloxs" }) do
+		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 165 else 132)
 		b.Name = "Tab_" .. id
 		b.Size = UDim2.fromOffset(b.Size.X.Offset, 40)
-		b.TextSize = 20
+		b.TextSize = 18
 		b.LayoutOrder = i
 		b.Parent = tabBar
 		tabButtons[id] = b
@@ -2287,6 +2288,16 @@ function Hud.build(gui: ScreenGui, cb)
 		choose(nil)
 		paintBuy()
 	end)
+	-- Whole styles, three on sale each day (client/Styles).
+	builders.styles = function()
+		Styles.build(pagesOf.styles, {
+			gui = gui, preview = preview, card = card, text = text, banner = banner, priceRow = priceRow, choose = choose, makeButton = makeButton,
+			grouped = grouped, monies = function()
+				return purseNow.monies
+			end,
+		}, callbacks)
+	end
+	tabButtons.styles.Activated:Connect(callbacks.onFound)
 	paintTabs()
 
 	-- The clocks tick while the store is open; a shelf refills when its time is up.
@@ -3175,7 +3186,6 @@ end
 
 -- The collection book: every piece there is, by rarity. Found ones show
 -- their name in their rarity's colour; the rest are question marks.
-local COLLECTION_STEPS = { { 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 }, { 72, 8000 } }
 local collectionRun = 0
 function Hud.showCollection(data: { ids: { string }, count: number, paid: number })
 	for _, child in ipairs(collectionPanel:GetChildren()) do
@@ -3198,7 +3208,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 		return if ra ~= rb then ra < rb else Furniture.defs[a].name < Furniture.defs[b].name
 	end)
 	makeTitle(collectionPanel).Text = Text.get("col.title", { n = data.count, all = #all })
-	local nextStep = COLLECTION_STEPS[data.paid + 1]
+	local nextStep = Sets.MILESTONES[data.paid + 1]
 	local hint = makeTitle(collectionPanel)
 	hint.LayoutOrder = 2
 	hint.TextSize = 13
@@ -3215,7 +3225,8 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	setsRow.Name = "Sets"
 	setsRow.BackgroundTransparency = 1
 	setsRow.LayoutOrder = 2
-	setsRow.Size = UDim2.fromOffset(4 * 134, math.ceil(#Sets.LIST / 4) * 24)
+	local setsTall = math.ceil((#Sets.LIST + 2) / 4) * 24
+	setsRow.Size = UDim2.fromOffset(4 * 134, setsTall)
 	local setCells = Instance.new("UIGridLayout")
 	setCells.CellSize = UDim2.fromOffset(130, 22)
 	setCells.CellPadding = UDim2.fromOffset(4, 2)
@@ -3229,7 +3240,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	grid.BorderSizePixel = 0
 	grid.LayoutOrder = 3
 	-- (a low screen gets a shorter list, so the window ends above the edge)
-	grid.Size = UDim2.fromOffset(4 * 134, math.clamp(screen.AbsoluteSize.Y / Fit.scale() - 360, 130, 290))
+	grid.Size = UDim2.fromOffset(4 * 134, math.clamp(screen.AbsoluteSize.Y / Fit.scale() - 210 - setsTall, 130, 290))
 	grid.CanvasSize = UDim2.new()
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -3242,7 +3253,9 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	cells.SortOrder = Enum.SortOrder.LayoutOrder
 	cells.Parent = grid
 	-- Shows the pieces of one set (or all of them, or the ones in no set).
+	-- One set is short enough to show the shape of what is still missing.
 	local function fill(pieces: { string })
+		local shapes = #pieces <= 20
 		collectionRun += 1
 		local run = collectionRun
 		for _, child in ipairs(grid:GetChildren()) do
@@ -3265,10 +3278,18 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 				cell.BorderSizePixel = 0
 				round(cell, 7)
 				outline(cell, tier.color, 2, if found[id] then 0.1 else 0.6)
-				if found[id] then
+				if found[id] or shapes then
 					local shown = preview(id, 54)
 					shown.Size = UDim2.fromScale(1, 1)
 					shown.Parent = cell
+					if not found[id] then
+						for _, part in ipairs({ shown, unpack(shown:GetDescendants()) }) do
+							if part:IsA("ViewportFrame") or part:IsA("ImageLabel") then
+								part.ImageColor3 = Color3.new()
+								part.ImageTransparency = 0.35
+							end
+						end
+					end
 				else
 					local q = Instance.new("TextLabel")
 					q.BackgroundTransparency = 1
@@ -3280,7 +3301,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 					q.Text = "?"
 					q.Parent = cell
 				end
-				cell:SetAttribute("Tip", if found[id] then Furniture.defs[id].name .. " (" .. tier.name .. ")" else Text.get("col.hidden", { tier = tier.name }))
+				cell:SetAttribute("Tip", if found[id] or shapes then Furniture.defs[id].name .. " (" .. tier.name .. ")" else Text.get("col.hidden", { tier = tier.name }))
 				cell.MouseEnter:Connect(function()
 					showTip(cell, "above")
 				end)
@@ -3351,12 +3372,25 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	end
 	local everything = tab(0, Text.get("set.all"), data.count, all, false)
 	rings[everything].Enabled = true
-	for i, set in ipairs(Sets.LIST) do
+	-- The sets closest to done come first, the finished ones last.
+	local lines = table.clone(Sets.LIST)
+	local function near(set: any): number
+		local have = Sets.have(set, found)
+		return if have == #set.pieces then -1 else have / #set.pieces
+	end
+	local place: { [any]: number } = {}
+	for i, set in ipairs(lines) do
+		place[set] = i
+	end
+	table.sort(lines, function(a, b)
+		local na, nb = near(a), near(b)
+		return if na ~= nb then na > nb else place[a] < place[b]
+	end)
+	for i, set in ipairs(lines) do
 		local have = Sets.have(set, found)
 		tab(i, set.name, have, ranked(set.pieces), have == #set.pieces)
 	end
 	tab(#Sets.LIST + 1, Text.get("set.special"), Sets.have({ id = "", name = "", pieces = special }, found), special, false)
-	setsRow.Size = UDim2.fromOffset(4 * 134, math.ceil((#Sets.LIST + 2) / 4) * 24)
 	setsRow.Parent = collectionPanel
 	fill(all)
 	grid.Parent = collectionPanel

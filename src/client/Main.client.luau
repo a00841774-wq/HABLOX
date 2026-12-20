@@ -1066,6 +1066,10 @@ function handlers.collection(data)
 	Hud.showCollection(data)
 end
 
+function handlers.found(ids)
+	require(script.Parent.Styles).setFound(ids)
+end
+
 function handlers.giftList(data)
 	Hud.showGive(data)
 end
@@ -2031,6 +2035,13 @@ Hud.build(gui, {
 	onBuy = function(typeId: string)
 		Feel.play("ui")
 		send("buy", { type = typeId })
+	end,
+	onBuyStyle = function(id: string)
+		Feel.play("ui")
+		send("buyStyle", { set = id })
+	end,
+	onFound = function()
+		send("found")
 	end,
 	onExchange = function(pack: number)
 		Feel.play("ui")

@@ -6,6 +6,12 @@ local Sets = {}
 
 Sets.REWARD = 500 -- Monies for each finished set
 
+-- Pieces found in all -> Monies, paid once each.
+Sets.MILESTONES = {
+	{ 5, 100 }, { 12, 250 }, { 20, 500 }, { 30, 1000 }, { 40, 2000 }, { 50, 4000 }, { 60, 6000 }, { 72, 8000 },
+	{ 100, 10000 }, { 140, 12000 }, { 190, 15000 }, { 250, 18000 }, { 320, 22000 }, { 400, 30000 },
+}
+
 export type Set = { id: string, name: string, pieces: { string } }
 Sets.LIST = {
 	{ id = "modern", name = "Modern", pieces = { "modernsofa", "modernarmchair", "modernchair", "moderntable", "moderncoffee", "modernlamp", "modernshelf", "modernrug", "modernplant", "modernsideboard", "modernmirror" } },

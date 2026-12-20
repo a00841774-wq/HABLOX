@@ -6,6 +6,7 @@
 -- The server decides everything here; clients only read it to draw the shop.
 
 local Furniture = require(script.Parent.Furniture)
+local Sets = require(script.Parent.Sets)
 
 local Rarity = {}
 
@@ -256,8 +257,44 @@ function Rarity.shelf(shelfId: string, now: number): ({ string }, number)
 	return {}, now
 end
 
+-- The Styles page: three whole styles are on sale each day, the same for
+-- everybody, and every style comes round again. Nothing is ever "last chance".
+Rarity.STYLES_A_DAY = 3
+local DAY = 24 * 3600
+local styleOrder: { string } = {}
+for _, set in ipairs(Sets.LIST) do
+	table.insert(styleOrder, set.id)
+end
+do
+	local random = Random.new(7)
+	for i = #styleOrder, 2, -1 do
+		local j = random:NextInteger(1, i)
+		styleOrder[i], styleOrder[j] = styleOrder[j], styleOrder[i]
+	end
+end
+
+-- Days until a style is on sale (0 = today).
+function Rarity.styleWait(setId: string, now: number): number
+	local at = table.find(styleOrder, setId)
+	if not at then
+		return math.huge
+	end
+	local first = (now // DAY) * Rarity.STYLES_A_DAY -- today's first place in the round
+	return ((at - 1 - first) % #styleOrder) // Rarity.STYLES_A_DAY
+end
+
+-- Can this piece be bought on its style's day? (Legendary and rarer pieces
+-- only come out of crates, rewards only from what they reward.)
+function Rarity.styleSells(typeId: string): boolean
+	return Rarity.ownable(typeId) and not Furniture.defs[typeId].earn and Rarity.RANK[Rarity.of(typeId).id] <= Rarity.RANK.epic
+end
+
 -- Is this piece in the shop right now?
 function Rarity.onSale(typeId: string, now: number): boolean
+	local set = Sets.of(typeId)
+	if set and Rarity.styleSells(typeId) and Rarity.styleWait(set.id, now) == 0 then
+		return true
+	end
 	for _, shelf in ipairs(Rarity.SHELVES) do
 		if table.find((Rarity.shelf(shelf.id, now)), typeId) then
 			return true

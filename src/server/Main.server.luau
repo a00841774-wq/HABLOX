@@ -3053,6 +3053,46 @@ function actions.buy(player: Player, data: any)
 	end
 end
 
+-- Every piece of a style that is missing from the book, in one go.
+function actions.buyStyle(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	local set = nil
+	for _, s in ipairs(require(Shared.Sets).LIST) do
+		if type(data) == "table" and s.id == data.set then
+			set = s
+		end
+	end
+	if not profile or not set or Rarity.styleWait(set.id, os.time()) ~= 0 then
+		return
+	end
+	Collection.scan(player)
+	local found = (profile.data :: any).found
+	local list, price = {}, 0
+	for _, typeId in ipairs(set.pieces) do
+		if not found[typeId] and Rarity.styleSells(typeId) then
+			table.insert(list, typeId)
+			price += Rarity.of(typeId).price
+		end
+	end
+	if #list == 0 then
+		return
+	end
+	if #profile.data.stored + #list > Config.MAX_BAG then
+		notice(player, "notice.bagFull")
+		return
+	end
+	if pay(player, profile, price) then
+		for _, typeId in ipairs(list) do
+			table.insert(profile.data.stored, typeId)
+		end
+		sendWallet(player)
+		sendBag(player)
+		notice(player, "notice.boughtStyle", { name = set.name, n = #list })
+		giveXp(player, Levels.XP.buy * #list)
+		actions.found(player)
+	end
+end
+
 local crateRandom = Random.new()
 local opening: { [number]: boolean } = {}
 

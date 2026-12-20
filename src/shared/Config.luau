@@ -26,7 +26,7 @@ local Config = {
 	-- Most furniture pieces allowed in one room.
 	MAX_FURNITURE = 120,
 	TINT_PRICE = 20, -- Monies to recolour a piece (back to its own colour is free)
-	MAX_BAG = 400, -- pieces a bag holds
+	MAX_BAG = 1000, -- pieces a bag holds
 	-- Monies for Habloxs: what you get, the extra on top, what it costs.
 	MONIES_PER_HOUR = 1200, -- about what an hour of play earns (shown in the store)
 	MONIES_PACKS = {
