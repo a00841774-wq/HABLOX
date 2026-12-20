@@ -2976,6 +2976,29 @@ do
 	})
 end
 
+-- Castle (tools/blender/more_sets.py): toy-castle stone, red banners, gold and a baby dragon.
+do
+	local P = "SmoothPlastic"
+	local STONE, PALE, RED, GOLD, WOOD, IRON, BLUE = 0x5f6880, 0x8a93ac, 0xc02a3a, 0xe8b03a, 0x7a4a2c, 0x34343e, 0x3a6ad0
+	styled("castlethrone", "Royal Throne", "seats", 1, 1, 38, 2, { { "castlethroneStone", PALE, P }, { "castlethroneCloth", RED, "Fabric" }, { "castlethroneGold", GOLD, P }, { "castlethroneGem", 0x3ac0e0, P, "twinkle" } }, sofaSeat(12, 0.5))
+	styled("castlebench", "Great Hall Bench", "seats", 1, 2, 25, 3, { { "castlebenchWood", WOOD, "Wood" }, { "castlebenchFur", 0xe8dcc8, "Fabric" }, { "castlebenchPillow", RED, "Fabric" } }, sofaSeat(13, 0.4))
+	styled("castletable", "Round Table", "tables", 2, 2, 21, 2, { { "castletableWood", WOOD, "Wood" }, { "castletableRed", RED, P }, { "castletableGold", GOLD, P } })
+	styled("castlewall", "Castle Wall", "decor", 1, 2, 38, 3, { { "castlewallStone", STONE, P }, { "castlewallLight", PALE, P }, { "castlewallBanner", RED, "Fabric" }, { "castlewallGold", GOLD, P } })
+	styled("castletower", "Little Tower", "lights", 1, 1, 53, 3, {
+		{ "castletowerStone", STONE, P }, { "castletowerLight", PALE, P }, { "castletowerRoof", BLUE, P }, { "castletowerGlow", 0xe0a040, "Neon", "on" }, { "castletowerFlag", RED, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("castletorch", "Iron Fire Bowl", "lights", 1, 1, 37, 1, { { "castletorchIron", IRON, P }, { "castletorchFlameA", 0xe8602a, "Neon", "on twinkle" }, { "castletorchFlameB", 0xe89020, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("castlechest", "Treasure Chest", "decor", 1, 1, 22, 1, { { "castlechestWood", WOOD, "Wood" }, { "castlechestIron", IRON, P }, { "castlechestGold", 0xffc83a, P }, { "castlechestGem", 0x3ac0e0, P, "twinkle" }, { "castlechestRuby", 0xe83a5a, P } })
+	styled("castledragon", "Baby Dragon", "decor", 1, 1, 27, 1, {
+		{ "castledragonBody", 0x4ab87a, P }, { "castledragonBelly", 0xf6e0a0, P }, { "castledragonWing", 0x2a8a6a, P }, { "castledragonEye", 0x22202a, P }, { "castledragonShine", 0xffffff, P }, { "castledragonGold", 0xffc83a, P },
+	})
+	styled("castleshield", "Shield and Swords", "decor", 1, 1, 35, 2, { { "castleshieldGold", GOLD, P }, { "castleshieldRed", BLUE, P }, { "castleshieldSteel", 0xd0d8e4, P }, { "castleshieldWood", WOOD, "Wood" } })
+	styled("castlerug", "Royal Carpet", "decor", 2, 2, 1, 1, { { "castlerugRed", RED, "Fabric" }, { "castlerugGold", GOLD, "Fabric" } }, { walkable = true, top = 1 })
+	styled("castlesword", "Sword in the Stone", "decor", 1, 1, 34, 1, {
+		{ "castleswordRock", STONE, P }, { "castleswordMoss", 0x5aa050, P }, { "castleswordSteel", 0xd0d8e4, P }, { "castleswordGold", GOLD, P }, { "castleswordGlow", 0x3ab0d8, "Neon", "twinkle" },
+	})
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

@@ -91,6 +91,8 @@ local OF: { [string]: string } = {
 	dinerbooth = "uncommon", dinertable = "uncommon", dinercounter = "uncommon", dinerfountain = "uncommon", dinergum = "rare", dinersign = "rare", dinershake = "epic", dinercar = "legendary",
 	-- Moroccan (pouf, rug, orange tree and basket are Common).
 	marosofa = "uncommon", marochair = "uncommon", marotea = "uncommon", maroscreen = "rare", marolamp = "rare", maroarch = "rare", marocamel = "epic", marofount = "legendary",
+	-- Castle (fire bowl, carpet and treasure chest are Common).
+	castlebench = "uncommon", castletable = "uncommon", castleshield = "uncommon", castlewall = "rare", castlethrone = "rare", castletower = "epic", castlesword = "epic", castledragon = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

@@ -11,7 +11,7 @@ local RunService = game:GetService("RunService")
 -- button) and by itself in a room with very many of them, so nothing
 -- flashes all over the screen.
 local AURA_CAP = 8
-local auraShown: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local auraShown: { [Instance]: boolean } = {}
 local function showAura(model: Instance, on: boolean)
 	if auraShown[model] == on then
 		return
@@ -33,8 +33,35 @@ end
 -- Where each moving part sits, measured from a part of its piece that
 -- stays still (so nothing drifts, and the piece can still be moved).
 type Rest = { still: BasePart, at: CFrame }
-local rest: { [BasePart]: Rest } = setmetatable({}, { __mode = "k" }) :: any
-local lit: { [BasePart]: Color3 } = setmetatable({}, { __mode = "k" }) :: any
+-- (Plain tables, emptied by hand. A weak table forgets its entries while the
+-- part is still there, so it would be measured again halfway through a move:
+-- leaves crept away and bulbs slowly turned white.)
+local rest: { [BasePart]: Rest } = {}
+local lit: { [BasePart]: Color3 } = {}
+for _, tag in ipairs({ "HabloxSway", "HabloxBob", "HabloxSwing" }) do
+	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
+		rest[part :: any] = nil
+	end)
+end
+CollectionService:GetInstanceRemovedSignal("HabloxTwinkle"):Connect(function(bulb)
+	local color = lit[bulb :: any]
+	if color then
+		lit[bulb :: any] = nil;
+		(bulb :: BasePart).Color = color
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("HabloxAura"):Connect(function(core)
+	if core.Parent then
+		auraShown[core.Parent] = nil
+	else
+		-- its piece is gone: forget every piece that has left the room
+		for model in pairs(auraShown) do
+			if not model:IsDescendantOf(workspace) then
+				auraShown[model] = nil
+			end
+		end
+	end
+end)
 
 local function restOf(part: BasePart): Rest?
 	local r = rest[part]
