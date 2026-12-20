@@ -484,6 +484,7 @@ Places.show = function(on: boolean)
 	gui.Enabled = on
 	signs.Parent = if on then player.PlayerGui else nil -- (no door names in a photo)
 	Floor.setShown(on) -- (no "Eat" button across the telescope)
+	require(script.Parent.Names).setShown(on)
 	Places.passport.setShown(on and not editing)
 	Places.goals.setShown(on and not editing)
 	Places.pets.setShown(on and not editing)
@@ -1212,13 +1213,15 @@ function handlers.seasonGot(reward)
 	if reward.piece then
 		Places.season.close()
 		Hud.showReveal(reward.piece, true)
-		Hud.celebrate(Furniture.defs[reward.piece].name, Text.get("season.piece"))
+		Hud.celebrate(Places.season.nameOf(reward), Text.get("season.piece"))
+	elseif reward.habloxs or reward.look then
+		Hud.toast(Text.get("season.gotThing", { name = Places.season.nameOf(reward) }))
 	else
 		Hud.toast(Text.get("season.gotMonies", { n = reward.monies }))
 	end
 end
-Places.season.onTake = function()
-	send("seasonTake")
+Places.season.onTake = function(gold)
+	send("seasonTake", { gold = gold })
 end
 
 function handlers.goals(list)
@@ -1565,6 +1568,8 @@ function handlers.teleport(data)
 		Feel.play("pickup", itemSpot(item))
 	end
 end
+
+require(script.Parent.Vip).install(handlers, send, Hud) -- (what was bought with Robux)
 
 remote.OnClientEvent:Connect(function(kind, data, more)
 	local handler = handlers[kind]

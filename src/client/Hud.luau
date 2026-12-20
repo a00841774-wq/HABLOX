@@ -850,6 +850,9 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 	end
 
+	-- Above the wheel: the six big ones of the Emote Pack.
+	require(script.Parent.BigEmotes).build(emoteTray, Hud.kit, iconButton)
+
 	-- Talking: only a bubble over your head, no chat window.
 	sayTray = makeTray("Say")
 	sayBox = Instance.new("TextBox")
@@ -1666,8 +1669,8 @@ function Hud.build(gui: ScreenGui, cb)
 	tabBar.BackgroundTransparency = 1
 	makeRow(tabBar, 8)
 	tabBar.Parent = stage
-	for i, id in ipairs({ "monies", "items", "styles", "crates", "habloxs" }) do
-		local b = makeButton(Text.get("store.tab." .. id), if id == "items" then 165 else 132)
+	for i, id in ipairs({ "vip", "monies", "items", "styles", "crates", "habloxs" }) do
+		local b = makeButton(Text.get("store.tab." .. id), if id == "vip" then 84 elseif id == "items" then 150 else 118)
 		b.Name = "Tab_" .. id
 		b.Size = UDim2.fromOffset(b.Size.X.Offset, 40)
 		b.TextSize = 18
@@ -2118,6 +2121,17 @@ function Hud.build(gui: ScreenGui, cb)
 		odds.TextYAlignment = Enum.TextYAlignment.Top
 		pad(odds, 12, 10)
 		round(odds, 10)
+		local details = makeButton(Text.get("odds.button"), 110)
+		details.Name = "Details"
+		details.AnchorPoint = Vector2.new(1, 0)
+		details.Position = UDim2.fromOffset(1112, 338)
+		details.BackgroundColor3 = ACCENT
+		details.TextSize = 15
+		details.ZIndex = 3
+		details.Parent = page
+		details.Activated:Connect(function()
+			require(script.Parent.Odds).show(lastCrate)
+		end)
 		local open = makeButton("", 420)
 		open.Name = "OpenCrate"
 		open.Size = UDim2.fromOffset(748, 56)
@@ -2199,6 +2213,7 @@ function Hud.build(gui: ScreenGui, cb)
 
 	-- The two money stores: four packs, each drawn bigger than the last (a few
 	-- on the floor, a pouch, a chest, a golden chest that overflows).
+	local Perks = require(script.Parent.Perks)
 	local function packPage(id: string, packs: { any }, color: Color3)
 		local page = pagesOf[id]
 		local note = text(page, 16, LIGHT, Text.get("store." .. id .. ".note"))
@@ -2217,7 +2232,10 @@ function Hud.build(gui: ScreenGui, cb)
 					end
 				end
 			else
-				pay.Text = Text.get("store.habloxs.buy")
+				local price = Perks.price("habloxs" .. pick)
+				pay.Text = if price then Text.get("store.habloxs.pay", { h = grouped(pack.amount + pack.bonus), n = price }) else Text.get("store.habloxs.buy")
+				pay.BackgroundColor3 = if price then ACCENT else LIGHT
+				pay.BackgroundTransparency = if price then 0 else 0.45
 			end
 			-- What the pack is worth in time, so nobody has to guess.
 			if id == "monies" then
@@ -2300,11 +2318,14 @@ function Hud.build(gui: ScreenGui, cb)
 			if id == "monies" then
 				callbacks.onExchange(pick)
 			else
-				Hud.toast(Text.get("store.habloxs.soon"))
+				Perks.buy("habloxs" .. pick)
 			end
 		end)
 		paintPay()
 		table.insert(onPurse, paintPay)
+		if id == "habloxs" then
+			Perks.watch(paintPay)
+		end
 	end
 	builders.monies = function()
 		packPage("monies", Config.MONIES_PACKS, Color3.fromRGB(176, 122, 36))
@@ -2335,6 +2356,22 @@ function Hud.build(gui: ScreenGui, cb)
 		}, callbacks)
 	end
 	tabButtons.styles.Activated:Connect(callbacks.onFound)
+	-- Passes, looks for your name and the Welcome Pack (client/Vip).
+	builders.vip = function()
+		require(script.Parent.Vip).build(pagesOf.vip, {
+			preview = preview, card = card, text = text, choose = choose, makeButton = makeButton, grouped = grouped, habloxs = function()
+				return purseNow.habloxs
+			end,
+		})
+	end
+	tabButtons.vip.Activated:Connect(function()
+		require(script.Parent.Vip).refresh()
+	end)
+	table.insert(onPurse, function()
+		if storeTab == "vip" then
+			require(script.Parent.Vip).refresh()
+		end
+	end)
 	paintTabs()
 
 	-- The clocks tick while the store is open; a shelf refills when its time is up.
@@ -3085,7 +3122,7 @@ function Hud.showSuite(data)
 	end
 	selectionPanel.Visible = false
 	playerPanel.Visible = false
-	makeNote(1, Text.get("suite.info", { w = data.width, d = data.depth, floor = Text.get("floor." .. data.floor), rooms = data.rooms, max = Suites.MAX_ROOMS }))
+	makeNote(1, Text.get("suite.info", { w = data.width, d = data.depth, floor = Text.get("floor." .. data.floor), rooms = data.rooms, max = require(script.Parent.Perks).state.limits.rooms }))
 
 	-- The open house: what it is for, or how long it still lasts.
 	if data.mayOpen then
@@ -3113,6 +3150,19 @@ function Hud.showSuite(data)
 			stop.Parent = suiteBody
 			stop.Activated:Connect(function()
 				callbacks.onOpenHouse(nil)
+			end)
+			-- First in the Places list, for a few Habloxs.
+			local Perks = require(script.Parent.Perks)
+			local lit = Perks.state.spotlight
+			local first = makeButton(Text.get(if lit then "spotlight.lit" else "spotlight.buy", { n = require(Shared.Robux).SPOTLIGHT }), 330)
+			first.Name = "Open_spotlight"
+			first.LayoutOrder = 6
+			first.BackgroundColor3 = if lit then ACCENT else LIGHT
+			first.Parent = suiteBody
+			first.Activated:Connect(function()
+				if not lit then
+					Perks.send("spotlight")
+				end
 			end)
 		end
 	end
@@ -4009,6 +4059,10 @@ function Hud.showRooms(entries: { any }?)
 			what.Font, what.TextSize, what.TextColor3 = Enum.Font.Arcade, 13, LIGHT
 			what.TextXAlignment = Enum.TextXAlignment.Left
 			what.Text = Text.get("open.tag", { what = Text.get("open." .. entry.idea) })
+			if entry.spotlight then
+				what.Text = Text.get("spotlight.tag") .. "  " .. what.Text
+				what.TextColor3 = ACCENT
+			end
 			what.Parent = name
 		end
 		-- A floor you have no stamp from yet says so.
@@ -4775,6 +4829,11 @@ function Hud.buzzPhone()
 			icon.Rotation = 0
 		end)
 	end
+end
+
+function Hud.openStore(tab: string)
+	Hud.showShop(true)
+	openStoreTab(tab)
 end
 
 function Hud.showShop(on: boolean)

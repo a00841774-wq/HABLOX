@@ -498,10 +498,10 @@ function Suites.applyTiles(room: RoomData, edit: TileEdit)
 end
 
 -- Why a room can't be added here, or nil if it can. kind = "room" or "up".
-function Suites.whyNoRoom(suite: Suite, from: RoomData, kind: string): string?
+function Suites.whyNoRoom(suite: Suite, from: RoomData, kind: string, most: number?): string?
 	if kind ~= "room" and kind ~= "up" then
 		return "notice.cantDo"
-	elseif Suites.openCount(suite) >= Suites.MAX_ROOMS then
+	elseif Suites.openCount(suite) >= (most or Suites.MAX_ROOMS) then
 		return "notice.maxRooms"
 	elseif kind == "up" and from.floor + 1 >= Suites.MAX_FLOORS then
 		return "notice.topFloor"

@@ -11,6 +11,7 @@ local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
 local Fit = require(script.Parent.Fit)
 local Glyphs = require(script.Parent.Glyphs)
+local Perks = require(script.Parent.Perks)
 
 local Drawer = {}
 
@@ -545,7 +546,8 @@ local function musicPage(parent: Instance): Frame
 	end)
 	local songs = namedStrip(p, 1, Text.get("music.songs"))
 	local bySong: { { kind: string, chip: TextButton } } = {}
-	local function showKind()
+	local showKind: () -> ()
+	function showKind()
 		for _, entry in ipairs(bySong) do
 			entry.chip.Visible = entry.kind == showing
 		end
@@ -577,15 +579,99 @@ local function musicPage(parent: Instance): Frame
 		end
 	end
 	-- What is playing now, so nobody has to hunt for it.
+	local foot = Instance.new("Frame")
+	foot.LayoutOrder = 2
+	foot.BackgroundTransparency = 1
+	foot.Size = UDim2.new(1, 0, 0, 24)
+	foot.Parent = p
 	local now = Instance.new("TextLabel")
-	now.LayoutOrder = 2
 	now.BackgroundTransparency = 1
-	now.Size = UDim2.new(1, 0, 0, 18)
+	now.Size = UDim2.new(1, -190, 1, 0)
+	now.TextTruncate = Enum.TextTruncate.AtEnd
 	now.Font = Enum.Font.Arcade
 	now.TextSize = 13
 	now.TextXAlignment = Enum.TextXAlignment.Left
 	now.TextColor3 = kit.LIGHT
-	now.Parent = p
+	now.Parent = foot
+	-- The DJ's own list (a pass): the songs in it, in their order. A press on
+	-- one takes it out; the button below adds the song that is playing.
+	local mine: { string } = {}
+	local mineChips: { TextButton } = {}
+	local function sendMine()
+		vibe.song = if #mine > 0 then "my:" .. table.concat(mine, ",") else ""
+		send()
+	end
+	local function fillMine()
+		for _, b in ipairs(mineChips) do
+			b:Destroy()
+		end
+		table.clear(mineChips)
+		for i, id in ipairs(mine) do
+			local song = Looks.song(id)
+			local b = Instance.new("TextButton")
+			b.Name = "Mine_" .. id
+			b.LayoutOrder = 9000 + i
+			b.AutomaticSize = Enum.AutomaticSize.X
+			b.Size = UDim2.fromOffset(0, 24)
+			b.BackgroundColor3 = kit.TILE
+			b.BorderSizePixel = 0
+			b.Font = Enum.Font.Arcade
+			b.TextSize = 14
+			b.TextColor3 = kit.LIGHT
+			b.Text = i .. ". " .. (if song then song.name else id) .. "  x"
+			kit.pad(b, 8, 0)
+			kit.round(b, 6)
+			b.Visible = showing == "my"
+			b.Parent = songs
+			mineChips[i] = b
+			b.Activated:Connect(function()
+				table.remove(mine, i)
+				fillMine()
+				if string.sub(vibe.song, 1, 3) == "my:" then
+					sendMine()
+				end
+				refresh()
+			end)
+		end
+	end
+	chip(genres, 0, Text.get("music.mine"), function()
+		return showing == "my"
+	end, function()
+		if not Perks.has("dj") then
+			Perks.offer("dj")
+			return
+		end
+		showing = "my"
+		showKind()
+		fillMine()
+	end)
+	table.insert(bySong, { kind = "my", chip = chip(songs, 8999, Text.get("music.playMine"), function()
+		return string.sub(vibe.song, 1, 3) == "my:"
+	end, function()
+		if #mine > 0 then
+			sendMine()
+		end
+	end) })
+	local lastSong = "" -- the last single song that was picked: what "add" adds
+	local add = chip(foot, 1, Text.get("music.add"), function()
+		return false
+	end, function()
+		if not Perks.has("dj") then
+			Perks.offer("dj")
+		elseif lastSong ~= "" and not table.find(mine, lastSong) and #mine < Looks.PLAYLIST then
+			table.insert(mine, lastSong)
+			fillMine()
+		end
+	end)
+	add.AnchorPoint = Vector2.new(1, 0)
+	add.Position = UDim2.fromScale(1, 0)
+	local plainShow = showKind
+	showKind = function()
+		plainShow()
+		for _, b in ipairs(mineChips) do
+			b.Visible = showing == "my"
+		end
+	end
 	-- Open on the genre of the song that is on, whenever the song changes.
 	local shownFor: string? = nil
 	table.insert(refreshers, function()
@@ -593,17 +679,29 @@ local function musicPage(parent: Instance): Frame
 			shownFor = vibe.song
 			local on = Looks.song(vibe.song)
 			local mix = string.match(vibe.song, "^mix:(%w+)$")
-			if on then
+			local own = string.sub(vibe.song, 1, 3) == "my:"
+			if own then
+				mine = {}
+				for _, song in ipairs(Looks.playlist(vibe.song)) do
+					table.insert(mine, song.id)
+				end
+				showing = "my"
+				fillMine()
+			elseif on then
+				lastSong = if on.mix then lastSong else on.id
 				showing = on.kind
 			elseif mix and table.find(Looks.KINDS, mix) then
 				showing = mix
 			end
-			now.Text = if on
+			now.Text = if own
+				then "  " .. Text.get("music.nowMine", { n = #mine })
+				elseif on
 				then "  " .. Text.get("music.now", { name = on.name, kind = Text.get("kind." .. on.kind) })
 				elseif mix and table.find(Looks.KINDS, mix) then "  " .. Text.get("music.nowMix", { kind = Text.get("kind." .. mix) })
 				else "  " .. Text.get("music.nowOff")
 			showKind()
 		end
+		add.Visible = lastSong ~= "" and showing ~= "my" and not table.find(mine, lastSong) and #mine < Looks.PLAYLIST
 	end)
 	showKind()
 	return p
@@ -655,6 +753,10 @@ local function vibePage(parent: Instance): Frame
 		picture(fx, i, name, Text.get("fx." .. name), function()
 			return vibe.fx[name] == true
 		end, function()
+			if table.find(Looks.PASS_EFFECTS, name) and not vibe.fx[name] and not Perks.has("fx") then
+				Perks.offer("fx")
+				return
+			end
 			vibe.fx[name] = if vibe.fx[name] then nil else true
 			send()
 		end)
@@ -703,12 +805,22 @@ local function floorPage(parent: Instance): Frame
 	return p
 end
 
--- Saved layouts: three slots for this room, each with Use and Save.
+-- Saved layouts: three slots for this room (six for a VIP), each with Use and
+-- Save. They scroll when they don't all fit.
 local layoutCounts: { number } = { 0, 0, 0 }
 local function layoutsPage(parent: Instance): Frame
-	local p = page(parent)
+	local outer = page(parent)
+	local p = Instance.new("ScrollingFrame")
+	p.BackgroundTransparency, p.BorderSizePixel = 1, 0
+	p.Size = UDim2.new(1, 0, 0, 122)
+	p.CanvasSize, p.AutomaticCanvasSize = UDim2.new(), Enum.AutomaticSize.Y
+	p.ScrollingDirection, p.ScrollBarThickness = Enum.ScrollingDirection.Y, 5
+	local rows = Instance.new("UIListLayout")
+	rows.Padding, rows.SortOrder = UDim.new(0, 4), Enum.SortOrder.LayoutOrder
+	rows.Parent = p
+	p.Parent = outer
 	local asked = 0 -- the slot whose Save was pressed once (press again to replace)
-	for slot = 1, 3 do
+	for slot = 1, 6 do
 		local row = Instance.new("Frame")
 		row.LayoutOrder = slot
 		row.BackgroundTransparency = 1
@@ -733,7 +845,7 @@ local function layoutsPage(parent: Instance): Frame
 		local save = chip(row, 3, Text.get("layout.save"), function()
 			return asked == slot
 		end, function()
-			if layoutCounts[slot] > 0 and asked ~= slot then
+			if (layoutCounts[slot] or 0) > 0 and asked ~= slot then
 				asked = slot
 			else
 				asked = 0
@@ -741,7 +853,8 @@ local function layoutsPage(parent: Instance): Frame
 			end
 		end)
 		table.insert(refreshers, function()
-			local n = layoutCounts[slot]
+			local n = layoutCounts[slot] or 0
+			row.Visible = layoutCounts[slot] ~= nil
 			name.Text = Text.get("layout.name", { n = slot }) .. ":  " .. (if n > 0 then Text.get("layout.count", { n = n }) else Text.get("layout.none"))
 			name.TextTransparency = if n > 0 then 0 else 0.4
 			use.Visible = n > 0
@@ -749,7 +862,7 @@ local function layoutsPage(parent: Instance): Frame
 		end)
 	end
 	local hint = Instance.new("TextLabel")
-	hint.LayoutOrder = 4
+	hint.LayoutOrder = 9
 	hint.BackgroundTransparency = 1
 	hint.Size = UDim2.new(1, 0, 0, 18)
 	hint.Font = Enum.Font.Arcade
@@ -759,7 +872,7 @@ local function layoutsPage(parent: Instance): Frame
 	hint.TextXAlignment = Enum.TextXAlignment.Left
 	hint.Text = Text.get("layout.hint")
 	hint.Parent = p
-	return p
+	return outer
 end
 
 function Drawer.setLayouts(counts: { number })
@@ -839,7 +952,7 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 			p.Visible = open == name
 		end
 		-- Only as tall as the open page needs.
-		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, music = 124, mood = 150, layouts = 122 })[open])
+		body.Size = UDim2.new(1, 0, 0, ({ furniture = 122, floor = 122, look = 132, music = 130, mood = 150, layouts = 122 })[open])
 	end)
 	panel.Visible = false
 	drawer = panel

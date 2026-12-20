@@ -14,12 +14,16 @@ local Feel = require(script.Parent.Feel)
 local Fit = require(script.Parent.Fit)
 local Glyphs = require(script.Parent.Glyphs)
 local Hud = require(script.Parent.Hud)
+local Perks = require(script.Parent.Perks)
+local Robux = require(Shared.Robux)
 
 local Season = {}
-Season.onTake = (function() end) :: () -> ()
+Season.onTake = (function(_gold: boolean) end) :: (gold: boolean) -> ()
+local golden = false -- looking at the golden track
 
 local kit = (Hud :: any).kit
 local NIGHT, TILE, SOON = Color3.fromRGB(30, 44, 82), Color3.fromRGB(226, 238, 250), Color3.fromRGB(74, 94, 144)
+local GOLD = Color3.fromRGB(255, 206, 84)
 local ICE, INK, GREEN = Color3.fromRGB(176, 224, 250), Color3.fromRGB(36, 46, 80), Color3.fromRGB(120, 220, 130)
 local COLS, CW, CH, GAP = 5, 100, 78, 7
 local W = COLS * (CW + GAP) - GAP + 36
@@ -64,23 +68,35 @@ function Season.nameOf(reward: Rules.Reward): string
 		return Text.get("season.monies", { n = reward.monies })
 	elseif reward.crate then
 		return Rarity.CRATE[reward.crate].name
+	elseif reward.habloxs then
+		return Text.get("season.habloxs", { n = reward.habloxs })
+	elseif reward.look then
+		return Text.get("season.look", { name = Robux.NAME[reward.look].name })
 	end
-	return Furniture.defs[reward.piece :: string].name
+	local typeId, finish = Rarity.parse(reward.piece)
+	return Rarity.title(typeId :: string, finish)
 end
 
 local function picture(reward: Rules.Reward, parent: Instance)
 	local art: Frame
 	if reward.piece then
-		art = kit.preview(reward.piece, 66)
+		local typeId, finish = Rarity.parse(reward.piece)
+		art = kit.preview(typeId, 66, finish)
 		art.Position = UDim2.fromOffset(0, -8)
+	elseif reward.look then
+		local name = words(parent, Players.LocalPlayer.DisplayName, 15, Color3.new(1, 1, 1), 2, 24, CW - 4, 20)
+		name.TextTruncate = Enum.TextTruncate.AtEnd
+		require(script.Parent.Names).paint(name, reward.look, false)
+		return
 	else
-		art = Glyphs.make(if reward.crate then "crate_" .. reward.crate else "pack_monies2", 2)
+		art = Glyphs.make(if reward.crate then "crate_" .. reward.crate elseif reward.habloxs then "pack_habloxs1" else "pack_monies2", 2)
 		art.Position = UDim2.new(0.5, 0, 0.5, -7)
 	end
 	art.Parent = parent
 end
 
-local function paint()
+local paint: () -> ()
+function paint()
 	local season = data and Rules.now(os.time())
 	local c = window
 	if not c or not season then
@@ -92,18 +108,29 @@ local function paint()
 		end
 	end
 	local reached = Rules.reached(season, data.points)
-	local all = #season.rewards
+	local rewards = if golden then season.gold else season.rewards
+	local taken = if golden then data.gold else data.got
+	local locked = golden and not data.premium
+	local all = #rewards
+	c.BackgroundColor3 = if golden then Color3.fromRGB(74, 50, 26) else NIGHT
 	local flake = Glyphs.make("snowflake", 1)
 	flake.Position = UDim2.fromOffset(36, 34)
 	flake.Parent = c
 	words(c, season.name, 22, ICE, 62, 12, 320, 24).TextXAlignment = Enum.TextXAlignment.Left
 	local days = math.max(1, math.ceil(data.left / 86400))
-	words(c, Text.get(if days == 1 then "season.lastDay" else "season.days", { n = days }), 13, kit.LIGHT, 62, 36, 420, 18).TextXAlignment = Enum.TextXAlignment.Left
+	local left = words(c, Text.get(if days == 1 then "season.lastDay" else "season.days", { n = days }), 12, kit.LIGHT, 62, 35, 278, 28)
+	left.TextXAlignment, left.TextWrapped = Enum.TextXAlignment.Left, true
 	local close = button(c, "Close", "X", SOON, W - 50, 14, 32)
 	close.TextColor3 = kit.LIGHT
 	close.Activated:Connect(function()
 		Feel.play("ui")
 		Season.close()
+	end)
+	local other = button(c, "Track", Text.get(if golden then "season.free" else "season.gold"), if golden then TILE else GOLD, W - 222, 14, 162)
+	other.Activated:Connect(function()
+		Feel.play("ui")
+		golden = not golden
+		paint()
 	end)
 	-- The way to the next reward.
 	local track = Instance.new("Frame")
@@ -121,13 +148,13 @@ local function paint()
 	fill.Parent = track
 	words(c, if reached >= all then Text.get("season.full") else Text.get("season.next", { a = data.points % Rules.STEP, b = Rules.STEP, n = reached + 1 }), 13, kit.LIGHT, 18, 80, W - 36, 16)
 	-- The rewards, in reading order.
-	for i, reward in ipairs(season.rewards) do
+	for i, reward in ipairs(rewards) do
 		local x, y = (i - 1) % COLS, (i - 1) // COLS
-		local got, ready = i <= data.got, i > data.got and i <= reached
+		local got, ready = i <= taken, i > taken and i <= reached and not locked
 		local cell = Instance.new("Frame")
 		cell.Name = "Step_" .. i
 		cell.Position, cell.Size = UDim2.fromOffset(18 + x * (CW + GAP), 102 + y * (CH + GAP)), UDim2.fromOffset(CW, CH)
-		cell.BackgroundColor3 = if got or ready then TILE else SOON
+		cell.BackgroundColor3 = if got or ready then TILE elseif golden then Color3.fromRGB(122, 88, 46) else SOON
 		cell.BackgroundTransparency = if got then 0.35 else 0
 		cell.BorderSizePixel = 0
 		cell.ClipsDescendants = true
@@ -142,7 +169,7 @@ local function paint()
 		words(cell, tostring(i), 12, if got or ready then INK else ICE, 6, 4, 24, 12).TextXAlignment = Enum.TextXAlignment.Left
 		local name = words(cell, Season.nameOf(reward), 11, if got or ready then INK else kit.LIGHT, 2, CH - 17, CW - 4, 14)
 		name.TextTruncate = Enum.TextTruncate.AtEnd
-		if got or i == data.got + 1 and ready then
+		if got or i == taken + 1 and ready then
 			local mark = Instance.new("TextLabel")
 			mark.Name = if got then "Got" else "Ready"
 			mark.AnchorPoint = Vector2.new(1, 0)
@@ -159,8 +186,14 @@ local function paint()
 	end
 	local rows = math.ceil(all / COLS)
 	local bottom = 102 + rows * (CH + GAP)
-	local n = reached - data.got
-	if n > 0 then
+	local n = reached - taken
+	if locked then
+		local buy = button(c, "BuyGold", Text.get("season.goldBuy") .. ": " .. Perks.priceText("season"), GOLD, W / 2 - 190, bottom + 5, 380)
+		buy.Activated:Connect(function()
+			Feel.play("ui")
+			Perks.buy("season")
+		end)
+	elseif n > 0 then
 		local take = button(c, "Take", if n == 1 then Text.get("season.take") else Text.get("season.takeOf", { n = n }), GREEN, W / 2 - 120, bottom + 5, 240)
 		take.Activated:Connect(function()
 			if not waiting then
@@ -168,13 +201,13 @@ local function paint()
 				task.delay(1.5, function()
 					waiting = false
 				end)
-				Season.onTake()
+				Season.onTake(golden)
 			end
 		end)
 	else
 		words(c, Text.get("season.how"), 13, ICE, 18, bottom + 6, W - 36, 16)
 	end
-	words(c, Text.get("season.keep"), 12, kit.LIGHT, 18, bottom + 42, W - 36, 14)
+	words(c, Text.get(if golden then "season.goldNote" else "season.keep"), 12, kit.LIGHT, 18, bottom + 42, W - 36, 14)
 end
 
 function Season.isOpen(): boolean
@@ -224,8 +257,10 @@ function Season.set(new: any)
 		return
 	end
 	local season = Rules.now(os.time())
-	Hud.setSeason(if season then Rules.reached(season, new.points) - new.got else nil)
+	Hud.setSeason(if season then Rules.reached(season, new.points) - new.got + (if new.premium then Rules.reached(season, new.points) - new.gold else 0) else nil)
 	paint()
 end
+
+require(script.Parent.Perks).watch(paint)
 
 return Season

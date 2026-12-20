@@ -240,12 +240,34 @@ function Looks.song(id: any): Song?
 		end
 		return nil
 	end
+	local mine = string.match(id, "^my:([%a%d,]+)$")
+	if mine then
+		local list = Looks.playlist(id)
+		return if #list > 0 then { id = id, name = "", asset = "", volume = 0.35, kind = list[1].kind, mix = true } else nil
+	end
 	for _, song in ipairs(Looks.SONGS) do
 		if song.id == id then
 			return song
 		end
 	end
 	return nil
+end
+
+-- A DJ's own list ("my:lofi,coin,spring"), up to ten songs in their order.
+Looks.PLAYLIST = 10
+function Looks.playlist(id: any): { Song }
+	local list = {}
+	local words = if type(id) == "string" and #id < 160 then string.match(id, "^my:([%a%d,]+)$") else nil
+	if words then
+		for word in string.gmatch(words, "[%a%d]+") do
+			for _, song in ipairs(Looks.SONGS) do
+				if song.id == word and #list < Looks.PLAYLIST then
+					table.insert(list, song)
+				end
+			end
+		end
+	end
+	return list
 end
 
 -- What should be playing right now: the song itself, or for a playlist the
@@ -256,7 +278,7 @@ function Looks.track(id: any, since: number?, now: number): (Song?, number?)
 	if not song or not song.mix then
 		return song, since
 	end
-	local list = byKind[song.kind]
+	local list = if string.sub(song.id, 1, 3) == "my:" then Looks.playlist(song.id) else byKind[song.kind]
 	local step = math.max(0, math.floor((now - (since or now)) / Looks.MIX_SECONDS))
 	return list[step % #list + 1], (since or now) + step * Looks.MIX_SECONDS
 end
@@ -312,7 +334,8 @@ function Looks.mood(id: any): Mood
 	return Looks.MOODS[1]
 end
 
-Looks.EFFECTS = { "disco", "fog", "lasers", "confetti" }
+Looks.EFFECTS = { "disco", "fog", "lasers", "confetti", "fireworks", "snowfall", "bubbles", "hearts" }
+Looks.PASS_EFFECTS = { "fireworks", "snowfall", "bubbles", "hearts" } -- (these come with the Room Effects pass)
 
 -- One tap sets music, lighting and effects together. The owner can still
 -- change any of the three afterwards.

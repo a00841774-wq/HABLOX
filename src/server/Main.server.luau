@@ -52,6 +52,8 @@ local remote = Instance.new("RemoteEvent")
 remote.Name = "HabloxRemote"
 remote.Parent = ReplicatedStorage
 
+local Robux = require(script.Parent.Robux)
+local VipRules = require(Shared.Robux)
 local WALK_SPEED = 10
 local LOBBY_ID = Hotel.LOBBY
 local RING_TIME = 60 -- seconds a visitor waits at the door
@@ -479,20 +481,32 @@ local LOBBY_FURNITURE = {
 	{ "ghthedge", 21, 7, 1 },
 	{ "ghthedge", 24, 7, 1 },
 }
--- Two sofa corners, exactly alike.
-for _, x in ipairs({ 17, 23 }) do
-	for _, s in ipairs({
-		{ "ghtsofa", x + 1, 15, 1 },
-		{ "ghtsofa", x + 1, 20, 3 },
-		{ "ghttea", x + 1, 17, 1 },
-		{ "ghttea", x + 1, 18, 1 },
-		{ "ghtwing", x, 17, 0 },
-		{ "ghtwing", x, 18, 0 },
-		{ "ghtwing", x + 3, 17, 2 },
-		{ "ghtwing", x + 3, 18, 2 },
-	}) do
-		table.insert(LOBBY_FURNITURE, s)
-	end
+for _, s in ipairs({
+	-- a sofa corner
+	{ "ghtsofa", 18, 15, 1 },
+	{ "ghtsofa", 18, 20, 3 },
+	{ "ghttea", 18, 17, 1 },
+	{ "ghttea", 18, 18, 1 },
+	{ "ghtwing", 17, 17, 0 },
+	{ "ghtwing", 17, 18, 0 },
+	{ "ghtwing", 20, 17, 2 },
+	{ "ghtwing", 20, 18, 2 },
+	-- the VIP corner, behind its ropes (shared/Robux, VIP_CORNER)
+	{ "viprope", 22, 14, 1 },
+	{ "viprope", 24, 14, 1 },
+	{ "viprope", 26, 14, 1 },
+	{ "viprope", 22, 15, 0 },
+	{ "viprope", 22, 19, 0 },
+	{ "vipcrown", 23, 15, 0 },
+	{ "vipsofa", 24, 15, 1 },
+	{ "viplamp", 26, 15, 1, 1 },
+	{ "viptable", 24, 17, 1 },
+	{ "vipchair", 27, 17, 2 },
+	{ "vipchair", 27, 18, 2 },
+	{ "vipsofa", 24, 20, 3 },
+	{ "vipfount", 23, 20, 0 },
+}) do
+	table.insert(LOBBY_FURNITURE, s)
 end
 table.insert(LOBBY_FURNITURE, { "ghtlamp", 21, 14, 0, 1 })
 table.insert(LOBBY_FURNITURE, { "gametable", 9, 5, 0 }) -- something to do together
@@ -763,6 +777,17 @@ local function othersTiles(room: Room, userId: number): { [number]: boolean }
 			set[Pathfinder.key(other.x, other.y)] = true
 		end
 	end
+	-- The VIP corner of the lobby: closed for who isn't one (and never for
+	-- somebody who is standing in it, so nobody can get stuck).
+	local me = room.state.avatars[userId]
+	if room.id == LOBBY_ID and me and not VipRules.inCorner(me.x, me.y) and not Robux.has(userId, "vip") then
+		local c = VipRules.VIP_CORNER
+		for y = c[2], c[4] do
+			for x = c[1], c[3] do
+				set[Pathfinder.key(x, y)] = true
+			end
+		end
+	end
 	return set
 end
 
@@ -772,6 +797,13 @@ local function walkTo(room: Room, avatar: RoomRules.Avatar, gx: number, gy: numb
 		return
 	end
 	walker.onArrive = nil -- a new walk cancels whatever we were going to do
+	if room.id == LOBBY_ID and VipRules.inCorner(gx, gy) and not VipRules.inCorner(avatar.x, avatar.y) and not Robux.has(avatar.userId, "vip") then
+		local guest = Players:GetPlayerByUserId(avatar.userId)
+		if guest then
+			notice(guest, "vip.corner")
+		end
+		return
+	end
 	-- Someone already on that seat? Take the free place next to them.
 	local taken = othersTiles(room, avatar.userId)
 	local seat, def = RoomRules.seatAt(room.state, gx, gy)
@@ -849,7 +881,7 @@ RunService.Heartbeat:Connect(function()
 							look = Vector3.new(dx, 0, dy).Unit
 						end
 						-- The same speed in every direction, so diagonals take longer.
-						local time = math.sqrt(dx * dx + dy * dy) * World3D.TILE / WALK_SPEED
+						local time = math.sqrt(dx * dx + dy * dy) * World3D.TILE / (WALK_SPEED * if mode == "walk" and not wasSitting then Robux.speed(userId) else 1)
 						if mode == "sit" then
 							time *= 0.4 -- a step towards the seat, then straight onto it
 						elseif wasSitting then
@@ -1233,6 +1265,7 @@ function uses.sit(_player, room, avatar, item)
 			best, bestDist = t, d
 		end
 	end
+	best = best or (if room.id == LOBBY_ID and VipRules.inCorner(item.x, item.y) then { item.x, item.y } else nil) -- (walkTo says why not)
 	if best then
 		walkTo(room, avatar, best[1], best[2])
 	end
@@ -1699,9 +1732,11 @@ local function giveXp(player: Player, amount: number)
 	profile.dirty = true
 	require(script.Parent.Season).add(player, amount)
 	local now = Levels.at(profile.data.xp)
+	local earned = 0
 	for level = before + 1, now do
 		local monies = Levels.monies(level)
 		profile.data.coins += monies
+		earned += monies
 		local got = Levels.pieces(level)
 		for _, typeId in ipairs(got) do
 			table.insert(profile.data.stored, typeId)
@@ -1713,6 +1748,7 @@ local function giveXp(player: Player, amount: number)
 	end
 	if now > before then
 		sendBag(player)
+		Robux.bonus(player, earned)
 	end
 	sendWallet(player)
 end
@@ -1739,6 +1775,7 @@ local function dailyVisit(player: Player)
 	profile.dirty = true
 	local week = stay % 7 == 0
 	remote:FireClient(player, "daily", { stay = stay, monies = monies })
+	Robux.bonus(player, monies)
 	Daily.send(player)
 	if week then
 		task.delay(3.5, function() -- (the stamp comes down first)
@@ -1911,6 +1948,7 @@ function uses.gift(player, room, avatar, item)
 		profile.data.coins += monies
 		profile.dirty = true
 		remote:FireClient(player, "giftOpen", { monies = monies, id = item.id })
+		Robux.bonus(player, monies)
 		giveXp(player, GIFT_XP)
 		Daily.count(player, "gift")
 	end)
@@ -1935,6 +1973,7 @@ tourReward = function(player: Player)
 	if profile then
 		profile.data.coins += TOUR_MONIES
 		remote:FireClient(player, "tourDone", { monies = TOUR_MONIES })
+		Robux.bonus(player, TOUR_MONIES)
 		giveXp(player, TOUR_XP)
 		task.defer(function()
 			freeCrate(player, TOUR_CRATE)
@@ -1966,6 +2005,7 @@ local function giveCoins(player: Player, amount: number)
 		profile.data.coins += amount
 		profile.dirty = true
 		sendWallet(player)
+		Robux.bonus(player, amount)
 	end
 end
 
@@ -2147,12 +2187,12 @@ function actions.addRoom(player: Player, data: any)
 		waiting.closed = nil
 		local after = Suites.openCount(suite)
 		waiting.closed = wall
-		if after > Suites.MAX_ROOMS then
+		if after > Robux.limit(player.UserId, "rooms") then
 			notice(player, "notice.maxRooms")
 			return
 		end
 	else
-		local why = Suites.whyNoRoom(suite, roomData, data.kind)
+		local why = Suites.whyNoRoom(suite, roomData, data.kind, Robux.limit(player.UserId, "rooms"))
 		if why then
 			notice(player, why)
 			return
@@ -2652,7 +2692,7 @@ function actions.place(player: Player, data: any)
 	if not room or not room.data or not profile or not typeId or not slot then
 		return
 	end
-	if countOf(room.state.items) >= Config.MAX_FURNITURE then
+	if countOf(room.state.items) >= Robux.limit(player.UserId, "furniture") then
 		notice(player, "notice.roomFull")
 		return
 	end
@@ -2893,7 +2933,7 @@ function actions.decorate(player: Player)
 		replay(player, "undo")
 	end
 	local Decorate = require(Shared.Decorate)
-	local steps = Decorate.plan(room.state, profile.data.stored, math.random(1, 1e6), math.min(Decorate.MOST, Config.MAX_FURNITURE - countOf(room.state.items)))
+	local steps = Decorate.plan(room.state, profile.data.stored, math.random(1, 1e6), math.min(Decorate.MOST, Robux.limit(player.UserId, "furniture") - countOf(room.state.items)))
 	local group, placed = {}, 0
 	for _, step in ipairs(steps) do
 		local typeId, finish, serial, tint = Rarity.parse(step.code)
@@ -2933,15 +2973,14 @@ function actions.redo(player: Player)
 	replay(player, "redo")
 end
 
--- Saved layouts: three for every room. A layout is only where each piece
+-- Saved layouts: three for every room (six for a VIP). A layout is only where each piece
 -- stands; the pieces themselves stay in the room or the bag, so nothing can
 -- be copied or lost by saving and loading.
-local LAYOUT_SLOTS = 3
 
 local function sendLayouts(player: Player, room: Room)
 	local saved: any = room.data and (room.data :: any).layouts or {}
 	local counts = {}
-	for slot = 1, LAYOUT_SLOTS do
+	for slot = 1, Robux.limit(player.UserId, "layouts") do
 		local layout = saved[tostring(slot)]
 		counts[slot] = if type(layout) == "table" then #layout else 0
 	end
@@ -2958,7 +2997,7 @@ end
 function actions.layoutSave(player: Player, data: any)
 	local room = editableRoom(player)
 	local profile = PlayerStore.get(player.UserId)
-	if not room or not room.data or not profile or type(data) ~= "table" or not isInt(data.slot) or data.slot < 1 or data.slot > LAYOUT_SLOTS then
+	if not room or not room.data or not profile or type(data) ~= "table" or not isInt(data.slot) or data.slot < 1 or data.slot > Robux.limit(player.UserId, "layouts") then
 		return
 	end
 	local layout = {}
@@ -3089,7 +3128,7 @@ function actions.buy(player: Player, data: any)
 		local price = doorsOf(profile)
 		if not price then
 			notice(player, "notice.allDoors")
-		elseif #profile.data.stored >= Config.MAX_BAG then
+		elseif #profile.data.stored >= Robux.limit(player.UserId, "bag") then
 			notice(player, "notice.bagFull")
 		elseif pay(player, profile, price) then
 			table.insert(profile.data.stored, "door")
@@ -3103,7 +3142,7 @@ function actions.buy(player: Player, data: any)
 	if not profile or not typeId or typeId ~= data.type or not Rarity.onSale(typeId, os.time()) then
 		return
 	end
-	if #profile.data.stored >= Config.MAX_BAG then
+	if #profile.data.stored >= Robux.limit(player.UserId, "bag") then
 		notice(player, "notice.bagFull")
 		return
 	end
@@ -3140,7 +3179,7 @@ function actions.buyStyle(player: Player, data: any)
 	if #list == 0 then
 		return
 	end
-	if #profile.data.stored + #list > Config.MAX_BAG then
+	if #profile.data.stored + #list > Robux.limit(player.UserId, "bag") then
 		notice(player, "notice.bagFull")
 		return
 	end
@@ -3219,6 +3258,7 @@ local function openCrate(player: Player, crate: Rarity.Crate, reward: boolean): 
 	profile.dirty = true
 	sendBag(player)
 	remote:FireClient(player, "crate", { code = code, dry = profile.data.dry, crate = crate.id, reward = reward })
+	Robux.send(player) -- (the exact chances of the next crate)
 	if rank >= Rarity.RANK.epic then
 		-- A big find: the whole hotel hears about it.
 		for _, other in ipairs(Players:GetPlayers()) do
@@ -3243,7 +3283,7 @@ function actions.crate(player: Player, data: any)
 		notice(player, "notice.noCrates")
 		return
 	end
-	if #profile.data.stored >= Config.MAX_BAG then
+	if #profile.data.stored >= Robux.limit(player.UserId, "bag") then
 		notice(player, "notice.bagFull")
 		return
 	end
@@ -3270,9 +3310,11 @@ freeCrate = function(player: Player, crateId: string)
 	if not profile or not crate then
 		return
 	end
-	if #profile.data.stored >= Config.MAX_BAG then
+	if #profile.data.stored >= Robux.limit(player.UserId, "bag") then
 		-- No room in the bag: the crate's price instead.
-		giveCoins(player, crate.price)
+		profile.data.coins += crate.price
+		profile.dirty = true
+		sendWallet(player)
 		notice(player, "notice.crateAsMonies", { n = crate.price })
 		return
 	end
@@ -3318,7 +3360,27 @@ end
 function actions.vibe(player: Player, data: any)
 	local room = editableRoom(player)
 	if room and room.data then
-		applyVibe(room, Looks.cleanVibe(data))
+		local vibe = Looks.cleanVibe(data)
+		-- Effects and playlists of a pass stay when they are on already (a pass
+		-- that ends never breaks a room), but can't be added without it.
+		local now = room.vibe
+		local missed = false
+		if not Robux.has(player.UserId, "fx") then
+			for _, name in ipairs(Looks.PASS_EFFECTS) do
+				if vibe.fx[name] and not (now and now.fx[name]) then
+					vibe.fx[name] = nil
+					missed = true
+				end
+			end
+		end
+		if string.sub(vibe.song, 1, 3) == "my:" and vibe.song ~= (now and now.song) and not Robux.has(player.UserId, "dj") then
+			vibe.song = if now then now.song else ""
+			missed = true
+		end
+		if missed then
+			notice(player, "robux.needPass")
+		end
+		applyVibe(room, vibe)
 	end
 end
 
@@ -3468,12 +3530,19 @@ function actions.rooms(player: Player)
 				here = here ~= nil and (here.id == id or (ownerId ~= nil and here.ownerId == ownerId)),
 			})
 		end
-		-- Open houses come first, then the hotel's own places.
-		for _, other in ipairs(Players:GetPlayers()) do
+		-- Open houses come first (those in the spotlight before the rest),
+		-- then the hotel's own places.
+		local hosts = Players:GetPlayers()
+		table.sort(hosts, function(a, b)
+			local x, y = Robux.spotlight(a.UserId), Robux.spotlight(b.UserId)
+			return if x ~= y then x else a.UserId < b.UserId
+		end)
+		for _, other in ipairs(hosts) do
 			local idea = require(script.Parent.OpenHouse).of(other.UserId)
 			if idea and other ~= player and mayEnter(player, other.UserId) == "in" then
 				add(homeId(other.UserId), other.UserId, other.DisplayName, "in")
 				entries[#entries].idea = idea
+				entries[#entries].spotlight = Robux.spotlight(other.UserId) or nil
 			end
 		end
 		add(LOBBY_ID, nil, nil, "in")
@@ -3503,6 +3572,19 @@ function actions.enter(player: Player, data: any)
 end
 
 Phone.install(actions :: any, remote, notice, phoneHooks)
+
+Robux.install(actions :: any, {
+	remote = remote,
+	notice = notice,
+	sendWallet = sendWallet,
+	sendBag = sendBag,
+	tellRoomOf = function(player: Player, kind: string, data: any)
+		local room = avatarRoom[player.UserId]
+		if room then
+			broadcast(room, kind, data)
+		end
+	end,
+})
 
 require(script.Parent.Hunt).install(actions, {
 	remote = remote,
@@ -3715,6 +3797,7 @@ require(script.Parent.Season).install(actions :: any, {
 	remote = remote,
 	notice = notice,
 	giveCoins = giveCoins,
+	sendWallet = sendWallet,
 	sendBag = sendBag,
 	sendGoals = function(player: Player)
 		actions.goals(player)
@@ -3907,6 +3990,7 @@ local function onPlayerAdded(player: Player)
 			Staff.greet(player)
 			Daily.send(player)
 			task.delay(5, require(script.Parent.Season).joined, player)
+			task.spawn(Robux.joined, player)
 			require(script.Parent.Passport).send(player) -- (they may have been in the lobby before the save came)
 			task.delay(6, dailyVisit, player) -- once they can see the hotel
 			if not profile.canSave then
@@ -3949,6 +4033,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local room = avatarRoom[userId]
 	require(script.Parent.Helping).left(userId)
 	require(script.Parent.OpenHouse).left(userId)
+	Robux.left(userId)
 	avatarRoom[userId] = nil
 	walkers[userId] = nil
 	away[userId] = nil

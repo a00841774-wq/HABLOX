@@ -188,6 +188,10 @@ RunService:BindToRenderStep("HabloxWalk", Enum.RenderPriority.Character.Value, f
 			if player == Players.LocalPlayer then
 				local seatedNow = w.sit >= 0.5
 				animate(character, "walk", walking, if seatedNow then 0 else 0.15)
+				local pace = if player:GetAttribute("Boots") then 1.6 else 1 -- (Speed Boots)
+				if walking and tracks.walk and tracks.walk.Speed ~= pace then
+					tracks.walk:AdjustSpeed(pace)
+				end
 				animate(character, "sit", seatedNow, if seatedNow then 0 else 0.15)
 				if walking and not wasWalking and Walk.onStart then
 					Walk.onStart()

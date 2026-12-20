@@ -124,7 +124,7 @@ function Gifting.install(actions: any, remote: RemoteEvent, notice: any, hooks: 
 				notice(player, "give.capPieces", { n = Gifting.PIECES_A_DAY })
 				return
 			end
-			if #theirs.data.stored >= Config.MAX_BAG then
+			if #theirs.data.stored >= require(script.Parent.Robux).limit(theirs.userId, "bag") then
 				notice(player, "give.full")
 				return
 			end

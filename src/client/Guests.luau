@@ -288,7 +288,7 @@ function Guests.show(roomId: string, roomState: RoomRules.State)
 	local seats, dances, floor = {}, {}, {}
 	RoomGrid.forEachTile(roomState.grid, function(x, y)
 		local item = RoomRules.itemAt(roomState, x, y)
-		if not RoomRules.isWalkable(roomState, x, y) then
+		if not RoomRules.isWalkable(roomState, x, y) or (place == "lobby" and require(Shared.Robux).inCorner(x, y)) then -- (the VIP corner is for real people)
 			return
 		elseif item then
 			local def = Furniture.defs[item.type]

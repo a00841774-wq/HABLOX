@@ -3350,6 +3350,30 @@ do
 	styled("dinorex", "Friendly T. Rex", "fun", 1, 1, 37, 1, { { "dinorexGreen", GREEN, P }, { "dinorexHead", GREEN, P }, { "dinorexBelly", CREAM, P }, { "dinorexWhite", 0xffffff, P }, { "dinorexEye", EYE, P }, { "dinorexSpike", ORANGE, P } })
 end
 
+-- The VIP pieces (tools/blender/vip_set.py): one a month with the VIP pass,
+-- never sold, never in a crate. The rope is the hotel's own.
+do
+	local P, F, N = "SmoothPlastic", "Fabric", "Neon"
+	local VIOLET, GOLD, GEM, RED = 0x6a2fa0, 0xf0b838, 0x58c8f0, 0xc83048
+	local function vip(id: string, name: string, category: string, w: number, d: number, tall: number, tint: number, kit: { { any } }, more: { [string]: any })
+		more.earn = 0
+		styled(id, name, category, w, d, tall, tint, kit, more)
+	end
+	vip("vipchair", "Crown Armchair", "seats", 1, 1, 39, 1, { { "vipchairVelvet", VIOLET, F }, { "vipchairGold", GOLD, P }, { "vipchairGem", GEM, P } }, sofaSeat(13.6, 0.6))
+	vip("vipsofa", "Royal Velvet Sofa", "seats", 1, 2, 36, 1, { { "vipsofaVelvet", VIOLET, F }, { "vipsofaGold", GOLD, P }, { "vipsofaGem", GEM, P }, { "vipsofaPillow", GOLD, F } }, sofaSeat(13.6, 0.6))
+	vip("viplamp", "Peacock Lamp", "lights", 1, 2, 33, 0, {
+		{ "viplampGold", GOLD, P }, { "viplampBlue", 0x2458c0, P }, { "viplampGreen", 0x1f9a80, P }, { "viplampGlow", 0xd8a440, N, "on" }, { "viplampEye", 0x283070, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	vip("viptable", "Golden Swan Table", "tables", 1, 2, 22, 0, { { "viptableGold", GOLD, P }, { "viptableGlass", 0xc8ecf8, "Glass", "clear" }, { "viptableRed", RED, P }, { "viptableWhite", 0xffffff, P } }, {})
+	vip("vipfount", "Chocolate Fountain", "fun", 1, 1, 30, 0, { { "vipfountGold", GOLD, P }, { "vipfountChoc", 0x5a2e18, P }, { "vipfountBerry", RED, P }, { "vipfountLeaf", 0x3c9048, P } }, {})
+	vip("vipcrown", "Crown Display", "decor", 1, 1, 30, 2, {
+		{ "vipcrownWood", 0x4a2470, P }, { "vipcrownCushion", RED, F }, { "vipcrownGold", GOLD, P }, { "vipcrownGem", GEM, P }, { "vipcrownGlass", 0xd4f0fa, "Glass", "clear" },
+	}, {})
+	styled("viprope", "Velvet Rope", "decor", 1, 2, 23, 0, { { "vipropeGold", GOLD, P }, { "vipropeRope", RED, F } })
+	Furniture.defs.viprope.hotel = true
+	table.remove(Furniture.order, table.find(Furniture.order, "viprope"))
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

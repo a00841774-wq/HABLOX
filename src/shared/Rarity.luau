@@ -113,6 +113,8 @@ local OF: { [string]: string } = {
 	bakcup = "common", bakrug = "common", bakcookie = "common", baktoast = "uncommon", bakdonut = "uncommon", bakmix = "uncommon", bakginger = "uncommon", baksofa = "rare", bakcake = "rare", bakrack = "rare", bakcase = "epic", bakoven = "epic",
 	-- The winter season's rewards (never sold, never in a crate).
 	winowl = "rare", winfish = "rare", winsleigh = "epic", winaurora = "epic", wintrophy = "legendary",
+	-- The VIP pieces, one a month with the pass.
+	vipchair = "epic", viplamp = "epic", viptable = "epic", vipfount = "epic", vipcrown = "legendary", vipsofa = "legendary",
 	-- What signature rooms bring (never sold, never in a crate).
 	sigplaque = "rare", sigmodel = "epic", sigdesk = "epic", sigwall = "legendary", sigkey = "legendary",
 	-- Cloud Nine (friday 3).
@@ -325,6 +327,23 @@ function Rarity.styleSells(typeId: string): boolean
 	return Rarity.ownable(typeId) and not Furniture.defs[typeId].earn and Rarity.RANK[Rarity.of(typeId).id] <= Rarity.RANK.epic
 end
 
+-- What a Golden Style Ticket brings: every piece of the style that is ever
+-- sold, each in its Gold finish. Nil while the style isn't out.
+function Rarity.stylePack(setId: string, now: number): { string }?
+	for _, set in ipairs(Sets.LIST) do
+		if set.id == setId and Sets.out(set.pieces[1], now) then
+			local list = {}
+			for _, typeId in ipairs(set.pieces) do
+				if Rarity.styleSells(typeId) then
+					table.insert(list, Rarity.code(typeId, "gold"))
+				end
+			end
+			return list
+		end
+	end
+	return nil
+end
+
 -- Is this piece in the shop right now?
 function Rarity.onSale(typeId: string, now: number): boolean
 	local set = Sets.of(typeId)
@@ -337,6 +356,37 @@ function Rarity.onSale(typeId: string, now: number): boolean
 		end
 	end
 	return false
+end
+
+-- The exact chances of the next crate, out of 100: each rarity, and every
+-- piece of it (all pieces of one rarity are as likely as each other). The
+-- promises count too: when the next one must be an Epic or a Legendary, the
+-- chances say so. Keep this in step with Rarity.roll below.
+function Rarity.odds(crateId: string, dry: number, points: number, now: number): { { tier: Tier, chance: number, pieces: { string } } }
+	local crate = Rarity.CRATE[crateId] or Rarity.CRATES[1]
+	local floor = 1
+	if dry + 1 >= Rarity.PITY then
+		floor = Rarity.RANK.epic
+	end
+	if points + crate.points >= Rarity.PITY_LEGEND then
+		floor = Rarity.RANK.legendary
+	end
+	local chances, all = {}, 0
+	for i, tier in ipairs(Rarity.TIERS) do
+		chances[i] = (chances[i] or 0) + Rarity.weight(crate, tier.id)
+		all += Rarity.weight(crate, tier.id)
+	end
+	for i = 1, floor - 1 do
+		chances[floor] += chances[i]
+		chances[i] = 0
+	end
+	local list = {}
+	for i, tier in ipairs(Rarity.TIERS) do
+		if chances[i] > 0 then
+			table.insert(list, { tier = tier, chance = chances[i] / all * 100, pieces = pool({ tier.id }, now) })
+		end
+	end
+	return list
 end
 
 -- Opens a crate. `dry` = crates opened since the last Epic or better.

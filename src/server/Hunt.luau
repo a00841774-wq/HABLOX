@@ -54,8 +54,9 @@ local function spotOf(key: number, room: any): { x: number, y: number }?
 	end
 	local state = room.state
 	local free: { { number } } = {}
+	local Vip = require(game:GetService("ReplicatedStorage").Shared.Robux)
 	RoomGrid.forEachTile(state.grid, function(x: number, y: number)
-		if RoomRules.isWalkable(state, x, y) and not RoomGrid.doorAt(state.grid, x, y) and RoomRules.itemAt(state, x, y) == nil then
+		if not (room.id == "lobby" and Vip.inCorner(x, y)) and RoomRules.isWalkable(state, x, y) and not RoomGrid.doorAt(state.grid, x, y) and RoomRules.itemAt(state, x, y) == nil then
 			table.insert(free, { x, y })
 		end
 	end)

@@ -60,6 +60,10 @@ local bubbleLayer: ScreenGui? = nil
 -- Whose head a bubble hangs over: a player's, or a made-up hotel guest's
 -- (they have negative numbers).
 local speakers: { [number]: BasePart } = {}
+local lifts: { [number]: number } = {} -- bubbles start this much higher, over the name (client/Names)
+function Feel.lift(userId: number, px: number)
+	lifts[userId] = if px > 0 then px else nil
+end
 local function headOf(userId: number): BasePart?
 	local player = Players:GetPlayerByUserId(userId)
 	local found = player and player.Character and player.Character:FindFirstChild("Head")
@@ -92,7 +96,7 @@ local function showBubble(userId: number, messageId: string, text: string)
 				if stack:IsA("Frame") and part and camera then
 					local at, onScreen = camera:WorldToViewportPoint(part.Position + Vector3.new(0, 2.4, 0))
 					stack.Visible = onScreen
-					stack.Position = UDim2.fromOffset(at.X, at.Y)
+					stack.Position = UDim2.fromOffset(at.X, at.Y - (lifts[tonumber(stack.Name) or 0] or 0))
 				elseif stack:IsA("Frame") then
 					stack.Visible = false
 				end

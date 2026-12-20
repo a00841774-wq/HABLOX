@@ -13,6 +13,7 @@ local Looks = require(Shared.Looks)
 local World3D = require(Shared.World3D)
 local Meshes = require(Shared.Meshes)
 local Music = require(script.Parent.Music)
+local ART = require(script.Parent.Burst).ART
 
 local Vibe = {}
 
@@ -214,6 +215,88 @@ function builders.confetti(center, w, d)
 		bits.Parent = sheet
 	end
 	return { model = model, update = function() end }
+end
+
+-- A slow stream of pictures over the whole room.
+local function drift(name: string, art: string, center: Vector3, w: number, d: number, up: boolean, look: { [string]: any }): Effect
+	local model = Instance.new("Model")
+	model.Name = name
+	local sheet = ghostPart("Sheet", Vector3.new(w - 1, 0.4, d - 1), center + Vector3.new(0, if up then -1 else 13, 0), model)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = ART[art]
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0), NumberSequenceKeypoint.new(0.85, 0), NumberSequenceKeypoint.new(1, 1) })
+	e.LightInfluence = 0.2
+	e.Rate = math.clamp(w * d / look.each, 4, 40)
+	e.Size = NumberSequence.new(look.size, look.size)
+	e.Lifetime = NumberRange.new(look.life * 0.8, look.life)
+	e.Speed = NumberRange.new(look.speed * 0.7, look.speed)
+	e.SpreadAngle = Vector2.new(look.spread, look.spread)
+	e.RotSpeed = NumberRange.new(-look.spin, look.spin)
+	e.Rotation = NumberRange.new(-look.spin / 3, look.spin / 3)
+	e.EmissionDirection = if up then Enum.NormalId.Top else Enum.NormalId.Bottom
+	e.Parent = sheet
+	return { model = model, update = function() end }
+end
+function builders.snowfall(center, w, d)
+	return drift("Snowfall", "flake", center, w, d, false, { each = 45, size = 0.7, life = 6, speed = 2.8, spread = 14, spin = 50 })
+end
+function builders.bubbles(center, w, d)
+	return drift("Bubbles", "bubble", center, w, d, true, { each = 90, size = 1.2, life = 6, speed = 2.4, spread = 16, spin = 10 })
+end
+function builders.hearts(center, w, d)
+	return drift("Hearts", "heart", center, w, d, true, { each = 110, size = 0.8, life = 5, speed = 2.6, spread = 14, spin = 24 })
+end
+
+-- Indoor fireworks: a spark climbs, opens into a ball of colour and fades.
+-- Never faster than one every second or so, and no bright flashes.
+function builders.fireworks(center, w, d)
+	local model = Instance.new("Model")
+	model.Name = "Fireworks"
+	local random = Random.new()
+	local next = 0
+	return {
+		model = model,
+		update = function(t)
+			if t < next or not model.Parent then
+				return
+			end
+			next = t + random:NextNumber(1, 1.8)
+			local color = PARTY[random:NextInteger(1, #PARTY)]
+			local at = center + Vector3.new(random:NextNumber(-0.4, 0.4) * w, -1, random:NextNumber(-0.4, 0.4) * d)
+			local shell = ghostPart("Shell", Vector3.new(0.3, 0.3, 0.3), at, model)
+			local function sparks(size: number, life: number, speed: number, pull: number): ParticleEmitter
+				local e = Instance.new("ParticleEmitter")
+				e.Texture = require(script.Parent.Burst).ART.star
+				e.Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.45), color)
+				e.RotSpeed = NumberRange.new(-160, 160)
+				e.Size = NumberSequence.new(size, size * 0.4)
+				e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.1), NumberSequenceKeypoint.new(1, 1) })
+				e.Lifetime = NumberRange.new(life * 0.7, life)
+				e.Speed = NumberRange.new(speed * 0.85, speed)
+				e.SpreadAngle = Vector2.new(180, 180)
+				e.Acceleration = Vector3.new(0, pull, 0)
+				e.Drag = 2.5
+				e.LightEmission, e.LightInfluence = 0.15, 0
+				e.Brightness = 2
+				e.Rate = 0
+				e.Parent = shell
+				return e
+			end
+			local tail = sparks(0.8, 0.5, 1, -3)
+			tail.Rate = 40
+			local top = at + Vector3.new(0, random:NextNumber(8, 12), 0)
+			local climb = game:GetService("TweenService"):Create(shell, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = top })
+			climb:Play()
+			task.delay(0.7, function()
+				if shell.Parent then
+					tail.Enabled = false
+					sparks(1.5, 1.7, 19, -5):Emit(54)
+					sparks(1, 1.3, 9, -4):Emit(20)
+				end
+			end)
+			game:GetService("Debris"):AddItem(shell, 3)
+		end,
+	}
 end
 
 ----------------------------------------------------------------------------

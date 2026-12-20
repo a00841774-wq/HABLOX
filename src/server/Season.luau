@@ -21,6 +21,7 @@ local function pageOf(data: any, season: Rules.Entry): any
 		data.season = page
 	end
 	page.points, page.got = whole(page.points), math.min(whole(page.got), #season.rewards)
+	page.gold = math.min(whole(page.gold), #season.gold)
 	return page
 end
 
@@ -32,6 +33,13 @@ local function give(player: Player, data: any, reward: Rules.Reward)
 	elseif reward.piece then
 		table.insert(data.stored, reward.piece)
 		ctx.sendBag(player)
+	elseif reward.habloxs then
+		data.credits += reward.habloxs
+		ctx.sendWallet(player)
+	elseif reward.look then
+		local Robux = require(script.Parent.Robux)
+		Robux.giveLook(data, reward.look)
+		Robux.send(player)
 	end
 end
 
@@ -44,7 +52,7 @@ function Season.send(player: Player)
 		return
 	end
 	local page = pageOf(profile.data, season)
-	ctx.remote:FireClient(player, "season", { id = season.id, points = page.points, got = page.got, left = Rules.ends(season) - os.time() })
+	ctx.remote:FireClient(player, "season", { id = season.id, points = page.points, got = page.got, gold = page.gold, premium = require(script.Parent.Robux).golden(profile.data), left = Rules.ends(season) - os.time() })
 end
 
 -- How far the next reward is, for the "Next up" card: its number, the points
@@ -100,6 +108,11 @@ function Season.joined(player: Player)
 			for i = from, reached do
 				give(player, data, old.rewards[i])
 			end
+			if type(data.premium) == "table" and data.premium[page.key] then
+				for i = whole(page.gold) + 1, math.min(reached, #old.gold) do
+					give(player, data, old.gold[i])
+				end
+			end
 			if reached >= from then
 				ctx.notice(player, "season.late", { n = reached - from + 1 })
 			end
@@ -111,12 +124,24 @@ end
 function Season.install(actions: { [string]: (Player, any) -> () }, theCtx: any)
 	ctx = theCtx
 
-	actions.seasonTake = function(player: Player)
+	actions.seasonTake = function(player: Player, data: any)
 		local season, profile = Rules.now(os.time()), PlayerStore.get(player.UserId)
 		if not season or not profile then
 			return
 		end
 		local page = pageOf(profile.data, season)
+		if type(data) == "table" and data.gold == true then
+			-- The golden track, at the same points.
+			if page.gold >= Rules.reached(season, page.points) or not require(script.Parent.Robux).golden(profile.data) then
+				return
+			end
+			page.gold += 1
+			profile.dirty = true
+			give(player, profile.data, season.gold[page.gold])
+			ctx.remote:FireClient(player, "seasonGot", season.gold[page.gold])
+			Season.send(player)
+			return
+		end
 		if page.got >= Rules.reached(season, page.points) then
 			return
 		end

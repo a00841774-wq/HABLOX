@@ -63,7 +63,7 @@ Layouts.lobby = {
 		{ x = 12, y = 9, w = 4, d = 4, kind = "rugChecker" }, -- the fountain
 		{ x = 2.6, y = 15, w = 7.8, d = 7, kind = "rugRed" }, -- the fireplace
 		{ x = 16.5, y = 14.8, w = 5, d = 6.4, kind = "rugBlue" },
-		{ x = 22.5, y = 14.8, w = 5, d = 6.4, kind = "rugBlue" },
+		{ x = 22.8, y = 15, w = 5, d = 6, kind = "rugRed" }, -- the VIP corner,
 	},
 	style = "lobby",
 }

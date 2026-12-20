@@ -44,6 +44,7 @@ local LOOK: { [string]: { any } } = {
 
 local kit: any
 local callbacks: any
+local packButton: TextButton
 local page: Frame
 local list: ScrollingFrame
 local grid: Frame
@@ -121,6 +122,9 @@ local function paintButton()
 	local on = days == 0 and short <= 0 and (selected ~= nil or n > 0)
 	restButton.BackgroundColor3 = if on then GOLD else LIGHT
 	restButton.BackgroundTransparency = if on then 0 else 0.35
+	packButton.Visible = not coming(set, nowTime())
+	local Perks = require(script.Parent.Perks)
+	packButton.Text = Text.get("ticket.button", { price = if Perks.state.tickets > 0 then Text.get("ticket.have", { n = Perks.state.tickets }) else Perks.priceText("style") })
 	title.Text = Text.get("style.title", { name = set.name, n = Sets.have(set, found), all = #set.pieces })
 	signLabel.Visible = not coming(set, nowTime())
 	local medal = signed[current] or 0
@@ -498,20 +502,21 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 	restButton.TextSize = 16
 	restButton.TextWrapped = true
 	restButton.Parent = page
-	-- The whole style at once for Robux. Not for sale yet: it only says so.
-	local pack = Instance.new("TextLabel")
+	-- The whole style in gold: the Golden Style Ticket (client/Vip).
+	local pack = Instance.new("TextButton")
+	packButton = pack
 	pack.Name = "Pack"
 	pack.Position = UDim2.fromOffset(905, 490)
 	pack.Size = UDim2.fromOffset(212, 50)
-	pack.BackgroundColor3 = TILE
-	pack.BackgroundTransparency = 0.3
+	pack.BackgroundColor3 = Color3.fromRGB(132, 92, 26)
 	pack.BorderSizePixel = 0
 	pack.Font = Enum.Font.Arcade
 	pack.TextSize = 13
 	pack.TextColor3 = LIGHT
-	pack.TextTransparency = 0.25
 	pack.TextWrapped = true
-	pack.Text = Text.get("style.pack")
+	pack.Activated:Connect(function()
+		require(script.Parent.Vip).ticket(current)
+	end)
 	local packCorner = Instance.new("UICorner")
 	packCorner.CornerRadius = UDim.new(0, 8)
 	packCorner.Parent = pack
@@ -529,6 +534,7 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 	end)
 	paintRows()
 	paintCards()
+	require(script.Parent.Perks).watch(paintButton)
 	local day = now // 86400
 	task.spawn(function()
 		while page.Parent do

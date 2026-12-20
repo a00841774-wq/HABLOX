@@ -96,6 +96,7 @@ function Daily.count(player: Player, what: string)
 			if tasks.n[i] >= task.need then
 				tasks.got[i] = true
 				profile.data.coins += Tasks.MONIES
+				require(script.Parent.Robux).bonus(player, Tasks.MONIES)
 				remote:FireClient(player, "taskDone", { id = task.id, monies = Tasks.MONIES })
 				hooks.giveXp(player, Tasks.XP)
 			end
