@@ -56,7 +56,7 @@ Venues.STYLES = {
 			return if (x + y) % 2 == 0 then 0x3a3358 else 0x332c4e, "SmoothPlastic"
 		end,
 		sign = { side = "x", at = 9, y = 9.6, kit = {
-			{ "vsignDanceText", 0xff6ab8, "Neon" },
+			{ "vsignStageText", 0xff6ab8, "Neon" },
 			{ "vsignDanceFrame", 0x46dcff, "Neon" },
 		} },
 	},
@@ -295,6 +295,20 @@ local cinema: { { any } } = {
 	{ "csnackman", 15, 2, 2 },
 	{ "csnack", 14, 2, 2 },
 	{ "cprojector", 7, 13, 3 },
+	-- tickets by the door, and a film set on the other side of the screen
+	{ "movrug", 1, 1, 0 },
+	{ "movbooth", 1, 0, 1, 1 },
+	{ "movrope", 1, 3, 1 },
+	{ "movlight", 12, 0, 1, 1 },
+	{ "movclap", 13, 0, 1 },
+	{ "movcam", 14, 1, 2 },
+	{ "movstar", 15, 0, 1 },
+	{ "movcandy", 14, 5, 2 },
+	-- loveseats right in front
+	{ "movsofa", 3, 4, 3 },
+	{ "movsofa", 5, 4, 3 },
+	{ "movsofa", 9, 4, 3 },
+	{ "movsofa", 11, 4, 3 },
 }
 for _, y in ipairs({ 6, 8, 10, 12 }) do
 	for _, x in ipairs({ 2, 3, 4, 5, 6, 9, 10, 11, 12, 13 }) do

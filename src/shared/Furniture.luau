@@ -3270,6 +3270,26 @@ do
 	styled("wizrug", "Magic Circle Rug", "decor", 2, 2, 1, 2, { { "wizrugNight", NIGHT, F }, { "wizrugPurple", PURPLE, F }, { "wizrugGold", GOLD, F } }, { walkable = true, top = 1 })
 end
 
+-- Movie Night (tools/blender/movie_set.py): the cinema floor, and a cinema at home.
+do
+	local P, F, N, W, M = "SmoothPlastic", "Fabric", "Neon", "Wood", "Metal"
+	local RED, DARK, GOLD, CREAM, STEEL, BULB = 0xd03444, 0x34304c, 0xf0b83a, 0xfbf0dc, 0xa8b0c4, 0xc88030
+	local light = { toggle = true, use = "toggle", useLabel = "Light" }
+	styled("movsofa", "Cinema Loveseat", "seats", 1, 2, 29, 1, { { "movsofaRed", RED, F }, { "movsofaDark", DARK, P }, { "movsofaGold", GOLD, P }, { "movsofaCup", CREAM, P } }, sofaSeat(12.7, 0.6))
+	styled("movchair", "Director's Chair", "seats", 1, 1, 28, 2, { { "movchairWood", 0x8a5a3a, W }, { "movchairCloth", DARK, F }, { "movchairStar", GOLD, P } }, sofaSeat(13, 0.3))
+	styled("movtub", "Popcorn Stool", "seats", 1, 1, 12, 1, { { "movtubRed", RED, P }, { "movtubCream", CREAM, P }, { "movtubCorn", 0xffe9a0, P } }, sofaSeat(12.4, 0))
+	styled("movreel", "Film Reel Table", "tables", 1, 1, 12, 0, { { "movreelSteel", STEEL, M }, { "movreelFilm", DARK, P } }, { top = 12 })
+	styled("movscreen", "Home Cinema", "fun", 1, 2, 43, 4, { { "movscreenGold", GOLD, P }, { "movscreenBoard", DARK, P }, { "movscreenPicture", 0x5080c0, N, "screen" }, { "movscreenCurtain", RED, F }, { "movscreenTrim", GOLD, P } }, { toggle = true, use = "toggle", useLabel = "Watch" })
+	styled("movbooth", "Ticket Booth", "fun", 1, 2, 45, 1, { { "movboothRed", RED, P }, { "movboothGold", GOLD, P }, { "movboothCream", CREAM, P }, { "movboothStripe", RED, P }, { "movboothText", RED, P }, { "movboothBulb", BULB, N, "on twinkle" } }, light)
+	styled("movcam", "Film Camera", "decor", 1, 1, 36, 0, { { "movcamDark", DARK, P }, { "movcamReel", STEEL, M }, { "movcamFilm", 0x705048, P }, { "movcamGold", GOLD, P }, { "movcamLens", 0x70b8f0, P } })
+	styled("movlight", "Film Light", "lights", 1, 1, 35, 0, { { "movlightDark", DARK, P }, { "movlightFlap", STEEL, M }, { "movlightGlow", 0xd0a868, N, "on" } }, light)
+	styled("movclap", "Giant Clapperboard", "decor", 1, 1, 30, 0, { { "movclapDark", DARK, P }, { "movclapWhite", CREAM, P }, { "movclapGold", GOLD, P } })
+	styled("movrope", "Velvet Rope", "decor", 1, 2, 19, 2, { { "movropeGold", GOLD, P }, { "movropeRed", RED, F } })
+	styled("movstar", "Golden Star Award", "decor", 1, 1, 33, 0, { { "movstarGold", GOLD, P }, { "movstarDark", DARK, P } })
+	styled("movcandy", "Candy Jars", "fun", 1, 1, 24, 1, { { "movcandyRed", RED, P }, { "movcandyCream", CREAM, P }, { "movcandyGlass", 0xd4ecfa, "Glass", "clear" }, { "movcandyGold", GOLD, P }, { "movcandyPink", 0xf480b8, P }, { "movcandyBlue", 0x60b0f0, P }, { "movcandyYellow", 0xf8c840, P } })
+	styled("movrug", "Red Carpet", "decor", 2, 2, 1, 1, { { "movrugRed", RED, F }, { "movrugGold", GOLD, F }, { "movrugPink", RED, F } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
