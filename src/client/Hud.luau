@@ -11,6 +11,7 @@ local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
+local OpenHouse = require(Shared.OpenHouse)
 local Theme = require(Shared.Theme)
 local Fit = require(script.Parent.Fit)
 local Reel = require(script.Parent.Reel)
@@ -3032,6 +3033,35 @@ function Hud.showSuite(data)
 	playerPanel.Visible = false
 	makeNote(1, Text.get("suite.info", { w = data.width, d = data.depth, floor = Text.get("floor." .. data.floor), rooms = data.rooms, max = Suites.MAX_ROOMS }))
 
+	-- The open house: what it is for, or how long it still lasts.
+	if data.mayOpen then
+		makeNote(2, Text.get("open.title"), ACCENT)
+		makeNote(3, if data.open then Text.get("open.on", { n = data.open.minutes }) else Text.get("open.help", { n = OpenHouse.MINUTES }))
+		local line: Frame
+		for i, idea in ipairs(OpenHouse.IDEAS) do
+			if i % 3 == 1 then
+				line = makeLine(4 + i // 3)
+			end
+			local text = Text.get("open." .. idea)
+			local b = makeButton(text, #text * 10 + 16)
+			b.Name = "Open_" .. idea
+			b.LayoutOrder = i
+			b.BackgroundColor3 = if data.open and data.open.idea == idea then ACCENT else LIGHT
+			b.Parent = line
+			b.Activated:Connect(function()
+				callbacks.onOpenHouse(idea)
+			end)
+		end
+		if data.open then
+			local stop = makeButton(Text.get("open.stop"), 160)
+			stop.Name = "Open_stop"
+			stop.LayoutOrder = 6
+			stop.Parent = suiteBody
+			stop.Activated:Connect(function()
+				callbacks.onOpenHouse(nil)
+			end)
+		end
+	end
 	-- Growing the room and adding rooms happen in edit mode now.
 	makeNote(7, Text.get("suite.who"), ACCENT)
 	local modes = makeLine(8)
@@ -3909,12 +3939,24 @@ function Hud.showRooms(entries: { any }?)
 		name.Size = UDim2.fromOffset(230, 30)
 		name.Font = Enum.Font.Arcade
 		name.TextSize = 16
-		name.TextColor3 = if entry.mine then ACCENT else LIGHT
+		name.TextColor3 = if entry.mine or entry.idea then ACCENT else LIGHT
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		local title = if entry.title then Text.get(entry.title.key, entry.title.args) elseif entry.mine then Text.get("room.mine") else Text.get("room.theirs", { name = entry.ownerName })
 		name.Text = if entry.count > 0 then string.format("%s  (%d)", title, entry.count) else title
 		name.LayoutOrder = 1
 		name.Parent = line
+		if entry.idea then -- an open house says what it is for, underneath
+			name.TextYAlignment = Enum.TextYAlignment.Top
+			name.Size = UDim2.fromOffset(230, 40)
+			local what = Instance.new("TextLabel")
+			what.Name = "Idea"
+			what.BackgroundTransparency = 1
+			what.Position, what.Size = UDim2.fromOffset(0, 20), UDim2.new(1, 0, 0, 16)
+			what.Font, what.TextSize, what.TextColor3 = Enum.Font.Arcade, 13, LIGHT
+			what.TextXAlignment = Enum.TextXAlignment.Left
+			what.Text = Text.get("open.tag", { what = Text.get("open." .. entry.idea) })
+			what.Parent = name
+		end
 		-- A floor you have no stamp from yet says so.
 		local floorKey = string.match(entry.id, "^venue:(.+)$")
 		if floorKey and not callbacks.stamped(floorKey) then

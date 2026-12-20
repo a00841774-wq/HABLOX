@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 
 local PlayerStore = require(script.Parent.PlayerStore)
 local Staff = require(script.Parent.Staff)
+local OpenHouse = require(script.Parent.OpenHouse)
+local OPEN_TIPS = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").OpenHouse).TIPS
 
 local Hosting = {}
 
@@ -205,10 +207,11 @@ function Hosting.install(actions: { [string]: (Player, any) -> () }, theRemote: 
 				for ownerId, list in pairs(guests) do
 					local owner = PlayerStore.get(ownerId)
 					local host = Players:GetPlayerByUserId(ownerId)
+					local times = if OpenHouse.of(ownerId) then OPEN_TIPS else 1 -- (an open house pays double)
 					if owner and host then
 						local tips = tipsOf(owner.data)
 						if isHome(host) and hooks.active(host) then
-							local amount = math.min(HOST_TIP * #list, HOST_CAP - tips.host)
+							local amount = math.min(HOST_TIP * times * #list, HOST_CAP - tips.host)
 							if amount > 0 then
 								tips.host += amount
 								hooks.giveCoins(host, amount)
@@ -228,7 +231,7 @@ function Hosting.install(actions: { [string]: (Player, any) -> () }, theRemote: 
 						local profile = PlayerStore.get(guest.UserId)
 						if profile then
 							local tips = tipsOf(profile.data)
-							local amount = math.min(GUEST_TIP, GUEST_CAP - tips.guest)
+							local amount = math.min(GUEST_TIP * times, GUEST_CAP - tips.guest)
 							if amount > 0 then
 								tips.guest += amount
 								hooks.giveCoins(guest, amount)

@@ -1037,6 +1037,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	broadcast(room, "join", avatar)
 	Floors.moved(player, old, room)
 	require(script.Parent.Helping).moved(player, room)
+	require(script.Parent.OpenHouse).moved(player, room)
 	require(script.Parent.Hunt).send(player)
 	Gallery.entered(player, room.id)
 	if room.id == "venue:arcade" then
@@ -1563,6 +1564,9 @@ local function mayEnter(visitor: Player, ownerId: number): string
 		return "closed"
 	elseif Staff.isClosed(ownerId) then
 		return if Founder.is(visitor) then "in" else "closed" -- (the staff closed it for now)
+	end
+	if require(script.Parent.OpenHouse).of(ownerId) and not Access.isBanned(profile.data.access, visitor.UserId, os.time()) then
+		return "in"
 	end
 	local friends = profile.data.access.mode == "friends" and areFriends(visitor, ownerId)
 	return Access.check(profile.data.access, visitor.UserId, friends, os.time())
@@ -2344,7 +2348,10 @@ function actions.suite(player: Player)
 		end
 		local data = room.data :: Suites.RoomData
 		local w, d = Suites.size(data)
+		local idea, left = require(script.Parent.OpenHouse).of(player.UserId)
 		remote:FireClient(player, "suite", {
+			open = if idea then { idea = idea, minutes = math.ceil(left / 60) } else nil,
+			mayOpen = Staff.on("hosting") and not Staff.isClosed(player.UserId) and avatarRoom[player.UserId] ~= nil and avatarRoom[player.UserId].ownerId == player.UserId,
 			width = w,
 			depth = d,
 			steps = data.steps,
@@ -3449,6 +3456,14 @@ function actions.rooms(player: Player)
 				here = here ~= nil and (here.id == id or (ownerId ~= nil and here.ownerId == ownerId)),
 			})
 		end
+		-- Open houses come first, then the hotel's own places.
+		for _, other in ipairs(Players:GetPlayers()) do
+			local idea = require(script.Parent.OpenHouse).of(other.UserId)
+			if idea and other ~= player and mayEnter(player, other.UserId) == "in" then
+				add(homeId(other.UserId), other.UserId, other.DisplayName, "in")
+				entries[#entries].idea = idea
+			end
+		end
 		add(LOBBY_ID, nil, nil, "in")
 		for _, venue in ipairs(Venues.LIST) do
 			add(venue.id, nil, nil, "in")
@@ -3459,7 +3474,7 @@ function actions.rooms(player: Player)
 		end
 		add(homeId(player.UserId), player.UserId, player.DisplayName, "in")
 		for _, other in ipairs(Players:GetPlayers()) do
-			if other ~= player and PlayerStore.get(other.UserId) then
+			if other ~= player and PlayerStore.get(other.UserId) and not require(script.Parent.OpenHouse).of(other.UserId) then
 				add(homeId(other.UserId), other.UserId, other.DisplayName, mayEnter(player, other.UserId))
 			end
 		end
@@ -3683,6 +3698,19 @@ require(script.Parent.Pets).install(actions :: any, remote, {
 	end,
 })
 
+require(script.Parent.OpenHouse).install(actions :: any, {
+	remote = remote,
+	notice = notice,
+	homeId = homeId,
+	paintDoor = paintDoorOf,
+	roomOf = function(userId: number): Room?
+		return avatarRoom[userId]
+	end,
+	welcome = function(visitor: Player, ownerId: number): boolean
+		return mayEnter(visitor, ownerId) == "in" and not Staff.hasMuted(visitor.UserId, ownerId)
+	end,
+})
+
 Hosting.install(actions :: any, remote, notice, {
 	giveXp = giveXp,
 	giveCoins = giveCoins,
@@ -3893,6 +3921,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Phone.leave(player)
 	local room = avatarRoom[userId]
 	require(script.Parent.Helping).left(userId)
+	require(script.Parent.OpenHouse).left(userId)
 	avatarRoom[userId] = nil
 	walkers[userId] = nil
 	away[userId] = nil

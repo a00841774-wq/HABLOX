@@ -752,6 +752,11 @@ function handlers.helping(data)
 	Feel.play("ui")
 end
 
+-- Somebody opened their doors to everyone.
+function handlers.openHouse(data)
+	Hud.toast(Text.get("open.news", { name = data.name, what = Text.get("open." .. data.idea) }))
+end
+
 -- Who is helping us, and whether there is something to put back.
 function handlers.helpers(data)
 	Places.helping.set(data)
@@ -2224,6 +2229,10 @@ Hud.build(gui, {
 	onBug = function(words: string)
 		Feel.play("ui")
 		send("bug", { text = words, device = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "computer" })
+	end,
+	onOpenHouse = function(idea: string?)
+		Feel.play("ui")
+		send("openHouse", { idea = idea })
 	end,
 	onSetMode = function(mode: string)
 		Feel.play("ui")
