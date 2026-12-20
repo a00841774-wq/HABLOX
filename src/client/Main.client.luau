@@ -1158,7 +1158,7 @@ do
 	end
 	Places.goals.start(function(goal)
 		Feel.play("ui")
-		if goal.kind == "level" or goal.kind == "designer" then
+		if goal.kind == "level" or goal.kind == "designer" or goal.kind == "signature" or goal.kind == "cosyroom" then
 			Hud.openLevel("level")
 		elseif goal.kind == "season" then
 			Places.season.show()
@@ -1174,6 +1174,19 @@ end
 function handlers.themed(data)
 	Feel.play("rare")
 	Hud.celebrate(Text.get("theme.done"), Text.get("theme.doneSub", { name = data.name }))
+end
+
+-- Our signature rooms (shared/Signature), and any that were just signed.
+function handlers.signature(data)
+	Hud.setSignature(data)
+	if #data.fresh > 0 then
+		Feel.play("rare")
+		local sub = Text.get("signature.doneSub")
+		if #data.pieces > 0 then
+			sub = Text.get("signature.piece", { name = Furniture.defs[data.pieces[1]].name })
+		end
+		Hud.celebrate(Text.get("signature.done", { name = table.concat(data.fresh, ", ") }), sub)
+	end
 end
 
 -- A new designer title (shared/Designer).

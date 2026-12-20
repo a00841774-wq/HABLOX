@@ -3596,7 +3596,8 @@ Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })
 
 function actions.goals(player: Player)
 	local pieces, had = Daily.theme(player) -- (also puts the open rooms in the save)
-	local list, title = require(script.Parent.Goals).of(player, if had then nil else pieces)
+	local signature = require(script.Parent.Signature).check(player, { remote = remote, giveXp = giveXp, sendBag = sendBag })
+	local list, title = require(script.Parent.Goals).of(player, if had then nil else pieces, signature)
 	remote:FireClient(player, "goals", list)
 	if title then
 		remote:FireClient(player, "designer", title)

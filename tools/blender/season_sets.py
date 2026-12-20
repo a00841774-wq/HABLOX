@@ -7,6 +7,7 @@ import math
 import os
 
 import bmesh
+from mathutils import Matrix
 
 HERE = globals().get("HERE") or os.path.dirname(os.path.abspath(__file__))
 MORE = {"__name__": "more_sets", "HERE": HERE}
@@ -317,3 +318,237 @@ def _(p):
                 p.tube([(2, y, z), (2, y + sin(b) * ln, z + cos(b) * ln)], 0.1, C, n=6)
     ball(p, 2, 2, cz, 0.34)
 
+
+
+# =============================================================== SIGNATURE
+# What signature rooms bring (shared/Signature): a designer's own things.
+
+# ---- a brass plaque on an easel
+
+@piece("sign", "sigplaqueWood")
+def _(p):
+    for y0, y1 in ((0.75, 1.75), (3.25, 2.25)):
+        p.tube([(2.9, y0, 0.0), (1.75, y1, 5.6)], 0.15, C, n=8)
+    p.tube([(0.5, 2, 0.0), (1.7, 2, 5.3)], 0.13, C, n=8)
+    p.box(2.2, 0.6, 1.75, 2.95, 3.4, 2.0, C, bevel=0.06)
+
+
+@piece("sign", "sigplaqueBoard")
+def _(p):
+    b = bmesh.new()
+    bmesh.ops.create_cube(b, size=1.0)
+    bmesh.ops.scale(b, vec=(0.26, 2.9, 2.6), verts=b.verts)
+    bmesh.ops.bevel(b, geom=b.edges[:], offset=0.08, segments=2, affect="EDGES")
+    bmesh.ops.rotate(b, cent=(0, 0, 0), matrix=Matrix.Rotation(-0.2, 3, "Y"), verts=b.verts)
+    bmesh.ops.translate(b, vec=(2.25, 2, 3.3), verts=b.verts)
+    p._take(b, C)
+
+
+def on_board(y, z, out=0.0):
+    """A point on the tilted front of the plaque, y and z from its middle."""
+    return (2.25 + (0.13 + out) * cos(0.2) - z * sin(0.2), 2 + y, 3.3 + z * cos(0.2) + (0.13 + out) * sin(0.2))
+
+
+@piece("sign", "sigplaqueGold")
+def _(p):
+    b = bmesh.new()
+    star = [((0.8 if k % 2 == 0 else 0.36) * sin(k * pi / 5), 0.25 + (0.8 if k % 2 == 0 else 0.36) * cos(k * pi / 5)) for k in range(10)]
+    lo = [b.verts.new(on_board(u, v)) for u, v in star]
+    mid = b.verts.new(on_board(0, 0.25, 0.24))
+    for k in range(10):
+        b.faces.new((lo[k], lo[(k + 1) % 10], mid))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+    for f in list(p.bm.faces)[-10:]:
+        f.smooth = False
+    for z, w in ((-0.8, 0.95), (-1.02, 0.6)):
+        p.tube([on_board(-w, z, 0.02), on_board(w, z, 0.02)], 0.055, C, n=8)
+    edge = [on_board(u, v, 0.0) for u, v in ((-1.32, -1.17), (1.32, -1.17), (1.32, 1.17), (-1.32, 1.17), (-1.32, -1.17))]
+    for u, v in zip(edge, edge[1:]):
+        p.tube([u, v], 0.07, C, n=8)
+
+
+# ---- a little room under glass
+
+@piece("sign", "sigmodelWood")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.7, 0), (1.75, 0.2), (1.6, 0.45), (1.75, 0.6), (1.75, 0.95), (0, 0.95)], C, n=34)
+
+
+@piece("sign", "sigmodelRoom")
+def _(p):
+    p.box(1.0, 1.0, 0.92, 3.0, 3.0, 1.08, C, bevel=0.03)
+    p.box(1.0, 1.0, 1.05, 1.12, 3.0, 2.5, C, bevel=0.02)
+    p.box(1.0, 1.0, 1.05, 3.0, 1.12, 2.5, C, bevel=0.02)
+
+
+@piece("sign", "sigmodelSofa")
+def _(p):
+    p.puff(1.2, 1.5, 1.08, 1.85, 2.75, 1.5, C, e=0.5)
+    p.puff(1.15, 1.5, 1.2, 1.45, 2.75, 1.95, C, e=0.5)
+
+
+@piece("sign", "sigmodelGold")
+def _(p):
+    p.tube([(1.4, 1.35, 1.05), (1.4, 1.35, 1.9)], 0.04, C, n=6)
+    p.lathe(1.4, 1.35, [(0, 1.8), (0.26, 1.8), (0.13, 2.15), (0, 2.15)], C, n=14)
+    p.lathe(2.45, 2.1, [(0, 1.35), (0.34, 1.35), (0.34, 1.43), (0, 1.43)], C, n=18)
+    p.tube([(2.45, 2.1, 1.05), (2.45, 2.1, 1.37)], 0.06, C, n=6)
+    ball(p, 2, 2, 4.12, 0.2)
+
+
+@piece("sign", "sigmodelRug")
+def _(p):
+    p.lathe(2.35, 2.1, [(0, 1.08), (0.58, 1.08), (0.58, 1.12), (0, 1.12)], C, n=24)
+    p.box(1.1, 1.75, 2.0, 1.17, 2.4, 2.35, C)
+
+
+@piece("sign", "sigmodelGlass")
+def _(p):
+    p.lathe(2, 2, [(1.55, 0.95), (1.55, 2.4), (1.4, 3.1), (1.0, 3.65), (0.5, 3.93), (0, 4.0)], C, n=34)
+
+
+# ---- the drafting table
+
+def tilt(x, y, z):
+    """From the table top's own flat space into the room: up at the back."""
+    a = 0.5
+    return (2.0 + (x - 2.0) * cos(a) + z * sin(a), y, 3.1 - (x - 2.0) * sin(a) + z * cos(a))
+
+
+def board(p, x0, y0, x1, y1, z0, z1):
+    solid(p, [tilt(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))],
+          [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]])
+
+
+@piece("sign", "sigdeskWood")
+def _(p):
+    board(p, 0.3, 0.5, 3.7, 7.5, -0.15, 0.1)
+    board(p, 3.55, 0.5, 3.8, 7.5, 0.1, 0.32)
+    for y in (1.2, 6.8):
+        p.box(0.6, y - 0.16, 0, 3.5, y + 0.16, 0.3, C, bevel=0.06)
+        p.tube([(0.9, y, 0.25), (2.6, y, 2.75)], 0.15, C, n=8)
+        p.tube([(3.1, y, 0.25), (1.3, y, 3.1)], 0.15, C, n=8)
+    p.tube([(2.0, 1.2, 1.75), (2.0, 6.8, 1.75)], 0.12, C, n=8)
+
+
+@piece("sign", "sigdeskPaper")
+def _(p):
+    board(p, 0.65, 1.2, 3.3, 5.4, 0.1, 0.14)
+    for x, y0, y1 in ((2.9, 5.75, 7.2), (2.45, 5.9, 7.1)):
+        p.tube([tilt(x, y0, 0.3), tilt(x, y1, 0.3)], 0.2, C, n=12)
+
+
+@piece("sign", "sigdeskLine")
+def _(p):
+    def ln(x0, y0, x1, y1, w=0.05):
+        board(p, min(x0, x1) - w, min(y0, y1) - w, max(x0, x1) + w, max(y0, y1) + w, 0.14, 0.17)
+    ln(1.0, 1.6, 1.0, 5.0)
+    ln(2.95, 1.6, 2.95, 3.4)
+    ln(2.95, 4.1, 2.95, 5.0)
+    ln(1.0, 1.6, 2.95, 1.6)
+    ln(1.0, 5.0, 2.95, 5.0)
+    ln(1.0, 3.2, 1.9, 3.2)
+    ln(1.3, 1.95, 1.3, 2.9)
+    ln(1.75, 1.95, 1.75, 2.9)
+    ln(1.3, 1.95, 1.75, 1.95)
+    ln(1.3, 2.9, 1.75, 2.9)
+
+
+@piece("sign", "sigdeskGold")
+def _(p):
+    a, b, c = tilt(2.6, 3.6, 0.22), tilt(1.4, 4.7, 0.22), tilt(2.75, 4.6, 0.22)
+    p.tube([a, b], 0.07, C, n=8)
+    p.tube([b, c], 0.07, C, n=8)
+    p.tube([c, a], 0.07, C, n=8)
+    top = tilt(0.45, 6.9, 0.1)
+    p.tube([(top[0], 6.9, top[2] - 0.1), (top[0], 6.9, 5.7)], 0.09, C, n=8)
+    ball(p, top[0], 6.9, 5.7, 0.15)
+    p.tube([(top[0], 6.9, 5.7), (1.25, 6.5, 6.15)], 0.08, C, n=8)
+    p.tube([(1.25, 6.5, 6.15), (2.0, 6.1, 6.7)], 0.08, C, n=8)
+    p.lathe(2.05, 6.1, [(0, 6.75), (0.2, 6.75), (0.62, 6.15), (0.55, 6.1), (0, 6.45)], C, n=20)
+
+
+@piece("sign", "sigdeskGlow")
+def _(p):
+    ball(p, 2.05, 6.1, 6.25, 0.26)
+
+
+# ---- the swatch wall: every colour of the hotel
+
+@piece("sign", "sigwallWood")
+def _(p):
+    p.box(1.4, 0.4, 0.45, 1.75, 7.6, 6.6, C, bevel=0.08)
+    for y in (0.4, 7.35):
+        p.box(1.3, y, 0, 2.05, y + 0.25, 6.75, C, bevel=0.06)
+        p.box(0.8, y, 0, 3.2, y + 0.25, 0.3, C, bevel=0.06)
+    p.box(1.3, 0.4, 6.5, 2.05, 7.6, 6.75, C, bevel=0.06)
+    p.box(1.7, 0.65, 1.2, 2.6, 7.35, 1.4, C, bevel=0.05)
+
+
+SWATCH = {"Red": ((0, 0), (3, 2)), "Gold": ((1, 0), (4, 1)), "Green": ((2, 0), (0, 2), (3, 1)), "Blue": ((3, 0), (1, 2)), "Pink": ((4, 0), (2, 1)), "White": ((0, 1), (4, 2)), "Violet": ((1, 1), (2, 2))}
+for _name, _cells in SWATCH.items():
+    def _swatch(p, cells=_cells):
+        for c, r in cells:
+            y, z = 0.95 + c * 1.26, 5.05 - r * 1.35
+            p.box(1.7, y, z, 1.92, y + 1.06, z + 1.1, C, bevel=0.07)
+    piece("sign", "sigwall" + _name)(_swatch)
+
+
+@piece("sign", "sigwallPot")
+def _(p):
+    for k, y in enumerate((1.3, 2.35, 5.2, 6.4)):
+        p.lathe(2.2, y, [(0, 1.4), (0.3, 1.4), (0.34, 1.95), (0.38, 2.0), (0.28, 2.0), (0.26, 1.85), (0, 1.85)], C, n=18)
+
+
+# ---- the golden key of the hotel
+
+def hoop(p, x, y, z, big, small, n=26, m=10):
+    """A round ring standing up, facing the front."""
+    b = bmesh.new()
+    rows = []
+    for k in range(n):
+        a = 2 * pi * k / n
+        row = []
+        for i in range(m):
+            q = 2 * pi * i / m
+            d = big + small * cos(q)
+            row.append(b.verts.new((x + small * sin(q), y + d * sin(a), z + d * cos(a))))
+        rows.append(row)
+    for k in range(n):
+        for i in range(m):
+            u, v = rows[k], rows[(k + 1) % n]
+            b.faces.new((u[i], u[(i + 1) % m], v[(i + 1) % m], v[i]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+@piece("sign", "sigkeyStone")
+def _(p):
+    p.box(0.55, 0.55, 0, 3.45, 3.45, 0.5, C, bevel=0.12)
+    p.box(0.85, 0.85, 0.45, 3.15, 3.15, 1.7, C, bevel=0.1)
+    p.box(0.65, 0.65, 1.65, 3.35, 3.35, 1.95, C, bevel=0.1)
+
+
+@piece("sign", "sigkeyVelvet")
+def _(p):
+    cushion(p, 0.8, 0.8, 1.9, 3.2, 3.2, 2.65)
+
+
+@piece("sign", "sigkeyGold")
+def _(p):
+    p.tube([(2, 2, 2.45), (2, 2, 5.2)], 0.2, C, n=14)
+    for z in (4.75, 5.1):
+        p.lathe(2, 2, [(0, z - 0.14), (0.34, z - 0.14), (0.4, z), (0.34, z + 0.14), (0, z + 0.14)], C, n=18)
+    p.box(1.85, 2.1, 2.75, 2.15, 3.0, 3.1, C, bevel=0.05)
+    p.box(1.85, 2.1, 3.35, 2.15, 2.75, 3.7, C, bevel=0.05)
+    for y, z in ((2, 6.75), (1.35, 5.8), (2.65, 5.8)):
+        hoop(p, 2, y, z, 0.55, 0.19)
+    for y in (0.9, 3.1):
+        for x in (0.9, 3.1):
+            ball(p, x, y, 2.1, 0.17)
+
+
+@piece("sign", "sigkeyGem")
+def _(p):
+    p.puff(1.68, 1.68, 5.78, 2.32, 2.32, 6.42, C, e=1.0)

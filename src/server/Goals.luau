@@ -12,6 +12,7 @@ local Levels = require(Shared.Levels)
 local Polish = require(Shared.Polish)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
+local Signature = require(Shared.Signature)
 local Theme = require(Shared.Theme)
 
 local Goals = {}
@@ -58,8 +59,9 @@ function Goals.designer(player: Player, count: number): (number, boolean)
 	return best, before ~= nil and rank > before
 end
 
--- theme = pieces of the week's theme in their best room (nil when it's done).
-function Goals.of(player: Player, theme: number?): ({ Goal }, number?)
+-- theme = pieces of the week's theme in their best room (nil when it's done);
+-- signature = the room nearest to being a signature room (server/Signature).
+function Goals.of(player: Player, theme: number?, signature: any): ({ Goal }, number?)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile then
 		return {}
@@ -78,6 +80,16 @@ function Goals.of(player: Player, theme: number?): ({ Goal }, number?)
 	end
 	if theme and theme > 0 then
 		table.insert(list, { kind = "theme", id = Theme.now(os.time()).name, n = theme, all = Theme.NEED })
+	end
+	for _, set in ipairs(Sets.LIST) do
+		if signature and signature.close == set.id then
+			local need = Signature.need(set)
+			if signature.pieces < need then
+				table.insert(list, { kind = "signature", id = set.name, n = signature.pieces, all = need })
+			else
+				table.insert(list, { kind = "cosyroom", id = set.name, n = signature.stars, all = Signature.STARS })
+			end
+		end
 	end
 	local reward, done, whole = require(script.Parent.Season).next(data)
 	if reward then

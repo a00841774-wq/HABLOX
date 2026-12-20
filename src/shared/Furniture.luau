@@ -3196,6 +3196,23 @@ do
 	styled("wintrophy", "Winter Trophy", "decor", 1, 1, 36, 0, { { "wintrophyStone", 0x2f4a78, P }, { "wintrophyGold", GOLD, P }, { "wintrophySnow", SNOW, P }, { "wintrophyFlake", 0x8ad0f4, P, "spin" } }, { earn = 0 })
 end
 
+-- What signature rooms bring (shared/Signature, tools/blender/season_sets.py).
+do
+	local P, WOOD, GOLD = "SmoothPlastic", 0x9a6238, 0xf0b83a
+	styled("sigplaque", "Designer Plaque", "decor", 1, 1, 30, 1, { { "sigplaqueWood", WOOD, "Wood" }, { "sigplaqueBoard", 0x2c6058, P }, { "sigplaqueGold", GOLD, P } }, { earn = 0 })
+	styled("sigmodel", "Room Under Glass", "decor", 1, 1, 24, 0, {
+		{ "sigmodelWood", 0x6a3c28, "Wood" }, { "sigmodelRoom", 0xe8d8c0, P }, { "sigmodelSofa", 0xd8584e, P }, { "sigmodelGold", GOLD, P }, { "sigmodelRug", 0x3f8c8c, P }, { "sigmodelGlass", 0xd4ecfa, "Glass", "clear" },
+	}, { earn = 0 })
+	styled("sigdesk", "Drafting Table", "tables", 1, 2, 36, 0, {
+		{ "sigdeskWood", WOOD, "Wood" }, { "sigdeskPaper", 0x3c78c8, P }, { "sigdeskLine", 0xf4f8ff, P }, { "sigdeskGold", GOLD, P }, { "sigdeskGlow", 0xc89438, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light", earn = 0 })
+	styled("sigwall", "Colour Wall", "decor", 1, 2, 36, 0, {
+		{ "sigwallWood", WOOD, "Wood" }, { "sigwallRed", 0xd8483e, P }, { "sigwallGold", 0xf2c040, P }, { "sigwallGreen", 0x4ca86c, P }, { "sigwallBlue", 0x4a8ae0, P },
+		{ "sigwallPink", 0xf27cae, P }, { "sigwallWhite", 0xf4ecdc, P }, { "sigwallViolet", 0x8a64d0, P }, { "sigwallPot", 0xd8dce4, "Metal" },
+	}, { earn = 0 })
+	styled("sigkey", "Golden Hotel Key", "decor", 1, 1, 40, 0, { { "sigkeyStone", 0x3a3048, P }, { "sigkeyVelvet", 0xb02a48, "Fabric" }, { "sigkeyGold", GOLD, P }, { "sigkeyGem", 0x48c8e8, P } }, { earn = 0 })
+end
+
 -- Cloud Nine (tools/blender/friday_sets.py): a room in the sky.
 do
 	local P, F = "SmoothPlastic", "Fabric"

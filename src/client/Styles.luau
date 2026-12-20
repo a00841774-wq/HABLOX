@@ -15,6 +15,7 @@ local Rarity = require(Shared.Rarity)
 local RoomGrid = require(Shared.RoomGrid)
 local RoomRules = require(Shared.RoomRules)
 local Sets = require(Shared.Sets)
+local Signature = require(Shared.Signature)
 local Text = require(Shared.Text)
 local World3D = require(Shared.World3D)
 
@@ -23,6 +24,7 @@ local Styles = {}
 local GOLD = Color3.fromRGB(255, 200, 70)
 local LIGHT = Color3.fromRGB(255, 244, 224)
 local DARK = Color3.fromRGB(34, 24, 30)
+local GREEN = Color3.fromRGB(120, 220, 130)
 local TILE = Color3.fromRGB(74, 58, 62)
 local ORIGIN = Vector3.new(4000, 0, 4000) -- the show room stands far from the hotel
 
@@ -53,6 +55,9 @@ local tryButton: TextButton
 local rows: { [string]: TextButton } = {}
 local found: { [string]: boolean } = {}
 local current = "modern"
+local signed: { [string]: boolean } = {} -- the styles we have a signature room of
+local inRoom: { [string]: number } = {} -- the most pieces of each in one room
+local signLabel: TextLabel
 local drawn = 0
 local showing = false
 
@@ -117,6 +122,9 @@ local function paintButton()
 	restButton.BackgroundColor3 = if on then GOLD else LIGHT
 	restButton.BackgroundTransparency = if on then 0 else 0.35
 	title.Text = Text.get("style.title", { name = set.name, n = Sets.have(set, found), all = #set.pieces })
+	signLabel.Visible = not coming(set, nowTime())
+	signLabel.TextColor3 = if signed[current] then GREEN else LIGHT
+	signLabel.Text = if signed[current] then Text.get("signature.mark") else Text.get("signature.count", { n = math.min(inRoom[current] or 0, Signature.need(set)), m = Signature.need(set) })
 end
 
 local function paintRows()
@@ -133,6 +141,7 @@ local function paintRows()
 		when.TextColor3 = if id == current then DARK elseif days == 0 then GOLD else LIGHT
 		when.TextTransparency = if days == 0 or id == current then 0 else 0.35
 		when.Text = if Sets.isNew(set, now) then Text.get("style.new") elseif coming(set, now) then Text.get("style.coming") else waitText(days);
+		(bar:FindFirstChild("Mark") :: Frame).Visible = signed[id] == true;
 		(bar:FindFirstChild("Fill") :: Frame).Size = UDim2.fromScale(have / #set.pieces, 1)
 	end
 end
@@ -364,6 +373,17 @@ function Styles.setFound(ids: { string })
 	end
 end
 
+function Styles.setSignature(data: any)
+	signed, inRoom = {}, data.rooms
+	for _, id in ipairs(data.signed) do
+		signed[id] = true
+	end
+	if page then
+		paintRows()
+		paintButton()
+	end
+end
+
 -- theKit: the shop's own ways to draw cards, prices and buttons (client/Hud).
 function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 	page, kit = thePage, theKit
@@ -422,6 +442,19 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 		fill.BorderSizePixel = 0
 		fill.Size = UDim2.fromScale(0, 1)
 		fill.Parent = bar
+		-- A golden end on the bar: a signature room of this style.
+		local mark = Instance.new("Frame")
+		mark.Name = "Mark"
+		mark.AnchorPoint = Vector2.new(0.5, 0.5)
+		mark.Position = UDim2.new(1, -3, 0.5, 0)
+		mark.Size = UDim2.fromOffset(10, 10)
+		mark.Rotation = 45
+		mark.BackgroundColor3 = GOLD
+		mark.BorderColor3 = DARK
+		mark.BorderSizePixel = 2
+		mark.Visible = false
+		mark.ZIndex = 3
+		mark.Parent = bar
 		bar.Parent = row
 		row.Activated:Connect(function()
 			current = set.id
@@ -433,6 +466,10 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 	end
 	clockLabel = kit.banner(page, 304, 816, "")
 	title = (clockLabel.Parent :: Frame):FindFirstChildOfClass("TextLabel") :: TextLabel
+	signLabel = kit.text(clockLabel.Parent, 14, LIGHT, "")
+	signLabel.Name = "Signature"
+	signLabel.Position = UDim2.fromOffset(330, 0)
+	signLabel.Size = UDim2.new(0, 250, 1, 0)
 	grid = Instance.new("Frame")
 	grid.Name = "Pieces"
 	grid.Position = UDim2.fromOffset(304, 42)

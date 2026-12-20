@@ -4266,6 +4266,17 @@ function Hud.showItemTip(item: any?, at: Vector2)
 	label.Visible = true
 end
 
+-- Signature rooms (shared/Signature): signed = style ids, rooms = the most
+-- pieces of each style we have in one room.
+Hud.signature = { signed = {}, rooms = {} } :: any
+function Hud.setSignature(data: any)
+	Hud.signature = data
+	Styles.setSignature(data)
+	if levelPanel.Visible then
+		paintLevel()
+	end
+end
+
 -- The Hotel Level panel: where you are, how to get further, and the road
 -- of pieces that can only be earned.
 paintLevel = function()
@@ -4310,6 +4321,17 @@ paintLevel = function()
 	if levelMode ~= "tasks" and type(rank) == "number" then
 		note(3, Text.get("designer.mine", { name = Text.get("designer." .. rank) }), ACCENT)
 		local ways = note(3, Text.get("designer.how"))
+		ways.AutomaticSize = Enum.AutomaticSize.Y
+		ways.Size = UDim2.fromOffset(330, 0)
+		ways.TextWrapped = true
+	end
+	if levelMode ~= "tasks" then
+		local Signature = require(Shared.Signature)
+		local n = #Hud.signature.signed
+		local at, piece = Signature.next(n)
+		note(3, Text.get("signature.mine", { n = n }), ACCENT)
+		local ways = note(3, Text.get("signature.how", { n = Signature.NEED, stars = Signature.STARS })
+			.. (if at and piece then " " .. Text.get("signature.next", { n = at, name = Furniture.defs[piece].name }) else ""))
 		ways.AutomaticSize = Enum.AutomaticSize.Y
 		ways.Size = UDim2.fromOffset(330, 0)
 		ways.TextWrapped = true
