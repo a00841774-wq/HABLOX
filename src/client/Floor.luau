@@ -414,7 +414,7 @@ paint = function()
 			TweenService:Create(row.fill, TweenInfo.new(0.3), { Size = UDim2.fromScale(if total > 0 then n / total else 0, 1) }):Play()
 		end
 	end
-	hypeTitle.Text = if floorData.party then Text.get("floor.party") else Text.get("floor.hype", { n = floorData.dancing })
+	hypeTitle.Text = if floorData.party then Text.get("floor.party") elseif floorData.dancing == 0 then Text.get("floor.hype0") else Text.get("floor.hype", { n = floorData.dancing })
 	TweenService:Create(hypeFill, TweenInfo.new(1.6, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(if floorData.party then 1 else math.clamp(floorData.hype, 0, 1), 1) }):Play()
 	danceButton.Text = Text.get(if dancing then "floor.stop" else "floor.dance")
 	danceButton.BackgroundColor3 = if dancing then LIGHT else ACCENT

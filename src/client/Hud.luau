@@ -522,6 +522,11 @@ local function closeWindows(except: Frame?)
 	end
 end
 
+-- The phone came out: the windows step aside for it.
+function Hud.clearWindows()
+	closeWindows()
+end
+
 local function makePanel(name: string, gui: ScreenGui): Frame
 	local p = glass(name, gui)
 	if ONE_AT_A_TIME[name] then
@@ -542,6 +547,7 @@ local function makePanel(name: string, gui: ScreenGui): Frame
 		if p.Visible then
 			if ONE_AT_A_TIME[name] then
 				closeWindows(p)
+				callbacks.onWindow() -- the phone goes back in the pocket
 			end
 			scale.Scale = 0.85
 			tween(scale, 0.22, { Scale = 1 }, Enum.EasingStyle.Back)
@@ -3470,7 +3476,8 @@ function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 			child:Destroy()
 		end
 	end
-	local function line(order: number, words: string, color: Color3): Frame
+	-- A line has the whole width, unless a Visit button needs its end.
+	local function line(order: number, words: string, color: Color3, visit: boolean?): Frame
 		local row = Instance.new("Frame")
 		row.BackgroundTransparency = 1
 		row.AutomaticSize = Enum.AutomaticSize.XY
@@ -3478,7 +3485,8 @@ function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 		makeRow(row, 10)
 		local name = Instance.new("TextLabel")
 		name.BackgroundTransparency = 1
-		name.Size = UDim2.fromOffset(230, 30)
+		name.Size = UDim2.fromOffset(if visit then 254 else 340, 30)
+		name.TextTruncate = Enum.TextTruncate.AtEnd
 		name.Font = Enum.Font.Arcade
 		name.TextSize = 16
 		name.TextColor3 = color
@@ -3510,7 +3518,7 @@ function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 			line(-17, Text.get("week.empty"), LIGHT)
 		end
 		for i, entry in ipairs(week.list) do
-			local row = line(-17 + i, Text.get("top.line", { i = i, name = entry.name, n = entry.likes }), if i == 1 then ACCENT else LIGHT)
+			local row = line(-17 + i, Text.get("top.line", { i = i, name = entry.name, n = entry.likes }), if i == 1 then ACCENT else LIGHT, entry.here)
 			if entry.here then
 				local go = makeButton(Text.get("go.visit"), 76)
 				go.Name = "WeekGo_" .. entry.userId
@@ -3528,7 +3536,7 @@ function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 		line(1, Text.get("top.empty"), LIGHT)
 	end
 	for i, entry in ipairs(data.list) do
-		local row = line(i, Text.get("top.line", { i = i, name = entry.name, n = entry.likes }), if i <= 3 then ACCENT else LIGHT)
+		local row = line(i, Text.get("top.line", { i = i, name = entry.name, n = entry.likes }), if i <= 3 then ACCENT else LIGHT, entry.here)
 		if entry.here then
 			local go = makeButton(Text.get("go.visit"), 76)
 			go.Name = "Go_" .. entry.userId
@@ -3573,14 +3581,34 @@ function Hud.showRooms(entries: { any }?)
 		name.TextColor3 = if entry.mine then ACCENT else LIGHT
 		name.TextXAlignment = Enum.TextXAlignment.Left
 		local title = if entry.title then Text.get(entry.title.key, entry.title.args) elseif entry.mine then Text.get("room.mine") else Text.get("room.theirs", { name = entry.ownerName })
-		name.Text = string.format("%s  (%d)", title, entry.count)
+		name.Text = if entry.count > 0 then string.format("%s  (%d)", title, entry.count) else title
 		name.LayoutOrder = 1
 		name.Parent = line
+		-- A floor you have no stamp from yet says so.
+		local floorKey = string.match(entry.id, "^venue:(.+)$")
+		if floorKey and not callbacks.stamped(floorKey) then
+			local new = Instance.new("TextLabel")
+			new.Name = "New"
+			new.BackgroundTransparency = 1
+			new.AnchorPoint = Vector2.new(1, 0.5)
+			new.Position = UDim2.new(1, 0, 0.5, 0)
+			new.Size = UDim2.fromOffset(60, 20)
+			new.Font = Enum.Font.Arcade
+			new.TextSize = 12
+			new.TextColor3 = ACCENT
+			new.TextXAlignment = Enum.TextXAlignment.Right
+			new.Text = Text.get("room.new")
+			new.Parent = name
+		end
 		local go = makeButton(Text.get("go." .. (if entry.here then "here" else entry.enter)), 76)
 		go.Name = "Go_" .. entry.id
 		go.LayoutOrder = 2
 		go.AutoButtonColor = not entry.here and entry.enter ~= "closed"
 		go.Parent = line
+		if entry.here then
+			go.BackgroundTransparency = 0.85
+			go.TextColor3 = LIGHT
+		end
 		if not entry.here and entry.enter ~= "closed" then
 			go.Activated:Connect(function()
 				callbacks.onEnterRoom(entry.id)

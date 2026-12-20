@@ -606,6 +606,9 @@ function handlers.snapshot(data)
 	newGrid.origin = data.origin
 	local changed = data.roomId ~= roomId or state == nil
 	Hud.showLift(nil)
+	if changed and state then
+		Hud.clearWindows() -- what was open belonged to the last room
+	end
 	grid = newGrid
 	roomId = data.roomId
 	roomCenter = World3D.roomCenter(grid)
@@ -1923,7 +1926,13 @@ Hud.build(gui, {
 	end,
 	onPhone = function()
 		Feel.play("ui")
+		if not Phone.isOpen() then
+			Hud.clearWindows()
+		end
 		Phone.toggle()
+	end,
+	onWindow = function()
+		Phone.show(false)
 	end,
 	onOpenRooms = function()
 		Feel.play("ui")
