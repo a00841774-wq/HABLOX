@@ -94,6 +94,35 @@ local function readNews()
 end
 
 ----------------------------------------------------------------------------
+-- Lounges closed by the staff: only the owner may be inside until then
+----------------------------------------------------------------------------
+
+local CLOSED_STORE, CLOSED_TOPIC = "HabloxClosed", "HabloxClosed"
+local closed: { [number]: number } = {} -- owner -> when it opens again (math.huge = until a founder says so)
+local onClosed: (ownerId: number) -> () = function() end
+
+function Staff.isClosed(ownerId: number): boolean
+	return (closed[ownerId] or 0) > os.time()
+end
+
+local function takeClosed(ownerId: number, till: any)
+	local before = Staff.isClosed(ownerId)
+	closed[ownerId] = if type(till) ~= "number" then nil elseif till < 0 then math.huge else till
+	if Staff.isClosed(ownerId) and not before then
+		onClosed(ownerId)
+	end
+end
+
+local function readClosed(ownerId: number)
+	local ok, till = pcall(function()
+		return DataStoreService:GetDataStore(CLOSED_STORE):GetAsync(tostring(ownerId))
+	end)
+	if ok then
+		takeClosed(ownerId, till)
+	end
+end
+
+----------------------------------------------------------------------------
 -- The inbox (reports and bug notes)
 ----------------------------------------------------------------------------
 
@@ -163,14 +192,25 @@ end
 
 -- hooks: where(player) -> string (the room they are in, for a report),
 --        emptyRoom(founder) -> string? (owner's name, or nil if it isn't a suite room)
+-- closeRoom(ownerId): sends every guest out of that owner's lounge
+-- roomOwner(player) -> (userId?, name?): whose lounge they are standing in
 function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: RemoteEvent, notice: (Player, string, { [string]: any }?) -> (), hooks: any)
 	remote = theRemote
+	onClosed = hooks.closeRoom
 
 	task.spawn(function()
 		readSwitches()
 		readNews()
 		pcall(function()
 			MessagingService:SubscribeAsync(NEWS_TOPIC, readNews)
+		end)
+		pcall(function()
+			MessagingService:SubscribeAsync(CLOSED_TOPIC, function(message)
+				local data = message.Data
+				if type(data) == "table" and isUserId(data.userId) and Players:GetPlayerByUserId(data.userId) then
+					takeClosed(data.userId, data.till)
+				end
+			end)
 		end)
 		pcall(function()
 			MessagingService:SubscribeAsync(SWITCH_TOPIC, function(message)
@@ -212,7 +252,15 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 	local lastReport: { [number]: number } = {}
 	local reportCount: { [number]: number } = {}
 	actions.report = function(player: Player, data: any)
-		if type(data) ~= "table" or not isUserId(data.userId) or data.userId == player.UserId then
+		if type(data) ~= "table" then
+			return
+		end
+		-- A lounge is reported by standing in it: the server looks up whose it is.
+		local ownerName: string? = nil
+		if data.room == true then
+			data.userId, ownerName = hooks.roomOwner(player)
+		end
+		if not isUserId(data.userId) or data.userId == player.UserId then
 			return
 		end
 		local reason = data.reason
@@ -236,7 +284,8 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 			from = player.UserId,
 			fromName = player.Name,
 			about = data.userId,
-			aboutName = if target then target.Name else "?",
+			aboutName = if target then target.Name else ownerName or "?",
+			room = if data.room == true then true else nil,
 			reason = reason,
 			where = hooks.where(player),
 		}, { player.UserId, data.userId })
@@ -281,6 +330,7 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 	Players.PlayerRemoving:Connect(function(player)
 		lastReport[player.UserId], reportCount[player.UserId] = nil, nil
 		lastBug[player.UserId], bugCount[player.UserId] = nil, nil
+		closed[player.UserId] = nil
 	end)
 
 	-- Everything below is for founders only.
@@ -392,6 +442,32 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		end
 	end
 
+	-- Closes somebody's lounge to guests in every server, or opens it again.
+	function staff.close(player, data)
+		local days = data.days
+		if not isUserId(data.userId) or not (days == 0 or days == 1 or days == 7 or days == -1) then
+			return
+		end
+		local till = if days == 0 then nil elseif days == -1 then -1 else os.time() + days * 86400
+		local ok, err = pcall(function()
+			local store = DataStoreService:GetDataStore(CLOSED_STORE)
+			if till then
+				store:SetAsync(tostring(data.userId), till)
+			else
+				store:RemoveAsync(tostring(data.userId))
+			end
+		end)
+		if ok then
+			takeClosed(data.userId, till)
+			pcall(function()
+				MessagingService:PublishAsync(CLOSED_TOPIC, { userId = data.userId, till = till })
+			end)
+		else
+			warn("[HABLOX] Close: " .. tostring(err))
+		end
+		notice(player, if not ok then "staff.failed" elseif till then "staff.closed" else "staff.reopened")
+	end
+
 	local BAN_DAYS = { [1] = 1, [7] = 7, [-1] = -1 }
 	function staff.ban(player, data)
 		if not isUserId(data.userId) or not BAN_DAYS[data.days] then
@@ -449,6 +525,7 @@ function Staff.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 	-- What a new arrival needs to know.
 	function Staff.greet(player: Player)
 		remote:FireClient(player, "switches", switchList())
+		task.spawn(readClosed, player.UserId)
 		local profile = PlayerStore.get(player.UserId)
 		if profile and profile.data.muted then
 			remote:FireClient(player, "muted", profile.data.muted)

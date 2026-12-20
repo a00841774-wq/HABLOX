@@ -60,6 +60,8 @@ local playerPanel: Frame
 local lastCrate = "wood" -- the crate picked in the store
 local muteButton: TextButton
 local reportPanel: Frame
+local reportRoom = false -- the report is about the lounge, not a person
+local flagButton: TextButton
 local reportTitle: TextLabel
 local reportPlayer: Player? = nil
 local bugPanel: Frame
@@ -1066,8 +1068,11 @@ function Hud.build(gui: ScreenGui, cb)
 		b.Parent = reportPanel
 		b.Activated:Connect(function()
 			local who = reportPlayer
+			local room = reportRoom
 			Hud.showReport(nil)
-			if who then
+			if room then
+				callbacks.onReport(nil, n)
+			elseif who then
 				callbacks.onReport(who, n)
 			end
 		end)
@@ -2465,6 +2470,20 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end)
 
+	-- Telling the staff about a lounge that breaks the rules.
+	flagButton = makeButton(Text.get("report.roomButton"), 150)
+	flagButton.Name = "ReportRoom"
+	flagButton.LayoutOrder = 6
+	flagButton.Size = UDim2.fromOffset(150, 22)
+	flagButton.TextSize = 12
+	flagButton.BackgroundTransparency = 1
+	flagButton.TextColor3 = LIGHT
+	flagButton.TextTransparency = 0.3
+	flagButton.Visible = false
+	flagButton.Parent = card
+	flagButton.Activated:Connect(function()
+		Hud.showRoomReport()
+	end)
 	-- The guestbook of the lounge we are in.
 	bookButton = makeButton("", 150)
 	bookButton.Name = "Guestbook"
@@ -2761,10 +2780,19 @@ end
 -- The "what happened?" panel for reporting somebody (nil hides it).
 function Hud.showReport(player: Player?)
 	reportPlayer = player
+	reportRoom = false
 	if player then
 		reportTitle.Text = Text.get("report.title", { name = player.DisplayName })
 	end
 	reportPanel.Visible = player ~= nil
+end
+
+-- The same panel about the lounge we are standing in.
+function Hud.showRoomReport()
+	reportPlayer = nil
+	reportRoom = true
+	reportTitle.Text = Text.get("report.roomTitle")
+	reportPanel.Visible = true
 end
 
 -- The furniture shelf shows while editing.
@@ -3111,6 +3139,7 @@ end
 function Hud.setLikes(data: { likes: number, mine: boolean, liked: boolean }?)
 	likeButton:SetAttribute("Here", data ~= nil)
 	likeButton.Visible = data ~= nil and editButton:GetAttribute("On") ~= true
+	flagButton.Visible = data ~= nil and not data.mine
 	if not data then
 		return
 	end
@@ -4568,6 +4597,10 @@ function Hud.showShop(on: boolean)
 	tween(blur, 0.25, { Size = if on then 14 else 0 })
 	-- The store has the whole screen to itself (it shows your money itself).
 	goalsRow.Visible = not on and editButton:GetAttribute("On") ~= true
+	local nextUp = (screen.Parent :: Instance):FindFirstChild("HabloxGoals")
+	if nextUp and nextUp:IsA("ScreenGui") then
+		nextUp.Enabled = not on
+	end
 	-- The edit drawer steps aside too, so nothing shows through the store.
 	for _, object in ipairs(editOnly) do
 		object.Visible = not on and editButton:GetAttribute("On") == true

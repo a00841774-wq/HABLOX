@@ -998,6 +998,10 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	if not room or player.Parent ~= Players then
 		return false
 	end
+	-- A lounge the staff closed: no way in, not by bell, pass or postcard.
+	if room.ownerId and room.ownerId ~= player.UserId and Staff.isClosed(room.ownerId) and not Founder.is(player) then
+		return false
+	end
 	local userId = player.UserId
 	local old = avatarRoom[userId]
 	if old == room then
@@ -1553,6 +1557,8 @@ local function mayEnter(visitor: Player, ownerId: number): string
 	local profile = PlayerStore.get(ownerId)
 	if not profile then
 		return "closed"
+	elseif Staff.isClosed(ownerId) then
+		return if Founder.is(visitor) then "in" else "closed" -- (the staff closed it for now)
 	end
 	local friends = profile.data.access.mode == "friends" and areFriends(visitor, ownerId)
 	return Access.check(profile.data.access, visitor.UserId, friends, os.time())
@@ -3621,6 +3627,31 @@ Staff.install(actions :: any, remote, notice, {
 	where = function(player: Player): string
 		local place = phoneHooks.whereIs(player)
 		return place
+	end,
+	roomOwner = function(player: Player): (number?, string?)
+		local room = avatarRoom[player.UserId]
+		if room then
+			return room.ownerId, room.ownerName
+		end
+		return nil, nil
+	end,
+	closeRoom = function(ownerId: number)
+		for visitorId, ring in pairs(table.clone(rings)) do
+			if ring.ownerId == ownerId then
+				endRing(visitorId, "notice.closed")
+			end
+		end
+		for userId, room in pairs(table.clone(avatarRoom)) do
+			local guest = Players:GetPlayerByUserId(userId)
+			if guest and room.ownerId == ownerId and userId ~= ownerId and not Founder.is(guest) then
+				toHallway(guest, homes[ownerId])
+				notice(guest, "staff.sentOutClosed")
+			end
+		end
+		local owner = Players:GetPlayerByUserId(ownerId)
+		if owner then
+			notice(owner, "staff.yourClosed")
+		end
 	end,
 	-- The room the founder stands in goes back into its owner's bag.
 	emptyRoom = function(founder: Player): string?

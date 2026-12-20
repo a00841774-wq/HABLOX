@@ -2110,9 +2110,9 @@ Hud.build(gui, {
 		Feel.play("ui")
 		Staff.open()
 	end,
-	onReport = function(other: Player, reason: number)
+	onReport = function(other: Player?, reason: number) -- nil = the lounge we are in
 		Feel.play("ui")
-		send("report", { userId = other.UserId, reason = reason })
+		send("report", { userId = if other then other.UserId else nil, room = other == nil, reason = reason })
 	end,
 	onBug = function(words: string)
 		Feel.play("ui")

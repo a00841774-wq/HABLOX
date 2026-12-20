@@ -435,18 +435,37 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 	tryButton = kit.makeButton(Text.get("style.try"), 250)
 	tryButton.Name = "Try"
 	tryButton.Position = UDim2.fromOffset(307, 490)
-	tryButton.Size = UDim2.fromOffset(250, 50)
-	tryButton.TextSize = 18
+	tryButton.Size = UDim2.fromOffset(212, 50)
+	tryButton.TextSize = 16
 	tryButton.Parent = page
 	tryButton.Activated:Connect(function()
 		Styles.showRoom(current)
 	end)
 	restButton = kit.makeButton("", 540)
 	restButton.Name = "Buy"
-	restButton.Position = UDim2.fromOffset(569, 490)
-	restButton.Size = UDim2.fromOffset(548, 50)
-	restButton.TextSize = 18
+	restButton.Position = UDim2.fromOffset(527, 490)
+	restButton.Size = UDim2.fromOffset(370, 50)
+	restButton.TextSize = 16
+	restButton.TextWrapped = true
 	restButton.Parent = page
+	-- The whole style at once for Robux. Not for sale yet: it only says so.
+	local pack = Instance.new("TextLabel")
+	pack.Name = "Pack"
+	pack.Position = UDim2.fromOffset(905, 490)
+	pack.Size = UDim2.fromOffset(212, 50)
+	pack.BackgroundColor3 = TILE
+	pack.BackgroundTransparency = 0.3
+	pack.BorderSizePixel = 0
+	pack.Font = Enum.Font.Arcade
+	pack.TextSize = 13
+	pack.TextColor3 = LIGHT
+	pack.TextTransparency = 0.25
+	pack.TextWrapped = true
+	pack.Text = Text.get("style.pack")
+	local packCorner = Instance.new("UICorner")
+	packCorner.CornerRadius = UDim.new(0, 8)
+	packCorner.Parent = pack
+	pack.Parent = page
 	restButton.Activated:Connect(function()
 		if Rarity.styleWait(current, nowTime()) ~= 0 then
 			return

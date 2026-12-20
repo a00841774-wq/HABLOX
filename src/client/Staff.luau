@@ -151,6 +151,14 @@ local function personButtons(parent: Instance, userId: number, here: boolean)
 			send("ban", { userId = userId, days = info[2] })
 		end)
 	end
+	for _, info in ipairs({ { "staff.close1", 1 }, { "staff.closeAll", -1 } } :: { { any } }) do
+		careful(buttons, Text.get(info[1]), function()
+			send("close", { userId = userId, days = info[2] })
+		end)
+	end
+	button(buttons, Text.get("staff.reopen")).Activated:Connect(function()
+		send("close", { userId = userId, days = 0 })
+	end)
 	button(buttons, Text.get("staff.unban")).Activated:Connect(function()
 		send("unban", { userId = userId })
 	end)
@@ -263,7 +271,7 @@ local function paintInbox(kind: string, list: { any })
 	for _, entry in ipairs(list) do
 		local r = row()
 		if kind == "report" then
-			label(r, string.format("@%s: %s", tostring(entry.aboutName), Text.get("report.reason." .. tostring(entry.reason))), 15, ACCENT)
+			label(r, string.format("%s@%s: %s", if entry.room then Text.get("staff.loungeOf") .. " " else "", tostring(entry.aboutName), Text.get("report.reason." .. tostring(entry.reason))), 15, ACCENT)
 			label(r, string.format("from @%s   %s   %s", tostring(entry.fromName), place(entry.where), when(entry.at or 0)), 12)
 			personButtons(r, entry.about, false)
 		else
