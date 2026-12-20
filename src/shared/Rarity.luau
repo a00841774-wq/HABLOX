@@ -93,6 +93,10 @@ local OF: { [string]: string } = {
 	marosofa = "uncommon", marochair = "uncommon", marotea = "uncommon", maroscreen = "rare", marolamp = "rare", maroarch = "rare", marocamel = "epic", marofount = "legendary",
 	-- Castle (fire bowl, carpet and treasure chest are Common).
 	castlebench = "uncommon", castletable = "uncommon", castleshield = "uncommon", castlewall = "rare", castlethrone = "rare", castletower = "epic", castlesword = "epic", castledragon = "legendary",
+	-- Japanese Garden (cushion, mats, stone lantern and bamboo fountain are Common).
+	zenbench = "uncommon", zensand = "uncommon", zendrum = "uncommon", zencat = "rare", zenbridge = "rare", zengate = "rare", zenblossom = "epic", zenkoi = "legendary",
+	-- Nautical (barrel stool, anchor, crates and rug are Common).
+	seachair = "uncommon", seatable = "uncommon", seawheel = "uncommon", seagull = "uncommon", sealight = "rare", seabottle = "rare", seaport = "epic", seaboat = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

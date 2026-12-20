@@ -5190,3 +5190,1051 @@ def _(p):
             v = Vector(d)
             c = Vector((x, y, z))
             p.tube([tuple(c - v), tuple(c + v)], 0.035, C, n=4)
+
+
+# ======================================================= JAPANESE GARDEN
+# Red lacquer, mossy stone, still water and pink blossom.
+
+def stone_blob(p, x, y, r, h, seed, n=9):
+    """A rounded garden stone."""
+    rnd = random.Random(seed)
+    b = bmesh.new()
+    wob = [rnd.uniform(0.86, 1.1) for _ in range(n)]
+    rows = []
+    for t, s in ((0, 0.95), (0.35, 1.0), (0.7, 0.82), (0.93, 0.45)):
+        rows.append([b.verts.new((x + r * s * wob[k] * cos(2 * pi * k / n), y + r * s * wob[k] * sin(2 * pi * k / n), h * t)) for k in range(n)])
+    top = b.verts.new((x, y, h))
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    for k in range(n):
+        b.faces.new((rows[-1][k], rows[-1][(k + 1) % n], top))
+    p._take(b, C)
+
+
+# ---- red garden gate, to walk through
+
+@piece("zen", "zengateRed")
+def _(p):
+    for y in (1.1, 6.9):
+        p.lathe(2, y, [(0, 0.7), (0.36, 0.7), (0.32, 7.7), (0, 7.7)], C, n=16)
+    p.box(1.75, 0.4, 5.9, 2.25, 7.6, 6.5, C, bevel=0.05)
+    p.box(1.8, 3.7, 6.4, 2.2, 4.3, 7.7, C, bevel=0.04)
+    # the upper beam curves up at its ends
+    n = 14
+    for k in range(n):
+        y0, y1 = -0.1 + 8.2 * k / n, -0.1 + 8.2 * (k + 1) / n
+        z = [7.65 + 0.5 * abs((y - 4) / 4.1) ** 2.4 for y in (y0, y1)]
+        slab(p, [(y0, z[0]), (y1, z[1]), (y1, z[1] + 0.5), (y0, z[0] + 0.5)], 1.6, 2.4)
+
+
+@piece("zen", "zengateDark")
+def _(p):
+    n = 14
+    for k in range(n):
+        y0, y1 = -0.35 + 8.7 * k / n, -0.35 + 8.7 * (k + 1) / n
+        z = [8.15 + 0.55 * abs((y - 4) / 4.35) ** 2.4 for y in (y0, y1)]
+        slab(p, [(y0, z[0]), (y1, z[1]), (y1, z[1] + 0.32), (y0, z[0] + 0.32)], 1.4, 2.6)
+    for y in (1.1, 6.9):
+        p.lathe(2, y, [(0, 0), (0.55, 0), (0.55, 0.15), (0.44, 0.3), (0.42, 0.85), (0, 0.85)], C, n=16)
+
+
+@piece("zen", "zengateRope")
+def _(p):
+    pts = [(2.32, 1.3 + 5.4 * t, 5.85 - 0.7 * sin(pi * t)) for t in [k / 16 for k in range(17)]]
+    p.tube(pts, 0.14, C, n=8)
+    for t in (0.2, 0.5, 0.8):  # folded paper
+        y, z = 1.3 + 5.4 * t, 5.72 - 0.7 * sin(pi * t)
+        for k in range(3):
+            dy = 0.14 * (1 if k % 2 else -1)
+            p.box(2.3, y - 0.16 + dy, z - 0.36 * (k + 1), 2.36, y + 0.16 + dy, z - 0.36 * k, C, bevel=0)
+
+
+# ---- arched red bridge over a stream
+
+def bow(t):
+    """Along the bridge, t from 0 to 1: (y, height)."""
+    return 0.35 + 7.3 * t, 0.45 + 1.5 * sin(pi * t)
+
+
+@piece("zen", "zenbridgeDeck")
+def _(p):
+    n = 18
+    for k in range(n):
+        (y0, z0), (y1, z1) = bow(k / n), bow((k + 1) / n)
+        g = 0.03
+        slab(p, [(y0 + g, z0 - 0.16), (y1 - g, z1 - 0.16), (y1 - g, z1), (y0 + g, z0)], 0.65, 3.35)
+
+
+@piece("zen", "zenbridgeRed")
+def _(p):
+    n = 18
+    for x0 in (0.42, 3.36):
+        for k in range(n):
+            (y0, z0), (y1, z1) = bow(k / n), bow((k + 1) / n)
+            slab(p, [(y0, z0 - 0.42), (y1, z1 - 0.42), (y1, z1 + 0.1), (y0, z0 + 0.1)], x0, x0 + 0.24)
+            slab(p, [(y0, z0 + 1.35), (y1, z1 + 1.35), (y1, z1 + 1.58), (y0, z0 + 1.58)], x0 - 0.02, x0 + 0.26)
+            slab(p, [(y0, z0 + 0.7), (y1, z1 + 0.7), (y1, z1 + 0.82), (y0, z0 + 0.82)], x0 + 0.05, x0 + 0.19)
+        for t in (0.02, 0.26, 0.5, 0.74, 0.98):
+            y, z = bow(t)
+            p.box(x0 - 0.03, y - 0.16, z - 0.4, x0 + 0.27, y + 0.16, z + 1.85, C, bevel=0.04)
+
+
+@piece("zen", "zenbridgeGold")
+def _(p):
+    for x in (0.54, 3.48):
+        for t in (0.02, 0.26, 0.5, 0.74, 0.98):
+            y, z = bow(t)
+            p.lathe(x, y, [(0, z + 1.85), (0.2, z + 1.85), (0.14, z + 1.95), (0.2, z + 2.1), (0.05, z + 2.32), (0, z + 2.38)], C, n=10)
+
+
+@piece("zen", "zenbridgeWater")
+def _(p):
+    p.puff(0.3, 1.6, -0.12, 3.7, 6.4, 0.14, C, e=0.5, nu=28)
+
+
+@piece("zen", "zenbridgeStone")
+def _(p):
+    for k, (x, y, r, h) in enumerate(((0.5, 1.5, 0.42, 0.45), (3.5, 1.4, 0.4, 0.4), (0.5, 6.4, 0.4, 0.4), (3.5, 6.5, 0.44, 0.5), (1.9, 1.3, 0.35, 0.25), (2.1, 6.7, 0.36, 0.28))):
+        stone_blob(p, x, y, r, h, k)
+
+
+# ---- koi pond (two by two)
+
+@piece("zen", "zenkoiStone")
+def _(p):
+    rnd = random.Random(3)
+    n = 17
+    for k in range(n):
+        a = 2 * pi * k / n
+        R = 3.2 + 0.25 * sin(3 * a)
+        stone_blob(p, 4 + R * cos(a), 4 + R * sin(a) * 0.96, rnd.uniform(0.56, 0.74), rnd.uniform(0.6, 1.15), k)
+
+
+@piece("zen", "zenkoiWater")
+def _(p):
+    p.lathe(4, 4, [(0, 0), (3.25, 0), (3.25, 0.5), (0, 0.52)], C, n=36)
+
+
+KOI = [(2.9, 3.4, 40, 0), (4.6, 5.3, 200, 1), (5.2, 3.0, 120, 2), (3.2, 5.3, 300, 1), (4.1, 4.0, 10, 2)]
+
+
+def koi(p, x, y, turn, part):
+    a = math.radians(turn)
+    d, s = Vector((cos(a), sin(a), 0)), Vector((-sin(a), cos(a), 0))
+    o = Vector((x, y, 0.55))
+    if part == "body":
+        for t, r in ((0.55, 0.13), (0.35, 0.2), (0.1, 0.23), (-0.15, 0.2), (-0.4, 0.13), (-0.6, 0.07)):
+            c = o + d * t + s * 0.1 * sin(t * 4)
+            p.puff(c.x - 0.2, c.y - r, c.z - 0.1, c.x + 0.2, c.y + r, c.z + 0.09, C, e=0.9, nu=10, nv=6, rot=("Z", turn))
+        b = bmesh.new()
+        c = o + d * -0.62 + Vector((0, 0, 0.04)) - s * 0.06
+        b.faces.new([b.verts.new(v) for v in (c, c - d * 0.42 + s * 0.26, c - d * 0.24, c - d * 0.42 - s * 0.26)])
+        c = o + d * 0.2 + Vector((0, 0, 0.03))
+        for q in (1, -1):
+            b.faces.new([b.verts.new(v) for v in ((c + s * 0.15 * q, c + s * 0.48 * q - d * 0.2, c + s * 0.16 * q - d * 0.2)[::q])])
+        p._take(b, C)
+    else:
+        for t, u, r in ((0.42, 0.02, 0.14), (0.05, -0.05, 0.17), (-0.3, 0.04, 0.11)):
+            c = o + d * t + s * (u + 0.1 * sin(t * 4))
+            ball(p, c.x, c.y, c.z + 0.055, r, squash=0.35, nu=10, nv=6)
+
+
+@piece("zen", "zenkoiWhite")
+def _(p):
+    for x, y, t, k in KOI:
+        if k != 2:
+            koi(p, x, y, t, "body")
+
+
+@piece("zen", "zenkoiOrange")
+def _(p):
+    for x, y, t, k in KOI:
+        if k == 2:
+            koi(p, x, y, t, "body")
+        elif k == 1:
+            koi(p, x, y, t, "spot")
+
+
+@piece("zen", "zenkoiRed")
+def _(p):
+    for x, y, t, k in KOI:
+        if k == 0:
+            koi(p, x, y, t, "spot")
+
+
+def pad(p, x, y, z, r, turn):
+    b = bmesh.new()
+    n = 20
+    mid = b.verts.new((x, y, z))
+    rim = [b.verts.new((x + r * cos(turn + 0.28 + (2 * pi - 0.56) * k / n), y + r * sin(turn + 0.28 + (2 * pi - 0.56) * k / n), z + 0.05)) for k in range(n + 1)]
+    for k in range(n):
+        b.faces.new((mid, rim[k], rim[k + 1]))
+    p._take(b, C)
+
+
+@piece("zen", "zenkoiPad")
+def _(p):
+    for x, y, r, t in ((2.2, 4.4, 0.5, 0.5), (5.7, 4.4, 0.55, 2.0), (4.2, 6.2, 0.42, 4.0), (4.3, 2.2, 0.48, 5.2), (5.5, 5.3, 0.34, 1.0)):
+        pad(p, x, y, 0.56, r, t)
+    for k, (x, y) in enumerate(((1.2, 1.7), (6.9, 6.2))):  # tall reeds
+        for j in range(8):
+            a = 2 * pi * j / 8
+            leaf(p, (x + 0.15 * cos(a), y + 0.15 * sin(a), 0.3), (cos(a) * 0.35, sin(a) * 0.35, 1), 2.0 + 0.3 * (j % 3), 0.2, 0.12)
+
+
+@piece("zen", "zenkoiLotus")
+def _(p):
+    for x, y, s in ((5.7, 4.4, 1.0), (2.2, 4.4, 0.8)):
+        for ring_, m, up in ((0.3, 8, 0.5), (0.18, 6, 1.1)):
+            for k in range(m):
+                a = 2 * pi * k / m + up
+                d = Vector((cos(a), sin(a), up)).normalized()
+                c = Vector((x, y, 0.7)) + d * 0.22 * s
+                p.puff(c.x - 0.22 * s, c.y - 0.1 * s, c.z - 0.06 * s, c.x + 0.22 * s, c.y + 0.1 * s, c.z + 0.06 * s, C, e=0.9, nu=8, nv=6, rot=(("Y", -math.degrees(math.asin(d.z))), ("Z", math.degrees(a))))
+
+
+# ---- stone lantern
+
+@piece("zen", "zenlanternStone")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.25, 0), (1.25, 0.3), (0.95, 0.55), (0.5, 0.75), (0.4, 1.2), (0.4, 2.5), (0.6, 2.75), (1.15, 3.0), (1.15, 3.3), (0, 3.3)], C, n=6)
+    for k in range(6):
+        a = 2 * pi * k / 6
+        p.tube([(2 + 0.78 * cos(a), 2 + 0.78 * sin(a), 3.25), (2 + 0.78 * cos(a), 2 + 0.78 * sin(a), 4.45)], 0.14, C, n=6)
+    p.lathe(2, 2, [(0, 4.4), (0.95, 4.4), (1.65, 4.55), (1.7, 4.8), (1.0, 5.1), (0.45, 5.55), (0, 5.6)], C, n=6)
+    p.lathe(2, 2, [(0, 5.5), (0.3, 5.5), (0.2, 5.65), (0.36, 5.95), (0.08, 6.35), (0, 6.4)], C, n=12)
+
+
+@piece("zen", "zenlanternMoss")
+def _(p):
+    for x, y, z, r in ((2.9, 2.5, 4.93, 0.42), (1.3, 1.4, 5.0, 0.36), (2.9, 1.1, 0.3, 0.4), (1.0, 2.6, 0.3, 0.36), (2.2, 2.9, 4.95, 0.3)):
+        ball(p, x, y, z, r, squash=0.4, nu=12, nv=7)
+
+
+@piece("zen", "zenlanternGlow")
+def _(p):
+    p.lathe(2, 2, [(0, 3.3), (0.66, 3.3), (0.66, 4.42), (0, 4.42)], C, n=6)
+
+
+# ---- cherry blossom tree
+
+@piece("zen", "zenblossomTrunk")
+def _(p):
+    def limb(pts, r0, r1):
+        n = len(pts) - 1
+        for k in range(n):
+            p.tube([pts[k], pts[k + 1]], r0 + (r1 - r0) * k / n, C, n=9)
+    limb([(2, 2, 0.5), (1.8, 2.15, 1.8), (2.1, 1.95, 3.0), (1.9, 2.2, 4.2), (2.05, 2.3, 5.4)], 0.42, 0.2)
+    limb([(2.1, 1.95, 2.9), (2.5, 1.3, 3.8), (2.7, 0.8, 4.9)], 0.22, 0.14)
+    limb([(1.9, 2.2, 3.9), (1.6, 3.0, 4.7), (1.7, 3.4, 5.5)], 0.2, 0.12)
+    p.lathe(2, 2, [(0, 0.45), (0.75, 0.45), (0.45, 0.9), (0, 1.0)], C, n=12)
+
+
+@piece("zen", "zenblossomBed")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.6, 0), (1.5, 0.42), (0, 0.62)], C, n=24)
+
+
+@piece("zen", "zenblossomStone")
+def _(p):
+    for k in range(11):
+        a = 2 * pi * k / 11
+        stone_blob(p, 2 + 1.55 * cos(a), 2 + 1.55 * sin(a), 0.4, 0.5 + 0.12 * (k % 3), k, n=7)
+
+
+TUFTS = [(2.05, 2.35, 6.3, 1.25), (2.75, 0.85, 5.5, 1.0), (1.7, 3.35, 5.9, 0.95), (1.15, 1.6, 5.9, 0.95), (3.0, 2.3, 5.8, 0.85), (2.0, 2.0, 7.2, 0.9)]
+
+
+@piece("zen", "zenblossomPink")
+def _(p):
+    rnd = random.Random(4)
+    for x, y, z, r in TUFTS:
+        for k in range(9):
+            d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.6, 0.9))).normalized()
+            ball(p, x + d.x * r * 0.55, y + d.y * r * 0.55, z + d.z * r * 0.45, r * 0.55, squash=0.85, nu=10, nv=7)
+
+
+@piece("zen", "zenblossomPale")
+def _(p):
+    rnd = random.Random(14)
+    for x, y, z, r in TUFTS:
+        for k in range(9):
+            d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.2, 1))).normalized()
+            ball(p, x + d.x * r * 0.95, y + d.y * r * 0.95, z + d.z * r * 0.85, r * 0.24, nu=8, nv=6)
+    for k in range(14):  # fallen petals
+        a, r = rnd.random() * 2 * pi, rnd.uniform(0.6, 1.9)
+        x, y = 2 + r * cos(a), 2 + r * sin(a)
+        z = 0.5 if r < 1.2 else 0.02
+        p.puff(x - 0.13, y - 0.09, z, x + 0.13, y + 0.09, z + 0.08, C, e=0.9, nu=7, nv=5)
+
+
+# ---- bamboo water spout
+
+@piece("zen", "zenspoutCane")
+def _(p):
+    bamboo(p, (1.0, 1.2, 0.3), (1.0, 1.2, 4.6), 0.26)
+    bamboo(p, (0.7, 1.2, 4.2), (2.35, 1.2, 3.75), 0.16)
+    for y in (1.7, 3.1):
+        bamboo(p, (2.0, y, 0.2), (2.0, y, 2.4), 0.16)
+    bamboo(p, (0.75, 2.4, 1.35), (3.35, 2.4, 2.55), 0.24)
+
+
+@piece("zen", "zenspoutPin")
+def _(p):
+    p.tube([(2.0, 1.55, 1.95), (2.0, 3.25, 1.95)], 0.08, C, n=7)
+    for z in (4.3, 3.95):
+        ring(p, 1.0, 1.2, z, 0.28, 0.06, n=14, m=5)
+
+
+@piece("zen", "zenspoutStone")
+def _(p):
+    p.lathe(2.75, 1.55, [(0, 0), (0.85, 0), (1.05, 0.5), (0.98, 1.15), (0.72, 1.15), (0.68, 0.85), (0, 0.8)], C, n=10)
+    for k, (x, y, r, h) in enumerate(((0.9, 1.2, 0.6, 0.5), (0.7, 2.9, 0.55, 0.6), (1.6, 3.4, 0.45, 0.4), (3.2, 3.1, 0.5, 0.45), (2.3, 2.9, 0.4, 0.3))):
+        stone_blob(p, x, y, r, h, k + 30)
+
+
+@piece("zen", "zenspoutWater")
+def _(p):
+    p.lathe(2.75, 1.55, [(0, 0.98), (0.7, 0.98), (0, 1.0)], C, n=10)
+    p.tube([(2.35, 1.2, 3.72), (2.5, 1.25, 3.5), (2.6, 1.35, 2.6), (2.65, 1.4, 1.0)], 0.07, C, n=6)
+
+
+@piece("zen", "zenspoutLeaf")
+def _(p):
+    rnd = random.Random(2)
+    for x, y, z in ((1.0, 1.2, 4.5), (0.6, 3.2, 0.5), (3.3, 3.3, 0.35)):
+        for k in range(9):
+            a = 2 * pi * k / 9
+            leaf(p, (x, y, z), (cos(a), sin(a), rnd.uniform(0.4, 1.4)), rnd.uniform(0.8, 1.25), 0.24, 0.3)
+
+
+# ---- raked sand garden (one by two)
+
+@piece("zen", "zensandFrame")
+def _(p):
+    for a, b, c, d in ((0.2, 0.2, 3.8, 0.5), (0.2, 7.5, 3.8, 7.8), (0.2, 0.2, 0.5, 7.8), (3.5, 0.2, 3.8, 7.8)):
+        p.box(a, b, 0, c, d, 0.6, C, bevel=0.05)
+
+
+@piece("zen", "zensandSand")
+def _(p):
+    p.box(0.45, 0.45, 0, 3.55, 7.55, 0.35, C, bevel=0)
+
+
+@piece("zen", "zensandLine")
+def _(p):
+    # straight lines that bend round the stones
+    stones_ = ((1.5, 2.2, 0.75), (2.5, 5.6, 0.95))
+    for k in range(9):
+        x0 = 0.68 + k * 0.33
+        pts = []
+        for j in range(41):
+            y = 0.5 + 7.0 * j / 40
+            x = x0
+            for sx, sy, R in stones_:
+                dx, dy = x0 - sx, y - sy
+                R2 = R + 0.12
+                w = math.exp(-(dy / R2) ** 2)
+                s = 1 if dx >= 0 else -1
+                x += s * max(0.0, (R2 - abs(dx)) * 0.85) * w
+            pts.append((min(3.5, max(0.5, x)), y, 0.35))
+        p.tube(pts, 0.045, C, n=4)
+
+
+@piece("zen", "zensandStone")
+def _(p):
+    stone_blob(p, 1.5, 2.2, 0.62, 1.15, 5)
+    stone_blob(p, 2.5, 5.6, 0.8, 1.6, 8)
+    stone_blob(p, 2.15, 4.95, 0.4, 0.75, 12)
+
+
+@piece("zen", "zensandMoss")
+def _(p):
+    for x, y, z, r in ((2.6, 5.8, 1.5, 0.42), (1.45, 2.3, 1.08, 0.34), (2.0, 5.9, 0.4, 0.38), (2.95, 5.1, 0.4, 0.34), (1.9, 1.8, 0.4, 0.3)):
+        ball(p, x, y, z, r, squash=0.45, nu=12, nv=7)
+
+
+# ---- tea house bench under a paper parasol
+
+@piece("zen", "zenbenchWood")
+def _(p):
+    p.box(0.7, 0.4, 1.7, 3.4, 7.6, 1.95, C, bevel=0.05)
+    for x in (0.9, 2.9):
+        for y in (0.7, 6.95):
+            p.box(x, y, 0, x + 0.3, y + 0.35, 1.75, C, bevel=0.04)
+    p.tube([(0.75, 6.6, 0), (0.75, 6.6, 8.2)], 0.12, C, n=8)
+    for k in range(16):
+        a = 2 * pi * k / 16
+        p.tube([(0.75 + 0.1 * cos(a), 6.6 + 0.1 * sin(a), 8.0), (0.75 + 2.1 * cos(a), 6.6 + 2.1 * sin(a), 7.18)], 0.04, C, n=4)
+
+
+@piece("zen", "zenbenchCloth")
+def _(p):
+    p.box(0.62, 0.95, 1.93, 3.48, 7.05, 2.1, C, bevel=0.04)
+    p.box(3.38, 0.95, 0.85, 3.5, 7.05, 2.05, C, bevel=0.04)
+    p.box(0.6, 0.95, 0.85, 0.72, 7.05, 2.05, C, bevel=0.04)
+    b = []
+    p.lathe(0.75, 6.6, [(0, 8.3), (0.3, 8.22), (2.2, 7.3), (2.2, 7.22), (0.3, 8.12), (0, 8.2)], C, n=16)
+
+
+@piece("zen", "zenbenchWhite")
+def _(p):
+    p.lathe(0.75, 6.6, [(1.3, 7.78), (1.65, 7.61), (1.65, 7.57), (1.3, 7.72), (1.3, 7.78)], C, n=16)
+    p.box(1.2, 2.2, 2.1, 2.9, 3.9, 2.2, C, bevel=0.03)
+    p.lathe(2.3, 2.7, [(0, 2.2), (0.2, 2.2), (0.3, 2.55), (0.24, 2.55), (0.15, 2.3), (0, 2.3)], C, n=14)
+
+
+@piece("zen", "zenbenchSweet")
+def _(p):
+    p.tube([(1.5, 3.1, 2.4), (2.6, 3.5, 2.4)], 0.035, C, n=5)
+    for k in range(3):
+        ball(p, 1.65 + k * 0.28, 3.155 + k * 0.1, 2.42, 0.17, nu=10, nv=7)
+
+
+@piece("zen", "zenbenchPillow")
+def _(p):
+    cushion(p, 1.0, 4.7, 2.08, 3.1, 6.2, 2.45, soft=0.4)
+    cushion(p, 1.0, 1.0, 2.08, 3.1, 2.05, 2.4, soft=0.4) if False else None
+
+
+# ---- floor cushion
+
+@piece("zen", "zencushionCloth")
+def _(p):
+    p.puff(0.5, 0.5, 0.05, 3.5, 3.5, 0.85, C, e=0.25)
+
+
+@piece("zen", "zencushionDot")
+def _(p):
+    for k in range(5):  # a plum flower in the middle
+        a = 2 * pi * k / 5
+        ball(p, 2 + 0.5 * cos(a), 2 + 0.5 * sin(a), 0.8, 0.36, squash=0.25, nu=12, nv=6)
+    for x in (0.6, 3.4):
+        for y in (0.6, 3.4):
+            tassel(p, x, y, 0.5, 0.9)
+
+
+# ---- big drum on a stand
+
+@piece("zen", "zendrumWood")
+def _(p):
+    spun(p, (0.85, 2, 3.6), (1, 0, 0), [(1.35, 0), (1.62, 0.5), (1.72, 1.15), (1.62, 1.8), (1.35, 2.3)], n=32)
+
+
+@piece("zen", "zendrumSkin")
+def _(p):
+    spun(p, (0.8, 2, 3.6), (1, 0, 0), [(0, 0), (1.36, 0), (1.42, 0.14)], n=32)
+    spun(p, (3.2, 2, 3.6), (-1, 0, 0), [(0, 0), (1.36, 0), (1.42, 0.14)], n=32)
+
+
+@piece("zen", "zendrumStud")
+def _(p):
+    for x, R in ((1.02, 1.46), (2.98, 1.46)):
+        for k in range(20):
+            a = 2 * pi * k / 20
+            ball(p, x, 2 + R * cos(a), 3.6 + R * sin(a), 0.085, nu=6, nv=4)
+    # three commas on the skin
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.4
+        pts = [(3.23, 2 + r * cos(a + t), 3.6 + r * sin(a + t)) for r, t in ((0.38, 0.0), (0.58, 0.5), (0.7, 1.0), (0.74, 1.5))]
+        spun(p, (3.2, 2 + 0.4 * cos(a), 3.6 + 0.4 * sin(a)), (1, 0, 0), [(0, 0), (0.27, 0), (0.27, 0.05), (0, 0.05)], n=14)
+        for (q0, q1, w) in ((pts[0], pts[1], 0.1), (pts[1], pts[2], 0.07), (pts[2], pts[3], 0.04)):
+            p.tube([q0, q1], w, C, n=6)
+
+
+@piece("zen", "zendrumRed")
+def _(p):
+    for x in (1.05, 2.6):
+        p.tube([(x + 0.15, 0.35, 0.1), (x + 0.15, 3.1, 2.3)], 0.17, C, n=8)
+        p.tube([(x + 0.15, 3.65, 0.1), (x + 0.15, 0.9, 2.3)], 0.17, C, n=8)
+    for y in (0.55, 3.45):
+        p.tube([(0.9, y, 0.28), (3.1, y, 0.28)], 0.14, C, n=8)
+
+
+@piece("zen", "zendrumStick")
+def _(p):
+    for y, t in ((1.1, 0.3), (2.7, -0.35)):
+        p.tube([(2.0, y - t, 5.42 - 0.1 * 0), (3.2, y + t, 5.4)], 0.09, C, n=7)
+
+
+# ---- lucky cat
+
+@piece("zen", "zencatWhite")
+def _(p):
+    p.puff(0.85, 0.75, 0.5, 3.1, 3.25, 3.2, C, e=0.85)
+    p.puff(0.85, 0.6, 2.6, 3.25, 3.4, 4.9, C, e=0.85)
+    for y in (1.05, 2.95):
+        spun(p, (1.9, y, 4.45), (0, (y - 2) * 0.28, 1), [(0, 0), (0.45, 0), (0.28, 0.5), (0, 0.85)], n=10)
+    # one paw up, one paw on the coin
+    p.tube([(2.4, 0.85, 2.3), (2.75, 0.5, 3.2), (2.85, 0.5, 4.2)], 0.32, C, n=10)
+    p.puff(2.45, 0.15, 4.0, 3.25, 0.85, 4.8, C, e=0.9)
+    p.puff(2.5, 2.35, 1.9, 3.25, 3.05, 2.5, C, e=0.9)
+    for y in (1.2, 2.8):
+        p.puff(2.3, y - 0.42, 0.45, 3.4, y + 0.42, 1.05, C, e=0.85)
+
+
+@piece("zen", "zencatRed")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.7, 0), (1.75, 0.15), (1.7, 0.5), (0, 0.5)], C, n=30)
+    ring(p, 2.0, 2.0, 2.82, 0.98, 0.14, n=26, m=7)
+    for y in (1.05, 2.95):
+        spun(p, (2.16, y, 4.5), (0.05, (y - 2) * 0.28, 1), [(0, 0), (0.26, 0.1), (0.15, 0.4), (0, 0.62)], n=8)
+    ball(p, 3.27, 2, 3.72, 0.1, nu=8, nv=6)
+
+
+@piece("zen", "zencatGold")
+def _(p):
+    ball(p, 3.08, 2, 2.62, 0.26, nu=12, nv=8)
+    spun(p, (2.95, 2.25, 1.6), (1, 0, 0.15), [(0, 0), (0.72, 0), (0.72, 0.14), (0, 0.14)], n=24)
+
+
+@piece("zen", "zencatFace")
+def _(p):
+    for y in (1.45, 2.55):  # smiling eyes
+        p.tube([(3.13, y - 0.24, 3.92), (3.2, y, 4.1), (3.13, y + 0.24, 3.92)], 0.055, C, n=6)
+    p.tube([(3.2, 1.7, 3.55), (3.26, 1.85, 3.46), (3.27, 2, 3.6), (3.26, 2.15, 3.46), (3.2, 2.3, 3.55)], 0.04, C, n=5)
+    for y, s in ((1.1, -1), (2.9, 1)):
+        for k in range(2):
+            p.tube([(3.02, y, 3.72 - k * 0.22), (2.85, y + s * 0.5, 3.8 - k * 0.3)], 0.025, C, n=4)
+    p.box(3.1, 2.1, 1.35, 3.14, 2.4, 1.95, C, bevel=0)
+
+
+# ---- straw mats (two by two)
+
+@piece("zen", "zenmatStraw")
+def _(p):
+    for a, b, c, d in ((0.3, 0.3, 7.7, 3.95), (0.3, 4.05, 3.95, 7.7), (4.05, 4.05, 7.7, 7.7)):
+        p.box(a, b, 0, c, d, 0.1, C, bevel=0)
+
+
+@piece("zen", "zenmatEdge")
+def _(p):
+    w = 0.28
+    for a, b, c, d in ((0.3, 0.3, 7.7, 3.95), ):
+        p.box(a, b, 0.03, c, b + w, 0.14, C, bevel=0)
+        p.box(a, d - w, 0.03, c, d, 0.14, C, bevel=0)
+    for a, b, c, d in ((0.3, 4.05, 3.95, 7.7), (4.05, 4.05, 7.7, 7.7)):
+        p.box(a, b, 0.03, a + w, d, 0.14, C, bevel=0)
+        p.box(c - w, b, 0.03, c, d, 0.14, C, bevel=0)
+
+
+@piece("zen", "zenmatGold")
+def _(p):
+    for k in range(11):
+        for y in (0.44, 3.81):
+            p.lathe(0.65 + k * 0.67, y, [(0, 0.05), (0.1, 0.05), (0.1, 0.16), (0, 0.16)], C, n=4)
+    for k in range(6):
+        for x in (0.44, 3.81, 4.19, 7.56):
+            p.lathe(x, 4.35 + k * 0.6, [(0, 0.05), (0.1, 0.05), (0.1, 0.16), (0, 0.16)], C, n=4)
+
+
+# =============================================================== NAUTICAL
+# The seaside: a rowing boat to sit in, a lighthouse, rope, brass and gulls.
+
+def rope_loop(p, pts, r=0.11):
+    p.tube(pts, r, C, n=7)
+
+
+def hull(t):
+    """Half the width of the rowing boat along y (t from 0 to 1)."""
+    return 1.62 * (1 - abs(2 * t - 1) ** 2.6) ** 0.5
+
+
+# ---- rowing boat sofa
+
+def boat_shell(p, z0, z1, g0, g1, thick=0.14):
+    """A strip of the boat's side between two heights (grow g0 to g1)."""
+    n = 28
+    b = bmesh.new()
+    for side in (1, -1):
+        rows = []
+        for k in range(n + 1):
+            t = k / n
+            w = hull(t)
+            lift = 0.55 * abs(2 * t - 1) ** 3
+            y = 0.25 + 7.5 * t
+            col = []
+            for z, g, inn in ((z0, g0, 0), (z1, g1, 0), (z1, g1, thick), (z0, g0, thick)):
+                yy = 4 + (y - 4) * (0.8 + 0.2 * g)
+                col.append(b.verts.new((2 + side * max(0.0, w * g - inn), yy, z + lift)))
+            rows.append(col)
+        for r0, r1 in zip(rows, rows[1:]):
+            for i in range(4):
+                j = (i + 1) % 4
+                f = (r0[i], r1[i], r1[j], r0[j])
+                b.faces.new(f if side > 0 else f[::-1])
+    p._take(b, C)
+
+
+@piece("sea", "seaboatWhite")
+def _(p):
+    boat_shell(p, 0.35, 1.5, 0.62, 0.9)
+    boat_shell(p, 2.0, 2.35, 0.97, 1.0)
+    p.puff(0.95, 1.2, 0.2, 3.05, 6.8, 0.75, C, e=0.5)
+
+
+@piece("sea", "seaboatBlue")
+def _(p):
+    boat_shell(p, 1.45, 2.05, 0.885, 0.98)
+
+
+@piece("sea", "seaboatWood")
+def _(p):
+    boat_shell(p, 2.33, 2.52, 0.98, 1.04, thick=0.3)
+    p.box(0.7, 1.4, 1.5, 3.3, 6.6, 1.75, C, bevel=0.05)
+    for y0, y1, s in ((1.2, 1.5, -1), (6.5, 6.8, 1)):
+        pass
+    for s, y in ((-1, 2.0), (1, 6.0)):  # oars, leaning over the sides
+        a, b = Vector((0.2, y, 3.0)), Vector((1.2, y - s * 3.4, 2.75))
+        p.tube([tuple(a), tuple(b)], 0.09, C, n=7) if s < 0 else None
+    p.box(0.55, 1.9, 1.75, 0.8, 6.1, 4.0, C, bevel=0.06)
+    for y in (2.4, 5.5):  # cradle
+        p.box(0.7, y - 0.15, 0, 3.3, y + 0.25, 0.42, C, bevel=0.05)
+
+
+@piece("sea", "seaboatCushion")
+def _(p):
+    cushion(p, 0.85, 1.7, 1.7, 3.2, 6.3, 2.45, soft=0.3)
+    for k in range(3):
+        y = 2.0 + k * 1.36
+        cushion(p, 0.75, y, 2.4, 1.35, y + 1.3, 4.1, soft=0.4, rot=("Y", -10))
+
+
+@piece("sea", "seaboatRope")
+def _(p):
+    pts = []
+    for k in range(17):
+        t = 0.1 + 0.8 * k / 16
+        pts.append((2 + hull(t) * 1.0 + 0.1, 0.25 + 7.5 * t, 1.95 - 0.28 * abs(sin(k * pi / 4)) + 0.5 * abs(2 * t - 1) ** 3))
+    rope_loop(p, pts, 0.08)
+    spun(p, (3.45, 6.0, 1.2), (1, 0, 0.15), [(0, 0)], n=4) if False else None
+
+
+# ---- captain's chair
+
+@piece("sea", "seachairWood")
+def _(p):
+    p.box(0.7, 0.5, 1.9, 3.4, 3.5, 2.2, C, bevel=0.12)
+    for x, y, dx, dy in ((1.0, 0.8, -0.25, -0.2), (1.0, 3.2, -0.25, 0.2), (3.1, 0.8, 0.2, -0.2), (3.1, 3.2, 0.2, 0.2)):
+        p.tube([(x, y, 1.95), (x + dx, y + dy, 0)], 0.15, C, n=8)
+    p.tube([(1.0, 0.75, 0.9), (3.1, 0.75, 0.9)], 0.08, C, n=6)
+    p.tube([(1.0, 3.25, 0.9), (3.1, 3.25, 0.9)], 0.08, C, n=6)
+    # the round rail: arms and back in one
+    pts = [(2 + 1.5 * cos(a), 2 + 1.6 * sin(a), 3.55) for a in [pi * 0.28 + 2 * pi * 0.72 * k / 18 for k in range(19)]]
+    p.tube(pts, 0.2, C, n=9)
+    for k in range(1, 18, 2):
+        x, y, z = pts[k]
+        p.tube([(2 + (x - 2) * 0.82, 2 + (y - 2) * 0.82, 2.15), (x, y, z)], 0.08, C, n=6)
+    p.puff(0.35, 0.9, 3.5, 0.75, 3.1, 4.6, C, e=0.4)
+
+
+@piece("sea", "seachairCushion")
+def _(p):
+    cushion(p, 0.95, 0.7, 2.15, 3.35, 3.3, 2.7, soft=0.4)
+
+
+@piece("sea", "seachairAnchor")
+def _(p):
+    x = 0.77
+    p.tube([(x, 2, 4.4), (x, 2, 3.72)], 0.05, C, n=5)
+    p.tube([(x, 1.75, 4.22), (x, 2.25, 4.22)], 0.045, C, n=5)
+    p.tube([(x, 2 + 0.36 * cos(a), 3.98 + 0.28 * sin(a)) for a in [pi + pi * k / 8 for k in range(9)]], 0.05, C, n=5)
+
+
+# ---- barrel stool
+
+@piece("sea", "seabarrelWood")
+def _(p):
+    n = 14
+    for k in range(n):
+        a0, a1 = 2 * pi * k / n + 0.02, 2 * pi * (k + 1) / n - 0.02
+        b = bmesh.new()
+        rows = []
+        for z, r in ((0, 1.15), (0.6, 1.36), (1.2, 1.42), (1.8, 1.36), (2.4, 1.15)):
+            rows.append([b.verts.new((2 + r * cos(a), 2 + r * sin(a), z)) for a in (a0, a1)])
+        for r0, r1 in zip(rows, rows[1:]):
+            b.faces.new((r0[0], r0[1], r1[1], r1[0]))
+        p._take(b, C)
+    p.lathe(2, 2, [(0, 0), (1.12, 0), (1.3, 0.8), (1.36, 1.2), (1.3, 1.7), (1.1, 2.36), (0, 2.36)], C, n=20)
+
+
+@piece("sea", "seabarrelIron")
+def _(p):
+    for z, r in ((0.3, 1.3), (0.85, 1.44), (1.55, 1.44), (2.1, 1.3)):
+        p.lathe(2, 2, [(r - 0.08, z - 0.1), (r, z - 0.1), (r, z + 0.1), (r - 0.08, z + 0.1)], C, n=28)
+
+
+@piece("sea", "seabarrelCushion")
+def _(p):
+    p.lathe(2, 2, [(0, 2.35), (1.1, 2.35), (1.22, 2.55), (1.1, 2.8), (0, 2.88)], C, n=28)
+
+
+# ---- map table
+
+@piece("sea", "seatableWood")
+def _(p):
+    p.box(0.4, 0.4, 2.6, 3.6, 7.6, 2.95, C, bevel=0.06)
+    for y in (0.9, 6.6):  # crates for legs
+        p.box(0.8, y, 0, 3.2, y + 0.5, 2.62, C, bevel=0.05)
+    p.box(1.8, 1.3, 1.0, 2.2, 6.7, 1.3, C, bevel=0.04)
+
+
+@piece("sea", "seatableBrass")
+def _(p):
+    for x in (0.4, 3.6):
+        for y in (0.4, 7.6):
+            sx, sy = (1 if x < 2 else -1), (1 if y < 4 else -1)
+            a, b = min(x - 0.05 * sx, x + 0.55 * sx), max(x - 0.05 * sx, x + 0.55 * sx)
+            c, d = min(y - 0.05 * sy, y + 0.55 * sy), max(y - 0.05 * sy, y + 0.55 * sy)
+            p.box(a, c, 2.55, b, d, 3.0, C, bevel=0.03)
+    p.lathe(2.9, 6.4, [(0, 2.95), (0.45, 2.95), (0.48, 3.15), (0.38, 3.15), (0.36, 3.05), (0, 3.05)], C, n=22)
+    p.tube([(1.1, 5.4, 3.12), (1.1, 6.35, 3.12)], 0.17, C, n=10)
+    p.tube([(1.1, 6.3, 3.12), (1.1, 7.1, 3.12)], 0.12, C, n=10)
+
+
+@piece("sea", "seatableMap")
+def _(p):
+    p.box(0.9, 1.3, 2.94, 3.1, 5.0, 3.0, C, bevel=0)
+    for y in (1.3, 5.0):
+        p.tube([(0.85, y, 3.06), (3.15, y, 3.06)], 0.13, C, n=8)
+    p.lathe(2.9, 6.4, [(0, 3.04), (0.35, 3.04), (0.35, 3.08), (0, 3.08)], C, n=20)
+
+
+@piece("sea", "seatableInk")
+def _(p):
+    for x, y, r in ((2.4, 2.2, 0.45), (1.5, 3.4, 0.55), (2.3, 4.2, 0.35)):
+        p.lathe(x, y, [(0, 2.98), (r, 2.98), (r * 0.8, 3.03), (0, 3.03)], C, n=7)
+
+
+@piece("sea", "seatableRed")
+def _(p):
+    for k in range(6):
+        t = k / 6
+        p.box(1.4 + 0.9 * t, 1.75 + 1.75 * t, 3.02, 1.52 + 0.9 * t, 1.92 + 1.75 * t, 3.05, C, bevel=0)
+    for s in (1, -1):
+        p.tube([(2.3 - 0.2, 4.2 - 0.2 * s, 3.06), (2.3 + 0.2, 4.2 + 0.2 * s, 3.06)], 0.05, C, n=5)
+    p.tube([(2.65, 6.3, 3.12), (3.15, 6.5, 3.12)], 0.04, C, n=5)
+
+
+# ---- lighthouse lamp
+
+@piece("sea", "sealightWhite")
+def _(p):
+    for z0, z1 in ((0.7, 1.8), (2.9, 4.0), (5.1, 5.7)):
+        r = lambda z: 1.2 - 0.085 * z
+        p.lathe(2, 2, [(r(z0), z0), (r(z1), z1)], C, n=28)
+    p.lathe(2, 2, [(0.6, 5.7), (1.05, 5.75), (1.05, 5.92), (0, 5.92)], C, n=28)
+
+
+@piece("sea", "sealightRed")
+def _(p):
+    r = lambda z: 1.2 - 0.085 * z
+    for z0, z1 in ((1.8, 2.9), (4.0, 5.1)):
+        p.lathe(2, 2, [(r(z0), z0), (r(z1), z1)], C, n=28)
+    p.lathe(2, 2, [(0, 6.95), (0.85, 6.95), (0.6, 7.35), (0.15, 7.75), (0.1, 8.0), (0.16, 8.12), (0, 8.25)], C, n=24)
+
+
+@piece("sea", "sealightRock")
+def _(p):
+    for k, (x, y, r, h) in enumerate(((2, 2, 1.55, 0.8), (3.1, 2.9, 0.6, 0.6), (0.9, 3.0, 0.6, 0.5), (2.9, 1.0, 0.55, 0.45), (1.0, 1.0, 0.55, 0.5))):
+        stone_blob(p, x, y, r, h, k + 50)
+
+
+@piece("sea", "sealightIron")
+def _(p):
+    for k in range(12):
+        a = 2 * pi * k / 12
+        p.tube([(2 + 1.0 * cos(a), 2 + 1.0 * sin(a), 5.9), (2 + 1.0 * cos(a), 2 + 1.0 * sin(a), 6.4)], 0.035, C, n=4)
+    ring(p, 2, 2, 6.4, 1.0, 0.05, n=28, m=5)
+    for k in range(6):
+        a = 2 * pi * k / 6
+        p.tube([(2 + 0.6 * cos(a), 2 + 0.6 * sin(a), 5.9), (2 + 0.6 * cos(a), 2 + 0.6 * sin(a), 6.98)], 0.06, C, n=5)
+    # door and windows
+    p.box(2.9, 1.65, 0.6, 3.18, 2.35, 1.6, C, bevel=0.06)
+    for z, a in ((2.35, 0.5), (3.45, -0.5), (4.5, 0.4)):
+        R = 1.2 - 0.085 * z
+        spun(p, (2 + R * cos(a), 2 + R * sin(a), z), (cos(a), sin(a), 0), [(0, 0), (0.2, 0), (0.2, 0.06), (0, 0.06)], n=14)
+
+
+@piece("sea", "sealightGlow")
+def _(p):
+    p.lathe(2, 2, [(0, 5.92), (0.52, 5.92), (0.52, 6.94), (0, 6.94)], C, n=18)
+
+
+# ---- ship's wheel on a stand
+
+@piece("sea", "seawheelWood")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.2, 0), (1.2, 0.2), (0.6, 0.45), (0.45, 0.9), (0.45, 2.9), (0.65, 3.3), (0, 3.3)], C, n=8)
+    m = along(2.55, 2, 4.2, (1, 0, 0))
+    p.lathe(0, 0, [(1.35, -0.14), (1.65, -0.14), (1.65, 0.14), (1.35, 0.14), (1.35, -0.14)], C, n=36, matrix=m)
+    p.lathe(0, 0, [(0, -0.2), (0.42, -0.2), (0.42, 0.2), (0, 0.2)], C, n=20, matrix=m)
+    for k in range(8):
+        a = 2 * pi * k / 8
+        d = Vector((0, cos(a), sin(a)))
+        c = Vector((2.55, 2, 4.2))
+        p.tube([tuple(c + d * 0.3), tuple(c + d * 2.15)], 0.1, C, n=7)
+        ball(p, *(c + d * 2.2), 0.16, nu=9, nv=6)
+    p.box(1.7, 1.6, 3.1, 2.4, 2.4, 4.6, C, bevel=0.08)
+
+
+@piece("sea", "seawheelBrass")
+def _(p):
+    m = along(2.55, 2, 4.2, (1, 0, 0))
+    p.lathe(0, 0, [(1.45, 0.12), (1.55, 0.12), (1.55, 0.18), (1.45, 0.18), (1.45, 0.12)], C, n=36, matrix=m)
+    p.lathe(0, 0, [(0, 0.18), (0.28, 0.18), (0.2, 0.32), (0, 0.36)], C, n=18, matrix=m)
+    for z, r in ((0.95, 0.52), (2.7, 0.52)):
+        p.lathe(2, 2, [(r - 0.1, z - 0.08), (r, z - 0.08), (r, z + 0.08), (r - 0.1, z + 0.08)], C, n=8)
+
+
+# ---- anchor with a chain
+
+@piece("sea", "seaanchorIron")
+def _(p):
+    x = 2.0
+    p.tube([(x, 2, 0.75), (x, 2, 5.0)], 0.22, C, n=9)
+    p.tube([(x, 2 + 1.75 * cos(a), 2.25 + 1.75 * sin(a)) for a in [pi * 1.08 + pi * 0.84 * k / 16 for k in range(17)]], 0.22, C, n=9)
+    for s in (1, -1):
+        a = pi * (1.92 if s > 0 else 1.08)
+        c = Vector((x, 2 + 1.75 * cos(a), 2.25 + 1.75 * sin(a)))
+        spun(p, tuple(c - Vector((0, -s * 0.0, 0.15))), (0, s * 0.35, 1), [(0, 0), (0.45, 0), (0.12, 0.6), (0, 0.8)], n=8)
+    p.lathe(0, 0, [(0.28, -0.1), (0.42, -0.1), (0.42, 0.1), (0.28, 0.1), (0.28, -0.1)], C, n=20, matrix=along(x, 2, 5.35, (1, 0, 0)))
+    p.lathe(2, 2, [(0, 0), (1.3, 0), (1.3, 0.25), (0.9, 0.55), (0, 0.6)], C, n=24)
+
+
+@piece("sea", "seaanchorWood")
+def _(p):
+    p.tube([(2, 0.75, 4.35), (2, 3.25, 4.35)], 0.2, C, n=9)
+    for y in (0.75, 3.25):
+        ball(p, 2, y, 4.35, 0.28, nu=10, nv=7)
+
+
+@piece("sea", "seaanchorRope")
+def _(p):
+    pts = []
+    for k in range(60):
+        t = k / 59
+        a = 2 * pi * 2.6 * t
+        pts.append((2 + 0.36 * cos(a), 2 + 0.36 * sin(a), 4.95 - 3.6 * t))
+    p.tube(pts, 0.1, C, n=6)
+    p.tube([(2.36, 2, 5.0), (2.2, 2.2, 5.6), (2.0, 2.35, 5.45)], 0.1, C, n=6)
+    for k in range(3):  # a coil on the ground
+        ring(p, 3.0, 3.05, 0.1 + k * 0.17, 0.55 - 0.04 * k, 0.1, n=18, m=6)
+
+
+# ---- porthole fish tank
+
+@piece("sea", "seaportBrass")
+def _(p):
+    m = along(1.0, 2, 3.4, (1, 0, 0))
+    p.lathe(0, 0, [(1.35, 0), (1.85, 0), (1.85, 1.5), (1.7, 1.7), (1.35, 1.7), (1.35, 1.5)], C, n=40, matrix=m)
+    p.lathe(0, 0, [(0, 0), (1.85, 0), (0, 0.02)], C, n=40, matrix=along(1.0, 2, 3.4, (1, 0, 0)))
+    for k in range(10):
+        a = 2 * pi * k / 10
+        ball(p, 2.72, 2 + 1.6 * cos(a), 3.4 + 1.6 * sin(a), 0.11, nu=8, nv=5)
+
+
+@piece("sea", "seaportWood")
+def _(p):
+    p.box(0.8, 0.6, 0, 3.0, 3.4, 0.4, C, bevel=0.08)
+    for y in (0.85, 2.75):
+        p.box(1.2, y, 0.35, 2.5, y + 0.4, 2.4, C, bevel=0.06)
+
+
+@piece("sea", "seaportWater")
+def _(p):
+    p.lathe(0, 0, [(0, 0.08), (1.4, 0.08), (0, 0.1)], C, n=36, matrix=along(1.05, 2, 3.4, (1, 0, 0)))
+
+
+@piece("sea", "seaportFish")
+def _(p):
+    for y, z, s, d in ((1.5, 3.9, 0.42, 1), (2.6, 3.3, 0.36, -1), (1.7, 2.8, 0.3, 1)):
+        p.puff(1.8, y - s, z - s * 0.6, 2.05, y + s, z + s * 0.6, C, e=0.95, nu=12, nv=8)
+        b = bmesh.new()
+        b.faces.new([b.verts.new(v) for v in ((1.94, y - d * s * 0.8, z), (1.94, y - d * s * 1.6, z + s * 0.6), (1.94, y - d * s * 1.6, z - s * 0.6))][::d])
+        p._take(b, C)
+
+
+@piece("sea", "seaportWeed")
+def _(p):
+    for y, h in ((1.2, 1.0), (1.5, 0.65), (2.5, 0.8), (2.8, 1.2)):
+        p.tube([(1.6, y + 0.1 * sin(k * 1.5), 2.35 + h * k / 5) for k in range(6)], 0.08, C, n=6)
+    for y, z in ((2.1, 3.9), (2.15, 4.25), (2.05, 4.5)):
+        ball(p, 1.8, y, z, 0.08, nu=8, nv=6)
+
+
+@piece("sea", "seaportGlass")
+def _(p):
+    p.lathe(0, 0, [(1.4, 1.42), (1.0, 1.6), (0.5, 1.68), (0, 1.7)], C, n=32, matrix=along(1.0, 2, 3.4, (1, 0, 0)))
+
+
+# ---- crates, net and buoys
+
+@piece("sea", "seacrateWood")
+def _(p):
+    def crate(x0, y0, z0, s):
+        for a in (0, s - 0.16):
+            for b in (0, s - 0.16):
+                p.box(x0 + a, y0 + b, z0, x0 + a + 0.16, y0 + b + 0.16, z0 + s, C, bevel=0.02)
+        for k in range(4):
+            z = z0 + 0.06 + k * (s - 0.1) / 4
+            h = (s - 0.1) / 4 - 0.07
+            p.box(x0 + 0.04, y0 + 0.04, z, x0 + s - 0.04, y0 + s - 0.04, z + h, C, bevel=0.02)
+    crate(0.5, 0.4, 0, 2.1)
+    crate(0.7, 0.7, 2.1, 1.6)
+    crate(1.6, 2.4, 0, 1.4) if False else None
+
+
+@piece("sea", "seacrateNet")
+def _(p):
+    # a net hung over the crates
+    def at(u, v):
+        x = 0.4 + 2.35 * v if v <= 0.95 else 2.65 + 0.12 * (v - 0.95)
+        return (2.66 + 0.06 * sin(u * 9 + v * 5), 0.3 + 2.4 * u, 2.2 - 1.9 * v + 0.15 * sin(u * 6))
+    for k in range(8):
+        p.tube([at(k / 7, j / 6) for j in range(7)], 0.04, C, n=4)
+        p.tube([at(j / 7, k / 7 * 0.98) for j in range(8)], 0.04, C, n=4)
+
+
+@piece("sea", "seacrateRed")
+def _(p):
+    ball(p, 1.4, 3.2, 0.62, 0.62, nu=18, nv=12)
+    ball(p, 2.75, 0.75, 1.5, 0.28)
+    spun(p, (2.9, 3.05, 0.42), (0.3, 0.2, 1), [(0, -0.4), (0.42, -0.2), (0.42, 0.15), (0, 0.5)], n=16)
+
+
+@piece("sea", "seacrateWhite")
+def _(p):
+    p.lathe(1.4, 3.2, [(0.58, 0.45), (0.65, 0.62), (0.58, 0.8), (0.5, 0.62), (0.58, 0.45)], C, n=20)
+    p.lathe(1.4, 3.2, [(0, 1.18), (0.14, 1.18), (0.14, 1.42), (0, 1.42)], C, n=10)
+    ball(p, 2.72, 1.9, 1.15, 0.26)
+    p.lathe(1.5, 1.5, [(0.42, 3.72), (0.85, 3.72), (0.85, 4.0), (0.42, 4.0), (0.42, 3.72)], C, n=26)  # life ring on top
+
+
+@piece("sea", "seacrateBand")
+def _(p):
+    for k in range(4):
+        a = pi / 4 + pi * k / 2
+        b = bmesh.new()
+        rows = []
+        for j in range(5):
+            t = a - 0.26 + 0.52 * j / 4
+            rows.append([b.verts.new((1.5 + r * cos(t), 1.5 + r * sin(t), z)) for r, z in ((0.88, 3.72), (0.88, 4.03), (0.4, 4.03), (0.4, 3.72))])
+        for r0, r1 in zip(rows, rows[1:]):
+            for i in range(3):
+                b.faces.new((r0[i], r1[i], r1[i + 1], r0[i + 1]))
+        p._take(b, C)
+
+
+# ---- gull on a post
+
+@piece("sea", "seagullPost")
+def _(p):
+    for x, y, h, r in ((2.0, 2.0, 3.3, 0.42), (2.95, 1.2, 1.9, 0.34), (1.1, 2.9, 2.4, 0.36)):
+        p.lathe(x, y, [(0, 0), (r, 0), (r * 0.94, h - 0.1), (r * 0.8, h), (0, h)], C, n=14)
+
+
+@piece("sea", "seagullRope")
+def _(p):
+    for k in range(4):
+        ring(p, 2, 2, 2.1 + k * 0.17, 0.46, 0.1, n=16, m=6)
+    p.tube([(2.4, 1.8, 2.3), (2.75, 1.4, 1.5), (2.95, 1.2, 1.6)], 0.1, C, n=6)
+    p.tube([(1.6, 2.2, 2.3), (1.3, 2.6, 1.75), (1.1, 2.9, 1.95)], 0.1, C, n=6)
+    for x, y, z, r in ((2.95, 1.2, 1.55, 0.38), (1.1, 2.9, 1.95, 0.4)):
+        for k in range(2):
+            ring(p, x, y, z + k * 0.17, r, 0.1, n=14, m=6)
+
+
+@piece("sea", "seagullWhite")
+def _(p):
+    p.puff(1.15, 1.5, 3.65, 2.95, 2.5, 4.75, C, e=0.95, rot=("Y", -14))
+    p.puff(2.3, 1.62, 4.5, 3.1, 2.38, 5.35, C, e=0.95)
+    p.tube([(2.45, 2, 4.4), (2.6, 2, 4.8)], 0.32, C, n=10)
+
+
+@piece("sea", "seagullGrey")
+def _(p):
+    for y in (1.48, 2.52):
+        p.puff(0.75, y - 0.12, 3.85, 2.45, y + 0.12, 4.6, C, e=0.85, rot=("Y", -10))
+    p.puff(0.6, 1.75, 3.8, 1.5, 2.25, 4.05, C, e=0.7, rot=("Y", -10))
+
+
+@piece("sea", "seagullBeak")
+def _(p):
+    spun(p, (3.0, 2, 4.95), (1, 0, -0.12), [(0, 0), (0.15, 0), (0.1, 0.35), (0, 0.5)], n=9)
+    for y in (1.8, 2.2):
+        p.tube([(2.05, y, 3.75), (2.08, y, 3.32)], 0.05, C, n=5)
+        p.puff(1.95, y - 0.15, 3.28, 2.4, y + 0.15, 3.36, C, e=0.8)
+
+
+@piece("sea", "seagullEye")
+def _(p):
+    for y in (1.68, 2.32):
+        ball(p, 2.84, y, 5.05, 0.085, nu=8, nv=6)
+
+
+# ---- ship in a bottle
+
+@piece("sea", "seabottleGlass")
+def _(p):
+    p.lathe(0, 0, [(0, 0), (1.1, 0.05), (1.3, 0.35), (1.3, 3.9), (1.15, 4.4), (0.55, 4.9), (0.45, 5.2), (0.45, 5.9), (0.55, 5.95), (0.55, 6.15), (0, 6.15)], C, n=30, matrix=along(2, 0.75, 2.25, (0, 1, 0)))
+
+
+@piece("sea", "seabottleWood")
+def _(p):
+    for y in (1.8, 4.2):
+        slab(p, [(y, 0), (y + 0.4, 0), (y + 0.4, 1.15), (y, 1.15)], 0.9, 3.1)
+        for x in (0.95, 2.75):
+            p.box(x, y, 1.0, x + 0.3, y + 0.4, 1.75, C, bevel=0.04)
+    p.box(1.75, 1.2, 0, 2.25, 5.2, 0.35, C, bevel=0.05)
+    spun(p, (2, 6.75, 2.25), (0, 1, 0), [(0, 0), (0.36, 0), (0.42, 0.75), (0, 0.75)], n=14)
+    # the little ship's hull and masts
+    p.puff(1.65, 1.6, 1.55, 2.35, 4.4, 2.15, C, e=0.6)
+    for y, h in ((2.2, 3.2), (3.0, 3.35), (3.75, 3.1)):
+        p.tube([(2, y, 1.9), (2, y, h)], 0.04, C, n=5)
+
+
+@piece("sea", "seabottleSail")
+def _(p):
+    for y, h in ((2.2, 3.0), (3.0, 3.18), (3.75, 2.9)):
+        for z0, z1, w in ((2.2, 2.62, 0.5), (2.66, h, 0.36)):
+            p.puff(2.0, y - 0.34 * w / 0.5, z0, 2.14, y + 0.34 * w / 0.5, z1, C, e=0.3, nu=10, nv=6)
+
+
+@piece("sea", "seabottleSea")
+def _(p):
+    p.puff(1.15, 1.1, 1.12, 2.85, 4.95, 1.75, C, e=0.5, nu=20)
+
+
+# ---- compass rug
+
+@piece("sea", "searugBlue")
+def _(p):
+    flat_disc(p, 4, 4, 3.8, 0, 0.1, 56)
+
+
+@piece("sea", "searugWhite")
+def _(p):
+    for r0, r1 in ((3.35, 3.5), (2.55, 2.65)):
+        p.lathe(4, 4, [(r0, 0.06), (r1, 0.06), (r1, 0.14), (r0, 0.14), (r0, 0.06)], C, n=56)
+    flat_star(p, 4, 4, 0.05, 0.14, 2.9, inner=0.2, points=4)
+    for k in range(24):
+        a = 2 * pi * k / 24
+        c = (4 + 3.0 * cos(a), 4 + 3.0 * sin(a))
+        if k % 6:
+            p.lathe(c[0], c[1], [(0, 0.05), (0.09, 0.05), (0.09, 0.14), (0, 0.14)], C, n=8)
+
+
+@piece("sea", "searugRed")
+def _(p):
+    flat_star(p, 4, 4, 0.05, 0.12, 2.0, inner=0.3, points=4, turn=pi / 4)
+    p.lathe(4, 4, [(0, 0.1), (0.4, 0.1), (0.4, 0.17), (0, 0.17)], C, n=20)
+    for k in range(4):  # half of each long point
+        a = pi * k / 2
+        b = bmesh.new()
+        d, s = Vector((cos(a), sin(a), 0)), Vector((-sin(a), cos(a), 0))
+        c = Vector((4, 4, 0.16))
+        b.faces.new([b.verts.new(v) for v in (c, c + (d * 0.41 - s * 0.41), c + d * 2.9)])
+        p._take(b, C)

@@ -2999,6 +2999,52 @@ do
 	})
 end
 
+-- Japanese Garden (tools/blender/more_sets.py): red lacquer, mossy stone, still water and blossom.
+do
+	local P = "SmoothPlastic"
+	local RED, DARK, STONE, MOSS, WATER, GOLD, WHITE, CANE, WOOD, PINK = 0xd0382c, 0x2e2a36, 0x7a8094, 0x5f9a4a, 0x4ab0cc, 0xe8b03a, 0xfff8ee, 0x9ab050, 0x8a5634, 0xf28ab4
+	styled("zenbench", "Tea House Bench", "seats", 1, 2, 42, 2, { { "zenbenchWood", WOOD, "Wood" }, { "zenbenchCloth", RED, "Fabric" }, { "zenbenchWhite", WHITE, P }, { "zenbenchSweet", PINK, P }, { "zenbenchPillow", 0x3a4a8a, "Fabric" } }, sofaSeat(11, 0.3))
+	styled("zencushion", "Plum Cushion", "seats", 1, 1, 4, 1, { { "zencushionCloth", 0x4a4a9a, "Fabric" }, { "zencushionDot", PINK, "Fabric" } }, sofaSeat(4, 0))
+	styled("zengate", "Red Garden Gate", "decor", 1, 2, 46, 1, { { "zengateRed", RED, P }, { "zengateDark", DARK, P }, { "zengateRope", 0xf0dca8, P } }, { walkable = true })
+	styled("zenbridge", "Little Red Bridge", "decor", 1, 2, 22, 2, {
+		{ "zenbridgeDeck", WOOD, P }, { "zenbridgeRed", RED, P }, { "zenbridgeGold", GOLD, P }, { "zenbridgeWater", WATER, P }, { "zenbridgeStone", STONE, P },
+	})
+	styled("zenkoi", "Koi Pond", "decor", 2, 2, 12, 2, {
+		{ "zenkoiStone", STONE, P }, { "zenkoiWater", 0x2a8aa8, P }, { "zenkoiWhite", WHITE, P }, { "zenkoiOrange", 0xf07a2a, P }, { "zenkoiRed", RED, P }, { "zenkoiPad", MOSS, P }, { "zenkoiLotus", PINK, P },
+	})
+	styled("zenlantern", "Stone Lantern", "lights", 1, 1, 32, 1, { { "zenlanternStone", STONE, P }, { "zenlanternMoss", MOSS, P }, { "zenlanternGlow", 0xe0a040, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("zenblossom", "Cherry Blossom", "decor", 1, 1, 41, 4, {
+		{ "zenblossomTrunk", 0x6a4434, P }, { "zenblossomBed", MOSS, P }, { "zenblossomStone", STONE, P }, { "zenblossomPink", 0xf080ac, P }, { "zenblossomPale", 0xffc8dc, P },
+	})
+	styled("zenspout", "Bamboo Fountain", "decor", 1, 1, 24, 1, { { "zenspoutCane", CANE, P }, { "zenspoutPin", WOOD, P }, { "zenspoutStone", STONE, P }, { "zenspoutWater", WATER, P }, { "zenspoutLeaf", 0x4a9a4a, P } })
+	styled("zensand", "Sand Garden", "decor", 1, 2, 8, 1, { { "zensandFrame", WOOD, "Wood" }, { "zensandSand", 0xf2e4c8, P }, { "zensandLine", 0xd0bc98, P }, { "zensandStone", STONE, P }, { "zensandMoss", MOSS, P } })
+	styled("zendrum", "Festival Drum", "decor", 1, 1, 27, 1, { { "zendrumWood", 0xa04a28, P }, { "zendrumSkin", 0xf6e8cc, P }, { "zendrumStud", DARK, P }, { "zendrumRed", RED, P }, { "zendrumStick", 0xe0b878, P } })
+	styled("zencat", "Lucky Cat", "decor", 1, 1, 27, 1, { { "zencatWhite", WHITE, P }, { "zencatRed", RED, P }, { "zencatGold", GOLD, P }, { "zencatFace", DARK, P } })
+	styled("zenmat", "Straw Mats", "decor", 2, 2, 1, 1, { { "zenmatStraw", 0xd2c882, "Fabric" }, { "zenmatEdge", 0x2f5a44, "Fabric" }, { "zenmatGold", GOLD, "Fabric" } }, { walkable = true, top = 1 })
+end
+
+-- Nautical (tools/blender/more_sets.py): the seaside, with rope, brass, a lighthouse and gulls.
+do
+	local P = "SmoothPlastic"
+	local NAVY, RED, WHITE, WOOD, BRASS, ROPE, SEA, IRON = 0x2a4a8a, 0xd83a3a, 0xfffaf0, 0xa0643a, 0xe0a83a, 0xe0c088, 0x3aa0c8, 0x3a4252
+	styled("seaboat", "Rowing Boat Sofa", "seats", 1, 2, 24, 1, { { "seaboatWhite", WHITE, P }, { "seaboatBlue", NAVY, P }, { "seaboatWood", WOOD, "Wood" }, { "seaboatCushion", RED, "Fabric" }, { "seaboatRope", ROPE, P } }, sofaSeat(12, 0.3))
+	styled("seachair", "Captain's Chair", "seats", 1, 1, 23, 2, { { "seachairWood", WOOD, "Wood" }, { "seachairCushion", NAVY, "Fabric" }, { "seachairAnchor", BRASS, P } }, sofaSeat(13, 0.3))
+	styled("seabarrel", "Barrel Stool", "seats", 1, 1, 14, 1, { { "seabarrelWood", WOOD, "Wood" }, { "seabarrelIron", IRON, P }, { "seabarrelCushion", RED, "Fabric" } }, sofaSeat(14, 0))
+	styled("seatable", "Treasure Map Table", "tables", 1, 2, 16, 1, { { "seatableWood", WOOD, "Wood" }, { "seatableBrass", BRASS, P }, { "seatableMap", 0xf6e6c0, P }, { "seatableInk", 0x8ab070, P }, { "seatableRed", RED, P } })
+	styled("sealight", "Lighthouse Lamp", "lights", 1, 1, 41, 1, {
+		{ "sealightWhite", WHITE, P }, { "sealightRed", RED, P }, { "sealightRock", 0x7a8094, P }, { "sealightIron", IRON, P }, { "sealightGlow", 0xe0a840, "Neon", "on twinkle" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("seawheel", "Ship's Wheel", "decor", 1, 1, 32, 1, { { "seawheelWood", WOOD, P }, { "seawheelBrass", BRASS, P } })
+	styled("seaanchor", "Old Anchor", "decor", 1, 1, 28, 1, { { "seaanchorIron", IRON, P }, { "seaanchorWood", WOOD, "Wood" }, { "seaanchorRope", ROPE, P } })
+	styled("seaport", "Porthole Fish Tank", "lights", 1, 1, 27, 1, {
+		{ "seaportBrass", BRASS, P }, { "seaportWood", WOOD, "Wood" }, { "seaportWater", 0x2a78b0, "Neon", "on" }, { "seaportFish", 0xf08a2a, P, "bob" }, { "seaportWeed", 0x5ac07a, P }, { "seaportGlass", 0xd8f0ff, "Glass", "clear" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("seacrate", "Harbour Crates", "decor", 1, 1, 20, 1, { { "seacrateWood", 0xb88050, "Wood" }, { "seacrateNet", ROPE, P }, { "seacrateRed", RED, P }, { "seacrateWhite", WHITE, P }, { "seacrateBand", RED, P } })
+	styled("seagull", "Gull on a Post", "decor", 1, 1, 27, 1, { { "seagullPost", 0x7a5236, "Wood" }, { "seagullRope", ROPE, P }, { "seagullWhite", WHITE, P }, { "seagullGrey", 0x8a98b0, P }, { "seagullBeak", 0xf0a030, P }, { "seagullEye", 0x22202a, P } })
+	styled("seabottle", "Ship in a Bottle", "decor", 1, 2, 18, 4, { { "seabottleGlass", 0xd8f0ff, "Glass", "clear" }, { "seabottleWood", WOOD, "Wood" }, { "seabottleSail", WHITE, P }, { "seabottleSea", SEA, P } })
+	styled("searug", "Compass Rug", "decor", 2, 2, 1, 1, { { "searugBlue", NAVY, "Fabric" }, { "searugWhite", WHITE, "Fabric" }, { "searugRed", RED, "Fabric" } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

@@ -21,6 +21,8 @@ Sets.LIST = {
 	{ id = "diner", name = "Diner", pieces = { "dinerbooth", "dinerstool", "dinertable", "dinercounter", "dinerfountain", "dinershake", "dinergum", "dinersign", "dinerfridge", "dinercar", "dinerrug", "dinerfries" } },
 	{ id = "morocco", name = "Moroccan", pieces = { "marosofa", "marochair", "maropouf", "marotea", "marolamp", "maroarch", "maroscreen", "marofount", "maroroll", "marocamel", "marorug", "marotree" } },
 	{ id = "castle", name = "Castle", pieces = { "castlethrone", "castlebench", "castletable", "castlewall", "castletower", "castletorch", "castlechest", "castledragon", "castleshield", "castlerug", "castlesword" } },
+	{ id = "zen", name = "Japanese Garden", pieces = { "zenbench", "zencushion", "zengate", "zenbridge", "zenkoi", "zenlantern", "zenblossom", "zenspout", "zensand", "zendrum", "zencat", "zenmat" } },
+	{ id = "sea", name = "Nautical", pieces = { "seaboat", "seachair", "seabarrel", "seatable", "sealight", "seawheel", "seaanchor", "seaport", "seacrate", "seagull", "seabottle", "searug" } },
 	{ id = "museum", name = "Museum", pieces = { "museumbench", "museumrope", "museumlamp", "museumrug", "museumvase", "museumbust", "museumglobe", "museumeasel", "museumcase", "museumknight", "museummeteor", "museumdino" } },
 	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },
