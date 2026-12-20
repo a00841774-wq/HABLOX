@@ -30,7 +30,7 @@ function Cosy.score(items: { [any]: any }): Result
 				types[item.type] = true
 				different += 1
 				-- Rarer pieces shine more, once per kind of piece.
-				shine += Rarity.RANK[Rarity.of(item.type).id] - 1
+				shine += Rarity.RANK[Rarity.of(item.type).id] - 1 + ((item.stars or 1) - 1)
 			end
 			local kind = if def.category == "party" or def.category == "fun" then "fun" else def.category
 			kinds[kind] = (kinds[kind] or 0) + 1

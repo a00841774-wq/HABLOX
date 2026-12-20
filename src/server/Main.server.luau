@@ -21,6 +21,7 @@ local RoomGrid = require(Shared.RoomGrid)
 local RoomRules = require(Shared.RoomRules)
 local Pathfinder = require(Shared.Pathfinder)
 local Furniture = require(Shared.Furniture)
+local Polish = require(Shared.Polish)
 local World3D = require(Shared.World3D)
 local Body = require(Shared.Body)
 local Layouts = require(Shared.Layouts)
@@ -239,6 +240,11 @@ local function buildItemModel(room: Room, item: RoomRules.Item)
 	end
 	if room.ownerId then
 		World3D.dress(model, Rarity.of(item.type), item.finish and Rarity.FINISH[item.finish], item.type)
+		local owner = PlayerStore.get(room.ownerId)
+		if owner then
+			item.stars = Polish.stars((owner.data :: any).polish, item.type)
+		end
+		World3D.polish(model, item.stars or 1)
 	end
 	model.Parent = room.itemsFolder
 	room.models[item.id] = model
@@ -3512,6 +3518,54 @@ Arcade.install(actions :: any, uses :: any, remote, notice, {
 })
 
 Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })
+
+-- One more star for a kind of piece, paid with spare copies from the bag.
+function actions.polish(player: Player, data: any)
+	local profile = PlayerStore.get(player.UserId)
+	local typeId = type(data) == "table" and data.type
+	if not profile or type(typeId) ~= "string" or not Furniture.defs[typeId] then
+		return
+	end
+	local save = profile.data :: any
+	local stars = Polish.stars(save.polish, typeId)
+	local need, price = Polish.cost(typeId, stars)
+	if not need or not price then
+		return
+	end
+	if Collection.spares(player, typeId) < need then
+		notice(player, "polish.needSpares", { n = need })
+		return
+	end
+	if not pay(player, profile, price) then
+		return
+	end
+	-- (from the end: the first one in the bag is the one that stays)
+	local left = need
+	for i = #save.stored, 1, -1 do
+		if left > 0 and save.stored[i] == typeId then
+			table.remove(save.stored, i)
+			left -= 1
+		end
+	end
+	if type(save.polish) ~= "table" then
+		save.polish = {}
+	end
+	save.polish[typeId] = stars + 1
+	sendWallet(player)
+	sendBag(player)
+	giveXp(player, Levels.XP.buy * stars)
+	remote:FireClient(player, "polished", { type = typeId, stars = stars + 1, spares = Collection.spares(player, typeId) })
+	for _, room in pairs(rooms) do
+		if room.ownerId == player.UserId then
+			for _, item in pairs(room.state.items) do
+				if item.type == typeId then
+					buildItemModel(room, item)
+					broadcast(room, "itemUpdate", item)
+				end
+			end
+		end
+	end
+end
 
 -- Petting the hotel cat in the lobby: a few points, once a day. Everyone
 -- else in the lobby sees it purr.

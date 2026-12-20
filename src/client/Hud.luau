@@ -22,6 +22,7 @@ local Access = require(Shared.Access)
 local Assets = require(Shared.Assets)
 local IconSheet = require(Shared.IconSheet)
 local Styles = require(script.Parent.Styles)
+local Polish = require(Shared.Polish)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -3187,7 +3188,15 @@ end
 -- The collection book: every piece there is, by rarity. Found ones show
 -- their name in their rarity's colour; the rest are question marks.
 local collectionRun = 0
-function Hud.showCollection(data: { ids: { string }, count: number, paid: number })
+local onPolished: ((any) -> ())? = nil -- the open book, waiting for a new star
+function Hud.setPolished(data: { type: string, stars: number, spares: number })
+	Hud.toast(Text.get("polish.up", { name = Furniture.defs[data.type].name, n = data.stars }))
+	if onPolished then
+		onPolished(data)
+	end
+end
+
+function Hud.showCollection(data: { ids: { string }, count: number, paid: number, stars: { [string]: number }, spares: { [string]: number } })
 	for _, child in ipairs(collectionPanel:GetChildren()) do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -3240,7 +3249,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	grid.BorderSizePixel = 0
 	grid.LayoutOrder = 3
 	-- (a low screen gets a shorter list, so the window ends above the edge)
-	grid.Size = UDim2.fromOffset(4 * 134, math.clamp(screen.AbsoluteSize.Y / Fit.scale() - 210 - setsTall, 130, 290))
+	grid.Size = UDim2.fromOffset(4 * 134, math.clamp(screen.AbsoluteSize.Y / Fit.scale() - 300 - setsTall, 130, 290))
 	grid.CanvasSize = UDim2.new()
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -3252,6 +3261,93 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	cells.CellPadding = UDim2.fromOffset(5, 5)
 	cells.SortOrder = Enum.SortOrder.LayoutOrder
 	cells.Parent = grid
+	-- The strip under the pictures: the piece you pressed, its stars, and
+	-- what one more star takes (shared/Polish).
+	local strip = Instance.new("Frame")
+	strip.Name = "Polish"
+	strip.LayoutOrder = 4
+	strip.Size = UDim2.fromOffset(4 * 134, 54)
+	strip.BackgroundColor3 = TILE
+	strip.BackgroundTransparency = 0.3
+	strip.BorderSizePixel = 0
+	round(strip, 8)
+	local function words(y: number, size: number, color: Color3): TextLabel
+		local t = makeTitle(strip)
+		t.AutomaticSize = Enum.AutomaticSize.None
+		t.Position = UDim2.fromOffset(12, y)
+		t.Size = UDim2.fromOffset(270, 18)
+		t.TextSize = size
+		t.TextColor3 = color
+		t.TextTruncate = Enum.TextTruncate.AtEnd
+		return t
+	end
+	local stripName = words(8, 15, LIGHT)
+	local stripStars = words(28, 14, ACCENT)
+	local polishButton = makeButton("", 236)
+	polishButton.Name = "Do"
+	polishButton.AnchorPoint = Vector2.new(1, 0.5)
+	polishButton.Position = UDim2.new(1, -8, 0.5, 0)
+	polishButton.Size = UDim2.fromOffset(236, 38)
+	polishButton.TextSize = 13
+	polishButton.TextWrapped = true
+	polishButton.Parent = strip
+	local chosen: string? = nil
+	local marks: { [string]: TextLabel } = {}
+	local function paintStrip()
+		polishButton.Visible = chosen ~= nil
+		if not chosen then
+			stripName.Text = Text.get("polish.hint")
+			stripName.Size = UDim2.fromOffset(510, 18)
+			stripStars.Text = Text.get("polish.hint2")
+			stripStars.Size = UDim2.fromOffset(510, 18)
+			return
+		end
+		stripName.Size, stripStars.Size = UDim2.fromOffset(270, 18), UDim2.fromOffset(270, 18)
+		local id = chosen
+		local stars = Polish.stars(data.stars, id)
+		local have = data.spares[id] or 0
+		local need, price = Polish.cost(id, stars)
+		stripName.Text = Furniture.defs[id].name
+		stripName.TextColor3 = Rarity.of(id).color
+		stripStars.Text = Polish.text(stars)
+		local ready = false
+		if not need or not price then
+			polishButton.Text = Text.get(if Polish.can(id) then "polish.max" else "polish.never")
+		else
+			ready = have >= need and purseNow.monies >= price
+			polishButton.Text = Text.get("polish.do", { s = stars + 1, have = math.min(have, need), n = need, m = grouped(price) })
+		end
+		polishButton.BackgroundColor3 = if ready then ACCENT else LIGHT
+		polishButton.BackgroundTransparency = if ready then 0 else 0.35
+		polishButton.AutoButtonColor = ready
+	end
+	polishButton.Activated:Connect(function()
+		local id = chosen
+		if not id then
+			return
+		end
+		local need = Polish.cost(id, Polish.stars(data.stars, id))
+		if need then
+			callbacks.onPolish(id)
+		end
+	end)
+	onPolished = function(news)
+		data.stars[news.type] = news.stars
+		data.spares[news.type] = news.spares
+		local mark = marks[news.type]
+		if mark and mark.Parent then
+			mark.Text = Polish.text(news.stars)
+			mark.TextSize = 22
+			tween(mark, 0.5, { TextSize = 11 }, Enum.EasingStyle.Back)
+			local dot = (mark.Parent :: Instance):FindFirstChild("Ready")
+			local need = Polish.cost(news.type, news.stars)
+			if dot and not (need and news.spares >= need) then
+				dot:Destroy()
+			end
+		end
+		paintStrip()
+	end
+	paintStrip()
 	-- Shows the pieces of one set (or all of them, or the ones in no set).
 	-- One set is short enough to show the shape of what is still missing.
 	local function fill(pieces: { string })
@@ -3300,6 +3396,49 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 					q.TextTransparency = 0.45
 					q.Text = "?"
 					q.Parent = cell
+				end
+				if found[id] then
+					local stars = Polish.stars(data.stars, id)
+					local mark = Instance.new("TextLabel")
+					mark.Name = "Stars"
+					mark.BackgroundTransparency = 1
+					mark.AnchorPoint = Vector2.new(0.5, 1)
+					mark.Position = UDim2.new(0.5, 0, 1, -1)
+					mark.Size = UDim2.new(1, 0, 0, 12)
+					mark.Font = Enum.Font.GothamBold
+					mark.TextSize = 11
+					mark.TextColor3 = ACCENT
+					mark.TextStrokeTransparency = 0.4
+					mark.ZIndex = 3
+					mark.Text = if stars > 1 then Polish.text(stars) else ""
+					mark.Parent = cell
+					marks[id] = mark
+					-- A green dot: enough spares in the bag for one more star.
+					local need = Polish.cost(id, stars)
+					if need and (data.spares[id] or 0) >= need then
+						local dot = Instance.new("Frame")
+						dot.Name = "Ready"
+						dot.AnchorPoint = Vector2.new(1, 0)
+						dot.Position = UDim2.new(1, -4, 0, 4)
+						dot.Size = UDim2.fromOffset(10, 10)
+						dot.BackgroundColor3 = Color3.fromRGB(120, 220, 130)
+						dot.BorderSizePixel = 0
+						dot.ZIndex = 3
+						round(dot, 5)
+						dot.Parent = cell
+					end
+					local press = Instance.new("TextButton")
+					press.Name = "Press"
+					press.BackgroundTransparency = 1
+					press.Size = UDim2.fromScale(1, 1)
+					press.Text = ""
+					press.ZIndex = 4
+					press.Activated:Connect(function()
+						uiSound("press")
+						chosen = id
+						paintStrip()
+					end)
+					press.Parent = cell
 				end
 				cell:SetAttribute("Tip", if found[id] or shapes then Furniture.defs[id].name .. " (" .. tier.name .. ")" else Text.get("col.hidden", { tier = tier.name }))
 				cell.MouseEnter:Connect(function()
@@ -3394,6 +3533,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	setsRow.Parent = collectionPanel
 	fill(all)
 	grid.Parent = collectionPanel
+	strip.Parent = collectionPanel
 	collectionPanel.Visible = true
 end
 
@@ -3925,7 +4065,7 @@ function Hud.showItemTip(item: any?, at: Vector2)
 		itemTip = label
 	end
 	local tier = Rarity.of(item.type)
-	label.Text = tier.name .. " " .. Rarity.title(item.type, item.finish, item.serial)
+	label.Text = tier.name .. " " .. Rarity.title(item.type, item.finish, item.serial) .. (if (item.stars or 1) > 1 then "  " .. Polish.text(item.stars) else "")
 	label.TextColor3 = if item.finish then Rarity.FINISH[item.finish].color else tier.color
 	local inset = game:GetService("GuiService"):GetGuiInset()
 	label.Position = UDim2.fromOffset(at.X + 16, at.Y - inset.Y * (if screen.IgnoreGuiInset then 0 else 1) + 14)

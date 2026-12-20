@@ -1326,6 +1326,43 @@ local EFFECT: { [string]: string } = {
 	starclock = "dust", raincloud = "rain", emberegg = "embers",
 }
 
+-- A polished piece (shared/Polish): each star makes it shinier, and from the
+-- third star on a few soft twinkles wander over it.
+function World3D.polish(model: Model, stars: number)
+	model:SetAttribute("Stars", stars)
+	if stars < 2 then
+		return
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 and d.Material ~= Enum.Material.Neon then
+			d.Reflectance = math.max(d.Reflectance, 0.035 * (stars - 1))
+		end
+	end
+	if stars < 3 then
+		return
+	end
+	local at, size = model:GetBoundingBox()
+	local box = Instance.new("Part")
+	box.Name = "PolishBox"
+	box.Anchored, box.CanCollide, box.CanQuery, box.CanTouch, box.CastShadow = true, false, false, false, false
+	box.Transparency = 1
+	box.Size = size
+	box.CFrame = at
+	local twinkle = Instance.new("ParticleEmitter")
+	twinkle.Name = "PolishTwinkle"
+	twinkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	twinkle.Color = ColorSequence.new(Color3.fromRGB(255, 226, 140))
+	twinkle.LightEmission = 1
+	twinkle.Shape = Enum.ParticleEmitterShape.Box
+	twinkle.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	twinkle.Rate = (stars - 2) * 0.9
+	twinkle.Lifetime = NumberRange.new(0.6, 1)
+	twinkle.Speed = NumberRange.new(0, 0.1)
+	twinkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0) })
+	twinkle.Parent = box
+	box.Parent = model
+end
+
 function World3D.dress(model: Model, tier: any, finish: any?, typeId: string?)
 	model:SetAttribute("Tier", tier.id)
 	model:SetAttribute("Finish", finish and finish.id)

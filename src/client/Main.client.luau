@@ -1066,6 +1066,11 @@ function handlers.collection(data)
 	Hud.showCollection(data)
 end
 
+function handlers.polished(data)
+	Feel.play("rare")
+	Hud.setPolished(data)
+end
+
 function handlers.found(ids)
 	require(script.Parent.Styles).setFound(ids)
 end
@@ -2039,6 +2044,9 @@ Hud.build(gui, {
 	onBuyStyle = function(id: string)
 		Feel.play("ui")
 		send("buyStyle", { set = id })
+	end,
+	onPolish = function(typeId: string)
+		send("polish", { type = typeId })
 	end,
 	onFound = function()
 		send("found")
