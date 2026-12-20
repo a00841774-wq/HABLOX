@@ -41,6 +41,7 @@ local GLASS = 0.14 -- how see-through the dark panels are
 
 local callbacks
 local selectionPanel: Frame
+local putAwayButton: TextButton
 local selectionTitle: TextLabel
 local selectionStyle: TextLabel
 local nudgeRow: Frame
@@ -881,6 +882,7 @@ function Hud.build(gui: ScreenGui, cb)
 		callbacks.onRotate()
 	end)
 	local pickup = makeButton(Text.get("edit.putAway"), 150)
+	putAwayButton = pickup
 	pickup.LayoutOrder = 3
 	pickup.Parent = buttons
 	pickup.Activated:Connect(function()
@@ -992,6 +994,7 @@ function Hud.build(gui: ScreenGui, cb)
 	playerTitle = makeTitle(playerPanel)
 	for rowIndex, menu in ipairs({
 		{ { Text.get("player.wave"), "wave" }, { Text.get("player.walk"), "walk" }, { Text.get("player.friend"), "friend" }, { Text.get("give.button"), "give" }, { Text.get("player.mute"), "mute" }, { Text.get("player.report"), "report" }, { "X", "close" } },
+		{ { Text.get("help.ask"), "help" } },
 		{ { Text.get("player.out"), "out" }, { Text.get("player.hour"), "hour" }, { Text.get("player.day"), "day" }, { Text.get("player.forever"), "forever" } },
 	}) do
 		local playerButtons = Instance.new("Frame")
@@ -1002,6 +1005,8 @@ function Hud.build(gui: ScreenGui, cb)
 		makeRow(playerButtons, 8)
 		playerButtons.Parent = playerPanel
 		if rowIndex == 2 then
+			table.insert(ownerButtons, playerButtons)
+		elseif rowIndex == 3 then
 			table.insert(ownerButtons, playerButtons)
 			-- Says whose buttons these are: only the host of the lounge has them.
 			local host = Instance.new("TextLabel")
@@ -1027,7 +1032,7 @@ function Hud.build(gui: ScreenGui, cb)
 			if info[2] == "mute" or info[2] == "report" then
 				b.BackgroundColor3 = TILE
 				b.TextColor3 = LIGHT
-			elseif rowIndex == 2 then
+			elseif rowIndex == 3 then
 				b.BackgroundColor3 = Color3.fromRGB(150, 54, 50)
 				b.TextColor3 = LIGHT
 			end
@@ -2729,6 +2734,8 @@ function Hud.showSelection(item)
 		selectionPanel.Visible = false
 		return
 	end
+	local helper = editButton:GetAttribute("Helper") == true
+	putAwayButton.Visible = not helper
 	local def = Furniture.defs[item.type]
 	selectionTitle.Text = if Rarity.ownable(item.type) then Rarity.of(item.type).name .. " " .. Rarity.title(item.type, item.finish, item.serial) else def.name
 	selectionTitle.TextColor3 = if Rarity.ownable(item.type) then Rarity.of(item.type).color else ACCENT
@@ -2737,7 +2744,7 @@ function Hud.showSelection(item)
 	selectionStyle.Text = if set then Text.get("edit.partOf", { name = set.name }) else ""
 	selectionStyle.Visible = set ~= nil
 	rotateButton.Visible = #def.rotations > 1
-	tintRow.Visible = def.tint ~= nil
+	tintRow.Visible = def.tint ~= nil and not helper
 	if def.tint and def.kit then
 		tintDots[0].BackgroundColor3 = Color3.fromHex(string.format("%06x", def.kit[def.tint][2]))
 		for n, dot in pairs(tintDots) do
@@ -2800,9 +2807,11 @@ function Hud.showRoomReport()
 end
 
 -- The furniture shelf shows while editing.
-function Hud.setEditing(on: boolean)
+-- A helper in somebody else's lounge only moves things: no bag, no doors.
+function Hud.setEditing(on: boolean, helper: boolean?)
+	editButton:SetAttribute("Helper", helper == true)
 	for _, object in ipairs(editOnly) do
-		object.Visible = on
+		object.Visible = on and not helper
 	end
 	for _, object in ipairs(playOnly) do
 		object.Visible = not on
@@ -2828,6 +2837,13 @@ function Hud.setEditing(on: boolean)
 	local label = editButton:FindFirstChild("Label")
 	if label and label:IsA("TextLabel") then
 		label.Text = Text.get(if on then "dock.done" else "dock.edit")
+	end
+end
+
+-- The host asked us to help arrange the room (or no longer does).
+function Hud.setHelping(on: boolean)
+	if not inMySuite then
+		editButton.Visible = on
 	end
 end
 
@@ -4628,7 +4644,7 @@ function Hud.showShop(on: boolean)
 	end
 	-- The edit drawer steps aside too, so nothing shows through the store.
 	for _, object in ipairs(editOnly) do
-		object.Visible = not on and editButton:GetAttribute("On") == true
+		object.Visible = not on and editButton:GetAttribute("On") == true and editButton:GetAttribute("Helper") ~= true
 	end
 	if on then
 		levelPanel.Visible = false

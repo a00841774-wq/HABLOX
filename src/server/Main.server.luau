@@ -581,6 +581,7 @@ local function maybeUnload(room: Room)
 	end
 	flushRoom(room)
 	touch(room)
+	require(script.Parent.Helping).closed(room)
 	rooms[room.id] = nil
 	usedSlots[room.slot] = nil
 	room.folder:Destroy()
@@ -924,7 +925,7 @@ local function sendSnapshot(player: Player, room: Room)
 		vibe = room.vibe,
 		pet = if room.data and room.data.id == 1 then require(script.Parent.Pets).seen(room.ownerId) else nil,
 		origin = room.state.grid.origin,
-		canEdit = canEdit(player, room),
+		canEdit = canEdit(player, room) or require(script.Parent.Helping).may(player, room),
 		mine = room.ownerId == player.UserId,
 		-- For the owner: what the next row of tiles and the next room cost.
 		tiles = if room.ownerId == player.UserId and room.data then Suites.count(room.data) else nil,
@@ -1035,6 +1036,7 @@ local function enterRoom(player: Player, roomId: string, from: number?): boolean
 	sendSnapshot(player, room)
 	broadcast(room, "join", avatar)
 	Floors.moved(player, old, room)
+	require(script.Parent.Helping).moved(player, room)
 	Gallery.entered(player, room.id)
 	if room.id == "venue:arcade" then
 		Arcade.entered(player)
@@ -1089,7 +1091,7 @@ local function startEditing(player: Player, room: Room)
 	away[userId] = avatar
 	broadcast(room, "leave", userId)
 	park(player)
-	remote:FireClient(player, "editing", true)
+	remote:FireClient(player, "editing", true, room.ownerId ~= userId)
 	tourTo(player, 5)
 end
 
@@ -2573,12 +2575,23 @@ local function editableRoom(player: Player): Room?
 	return if away[player.UserId] then ownRoom(player) else nil
 end
 
+-- Moving and turning is also open to the guests the host asked to help
+-- (server/Helping). Everything else goes through editableRoom.
+local function arrangeRoom(player: Player): Room?
+	local room = avatarRoom[player.UserId]
+	if room and away[player.UserId] and require(script.Parent.Helping).may(player, room) then
+		return room
+	end
+	return editableRoom(player)
+end
+
 function actions.edit(player: Player, data: any)
 	if type(data) ~= "table" then
 		return
 	end
 	if data.on == true then
-		local room = ownRoom(player)
+		local here = avatarRoom[player.UserId]
+		local room = if here and require(script.Parent.Helping).may(player, here) then here else ownRoom(player)
 		if room then
 			startEditing(player, room)
 		end
@@ -2676,7 +2689,7 @@ end
 
 -- Puts a piece somewhere else in the room (and maybe turns it).
 function actions.move(player: Player, data: any)
-	local room = editableRoom(player)
+	local room = arrangeRoom(player)
 	local item = room and itemFrom(room, data)
 	if not room or not item or not (isInt(data.x) and isInt(data.y) and isInt(data.rot)) then
 		return
@@ -2689,13 +2702,14 @@ function actions.move(player: Player, data: any)
 		return
 	end
 	remember(player, { kind = "move", id = item.id, x = item.x, y = item.y, rot = item.rot })
+	require(script.Parent.Helping).before(player, room, item)
 	item.x, item.y, item.rot, item.z = data.x, data.y, data.rot, z or 0
 	item.nx, item.ny = nil, nil -- a moved piece starts in the middle of its new tile
 	itemChanged(room, item)
 end
 
 function actions.rotate(player: Player, data: any)
-	local room = editableRoom(player)
+	local room = arrangeRoom(player)
 	local item = room and itemFrom(room, data)
 	if not room or not item then
 		return
@@ -2710,6 +2724,7 @@ function actions.rotate(player: Player, data: any)
 		local ok, _, z = RoomRules.canPlace(room.state, def, item.x, item.y, rot, item.id)
 		if ok then
 			remember(player, { kind = "move", id = item.id, x = item.x, y = item.y, rot = item.rot })
+			require(script.Parent.Helping).before(player, room, item)
 			item.rot, item.z = rot, z or 0
 			itemChanged(room, item)
 			return
@@ -2717,10 +2732,27 @@ function actions.rotate(player: Player, data: any)
 	end
 end
 
+require(script.Parent.Helping).install(actions, {
+	remote = remote,
+	roomOf = function(userId: number): Room?
+		return avatarRoom[userId]
+	end,
+	stopEditing = stopEditing,
+	-- Puts a piece back where it was, if that place is free.
+	putAt = function(room: Room, item: RoomRules.Item, at: any): boolean
+		local ok, _, z = RoomRules.canPlace(room.state, Furniture.defs[item.type], at.x, at.y, at.rot, item.id)
+		if ok then
+			item.x, item.y, item.rot, item.z, item.nx, item.ny = at.x, at.y, at.rot, z or 0, at.nx, at.ny
+			itemChanged(room, item)
+		end
+		return ok
+	end,
+})
+
 -- Nudges a small piece a quarter of a tile off the middle of its tile. Only
 -- how it looks changes: the piece still belongs to the same tile.
 function actions.nudge(player: Player, data: any)
-	local room = editableRoom(player)
+	local room = arrangeRoom(player)
 	local item = room and itemFrom(room, data)
 	if not room or not item or not Furniture.nudges(Furniture.defs[item.type]) then
 		return
@@ -2734,6 +2766,7 @@ function actions.nudge(player: Player, data: any)
 	if nx == (item.nx or 0) and ny == (item.ny or 0) then
 		return
 	end
+	require(script.Parent.Helping).before(player, room, item)
 	item.nx, item.ny = if nx ~= 0 then nx else nil, if ny ~= 0 then ny else nil
 	itemChanged(room, item)
 end
@@ -2797,7 +2830,7 @@ function replay(player: Player, mode: string)
 	local userId = player.UserId
 	local stack = if mode == "undo" then undoStack[userId] else redoStack[userId]
 	local entry = stack and table.remove(stack)
-	if not entry or not editableRoom(player) then
+	if not entry or not arrangeRoom(player) then
 		return
 	end
 	replaying = mode
@@ -3836,6 +3869,7 @@ Players.PlayerRemoving:Connect(function(player)
 	leaveGames(userId)
 	Phone.leave(player)
 	local room = avatarRoom[userId]
+	require(script.Parent.Helping).left(userId)
 	avatarRoom[userId] = nil
 	walkers[userId] = nil
 	away[userId] = nil

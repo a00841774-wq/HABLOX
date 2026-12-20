@@ -48,6 +48,7 @@ local Places = {
 	goals = require(script.Parent.Goals),
 	pets = require(script.Parent.Pets),
 	stay = require(script.Parent.StayCard),
+	helping = require(script.Parent.Helping),
 	askGoals = function() end, -- asks the server again, set below
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
@@ -458,6 +459,12 @@ local function send(action: string, data: any?)
 end
 
 Floor.init(send)
+Places.helping.onStop = function(userId: number)
+	send("help", { userId = userId, on = false })
+end
+Places.helping.onBack = function()
+	send("help", { back = true })
+end
 Places.gallery.init(send)
 Places.passport.busy = function()
 	return Places.viewing or Arcade.isOpen()
@@ -469,6 +476,7 @@ Places.show = function(on: boolean)
 	Places.passport.setShown(on and not editing)
 	Places.goals.setShown(on and not editing)
 	Places.pets.setShown(on and not editing)
+	Places.helping.setShown(on)
 end
 
 local function itemModel(id: number): Model?
@@ -614,7 +622,7 @@ local stopFloorTool = function() end
 local tour: any = nil -- { step, number, floor, spot } from the server
 local paintTour = function() end
 
-local function setEditing(on: boolean)
+local function setEditing(on: boolean, helper: boolean?)
 	editing = on
 	Places.passport.setShown(not on)
 	Places.goals.setShown(not on)
@@ -626,7 +634,7 @@ local function setEditing(on: boolean)
 	setPlacing(nil)
 	selectItem(nil)
 	Hud.showPlayer(nil)
-	Hud.setEditing(on)
+	Hud.setEditing(on, helper)
 	Feel.hover(nil, nil)
 end
 
@@ -723,8 +731,24 @@ function handlers.snapshot(data)
 end
 
 local placeWhenEditing: string? = nil -- "Place it now" from a crate
-function handlers.editing(on)
-	setEditing(on)
+-- The host of this lounge asked for help with arranging it.
+function handlers.helping(data)
+	Hud.setHelping(data.on)
+	Hud.toast(if data.on then Text.get("help.asked", { name = data.name }) else Text.get("help.over"))
+	Feel.play("ui")
+end
+
+-- Who is helping us, and whether there is something to put back.
+function handlers.helpers(data)
+	Places.helping.set(data)
+end
+
+function handlers.editing(on, helper)
+	setEditing(on, helper)
+	if on and helper then
+		Hud.toast(Text.get("help.how"))
+		return
+	end
 	if on and placeWhenEditing then
 		setPlacing(placeWhenEditing)
 	end
@@ -2017,6 +2041,10 @@ Hud.build(gui, {
 			end
 		elseif action == "out" or action == "hour" or action == "day" or action == "forever" then
 			send("sendOut", { userId = other.UserId, ban = if action == "out" then nil else action })
+			Hud.showPlayer(nil)
+		elseif action == "help" then
+			send("help", { userId = other.UserId, on = true })
+			Hud.toast(Text.get("help.sent", { name = other.DisplayName }))
 			Hud.showPlayer(nil)
 		elseif action == "mute" then
 			local on = not muted[other.UserId]
