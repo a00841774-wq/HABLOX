@@ -1007,3 +1007,429 @@ def _(p):
         y = 0.42 + k * 0.385
         for x in (0.1, 15.6):
             p.box(x, y, 0.0, x + 0.3, y + 0.16, 0.06, C, bevel=0.0)
+
+
+# Second pass on the stone pieces: the game's light is flat, so grooves and
+# panels need a colour of their own to be seen.
+
+def ribs(p, cx, cy, z0, z1, r, n=12, top=0.88):
+    """The raised strips of a column; a darker core shows between them."""
+    for k in range(n):
+        a = 2 * pi * k / n
+        b = bmesh.new()
+        rows = []
+        for z, s in ((z0, 1.0), (z1, top)):
+            rows.append([b.verts.new((cx + rr * s * cos(a + da), cy + rr * s * sin(a + da), z)) for rr, da in ((r * 0.82, -0.17), (r, -0.15), (r * 1.03, 0), (r, 0.15), (r * 0.82, 0.17))])
+        for i in range(4):
+            b.faces.new((rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]))
+        p._take(b, C)
+        for f in list(p.bm.faces)[-4:]:
+            f.smooth = False
+
+
+@piece("velvet", "archcolumnRibs")
+def _(p):
+    ribs(p, 2.0, 2.0, 0.95, 8.1, 0.95)
+
+
+@piece("velvet", "archcolumnGroove")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.95), (0.84, 0.95), (0.74, 8.1), (0, 8.1)], C, n=24)
+    p.lathe(2.0, 2.0, [(0, 0.64), (1.26, 0.64), (1.26, 0.76), (0, 0.76)], C, n=24)
+
+
+@piece("velvet", "archruinRibs")
+def _(p):
+    ribs(p, 1.7, 1.8, 0.95, 3.9, 0.87, top=0.95)
+
+
+@piece("velvet", "archruinGroove")
+def _(p):
+    p.lathe(1.7, 1.8, [(0, 0.95), (0.8, 0.95), (0.76, 4.0), (0, 4.1)], C, n=20)
+
+
+@piece("velvet", "archruinBase")
+def _(p):
+    column_foot(p, 1.7, 1.8, 0.85)
+    for x, y, z, r in ((1.35, 1.6, 3.95, 0.4), (2.0, 2.1, 3.85, 0.36), (1.75, 1.35, 3.8, 0.3)):
+        p.box(x - r, y - r, z - 0.4, x + r, y + r, z + 0.3, C, bevel=0.1, rot=("Y", 18))
+    p.box(2.7, 2.85, 0.0, 3.55, 3.6, 0.6, C, bevel=0.12, rot=("Z", 24))
+    p.box(3.0, 1.0, 0.0, 3.5, 1.45, 0.36, C, bevel=0.1, rot=("Z", -18))
+
+
+@piece("velvet", "archfirePanels")
+def _(p):
+    for y0, y1 in ((0.7, 1.65), (6.35, 7.3)):
+        p.box(2.3, y0, 1.05, 2.42, y1, 3.75, C, bevel=0.03)
+    p.box(2.15, 0.3, 4.4, 2.5, 7.7, 4.58, C, bevel=0.03)
+    p.box(1.25, 1.9, 8.75, 1.36, 6.1, 8.95, C, bevel=0.02)
+    p.box(2.1, 2.2, 4.1, 2.26, 5.8, 4.3, C, bevel=0.02)
+
+
+# ============================================================= VELVET LOUNGE
+# The juice lounge's own furniture: channelled emerald velvet, brass, dark
+# marble and a little 1930s glamour.
+
+def channels(p, cx, cy, r, z0, z1, a0, a1, n, thick=0.5, dip=0.0):
+    """A curved back made of soft upright rolls."""
+    for k in range(n):
+        a = a0 + (a1 - a0) * (k + 0.5) / n
+        w = r * (a1 - a0) / n * 0.54
+        top = z1 - dip * abs(2 * (k + 0.5) / n - 1) ** 2
+        x, y = cx + r * cos(a), cy + r * sin(a)
+        p.puff(x - thick / 2, y - w, z0, x + thick / 2, y + w, top, C, e=0.6, rot=("Z", math.degrees(a)), nu=12, nv=8)
+
+
+@piece("velvet", "velvetsofaSeat")
+def _(p):
+    p.puff(0.75, 0.75, 1.0, 3.75, 7.25, 2.45, C, e=0.35)
+
+
+@piece("velvet", "velvetsofaBack")
+def _(p):
+    n = 11
+    for k in range(n):  # a shell: the middle rolls are the tallest
+        t = (k + 0.5) / n * 2 - 1
+        y = 4 + 3.45 * t
+        x = 0.55 + 0.75 * abs(t) ** 3
+        z = 5.4 - 1.5 * abs(t) ** 2.2
+        p.puff(x - 0.35, y - 0.37, 1.0, x + 0.4, y + 0.37, z, C, e=0.6, rot=("Z", -18 * t ** 3), nu=12, nv=8)
+    for s, y in ((1, 0.55), (-1, 7.45)):
+        p.puff(1.1, y - 0.38, 1.0, 3.3, y + 0.38, 3.5, C, e=0.55, nu=16, nv=8)
+
+
+@piece("velvet", "velvetsofaBrass")
+def _(p):
+    p.box(0.75, 0.55, 0.72, 3.65, 7.45, 1.08, C, bevel=0.08)
+    for x in (0.95, 3.4):
+        for y in (0.85, 7.15):
+            p.lathe(x, y, [(0, 0), (0.12, 0), (0.2, 0.75), (0, 0.75)], C, n=10)
+
+
+@piece("velvet", "velvetsofaPillow")
+def _(p):
+    for y in (1.75, 6.25):
+        p.tube([(1.75, y - 0.55, 2.85), (1.75, y + 0.55, 2.85)], 0.42, C, n=14)
+
+
+@piece("velvet", "velvetchairSeat")
+def _(p):
+    p.lathe(2.1, 2.0, [(0, 1.0), (1.25, 1.0), (1.4, 1.3), (1.4, 2.0), (1.2, 2.4), (0, 2.5)], C, n=26)
+
+
+@piece("velvet", "velvetchairBack")
+def _(p):
+    channels(p, 2.1, 2.0, 1.45, 0.95, 4.5, pi * 0.42, pi * 1.58, 9, dip=1.3)
+
+
+@piece("velvet", "velvetchairBrass")
+def _(p):
+    p.lathe(2.1, 2.0, [(0, 0), (1.05, 0), (1.1, 0.1), (1.05, 0.2), (0.25, 0.3), (0.2, 0.75), (1.35, 0.8), (1.42, 0.92), (1.35, 1.05), (0, 1.05)], C, n=28)
+
+
+@piece("velvet", "velvetstoolSeat")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 2.9), (0.9, 2.9), (1.05, 3.05), (1.05, 3.35), (0.85, 3.55), (0, 3.6)], C, n=24)
+    n = 7
+    for k in range(n):
+        a = pi * 0.55 + pi * 0.9 * (k + 0.5) / n
+        x, y = 2 + 1.0 * cos(a), 2 + 1.0 * sin(a)
+        p.puff(x - 0.18, y - 0.26, 3.2, x + 0.18, y + 0.26, 4.7 - 0.5 * abs(2 * (k + 0.5) / n - 1) ** 2, C, e=0.6, rot=("Z", math.degrees(a)), nu=10, nv=7)
+
+
+@piece("velvet", "velvetstoolBrass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0), (0.95, 0), (1.0, 0.1), (0.9, 0.2), (0.14, 0.4), (0.12, 2.75), (0.85, 2.85), (0.92, 2.95), (0, 2.95)], C, n=24)
+    p.tube([(2 + 0.72 * cos(2 * pi * k / 20), 2 + 0.72 * sin(2 * pi * k / 20), 1.15) for k in range(21)], 0.07, C, n=6)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(2, 2, 1.15), (2 + 0.72 * cos(a), 2 + 0.72 * sin(a), 1.15)], 0.05, C, n=5)
+
+
+@piece("velvet", "velvettableTop")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 3.35), (1.55, 3.35), (1.62, 3.45), (1.62, 3.6), (1.55, 3.68), (0, 3.68)], C, n=32)
+
+
+@piece("velvet", "velvettableBrass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0), (1.0, 0), (1.05, 0.1), (0.95, 0.22), (0.3, 0.4), (0.16, 0.9), (0.16, 2.7), (0.5, 3.2), (1.5, 3.3), (1.7, 3.36), (1.7, 3.5), (1.55, 3.36), (0, 3.36)], C, n=32)
+    p.lathe(2.0, 2.0, [(0, 3.68), (0.36, 3.68), (0.38, 3.76), (0.1, 3.82), (0.08, 4.2), (0, 4.2)], C, n=16)
+
+
+@piece("velvet", "velvettableLamp")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.5, 4.15), (0.52, 4.2), (0.34, 4.85), (0.1, 5.05), (0, 5.05), (0, 4.95), (0.3, 4.8), (0.48, 4.15)], C, n=18)
+
+
+@piece("velvet", "velvetcoffeeTop")
+def _(p):
+    p.lathe(0, 0, [(0, 1.75), (1.5, 1.75), (1.56, 1.83), (1.56, 1.97), (1.5, 2.05), (0, 2.05)], C, n=32, matrix=Matrix.Translation((2, 4, 0)) @ Matrix.Diagonal((1, 1.9, 1, 1)))
+
+
+@piece("velvet", "velvetcoffeeBrass")
+def _(p):
+    for y in (2.4, 5.6):
+        for k in range(10):
+            a = 2 * pi * k / 10
+            p.tube([(2 + 0.72 * cos(a), y + 0.72 * sin(a), 0.1), (2 + 0.72 * cos(a), y + 0.72 * sin(a), 1.75)], 0.07, C, n=6)
+        p.lathe(2.0, y, [(0, 0), (0.85, 0), (0.85, 0.14), (0, 0.14)], C, n=22)
+
+
+@piece("velvet", "velvetcoffeeGlass")
+def _(p):
+    for x, y, h in ((1.8, 3.1, 0.8), (2.3, 3.5, 0.7), (1.9, 4.9, 0.75)):
+        p.lathe(x, y, [(0, 2.05), (0.17, 2.05), (0.24, 2.05 + h), (0, 2.05 + h)], C, n=12)
+
+
+@piece("velvet", "velvetcoffeeFlower")
+def _(p):
+    p.lathe(2.0, 4.2, [(0, 2.05), (0.2, 2.05), (0.3, 2.4), (0.14, 2.75), (0.2, 2.9), (0, 2.9)], C, n=14)
+    for k in range(7):
+        a = 2 * pi * k / 7
+        ball(p, 2 + 0.26 * cos(a), 4.2 + 0.26 * sin(a), 3.1, 0.2, nu=8, nv=6)
+    ball(p, 2, 4.2, 3.3, 0.24, nu=8, nv=6)
+
+
+# ---- floor lamp with a fringe
+
+@piece("velvet", "velvetlampBrass")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0), (0.95, 0), (1.0, 0.12), (0.8, 0.3), (0.2, 0.5), (0.1, 0.7), (0.1, 3.0), (0.2, 3.1), (0.1, 3.2), (0.09, 6.4), (0, 6.4)], C, n=22)
+    ball(p, 2, 2, 8.55, 0.17, nu=10, nv=6)
+    p.lathe(2.0, 2.0, [(1.52, 6.28), (1.6, 6.28), (1.6, 6.46), (1.52, 6.46)], C, n=28)
+
+
+@piece("velvet", "velvetlampShade")
+def _(p):
+    n, rows = 32, []
+    b = bmesh.new()
+    for t in (0, 0.25, 0.5, 0.75, 1.0):  # a scalloped bell
+        r = 0.35 + 1.2 * t ** 1.6
+        rows.append([b.verts.new((2 + r * (1 + 0.05 * cos(8 * 2 * pi * k / n)) * cos(2 * pi * k / n), 2 + r * (1 + 0.05 * cos(8 * 2 * pi * k / n)) * sin(2 * pi * k / n), 8.4 - 2.0 * t)) for k in range(n)])
+    for q0, q1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((q0[k], q1[k], q1[j], q0[j]))
+    b.faces.new(rows[0])
+    p._take(b, C)
+
+
+@piece("velvet", "velvetlampFringe")
+def _(p):
+    for k in range(40):
+        a = 2 * pi * k / 40
+        p.tube([(2 + 1.54 * cos(a), 2 + 1.54 * sin(a), 6.35), (2 + 1.54 * cos(a), 2 + 1.54 * sin(a), 5.75)], 0.05, C, n=4)
+
+
+@piece("velvet", "velvetlampGlow")
+def _(p):
+    ball(p, 2, 2, 6.75, 0.42, nu=14, nv=8)
+
+
+# ---- fan pattern rug (two by two)
+
+def fans(p):
+    for i in range(7):  # rows of fans, each row half a fan to the side
+        x0 = 0.42 + i * 1.02
+        for j in range(5 if i % 2 else 4):
+            y0 = 0.45 + (j + (0.0 if i % 2 else 0.5)) * 1.775
+            for r0, r1 in ((0.0, 0.2), (0.4, 0.5), (0.74, 0.86)):
+                n = 12
+                b = bmesh.new()
+                q = [[b.verts.new((x0 + r * sin(pi * k / n), min(7.6, max(0.4, y0 - r * cos(pi * k / n))), 0.16)) for k in range(n + 1)] for r in (r0, r1)]
+                for k in range(n):
+                    b.faces.new((q[0][k], q[1][k], q[1][k + 1], q[0][k + 1]))
+                p._take(b, C)
+
+
+@piece("velvet", "velvetrugBase")
+def _(p):
+    p.box(0.2, 0.2, 0.0, 7.8, 7.8, 0.12, C, bevel=0.03)
+
+
+@piece("velvet", "velvetrugGold")
+def _(p):
+    fans(p)
+    for a, b, c, d in ((0.2, 0.2, 7.8, 0.36), (0.2, 7.64, 7.8, 7.8), (0.2, 0.2, 0.36, 7.8), (7.64, 0.2, 7.8, 7.8)):
+        p.box(a, b, 0.1, c, d, 0.17, C, bevel=0)
+
+
+# ---- folding screen with scalloped tops (two tiles)
+
+def panels():
+    return [(0.35 + k * 1.83, 1.55 if k % 2 else 2.35, 2.35 if k % 2 else 1.55) for k in range(4)]
+
+
+def panel(p, y, xa, xb, w, pts, t0, t1):
+    ang = math.atan2(xb - xa, w)
+    m = Matrix.Translation((xa, y, 0)) @ Matrix.Rotation(-ang, 4, "Z")
+    b = bmesh.new()
+    f = [b.verts.new(m @ Vector((t1, yy, z))) for yy, z in pts]
+    g = [b.verts.new(m @ Vector((t0, yy, z))) for yy, z in pts]
+    b.faces.new(f)
+    b.faces.new(g[::-1])
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        b.faces.new((f[j], f[i], g[i], g[j]))
+    p._take(b, C)
+    for q in list(p.bm.faces)[-(len(pts) + 2):]:
+        q.smooth = False
+
+
+def fan_top(m, w, z):
+    n = 12
+    cy, r = w / 2, w / 2 - m
+    return [(w - m, 0.35 + m)] + [(cy + r * cos(pi * k / n), z + r * sin(pi * k / n)) for k in range(n + 1)] + [(m, 0.35 + m)]
+
+
+@piece("velvet", "velvetscreenFrame")
+def _(p):
+    for y, xa, xb in panels():
+        panel(p, y, xa, xb, 1.83, fan_top(0.03, 1.9, 6.0), -0.07, 0.07)
+        for yy, xx in ((y + 0.15, xa), (y + 1.7, xb)):
+            p.box(xx - 0.1, yy - 0.1, 0, xx + 0.1, yy + 0.1, 0.45, C, bevel=0.02)
+
+
+@piece("velvet", "velvetscreenCloth")
+def _(p):
+    for y, xa, xb in panels():
+        panel(p, y, xa, xb, 1.83, fan_top(0.2, 1.9, 6.0), -0.1, 0.1)
+
+
+@piece("velvet", "velvetscreenFan")
+def _(p):
+    for y, xa, xb in panels():
+        for k in range(7):
+            a = pi * (k + 0.5) / 7
+            d = 0.07
+            c = (0.95, 5.9)
+            e = (c[0] + 0.7 * cos(a), c[1] + 0.7 * sin(a))
+            nrm = (-sin(a) * d / 2, cos(a) * d / 2)
+            panel(p, y, xa, xb, 1.83, [(c[0] + nrm[0], c[1] + nrm[1]), (c[0] - nrm[0], c[1] - nrm[1]), (e[0] - nrm[0], e[1] - nrm[1]), (e[0] + nrm[0], e[1] + nrm[1])], -0.13, 0.13)
+
+
+# ---- juice cart
+
+@piece("velvet", "velvetcartBrass")
+def _(p):
+    posts(p, [(0.8, 0.8), (3.2, 0.8), (0.8, 3.2), (3.2, 3.2)], 0.5, 3.9, w=0.14, bevel=0.03)
+    for z in (1.2, 3.1):
+        p.lathe(2, 2, [(0, z - 0.24), (1.72, z - 0.24), (1.72, z), (0, z)], C, n=30)
+    for x, y in ((0.8, 0.8), (3.2, 0.8), (0.8, 3.2), (3.2, 3.2)):
+        spun(p, (x, y - 0.1, 0.34), (0, 1, 0), [(0, 0), (0.34, 0), (0.34, 0.2), (0, 0.2)], n=16)
+    p.tube([(0.8, 3.2, 3.85), (0.8, 3.75, 4.2), (3.2, 3.75, 4.2), (3.2, 3.2, 3.85)], 0.08, C, n=8)
+
+
+@piece("velvet", "velvetcartShelf")
+def _(p):
+    for z in (1.2, 3.1):
+        p.lathe(2, 2, [(0, z - 0.04), (1.62, z - 0.04), (1.62, z + 0.06), (0, z + 0.06)], C, n=30)
+
+
+def jugs(p, spots):
+    for x, y, z, s in spots:
+        p.lathe(x, y, [(0, z), (0.27 * s, z), (0.33 * s, z + 0.35 * s), (0.2 * s, z + 0.9 * s), (0.26 * s, z + 1.1 * s), (0, z + 1.1 * s)], C, n=14)
+
+
+@piece("velvet", "velvetcartOrange")
+def _(p):
+    jugs(p, [(1.5, 1.5, 3.16, 1.2), (2.6, 2.7, 1.26, 1.1)])
+
+
+@piece("velvet", "velvetcartBerry")
+def _(p):
+    jugs(p, [(2.5, 1.6, 3.16, 1.0), (1.4, 2.5, 1.26, 1.1)])
+
+
+@piece("velvet", "velvetcartFruit")
+def _(p):
+    p.lathe(2.0, 2.7, [(0, 3.16), (0.3, 3.16), (0.6, 3.5), (0.55, 3.52), (0.28, 3.24), (0, 3.24)], C, n=18)
+    for x, y, z in ((1.8, 2.6, 3.5), (2.2, 2.65, 3.5), (2.0, 2.95, 3.5), (2.0, 2.72, 3.75)):
+        ball(p, x, y, z, 0.22, nu=10, nv=7)
+
+
+# ---- parlour palm in a brass pot
+
+@piece("velvet", "velvetpalmPot")
+def _(p):
+    p.lathe(2, 2, [(0, 0.3), (0.7, 0.3), (1.0, 0.9), (1.02, 1.6), (0.85, 2.1), (0.98, 2.3), (0.8, 2.3), (0.7, 2.05), (0, 2.05)], C, n=24)
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.4
+        ball(p, 2 + 0.6 * cos(a), 2 + 0.6 * sin(a), 0.22, 0.22, nu=10, nv=6)
+
+
+@piece("velvet", "velvetpalmStem")
+def _(p):
+    for k in range(9):
+        a = 2 * pi * k / 9
+        r = 1.3 + 0.35 * (k % 3)
+        p.tube([(2 + 0.2 * cos(a), 2 + 0.2 * sin(a), 2.0), (2 + 0.45 * cos(a), 2 + 0.45 * sin(a), 4.4), (2 + r * 0.8 * cos(a), 2 + r * 0.8 * sin(a), 6.2 - 0.3 * (k % 3)), (2 + r * 1.3 * cos(a), 2 + r * 1.3 * sin(a), 6.2 - 0.5 * (k % 3))], 0.06, C, n=5)
+
+
+@piece("velvet", "velvetpalmLeaf")
+def _(p):
+    for k in range(9):
+        a = 2 * pi * k / 9
+        r = 1.3 + 0.35 * (k % 3)
+        p0 = Vector((2 + 0.45 * cos(a), 2 + 0.45 * sin(a), 4.4))
+        p1 = Vector((2 + r * 0.8 * cos(a), 2 + r * 0.8 * sin(a), 6.2 - 0.3 * (k % 3)))
+        p2 = Vector((2 + r * 1.3 * cos(a), 2 + r * 1.3 * sin(a), 6.2 - 0.5 * (k % 3)))
+        side = Vector((-sin(a), cos(a), 0))
+        for j in range(8):
+            t = j / 7
+            at = p0.lerp(p1, t * 1.6) if t < 0.625 else p1.lerp(p2, (t - 0.625) / 0.375)
+            out = Vector((cos(a), sin(a), 0.2)) * (0.5 + t)
+            for s in (-1, 1):
+                leaf(p, at, side * s + out, 1.05 - 0.35 * abs(t - 0.5), 0.2, bend=0.35)
+
+
+# ---- jukebox
+
+def juke_outline(m):
+    n = 16
+    r = 1.45 - m
+    return [(2 + r, 0.3 + m)] + [(2 + r * cos(pi * k / n), 4.2 + r * sin(pi * k / n)) for k in range(n + 1)] + [(2 - r, 0.3 + m)]
+
+
+@piece("velvet", "velvetjukeBody")
+def _(p):
+    slab(p, juke_outline(0.0), 0.4, 2.6)
+    p.box(0.3, 0.45, 0, 2.8, 3.55, 0.5, C, bevel=0.08)
+
+
+@piece("velvet", "velvetjukeTube")
+def _(p):
+    n = 18
+    for r in (1.22,):
+        pts = [(2.68, 2 - r, 0.7)] + [(2.68, 2 - r * cos(pi * k / n), 4.2 + r * sin(pi * k / n)) for k in range(n + 1)] + [(2.68, 2 + r, 0.7)]
+        p.tube(pts, 0.14, C, n=8)
+
+
+@piece("velvet", "velvetjukeGold")
+def _(p):
+    for k in range(5):
+        y = 1.3 + k * 0.35
+        p.box(2.58, y - 0.06, 0.8, 2.72, y + 0.06, 2.3, C, bevel=0.02)
+    p.box(2.55, 1.0, 2.45, 2.95, 3.0, 2.75, C, bevel=0.06)
+    for k in range(6):
+        p.box(2.9, 1.15 + k * 0.3, 2.55, 3.0, 1.35 + k * 0.3, 2.7, C, bevel=0.02)
+
+
+@piece("velvet", "velvetjukeGlass")
+def _(p):
+    n = 14
+    r = 0.95
+    slab(p, [(2 + r, 3.0)] + [(2 + r * cos(pi * k / n), 4.2 + r * sin(pi * k / n)) for k in range(n + 1)] + [(2 - r, 3.0)], 2.55, 2.64)
+
+
+@piece("velvet", "velvetjukeDisc")
+def _(p):
+    spun(p, (2.62, 2.0, 4.1), (1, 0, 0), [(0, 0), (0.72, 0), (0.72, 0.06), (0, 0.06)], n=26)
+
+
+@piece("velvet", "velvetjukeLabel")
+def _(p):
+    spun(p, (2.68, 2.0, 4.1), (1, 0, 0), [(0, 0), (0.26, 0), (0.26, 0.04), (0, 0.04)], n=16)
+    for k in range(4):
+        p.box(2.62, 1.2 + k * 0.42, 3.05, 2.7, 1.52 + k * 0.42, 3.2, C, bevel=0)

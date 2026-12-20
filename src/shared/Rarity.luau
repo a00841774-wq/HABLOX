@@ -77,6 +77,8 @@ local OF: { [string]: string } = {
 	terracesofa = "uncommon", terracearmchair = "uncommon", terracecoffee = "uncommon", terracetree = "uncommon", terraceparasol = "rare", terracescreen = "rare", terracehammock = "epic",
 	-- Architecture (half wall, railing and old column are Common).
 	archcolumn = "uncommon", archway = "uncommon", archbrick = "uncommon", archglass = "uncommon", archwindow = "rare", archniche = "rare", archstage = "rare", archflower = "epic", archfire = "epic", archstair = "epic", archstain = "legendary",
+	-- Velvet Lounge (stool, lamp table and palm are Common).
+	velvetchair = "uncommon", velvetcoffee = "uncommon", velvetlamp = "uncommon", velvetrug = "uncommon", velvetsofa = "rare", velvetcart = "rare", velvetscreen = "rare", velvetjuke = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

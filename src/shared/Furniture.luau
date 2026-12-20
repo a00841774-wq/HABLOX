@@ -2732,8 +2732,8 @@ end
 do
 	local STONE, WHITE, GOLD, OAK, BRICK, IRON, FLAME = 0xf0e8da, 0xfffaf0, 0xd9b25a, 0x8a5232, 0xb0553c, 0x2a2a30, 0xe89a30
 	local THROUGH = { walkable = true } -- you walk through it
-	styled("archcolumn", "Marble Column", "decor", 1, 1, 46, 1, { { "archcolumnShaft", STONE, "SmoothPlastic" }, { "archcolumnTrim", WHITE, "SmoothPlastic" } })
-	styled("archruin", "Old Column", "decor", 1, 1, 22, 0, { { "archruinStone", 0xd8cfbc, "SmoothPlastic" }, { "archruinIvy", 0x4f8a4a, "SmoothPlastic" } })
+	styled("archcolumn", "Marble Column", "decor", 1, 1, 46, 1, { { "archcolumnRibs", STONE, "SmoothPlastic" }, { "archcolumnGroove", 0xb8a890, "SmoothPlastic" }, { "archcolumnTrim", WHITE, "SmoothPlastic" } })
+	styled("archruin", "Old Column", "decor", 1, 1, 22, 0, { { "archruinRibs", 0xe4dccb, "SmoothPlastic" }, { "archruinGroove", 0xa89a82, "SmoothPlastic" }, { "archruinBase", 0xcfc4ae, "SmoothPlastic" }, { "archruinIvy", 0x4f8a4a, "SmoothPlastic" } })
 	styled("archway", "White Archway", "decor", 1, 2, 48, 1, { { "archwayWall", 0xf0d9c0, "SmoothPlastic" }, { "archwayTrim", WHITE, "SmoothPlastic" } }, THROUGH)
 	styled("archbrick", "Brick Archway", "decor", 1, 2, 46, 2, {
 		{ "archbrickMortar", 0xd8ccb8, "SmoothPlastic" }, { "archbrickBricks", BRICK, "SmoothPlastic" }, { "archbrickIron", IRON, "SmoothPlastic" }, { "archbrickGlow", FLAME, "Neon" },
@@ -2753,7 +2753,7 @@ do
 		{ "archstainWaveA", 0x2468a8, "Neon" }, { "archstainWaveB", 0x3a98a8, "Neon" },
 	})
 	styled("archfire", "Grand Fireplace", "decor", 1, 2, 48, 1, {
-		{ "archfireStone", STONE, "SmoothPlastic" }, { "archfireDark", IRON, "SmoothPlastic" }, { "archfireLogs", OAK, "Wood" },
+		{ "archfireStone", 0xe2d6c2, "SmoothPlastic" }, { "archfirePanels", 0xfffaf0, "SmoothPlastic" }, { "archfireDark", IRON, "SmoothPlastic" }, { "archfireLogs", OAK, "Wood" },
 		{ "archfireFlameA", 0xe8702a, "Neon", "on twinkle" }, { "archfireFlameB", 0xe8b040, "Neon", "on twinkle" },
 		{ "archfireFrame", GOLD, "Metal" }, { "archfirePicture", 0x9ad0e8, "SmoothPlastic" }, { "archfireHills", 0x5a9a5a, "SmoothPlastic" }, { "archfireCandle", WHITE, "SmoothPlastic" },
 	}, { toggle = true, use = "toggle", useLabel = "Light" })
@@ -2764,6 +2764,36 @@ do
 	styled("archniche", "Statue Niche", "decor", 1, 1, 41, 1, {
 		{ "archnicheWall", 0xd9c4a4, "SmoothPlastic" }, { "archnicheTrim", WHITE, "SmoothPlastic" }, { "archnicheBack", 0x8a6a5a, "SmoothPlastic" }, { "archnicheBust", WHITE, "SmoothPlastic" },
 	})
+end
+
+-- Velvet Lounge (tools/blender/more_sets.py): channelled velvet, brass and dark marble.
+do
+	local EMERALD, FOREST, BRASS, MARBLE, ROSE, BLUSH = 0x2f8a66, 0x1f6b4f, 0xd9b25a, 0x2c2c38, 0xc97860, 0xe09a80
+	styled("velvetsofa", "Velvet Shell Sofa", "seats", 1, 2, 27, 2, {
+		{ "velvetsofaSeat", BLUSH, "Fabric" }, { "velvetsofaBack", ROSE, "Fabric" }, { "velvetsofaBrass", BRASS, "SmoothPlastic" }, { "velvetsofaPillow", EMERALD, "Fabric" },
+	}, sofaSeat(12, 0.5))
+	styled("velvetchair", "Velvet Shell Chair", "seats", 1, 1, 22, 2, {
+		{ "velvetchairSeat", BLUSH, "Fabric" }, { "velvetchairBack", ROSE, "Fabric" }, { "velvetchairBrass", BRASS, "SmoothPlastic" },
+	}, sofaSeat(12, 0.3))
+	styled("velvetstool", "Counter Stool", "seats", 1, 1, 23, 1, { { "velvetstoolSeat", EMERALD, "Fabric" }, { "velvetstoolBrass", BRASS, "SmoothPlastic" } }, sofaSeat(17, 0.2))
+	styled("velvettable", "Marble Lamp Table", "tables", 1, 1, 25, 1, {
+		{ "velvettableTop", MARBLE, "SmoothPlastic" }, { "velvettableBrass", BRASS, "SmoothPlastic" }, { "velvettableLamp", 0xe8b870, "Neon" },
+	})
+	styled("velvetcoffee", "Marble Coffee Table", "tables", 1, 2, 17, 1, {
+		{ "velvetcoffeeTop", MARBLE, "SmoothPlastic" }, { "velvetcoffeeBrass", BRASS, "SmoothPlastic" }, { "velvetcoffeeGlass", 0xff9a40, "SmoothPlastic" }, { "velvetcoffeeFlower", 0xf0a0b0, "SmoothPlastic" },
+	})
+	styled("velvetlamp", "Fringe Lamp", "lights", 1, 1, 43, 2, {
+		{ "velvetlampBrass", BRASS, "SmoothPlastic" }, { "velvetlampShade", ROSE, "Fabric" }, { "velvetlampFringe", 0xf0d090, "Fabric" }, { "velvetlampGlow", 0xe8c080, "Neon" },
+	})
+	styled("velvetrug", "Golden Fan Rug", "decor", 2, 2, 1, 1, { { "velvetrugBase", 0x17503c, "Fabric" }, { "velvetrugGold", BRASS, "SmoothPlastic" } }, { walkable = true, top = 1 })
+	styled("velvetscreen", "Golden Fan Screen", "decor", 1, 2, 36, 2, { { "velvetscreenFrame", BRASS, "SmoothPlastic" }, { "velvetscreenCloth", FOREST, "Fabric" }, { "velvetscreenFan", 0xf0d080, "SmoothPlastic" } })
+	styled("velvetcart", "Juice Cart", "tables", 1, 1, 24, 2, {
+		{ "velvetcartBrass", BRASS, "SmoothPlastic" }, { "velvetcartShelf", MARBLE, "SmoothPlastic" }, { "velvetcartOrange", 0xff9a30, "SmoothPlastic" }, { "velvetcartBerry", 0xc03a70, "SmoothPlastic" }, { "velvetcartFruit", 0xf0c030, "SmoothPlastic" },
+	})
+	styled("velvetpalm", "Parlour Palm", "decor", 1, 1, 33, 1, { { "velvetpalmPot", BRASS, "SmoothPlastic" }, { "velvetpalmStem", 0x5a7a3a, "SmoothPlastic" }, { "velvetpalmLeaf", 0x3f8a4f, "SmoothPlastic", "sway" } })
+	styled("velvetjuke", "Jukebox", "party", 1, 1, 28, 1, {
+		{ "velvetjukeBody", 0x8a3a2a, "Wood" }, { "velvetjukeTube", 0xe89a30, "Neon", "on twinkle" }, { "velvetjukeGold", BRASS, "SmoothPlastic" }, { "velvetjukeGlass", 0xffe8b8, "SmoothPlastic" }, { "velvetjukeDisc", MARBLE, "SmoothPlastic" }, { "velvetjukeLabel", 0xe04a4a, "SmoothPlastic" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
 end
 
 -- Remakes ---------------------------------------------------------------------
