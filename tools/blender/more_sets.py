@@ -3652,3 +3652,490 @@ def _(p):
 @piece("museum", "museumlampBulb")
 def _(p):
     ball(p, 3.1, 2, 6.55, 0.33, nu=14, nv=9)
+
+
+# ================================================================== DINER
+# An old roadside diner: red vinyl, chrome edges, milkshakes and neon.
+
+def chrome_edge(p, x0, y0, x1, y1, z0, z1, rings=3):
+    """A ribbed metal band round a table top."""
+    h = (z1 - z0) / rings
+    for k in range(rings):
+        p.box(x0 - 0.06, y0 - 0.06, z0 + k * h + 0.02, x1 + 0.06, y1 + 0.06, z0 + (k + 1) * h - 0.02, C, bevel=0.03)
+
+
+def burger(p, x, y, z, part):
+    if part == "bun":
+        p.lathe(x, y, [(0, z), (0.36, z), (0.4, z + 0.08), (0.38, z + 0.15), (0, z + 0.15)], C, n=16)
+        p.lathe(x, y, [(0, z + 0.33), (0.41, z + 0.33), (0.41, z + 0.42), (0.3, z + 0.6), (0.13, z + 0.68), (0, z + 0.69)], C, n=16)
+    elif part == "meat":
+        p.lathe(x, y, [(0, z + 0.15), (0.42, z + 0.15), (0.42, z + 0.26), (0, z + 0.26)], C, n=16)
+    else:
+        p.lathe(x, y, [(0, z + 0.26), (0.47, z + 0.26), (0.45, z + 0.34), (0, z + 0.34)], C, n=9)
+
+
+def shake(p, x, y, z, s, part):
+    """A tall milkshake glass: s is its size."""
+    def at(prof, n=16):
+        p.lathe(x, y, [(r * s, z + h * s) for r, h in prof], C, n=n)
+    if part == "glass":
+        at([(0, 0), (0.3, 0), (0.3, 0.06), (0.1, 0.12), (0.1, 0.22), (0.24, 0.34), (0.4, 1.3), (0.34, 1.3), (0.2, 0.4), (0, 0.36)])
+    elif part == "milk":
+        at([(0, 0.3), (0.21, 0.34), (0.37, 1.26), (0, 1.26)])
+    elif part == "cream":
+        at([(0, 1.22), (0.39, 1.24), (0.44, 1.36), (0.34, 1.48), (0.36, 1.56), (0.24, 1.68), (0.22, 1.76), (0.05, 1.95), (0, 1.95)])
+    elif part == "cherry":
+        ball(p, x, y, z + 2.02 * s, 0.15 * s, nu=12, nv=8)
+        p.tube([(x, y, z + 2.1 * s), (x + 0.04 * s, y + 0.1 * s, z + 2.42 * s)], 0.025 * s, C, n=5)
+    else:
+        p.tube([(x + 0.1 * s, y - 0.12 * s, z + 1.2 * s), (x + 0.22 * s, y - 0.42 * s, z + 2.5 * s)], 0.06 * s, C, n=7)
+
+
+# ---- a booth for two
+
+@piece("diner", "dinerboothRed")
+def _(p):
+    p.puff(0.95, 0.5, 1.25, 3.75, 7.5, 2.45, C, e=0.25)
+    for k in range(9):  # upright rolls down the back
+        y = 0.55 + k * 6.9 / 9
+        p.puff(0.35, y, 1.3, 1.15, y + 0.76, 5.0, C, e=0.5, nu=12, nv=8)
+
+
+@piece("diner", "dinerboothWhite")
+def _(p):
+    p.puff(0.25, 0.4, 4.75, 1.25, 7.6, 5.4, C, e=0.45)
+    p.puff(3.2, 0.45, 1.55, 3.84, 7.55, 2.1, C, e=0.3)
+
+
+@piece("diner", "dinerboothChrome")
+def _(p):
+    p.box(0.3, 0.45, 0, 3.6, 7.55, 1.3, C, bevel=0.06)
+    for y in (0.3, 7.5):
+        p.box(0.2, y, 0, 3.75, y + 0.2, 2.2, C, bevel=0.08)
+        p.box(0.2, y, 0, 1.2, y + 0.2, 5.0, C, bevel=0.08)
+    for z in (0.35, 0.65, 0.95):
+        p.box(3.58, 0.5, z, 3.68, 7.5, z + 0.16, C, bevel=0.03)
+
+
+# ---- counter stool
+
+@piece("diner", "dinerstoolChrome")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.15, 0.12), (0.9, 0.28), (0.3, 0.45), (0.2, 0.7), (0.2, 2.3), (0.5, 2.55), (0, 2.55)], C, n=26)
+    for z in (2.5, 2.66, 2.82):
+        ring(p, 2, 2, z, 1.2, 0.08, n=28, m=6)
+    ring(p, 2, 2, 1.0, 0.75, 0.07, n=22, m=6)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(2, 2, 1.0), (2 + 0.75 * cos(a), 2 + 0.75 * sin(a), 1.0)], 0.06, C, n=6)
+
+
+@piece("diner", "dinerstoolRed")
+def _(p):
+    p.lathe(2, 2, [(0, 2.5), (1.18, 2.5), (1.22, 2.9), (1.1, 3.12), (0.6, 3.2), (0, 3.2)], C, n=28)
+
+
+# ---- table with lunch on it
+
+@piece("diner", "dinertableTop")
+def _(p):
+    p.box(0.45, 0.45, 3.35, 3.55, 7.55, 3.62, C, bevel=0.1)
+
+
+@piece("diner", "dinertableChrome")
+def _(p):
+    chrome_edge(p, 0.42, 0.42, 3.58, 7.58, 3.2, 3.5)
+    for y in (2.0, 6.0):
+        p.lathe(2, y, [(0, 0), (1.1, 0), (1.1, 0.12), (0.4, 0.35), (0.2, 0.6), (0.2, 3.0), (0.7, 3.2), (0, 3.2)], C, n=22)
+    p.box(1.65, 3.8, 3.6, 2.35, 4.2, 4.15, C, bevel=0.04)  # napkin holder
+
+
+@piece("diner", "dinertablePlate")
+def _(p):
+    for x, y in ((2.6, 2.1), (1.5, 6.0)):
+        p.lathe(x, y, [(0, 3.62), (0.45, 3.62), (0.72, 3.74), (0.68, 3.78), (0.42, 3.68), (0, 3.68)], C, n=22)
+    shake(p, 1.35, 2.5, 3.62, 0.62, "cream")
+    shake(p, 2.7, 5.4, 3.62, 0.62, "cream")
+    p.box(1.75, 3.7, 4.1, 2.25, 4.3, 4.2, C, bevel=0.02)
+
+
+@piece("diner", "dinertableBun")
+def _(p):
+    burger(p, 2.6, 2.0, 3.68, "bun")
+    burger(p, 1.5, 6.1, 3.68, "bun")
+
+
+@piece("diner", "dinertableMeat")
+def _(p):
+    burger(p, 2.6, 2.0, 3.68, "meat")
+    burger(p, 1.5, 6.1, 3.68, "meat")
+    shake(p, 2.7, 5.4, 3.62, 0.62, "milk")
+
+
+@piece("diner", "dinertableLettuce")
+def _(p):
+    burger(p, 2.6, 2.0, 3.68, "leaf")
+    burger(p, 1.5, 6.1, 3.68, "leaf")
+
+
+@piece("diner", "dinertableRed")
+def _(p):
+    shake(p, 1.35, 2.5, 3.62, 0.62, "milk")
+    shake(p, 1.35, 2.5, 3.62, 0.62, "cherry")
+    shake(p, 2.7, 5.4, 3.62, 0.62, "cherry")
+    p.lathe(2.0, 4.55, [(0, 3.62), (0.16, 3.62), (0.18, 4.05), (0.05, 4.3), (0, 4.45)], C, n=12)  # ketchup
+
+
+# ---- the counter with a cake dome
+
+@piece("diner", "dinercounterRed")
+def _(p):
+    p.box(0.7, 0.15, 0.4, 3.2, 7.85, 3.6, C, bevel=0.04)
+
+
+@piece("diner", "dinercounterChrome")
+def _(p):
+    for k in range(13):  # upright ribs
+        y = 0.35 + k * 0.6
+        p.box(3.16, y, 0.4, 3.34, y + 0.26, 3.5, C, bevel=0.05)
+    p.box(0.75, 0.2, 0, 3.1, 7.8, 0.42, C, bevel=0.03)
+    chrome_edge(p, 0.45, 0.05, 3.75, 7.95, 3.55, 3.9)
+    p.tube([(3.75, 0.4, 0.75), (3.75, 7.6, 0.75)], 0.11, C, n=8)
+    for y in (0.7, 4.0, 7.3):
+        p.tube([(3.2, y, 0.75), (3.75, y, 0.75)], 0.07, C, n=6)
+    p.lathe(2.0, 2.0, [(0, 3.98), (0.5, 3.98), (0.12, 4.12), (0.12, 4.4), (0.95, 4.5), (0.95, 4.58), (0, 4.58)], C, n=24)
+
+
+@piece("diner", "dinercounterTop")
+def _(p):
+    p.box(0.45, 0.05, 3.88, 3.75, 7.95, 4.02, C, bevel=0.06)
+    p.lathe(2.0, 2.0, [(0, 5.15), (0.74, 5.15), (0.76, 5.3), (0.6, 5.36), (0, 5.38)], C, n=24)
+    for k in range(3):  # coffee cups
+        p.lathe(2.6, 4.6 + k * 0.95, [(0, 4.02), (0.2, 4.02), (0.3, 4.42), (0.25, 4.42), (0.17, 4.1), (0, 4.1)], C, n=14)
+
+
+@piece("diner", "dinercounterCake")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 4.58), (0.74, 4.58), (0.74, 5.16), (0, 5.16)], C, n=24)
+
+
+@piece("diner", "dinercounterCherry")
+def _(p):
+    for k in range(6):
+        a = 2 * pi * k / 6
+        ball(p, 2 + 0.5 * cos(a), 2 + 0.5 * sin(a), 5.44, 0.12, nu=9, nv=6)
+
+
+@piece("diner", "dinercounterDome")
+def _(p):
+    p.lathe(2.0, 2.0, [(0.92, 4.58), (0.92, 5.4), (0.75, 5.75), (0.4, 5.95), (0.12, 6.0), (0.12, 6.15), (0, 6.2)], C, n=26)
+
+
+# ---- a soda fountain machine
+
+@piece("diner", "dinerfountainRed")
+def _(p):
+    p.box(0.7, 0.5, 0, 3.0, 3.5, 2.9, C, bevel=0.2)
+    p.box(0.7, 0.5, 4.0, 2.9, 3.5, 6.4, C, bevel=0.35)
+
+
+@piece("diner", "dinerfountainChrome")
+def _(p):
+    p.box(0.6, 0.4, 2.85, 3.4, 3.6, 3.15, C, bevel=0.08)
+    p.box(0.8, 0.7, 3.1, 1.3, 3.3, 4.1, C, bevel=0.05)
+    for y in (1.1, 2.0, 2.9):
+        p.tube([(2.85, y, 4.55), (3.2, y, 4.5), (3.22, y, 4.1)], 0.09, C, n=7)
+        p.tube([(3.0, y, 4.6), (3.15, y, 5.05)], 0.05, C, n=6)
+    p.box(0.6, 0.4, 0, 3.1, 3.6, 0.25, C, bevel=0.05)
+    for z in (6.0, 6.2):
+        p.box(0.68, 0.48, z, 2.95, 3.52, z + 0.08, C, bevel=0.03)
+
+
+@piece("diner", "dinerfountainWhite")
+def _(p):
+    p.box(2.88, 0.8, 4.95, 2.98, 3.2, 5.85, C, bevel=0.1)
+    for y in (1.1, 2.0, 2.9):
+        p.lathe(3.0, y, [(0, 3.15), (0.2, 3.15), (0.28, 3.75), (0.24, 3.75), (0.17, 3.2), (0, 3.2)], C, n=14)
+
+
+@piece("diner", "dinerfountainTaps")
+def _(p):
+    for y in (1.1, 2.0, 2.9):
+        ball(p, 3.17, y, 5.14, 0.15, nu=10, nv=7)
+    for k in range(3):  # bubbles on its badge
+        ball(p, 2.98, 1.35 + k * 0.65, 5.32 + (k % 2) * 0.22, 0.16, nu=10, nv=7)
+
+
+# ---- giant milkshake
+
+@piece("diner", "dinershakeGlass")
+def _(p):
+    shake(p, 2, 2, 0, 3.4, "glass")
+
+
+@piece("diner", "dinershakeMilk")
+def _(p):
+    shake(p, 2, 2, 0, 3.4, "milk")
+
+
+@piece("diner", "dinershakeCream")
+def _(p):
+    shake(p, 2, 2, 0, 3.4, "cream")
+
+
+@piece("diner", "dinershakeCherry")
+def _(p):
+    shake(p, 2, 2, 0, 3.4, "cherry")
+
+
+@piece("diner", "dinershakeStraw")
+def _(p):
+    shake(p, 2, 2, 0, 3.4, "straw")
+
+
+@piece("diner", "dinershakeSprinkle")
+def _(p):
+    rnd = random.Random(5)
+    for k in range(26):
+        a, t = rnd.random() * 2 * pi, rnd.random()
+        r, z = (1.5 - 0.75 * t), 4.45 + 1.3 * t
+        c = Vector((2 + r * cos(a), 2 + r * sin(a), z))
+        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.3, 0.6))).normalized() * 0.16
+        p.tube([tuple(c - d), tuple(c + d)], 0.06, C, n=5)
+
+
+# ---- gumball machine
+
+GUM = [[], [], [], []]
+_rnd = random.Random(12)
+for _k in range(95):
+    while True:
+        _q = Vector((_rnd.uniform(-1, 1), _rnd.uniform(-1, 1), _rnd.uniform(-1, 0.45)))
+        if 0.62 < _q.length < 0.9:
+            break
+    GUM[_k % 4].append((2 + _q.x * 1.18, 2 + _q.y * 1.18, 4.85 + _q.z * 1.18))
+
+
+def gum(p, k):
+    for x, y, z in GUM[k]:
+        ball(p, x, y, z, 0.2, nu=8, nv=5)
+
+
+for _i, _n in enumerate("ABCD"):
+    piece("diner", "dinergum" + _n)(lambda p, _i=_i: gum(p, _i))
+
+
+@piece("diner", "dinergumRed")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.15, 0.2), (0.6, 0.45), (0.35, 0.8), (0.35, 1.9), (0.75, 2.2), (1.0, 2.3), (1.1, 3.6), (0, 3.6)], C, n=24)
+    p.lathe(2, 2, [(0.85, 5.85), (0.85, 6.05), (0.6, 6.3), (0.16, 6.4), (0.16, 6.6), (0, 6.65)], C, n=24)
+
+
+@piece("diner", "dinergumChrome")
+def _(p):
+    ring(p, 2, 2, 3.65, 1.08, 0.1, n=26, m=6)
+    spun(p, (3.02, 2, 2.95), (1, 0, 0), [(0, 0), (0.36, 0), (0.36, 0.12), (0.12, 0.14), (0.12, 0.28), (0, 0.28)], n=18)
+    p.box(3.2, 1.72, 2.88, 3.34, 2.28, 3.02, C, bevel=0.03)
+    p.box(2.85, 1.65, 2.28, 3.3, 2.35, 2.5, C, bevel=0.05)
+
+
+@piece("diner", "dinergumGlass")
+def _(p):
+    p.lathe(2, 2, [(1.0, 3.6), (1.22, 4.0), (1.36, 4.6), (1.32, 5.15), (1.1, 5.65), (0.85, 5.9)], C, n=28)
+
+
+# ---- EAT sign on a pole, with an arrow of bulbs
+
+@piece("diner", "dinersignRed")
+def _(p):
+    b = [(0.5, 5.0), (3.2, 5.0), (3.2, 8.6), (0.5, 8.6)]
+    slab(p, b, 1.75, 2.25)
+    slab(p, [(0.35, 8.6), (3.4, 8.6), (3.9, 9.3), (0.9, 9.3)], 1.7, 2.3)
+
+
+@piece("diner", "dinersignYellow")
+def _(p):
+    # the arrow that curls over the top and points down at the door
+    pts = [(3.35, 9.1), (3.85, 9.1), (3.85, 5.0), (4.2, 5.0), (3.6, 4.1), (3.0, 5.0), (3.35, 5.0)]
+    slab(p, pts, 1.8, 2.2)
+
+
+@piece("diner", "dinersignLetters")
+def _(p):
+    rows = {"E": ["111", "1..", "11.", "1..", "111"], "A": [".1.", "1.1", "111", "1.1", "1.1"], "T": ["111", ".1.", ".1.", ".1.", ".1."]}
+    # one word down the board, one letter a line (read from the front)
+    for i, ch in enumerate("EAT"):
+        for r, line in enumerate(rows[ch]):
+            for c, on in enumerate(line):
+                if on == "1":
+                    y = 2.45 - c * 0.5
+                    z = 8.35 - i * 1.16 - r * 0.17
+                    p.box(2.25, y - 0.22, z - 0.17, 2.36, y + 0.28, z, C, bevel=0.0)
+
+
+@piece("diner", "dinersignBulbs")
+def _(p):
+    for z in [5.3 + k * 0.55 for k in range(7)]:
+        ball(p, 2.24, 3.6, z, 0.13, nu=8, nv=6)
+    for y in (0.95, 1.5, 2.05, 2.6, 3.15):
+        ball(p, 2.34, y, 8.95, 0.13, nu=8, nv=6)
+    ball(p, 2.24, 3.6, 4.6, 0.13, nu=8, nv=6)
+
+
+@piece("diner", "dinersignPole")
+def _(p):
+    p.lathe(2, 1.85, [(0, 0), (1.2, 0), (1.2, 0.15), (0.5, 0.4), (0.2, 0.6), (0.2, 5.1), (0, 5.1)], C, n=22)
+
+
+# ---- jukebox-red soda fridge with bottles
+
+@piece("diner", "dinerfridgeRed")
+def _(p):
+    p.box(0.5, 0.35, 0.3, 3.1, 0.7, 7.6, C, bevel=0.12)
+    p.box(0.5, 3.3, 0.3, 3.1, 3.65, 7.6, C, bevel=0.12)
+    p.box(0.5, 0.35, 0.3, 0.9, 3.65, 7.6, C, bevel=0.1)
+    p.box(0.5, 0.35, 6.4, 3.1, 3.65, 7.7, C, bevel=0.3)
+    p.box(0.5, 0.35, 0.2, 3.1, 3.65, 1.2, C, bevel=0.12)
+
+
+@piece("diner", "dinerfridgeChrome")
+def _(p):
+    for z in (2.75, 4.2, 5.6):
+        p.box(0.9, 0.7, z, 2.85, 3.3, z + 0.1, C, bevel=0.02)
+    for a, b, c, d in ((0.62, 1.15, 3.38, 1.32), (0.62, 6.25, 3.38, 6.42), (0.62, 1.15, 0.8, 6.42), (3.2, 1.15, 3.38, 6.42)):
+        p.box(3.06, a, b, 3.2, c, d, C, bevel=0.04)
+    p.tube([(3.2, 0.95, 3.2), (3.42, 0.95, 3.3), (3.42, 0.95, 4.4), (3.2, 0.95, 4.5)], 0.07, C, n=7)
+    p.box(0.7, 0.5, 0, 2.9, 3.5, 0.25, C, bevel=0.02)
+
+
+@piece("diner", "dinerfridgeLight")
+def _(p):
+    p.box(0.9, 0.7, 1.2, 0.98, 3.3, 6.4, C, bevel=0)
+    p.box(3.08, 0.8, 6.65, 3.16, 3.2, 7.35, C, bevel=0.12)
+
+
+def bottle(p, x, y, z):
+    p.lathe(x, y, [(0, z), (0.21, z), (0.22, z + 0.5), (0.18, z + 0.62), (0.09, z + 0.82), (0.09, z + 1.02), (0, z + 1.02)], C, n=10)
+
+
+for _i, _n in enumerate("ABC"):
+    @piece("diner", "dinerfridgeSoda" + _n)
+    def _(p, _i=_i):
+        for r, z in enumerate((1.2, 2.85, 4.3)):
+            for c in range(5):
+                if (c + r) % 3 == _i:
+                    bottle(p, 2.3, 0.98 + c * 0.51, z)
+                    bottle(p, 1.6, 0.98 + c * 0.51, z)
+
+
+# ---- the sofa made from an old car's tail
+
+@piece("diner", "dinercarPaint")
+def _(p):
+    # the tail of the car, with a fin on each side
+    p.puff(0.2, 0.5, 0.7, 1.9, 7.5, 3.4, C, e=0.25)
+    for y0, y1 in ((0.2, 1.05), (6.95, 7.8)):
+        p.puff(0.2, y0, 0.6, 3.8, y1, 2.7, C, e=0.25)
+        m = (y0 + y1) / 2
+        b = bmesh.new()
+        prof = [(0.05, 2.3), (3.7, 2.3), (3.5, 2.75), (1.6, 3.5), (0.0, 5.1)]
+        l = [b.verts.new((x, m - 0.3 * (1 if z < 3 else 0.45), z)) for x, z in prof]
+        r = [b.verts.new((x, m + 0.3 * (1 if z < 3 else 0.45), z)) for x, z in prof]
+        b.faces.new(l)
+        b.faces.new(r[::-1])
+        for i in range(5):
+            j = (i + 1) % 5
+            b.faces.new((l[j], l[i], r[i], r[j]))
+        p._take(b, C)
+
+
+@piece("diner", "dinercarSeat")
+def _(p):
+    p.puff(1.2, 1.1, 1.2, 3.85, 6.9, 2.45, C, e=0.3)
+    for k in range(7):
+        y = 1.12 + k * 5.76 / 7
+        p.puff(1.05, y, 2.0, 1.95, y + 0.82, 4.5, C, e=0.5, nu=12, nv=8)
+
+
+@piece("diner", "dinercarChrome")
+def _(p):
+    p.puff(3.5, 0.1, 0.55, 4.0, 7.9, 1.15, C, e=0.4)
+    p.puff(0.0, 0.4, 0.6, 0.35, 7.6, 1.2, C, e=0.4)
+    for y in (0.16, 7.72):
+        p.box(0.4, y, 2.0, 3.5, y + 0.12, 2.18, C, bevel=0.04)
+    for y in (0.62, 7.38):
+        spun(p, (1.1, y + (-0.38 if y < 4 else 0.38), 0.85), (0, -1 if y < 4 else 1, 0), [(0, 0), (0.42, 0), (0.4, 0.12), (0.15, 0.2), (0, 0.22)], n=18)
+
+
+@piece("diner", "dinercarTyre")
+def _(p):
+    for y in (0.35, 7.65):
+        spun(p, (1.1, y, 0.85), (0, 1, 0), [(0, -0.28), (0.8, -0.28), (0.85, -0.15), (0.85, 0.15), (0.8, 0.28), (0, 0.28)], n=24)
+
+
+@piece("diner", "dinercarLight")
+def _(p):
+    for y in (0.62, 7.38):
+        for z in (3.1, 3.7):
+            spun(p, (3.15 - (z - 3.1) * 1.9, y, z - 0.05), (1, 0, 0.6), [(0.24, 0), (0.22, 0.12), (0, 0.5), (0, 0)], n=14)
+        spun(p, (3.72, y, 1.75), (1, 0, 0), [(0, 0), (0.32, 0), (0.3, 0.14), (0, 0.22)], n=18)
+
+
+# ---- checkerboard rug
+
+@piece("diner", "dinerrugRed")
+def _(p):
+    flat_disc(p, 4, 4, 3.85, 0, 0.1, 56)
+
+
+@piece("diner", "dinerrugWhite")
+def _(p):
+    p.lathe(4, 4, [(3.2, 0.08), (3.5, 0.08), (3.5, 0.14), (3.2, 0.14), (3.2, 0.08)], C, n=56)
+    b = bmesh.new()
+    flat_disc(p, 4, 4, 3.05, 0.05, 0.12, 48)
+    b.free()
+
+
+@piece("diner", "dinerrugBlack")
+def _(p):
+    s = 0.76
+    for i in range(-4, 4):
+        for j in range(-4, 4):
+            if (i + j) % 2 == 0 and max(abs(i), abs(i + 1)) ** 2 + max(abs(j), abs(j + 1)) ** 2 <= 15.6:
+                p.box(4 + i * s, 4 + j * s, 0.1, 4 + (i + 1) * s, 4 + (j + 1) * s, 0.15, C, bevel=0)
+
+
+# ---- a lamp made of fries
+
+@piece("diner", "dinerfriesBox")
+def _(p):
+    b = bmesh.new()
+    rows = []
+    for z, r in ((0.15, 0.95), (3.1, 1.35)):
+        rows.append([(2 + r * 0.72 * sx, 2 + r * sy, z) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    lo, hi = [[b.verts.new(v) for v in row] for row in rows]
+    b.faces.new(lo[::-1])
+    for i in range(4):
+        j = (i + 1) % 4
+        b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    p._take(b, C)
+    # the tall back and the dipped front of the carton
+    p.box(1.0, 0.66, 3.0, 1.14, 3.34, 4.1, C, bevel=0.04)
+
+
+@piece("diner", "dinerfriesStripe")
+def _(p):
+    for y in (1.15, 2.0, 2.85):
+        t = (y - 2) * 0.16
+        slab(p, [(y - 0.2 - t * 0.6, 0.25), (y + 0.2 - t * 0.6, 0.25), (y + 0.26 + t, 3.05), (y - 0.26 + t, 3.05)], 2.72, 3.02)
+
+
+@piece("diner", "dinerfriesGlow")
+def _(p):
+    rnd = random.Random(3)
+    for i in range(4):
+        for j in range(6):
+            x, y = 1.28 + i * 0.46, 0.92 + j * 0.43
+            h = 4.6 + rnd.uniform(-0.5, 1.2) - i * 0.32
+            lean = (rnd.uniform(-7, 7) + (j - 2.5) * 3)
+            p.box(x - 0.15, y - 0.15, 2.6, x + 0.15, y + 0.15, h, C, bevel=0.03, rot=("X", -lean))

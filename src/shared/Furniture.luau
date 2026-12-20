@@ -2914,6 +2914,38 @@ do
 	styled("museumlamp", "Picture Lamp", "lights", 1, 1, 37, 2, { { "museumlampBrass", BRASS, P }, { "museumlampShade", 0x2f6a4f, P }, { "museumlampBulb", 0xe8c070, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
 end
 
+-- Diner (tools/blender/more_sets.py): red vinyl, chrome edges, milkshakes and neon.
+do
+	local P = "SmoothPlastic"
+	local RED, CHROME, WHITE, MINT, PINK, CREAM, GOLD = 0xd8303a, 0x9aa8b8, 0xfff8ee, 0x58c8b0, 0xf28ab0, 0xfff0d0, 0xffc83a
+	styled("dinerbooth", "Diner Booth", "seats", 1, 2, 27, 1, { { "dinerboothRed", RED, P }, { "dinerboothWhite", WHITE, P }, { "dinerboothChrome", CHROME, P } }, sofaSeat(12, 0.4))
+	styled("dinerstool", "Counter Stool", "seats", 1, 1, 16, 2, { { "dinerstoolChrome", CHROME, P }, { "dinerstoolRed", RED, P } }, sofaSeat(16, 0))
+	styled("dinertable", "Lunch Table", "tables", 1, 2, 21, 1, {
+		{ "dinertableTop", MINT, P }, { "dinertableChrome", CHROME, P }, { "dinertablePlate", WHITE, P }, { "dinertableBun", 0xe09a4a, P }, { "dinertableMeat", 0x7a4028, P }, { "dinertableLettuce", 0x7ac04a, P }, { "dinertableRed", RED, P },
+	})
+	styled("dinercounter", "Diner Counter", "tables", 1, 2, 30, 1, {
+		{ "dinercounterRed", RED, P }, { "dinercounterChrome", CHROME, P }, { "dinercounterTop", WHITE, P }, { "dinercounterCake", PINK, P }, { "dinercounterCherry", RED, P }, { "dinercounterDome", 0xd8f0ff, "Glass", "clear" },
+	})
+	styled("dinerfountain", "Soda Fountain", "decor", 1, 1, 32, 1, { { "dinerfountainRed", MINT, P }, { "dinerfountainChrome", CHROME, P }, { "dinerfountainWhite", WHITE, P }, { "dinerfountainTaps", RED, P } })
+	styled("dinershake", "Giant Milkshake", "decor", 1, 1, 41, 2, {
+		{ "dinershakeGlass", 0xd8f0ff, "Glass", "clear" }, { "dinershakeMilk", PINK, P }, { "dinershakeCream", WHITE, P }, { "dinershakeCherry", RED, P }, { "dinershakeStraw", MINT, P }, { "dinershakeSprinkle", GOLD, P },
+	})
+	styled("dinergum", "Gumball Machine", "decor", 1, 1, 33, 1, {
+		{ "dinergumRed", RED, P }, { "dinergumChrome", CHROME, P }, { "dinergumGlass", 0xd8f0ff, "Glass", "clear" }, { "dinergumA", GOLD, P }, { "dinergumB", 0x3a9ae0, P }, { "dinergumC", PINK, P }, { "dinergumD", 0x6ac86a, P },
+	})
+	styled("dinersign", "Eat Here Sign", "lights", 1, 1, 46, 1, {
+		{ "dinersignRed", RED, P }, { "dinersignYellow", GOLD, P }, { "dinersignLetters", 0xe8c8a0, "Neon", "on" }, { "dinersignBulbs", 0xe8b860, "Neon", "on twinkle" }, { "dinersignPole", CHROME, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("dinerfridge", "Soda Fridge", "decor", 1, 1, 38, 1, {
+		{ "dinerfridgeRed", RED, P }, { "dinerfridgeChrome", CHROME, P }, { "dinerfridgeLight", 0xc8d8dc, "Neon" }, { "dinerfridgeSodaA", 0xf08a2a, P }, { "dinerfridgeSodaB", 0x4ab86a, P }, { "dinerfridgeSodaC", 0x9a4ac0, P },
+	})
+	styled("dinercar", "Tail Fin Sofa", "seats", 1, 2, 26, 1, {
+		{ "dinercarPaint", 0xf08aa8, P }, { "dinercarSeat", CREAM, P }, { "dinercarChrome", CHROME, P }, { "dinercarTyre", 0x2a2a30, P }, { "dinercarLight", RED, P },
+	}, sofaSeat(12, 0.6))
+	styled("dinerrug", "Checkerboard Rug", "decor", 2, 2, 1, 1, { { "dinerrugRed", RED, "Fabric" }, { "dinerrugWhite", WHITE, "Fabric" }, { "dinerrugBlack", 0x2a2a34, "Fabric" } }, { walkable = true, top = 1 })
+	styled("dinerfries", "French Fries Lamp", "lights", 1, 1, 29, 1, { { "dinerfriesBox", RED, P }, { "dinerfriesStripe", WHITE, P }, { "dinerfriesGlow", 0xb87a1c, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
