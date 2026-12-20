@@ -46,6 +46,7 @@ local Places = {
 	atrium = require(script.Parent.Atrium),
 	passport = require(script.Parent.Passport),
 	goals = require(script.Parent.Goals),
+	pets = require(script.Parent.Pets),
 	askGoals = function() end, -- asks the server again, set below
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
@@ -465,6 +466,7 @@ Places.show = function(on: boolean)
 	Floor.setShown(on) -- (no "Eat" button across the telescope)
 	Places.passport.setShown(on and not editing)
 	Places.goals.setShown(on and not editing)
+	Places.pets.setShown(on and not editing)
 end
 
 local function itemModel(id: number): Model?
@@ -614,6 +616,7 @@ local function setEditing(on: boolean)
 	editing = on
 	Places.passport.setShown(not on)
 	Places.goals.setShown(not on)
+	Places.pets.setShown(not on)
 	Vibe.setEditing(on)
 	stopEmote()
 	stopDoorPick()
@@ -670,6 +673,7 @@ function handlers.snapshot(data)
 		Cat.hide()
 	end
 	Places.guests.show(roomId, state)
+	Places.pets.show(state, data.pet, data.mine and data.number == 1)
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
 		hiddenSides = {}
@@ -1062,6 +1066,23 @@ function handlers.wish(data)
 	end
 end
 
+Places.pets.start(send)
+function handlers.pet(data)
+	Places.pets.changed(data)
+end
+
+function handlers.petDo(data)
+	Places.pets.did(data)
+end
+
+function handlers.petMine(data)
+	Places.pets.setMine(data)
+end
+
+function handlers.petLevel(level)
+	Places.pets.levelUp(level)
+end
+
 function handlers.catPet()
 	Cat.purr()
 end
@@ -1206,6 +1227,7 @@ function handlers.tour(data)
 	Hud.setNewcomer((data.step or 7) < 7)
 	Places.passport.setQuiet((data.step or 7) < 7)
 	Places.goals.setQuiet((data.step or 7) < 7)
+	Places.pets.setQuiet((data.step or 7) < 7)
 	paintTour()
 end
 
@@ -2004,6 +2026,7 @@ Hud.build(gui, {
 	end,
 	onWindow = function()
 		Phone.show(false)
+		Places.pets.close()
 	end,
 	onOpenRooms = function()
 		Feel.play("ui")
@@ -2414,7 +2437,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 		-- The hotel cat comes first: a press on it is a pat, not a walk.
-		if editing or not (Cat.press(point) or Places.guests.press(point)) then
+		if editing or not (Cat.press(point) or Places.pets.press(point) or Places.guests.press(point)) then
 			onClick(point)
 		end
 	elseif t == Enum.UserInputType.Keyboard then

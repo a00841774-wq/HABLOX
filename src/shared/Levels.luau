@@ -19,6 +19,7 @@ Levels.XP = {
 	host = 5, -- somebody new came into your suite
 	visit = 5, -- you went into somebody's suite
 	game = 5, -- won at the game table against a person
+	care = 4, -- fed, played with or patted your own pet (each once a day)
 	pet = 10, wish = 10, -- petted the hotel cat (once a day)
 }
 

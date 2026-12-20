@@ -922,6 +922,7 @@ local function sendSnapshot(player: Player, room: Room)
 		floor = room.data and room.data.floor,
 		layout = room.layout,
 		vibe = room.vibe,
+		pet = if room.data and room.data.id == 1 then require(script.Parent.Pets).seen(room.ownerId) else nil,
 		origin = room.state.grid.origin,
 		canEdit = canEdit(player, room),
 		mine = room.ownerId == player.UserId,
@@ -3610,6 +3611,21 @@ Gifting.install(actions :: any, remote, notice, {
 	end,
 })
 
+require(script.Parent.Pets).install(actions :: any, remote, {
+	giveXp = giveXp,
+	-- Whose pet is in the room this player is in (they live in the main room).
+	petHere = function(player: Player): number?
+		local room = avatarRoom[player.UserId]
+		return if room and room.data and room.data.id == 1 then room.ownerId else nil
+	end,
+	tellRoom = function(ownerId: number, kind: string, data: any)
+		local room = rooms["home:" .. ownerId .. ":1"]
+		if room then
+			broadcast(room, kind, data)
+		end
+	end,
+})
+
 Hosting.install(actions :: any, remote, notice, {
 	giveXp = giveXp,
 	giveCoins = giveCoins,
@@ -3813,6 +3829,7 @@ for _, p in ipairs(Players:GetPlayers()) do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	require(script.Parent.Pets).left(player.UserId)
 	local userId = player.UserId
 	lastPhrase[userId] = nil
 	leaveGames(userId)

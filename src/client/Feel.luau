@@ -201,6 +201,17 @@ function Feel.bubble(userId: number, text: string)
 	showBubble(userId, "phrase" .. bubbleCount, text)
 end
 
+-- One bubble that changes its words, for the animals (nil takes it away).
+function Feel.say(id: number, text: string?)
+	local key = "say" .. id
+	if text then
+		showBubble(id, key, text)
+	elseif bubbleOf[key] then
+		bubbleOf[key]:Destroy()
+		bubbleOf[key] = nil
+	end
+end
+
 -- Gives a hotel guest a place for bubbles (nil when they have gone).
 function Feel.setSpeaker(id: number, head: BasePart?)
 	speakers[id] = head :: any
