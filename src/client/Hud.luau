@@ -2553,6 +2553,7 @@ function Hud.build(gui: ScreenGui, cb)
 		firstHint(mode)
 	end
 	-- Today's tasks, with how many are done on a small badge.
+	Hud.openLevel = openLevel
 	local tasksButton = goalButton(1, "calendar", "tip.goalTasks", "goal.tasks", function()
 		openLevel("tasks")
 	end)
@@ -3188,6 +3189,10 @@ end
 -- The collection book: every piece there is, by rarity. Found ones show
 -- their name in their rarity's colour; the rest are question marks.
 local collectionRun = 0
+local bookAt: { kind: string, id: string }? = nil -- the next book opens at this set or piece
+function Hud.openBookAt(kind: string, id: string)
+	bookAt = { kind = kind, id = id }
+end
 local onPolished: ((any) -> ())? = nil -- the open book, waiting for a new star
 function Hud.setPolished(data: { type: string, stars: number, spares: number })
 	Hud.toast(Text.get("polish.up", { name = Furniture.defs[data.type].name, n = data.stars }))
@@ -3478,6 +3483,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 		return out
 	end
 	local rings: { [TextButton]: UIStroke } = {}
+	local picks: { [string]: () -> () } = {}
 	local function tab(order: number, name: string, have: number, pieces: { string }, done: boolean): TextButton
 		local l = Instance.new("TextButton")
 		l.Name = name
@@ -3499,13 +3505,15 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 		ring.Enabled = false
 		ring.Parent = l
 		rings[l] = ring
-		l.Activated:Connect(function()
+		local function pick()
 			for _, other in pairs(rings) do
 				other.Enabled = false
 			end
 			ring.Enabled = true
 			fill(pieces)
-		end)
+		end
+		l.Activated:Connect(pick)
+		picks[name] = pick
 		l.Parent = setsRow
 		return l
 	end
@@ -3531,7 +3539,26 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	end
 	tab(#Sets.LIST + 1, Text.get("set.special"), Sets.have({ id = "", name = "", pieces = special }, found), special, false)
 	setsRow.Parent = collectionPanel
-	fill(all)
+	local at = bookAt
+	bookAt = nil
+	local atSet = nil
+	if at and at.kind == "polish" then
+		chosen = at.id
+		paintStrip()
+		local set = Sets.of(at.id)
+		atSet = if set then set.name else Text.get("set.special")
+	elseif at and at.kind == "set" then
+		for _, set in ipairs(Sets.LIST) do
+			if set.id == at.id then
+				atSet = set.name
+			end
+		end
+	end
+	if atSet and picks[atSet] then
+		picks[atSet]()
+	else
+		fill(all)
+	end
 	grid.Parent = collectionPanel
 	strip.Parent = collectionPanel
 	collectionPanel.Visible = true

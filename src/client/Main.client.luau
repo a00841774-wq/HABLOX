@@ -45,6 +45,8 @@ local Places = {
 	nature = require(script.Parent.Nature),
 	atrium = require(script.Parent.Atrium),
 	passport = require(script.Parent.Passport),
+	goals = require(script.Parent.Goals),
+	askGoals = function() end, -- asks the server again, set below
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
 }
@@ -462,6 +464,7 @@ Places.show = function(on: boolean)
 	gui.Enabled = on
 	Floor.setShown(on) -- (no "Eat" button across the telescope)
 	Places.passport.setShown(on and not editing)
+	Places.goals.setShown(on and not editing)
 end
 
 local function itemModel(id: number): Model?
@@ -610,6 +613,7 @@ local paintTour = function() end
 local function setEditing(on: boolean)
 	editing = on
 	Places.passport.setShown(not on)
+	Places.goals.setShown(not on)
 	Vibe.setEditing(on)
 	stopEmote()
 	stopDoorPick()
@@ -1066,6 +1070,33 @@ function handlers.collection(data)
 	Hud.showCollection(data)
 end
 
+-- The goals card asks again a moment after anything that could move it.
+do
+	local asked = false
+	Places.askGoals = function()
+		if asked then
+			return
+		end
+		asked = true
+		task.delay(1.5, function()
+			asked = false
+			send("goals")
+		end)
+	end
+	Places.goals.start(function(goal)
+		Feel.play("ui")
+		if goal.kind == "level" then
+			Hud.openLevel("level")
+		else
+			Hud.openBookAt(goal.kind, goal.id)
+			send("collection")
+		end
+	end)
+end
+function handlers.goals(list)
+	Places.goals.set(list)
+end
+
 function handlers.polished(data)
 	Feel.play("rare")
 	Hud.setPolished(data)
@@ -1105,6 +1136,7 @@ end
 
 function handlers.wallet(data)
 	Hud.setWallet(data)
+	Places.askGoals()
 end
 
 -- What we own that isn't in a room. The piece in hand is put down when the
@@ -1116,6 +1148,7 @@ function handlers.bag(codes, doorInfo)
 	end
 	Drawer.setBag(codes)
 	Hud.setOwned(codes)
+	Places.askGoals()
 	if placing and not table.find(codes, placing.code) then
 		setPlacing(nil)
 	end
@@ -1172,6 +1205,7 @@ function handlers.tour(data)
 	tour = data
 	Hud.setNewcomer((data.step or 7) < 7)
 	Places.passport.setQuiet((data.step or 7) < 7)
+	Places.goals.setQuiet((data.step or 7) < 7)
 	paintTour()
 end
 

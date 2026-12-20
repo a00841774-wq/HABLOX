@@ -3519,6 +3519,10 @@ Arcade.install(actions :: any, uses :: any, remote, notice, {
 
 Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })
 
+function actions.goals(player: Player)
+	remote:FireClient(player, "goals", require(script.Parent.Goals).of(player))
+end
+
 -- One more star for a kind of piece, paid with spare copies from the bag.
 function actions.polish(player: Player, data: any)
 	local profile = PlayerStore.get(player.UserId)

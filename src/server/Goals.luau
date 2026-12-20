@@ -1,0 +1,72 @@
+--!strict
+-- "Next up": the three things this player is closest to finishing. Small,
+-- always there, and nothing is ever lost by leaving one alone.
+
+local PlayerStore = require(script.Parent.PlayerStore)
+local Collection = require(script.Parent.Collection)
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Furniture = require(Shared.Furniture)
+local Levels = require(Shared.Levels)
+local Polish = require(Shared.Polish)
+local Rarity = require(Shared.Rarity)
+local Sets = require(Shared.Sets)
+
+local Goals = {}
+
+export type Goal = { kind: string, id: string?, n: number, all: number }
+
+function Goals.of(player: Player): { Goal }
+	local profile = PlayerStore.get(player.UserId)
+	if not profile then
+		return {}
+	end
+	local count = Collection.scan(player)
+	local data = profile.data :: any
+	local list: { Goal } = {}
+	local level, into, need = Levels.at(data.xp or 0)
+	if need > 0 then
+		table.insert(list, { kind = "level", id = tostring(level + 1), n = into, all = need })
+	end
+	local step = Sets.MILESTONES[(data.foundPaid or 0) + 1]
+	if step then
+		table.insert(list, { kind = "book", id = tostring(step[2]), n = count, all = step[1] })
+	end
+	-- The style closest to done. With a tie, the one on sale soonest.
+	local best: any, bestAt = nil, -1
+	for _, set in ipairs(Sets.LIST) do
+		local have = Sets.have(set, data.found)
+		local at = have / #set.pieces - Rarity.styleWait(set.id, os.time()) / 1000
+		if have < #set.pieces and (not best or at > bestAt) then
+			best, bestAt = { kind = "set", id = set.id, n = have, all = #set.pieces }, at
+		end
+	end
+	if best then
+		table.insert(list, best)
+	end
+	-- The piece closest to its next star; the rarest of those that are ready.
+	local shine: Goal?, shineAt = nil, -1
+	for typeId, spares in pairs(Collection.allSpares(player)) do
+		if spares > 0 and Furniture.defs[typeId] then
+			local copies = Polish.cost(typeId, Polish.stars(data.polish, typeId))
+			if copies then
+				local at = math.min(spares / copies, 1) * 10 + Rarity.RANK[Rarity.of(typeId).id]
+				if at > shineAt or (at == shineAt and shine and typeId < (shine.id :: string)) then
+					shine, shineAt = { kind = "polish", id = typeId, n = math.min(spares, copies), all = copies }, at
+				end
+			end
+		end
+	end
+	if shine then
+		table.insert(list, shine)
+	end
+	table.sort(list, function(a, b)
+		local fa, fb = a.n / a.all, b.n / b.all
+		return if fa ~= fb then fa > fb else a.kind < b.kind
+	end)
+	while #list > 3 do
+		table.remove(list)
+	end
+	return list
+end
+
+return Goals

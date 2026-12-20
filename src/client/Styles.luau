@@ -289,10 +289,15 @@ function Styles.showRoom(setId: string)
 	fade(0)
 	local blur = game:GetService("Lighting"):FindFirstChild("StoreBlur") :: BlurEffect?
 	main.Enabled = false
-	local card = (screen.Parent :: Instance):FindFirstChild("HabloxPassportCard") :: ScreenGui?
-	if card then
-		card.Enabled = false
+	local function cards(on: boolean)
+		for _, id in ipairs({ "HabloxPassportCard", "HabloxGoals" }) do
+			local card = (screen.Parent :: Instance):FindFirstChild(id)
+			if card and card:IsA("ScreenGui") then
+				card.Enabled = on
+			end
+		end
 	end
+	cards(false)
 	if blur then
 		blur.Enabled = false
 	end
@@ -323,9 +328,7 @@ function Styles.showRoom(setId: string)
 		RunService:UnbindFromRenderStep("HabloxStyleRoom")
 		folder:Destroy()
 		main.Enabled = true
-		if card then
-			card.Enabled = true
-		end
+		cards(true)
 		if blur then
 			blur.Enabled = true
 		end

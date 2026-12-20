@@ -78,32 +78,39 @@ function Collection.scan(player: Player): number
 	return count
 end
 
--- Plain copies in the bag that can be polished away. One copy always stays:
--- in a room, or else in the bag. Special finishes are never used up.
-function Collection.spares(player: Player, typeId: string): number
+-- Plain copies in the bag that can be polished away, for every kind of
+-- piece. One copy always stays: in a room, or else in the bag. Special
+-- finishes are never used up.
+function Collection.allSpares(player: Player): { [string]: number }
 	local profile = PlayerStore.get(player.UserId)
 	if not profile then
-		return 0
+		return {}
 	end
 	local data = profile.data :: any
-	local plain, others = 0, 0
+	local plain: { [string]: number }, kept: { [string]: boolean } = {}, {}
 	for _, code in ipairs(data.stored) do
-		if code == typeId then
-			plain += 1
-		elseif (Rarity.parse(code)) == typeId then
-			others += 1
+		local typeId = Rarity.parse(code)
+		if typeId and code == typeId then
+			plain[typeId] = (plain[typeId] or 0) + 1
+		elseif typeId then
+			kept[typeId] = true
 		end
 	end
 	for _, room in ipairs(data.suite.rooms) do
 		if type(room) == "table" and type(room.items) == "table" then
 			for _, item in ipairs(room.items) do
-				if item.type == typeId then
-					others += 1
-				end
+				kept[item.type] = true
 			end
 		end
 	end
-	return if others > 0 then plain else math.max(0, plain - 1)
+	for typeId, n in pairs(plain) do
+		plain[typeId] = if kept[typeId] then n else n - 1
+	end
+	return plain
+end
+
+function Collection.spares(player: Player, typeId: string): number
+	return Collection.allSpares(player)[typeId] or 0
 end
 
 function Collection.install(actions: any, theRemote: RemoteEvent, theNotice: any, theHooks: any)
@@ -128,13 +135,7 @@ function Collection.install(actions: any, theRemote: RemoteEvent, theNotice: any
 			for typeId in pairs((profile.data :: any).found) do
 				table.insert(ids, typeId)
 			end
-			local spares = {}
-			for _, typeId in ipairs(ids) do
-				local n = if Furniture.defs[typeId] then Collection.spares(player, typeId) else 0
-				if n > 0 then
-					spares[typeId] = n
-				end
-			end
+			local spares = Collection.allSpares(player)
 			remote:FireClient(player, "collection", { ids = ids, count = count, paid = (profile.data :: any).foundPaid or 0, stars = (profile.data :: any).polish or {}, spares = spares })
 		end
 	end
