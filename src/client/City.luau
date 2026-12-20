@@ -55,6 +55,7 @@ local BOARDS: { { any } } = {
 }
 local AWNINGS = { rgb(186, 52, 52), rgb(40, 110, 96), rgb(42, 74, 140), rgb(214, 160, 48), rgb(120, 60, 130) }
 local PAINTS = { rgb(196, 54, 48), rgb(44, 92, 168), rgb(226, 226, 222), rgb(40, 42, 50), rgb(60, 130, 96), rgb(150, 154, 160), rgb(120, 60, 130), rgb(228, 132, 44) }
+local BROLLIES = { rgb(198, 52, 52), rgb(44, 92, 168), rgb(240, 190, 60), rgb(40, 44, 56), rgb(60, 140, 110), rgb(214, 110, 160), rgb(40, 44, 56) }
 local CAB = rgb(246, 196, 38)
 local SHIRTS = { rgb(206, 70, 70), rgb(70, 120, 200), rgb(240, 200, 80), rgb(90, 170, 110), rgb(230, 230, 230), rgb(60, 60, 70), rgb(200, 120, 180), rgb(240, 140, 60), rgb(110, 90, 160) }
 local SKINS = { rgb(244, 204, 170), rgb(214, 160, 120), rgb(160, 110, 80), rgb(110, 76, 56), rgb(250, 222, 196) }
@@ -76,7 +77,7 @@ local roomW, roomD = 0, 0
 local random = Random.new(7)
 
 type Limb = { part: BasePart, joint: CFrame, swing: number }
-type Ent = { limbs: { Limb }?, s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart?, act: number?, next: number? }
+type Ent = { limbs: { Limb }?, s: number, v: number, vmax: number, half: number, off: number, side: number, model: Model, phase: number, taxi: boolean?, hold: number, skip: boolean, aside: boolean, head: BasePart?, beam: BasePart?, tail: BasePart?, act: number?, next: number?, brolly: { BasePart }? }
 type Lane = { len: number, axis: string?, stops: { number }, ents: { Ent }, car: boolean, at: (s: number) -> (number, number, number, number) }
 local lanes: { Lane } = {}
 local buckets: { [string]: { folder: Folder, bu: number, bv: number, shown: boolean } } = {}
@@ -85,6 +86,7 @@ local buckets: { [string]: { folder: Folder, bu: number, bv: number, shown: bool
 local tinted: { { part: BasePart, color: Color3, far: number, snow: number, wet: number } } = {}
 local caps: { BasePart } = {} -- snow lying on the roofs
 local puddles: { BasePart } = {}
+local brollies: { { BasePart } } = {} -- umbrellas, up when it rains
 local mist: { { part: BasePart, full: number } } = {}
 local windows: { { frame: Frame, lit: Color3? } } = {}
 local panes: { BasePart } = {} -- window glass: the sky by day, dark at night
@@ -793,6 +795,85 @@ local function steam(u: number, v: number)
 	puff.Parent = lid
 end
 
+-- The way down to the trains: green railings and two lit globes.
+local function subway(u: number, v: number, du: number, dv: number)
+	local parent = bucket(u, v)
+	local cf = facing(u, v, du, dv)
+	piece("subwayHole", parent, cf, rgb(16, 16, 20))
+	piece("subwayStepsA", parent, cf, rgb(128, 124, 120))
+	piece("subwayStepsB", parent, cf, rgb(66, 64, 66))
+	piece("subwayRail", parent, cf, rgb(40, 88, 62))
+	local globes = piece("subwayGlobe", parent, cf, rgb(90, 190, 110))
+	if globes then
+		table.insert(nightParts, { part = globes, on = 0 })
+	end
+	if piece("subwayBoard", parent, cf, rgb(26, 28, 34)) then
+		local face = P(parent, Vector3.new(3.8, 1.2, 0.05), Vector3.zero, rgb(26, 28, 34))
+		face.Size = Vector3.new(3.8, 1.2, 0.56)
+		face.CFrame = cf * CFrame.new(0, 4.65, 5.12)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Back
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		gui.CanvasSize = Vector2.new(190, 60)
+		gui.LightInfluence = 0
+		gui.Parent = face
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 38
+		label.TextColor3 = rgb(244, 240, 230)
+		label.Text = "SUBWAY"
+		label.Parent = gui
+		local behind = gui:Clone()
+		behind.Face = Enum.NormalId.Front
+		behind.Parent = face
+	end
+end
+
+-- An orange and white chimney that lets the street's steam out.
+local function stack(u: number, v: number)
+	local parent = folder :: Folder
+	local cf = CFrame.new(at(u, -0.2, v))
+	piece("steamStack", parent, cf, rgb(226, 98, 40))
+	piece("steamStackBands", parent, cf, rgb(238, 234, 226))
+	local mouth = P(parent, Vector3.new(0.4, 0.4, 0.4), at(u, 8, v), rgb(60, 60, 60))
+	mouth.Transparency = 1
+	local puff = Instance.new("ParticleEmitter")
+	puff.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	puff.Rate = 6
+	puff.Lifetime = NumberRange.new(3, 5)
+	puff.Speed = NumberRange.new(4, 6)
+	puff.SpreadAngle = Vector2.new(10, 10)
+	puff.Acceleration = Vector3.new(0.8, 0, 0.5)
+	puff.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 9) })
+	puff.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+	puff.Color = ColorSequence.new(rgb(240, 240, 244))
+	puff.Rotation = NumberRange.new(0, 360)
+	puff.Parent = mouth
+end
+
+-- Small things people leave on the pavement.
+local function clutter(u: number, v: number, du: number, dv: number, kind: string)
+	local parent = bucket(u, v)
+	local cf = facing(u, v, du, dv)
+	if kind == "bike" then
+		piece("bikeFrame", parent, cf, PAINTS[random:NextInteger(1, #PAINTS)])
+		piece("bikeDark", parent, cf, rgb(34, 34, 38))
+	elseif kind == "bags" then
+		local p = piece("bags", parent, cf, rgb(36, 36, 44))
+		if p then
+			tint(p, 0.6)
+		end
+	else
+		for i, color in ipairs({ rgb(196, 54, 48), rgb(44, 92, 168), rgb(240, 190, 60) }) do
+			local one = cf * CFrame.new(0, 0, (i - 2) * 1.9)
+			piece("newsBox", parent, one, color)
+			piece("newsBoxGlass", parent, one, rgb(220, 226, 230))
+		end
+	end
+end
+
 local function hydrant(u: number, v: number)
 	local f = folder :: Folder
 	local cf = facing(u, v, 0, 1)
@@ -998,7 +1079,7 @@ end
 -- look alike: each gets clothes from the lists below.
 local PANTS = { rgb(44, 52, 78), rgb(60, 86, 130), rgb(60, 56, 52), rgb(34, 34, 40), rgb(150, 128, 92), rgb(84, 96, 70), rgb(110, 44, 52), rgb(120, 122, 130) }
 local SHOES = { rgb(30, 30, 34), rgb(240, 240, 236), rgb(110, 70, 44), rgb(200, 60, 60) }
-local function personModel(): (Model, { Limb }?)
+local function personModel(): (Model, { Limb }?, { BasePart })
 	local m = Instance.new("Model")
 	local tall = random:NextNumber(0.9, 1.08)
 	local s = (4.4 * tall + 0.65) / 4.5 -- one Roblox stud of this person
@@ -1110,7 +1191,21 @@ local function personModel(): (Model, { Limb }?)
 		end
 	end
 	m.WorldPivot = CFrame.new()
-	return m, limbs
+	-- Most people have an umbrella with them, held up in the right hand.
+	local brolly: { BasePart } = {}
+	if random:NextNumber() < 0.65 then
+		local hand = CFrame.new(1.35 * s, 4.1 * s, -1.75 * s) * CFrame.Angles(math.rad(-9), 0, math.rad(10))
+		local a = BROLLIES[random:NextInteger(1, #BROLLIES)]
+		local b = if random:NextNumber() < 0.5 then a else rgb(240, 236, 226)
+		for _, part in ipairs({ { "umbrellaA", a }, { "umbrellaB", b }, { "umbrellaPole", rgb(52, 44, 42) } }) do
+			local p = piece(part[1] :: string, m, hand, part[2] :: Color3, s)
+			if p then
+				p.Transparency = 1
+				table.insert(brolly, p)
+			end
+		end
+	end
+	return m, limbs, brolly
 end
 
 -- A straight lane along one axis, at `fixed` on the other, going up or down.
@@ -1195,9 +1290,12 @@ local function buildTraffic(parent: Instance)
 		return { limbs = hubs, s = 0, v = 0, vmax = random:NextNumber(19, 25), half = if kind == "bus" then 13 elseif kind == "van" then 7.5 else 6.5, off = 0, side = 0, model = m, phase = 0, taxi = taxi, hold = 0, skip = false, aside = false, head = head, beam = beam, tail = tail }
 	end
 	local function person(): Ent
-		local m, limbs = personModel()
+		local m, limbs, brolly = personModel()
+		if #brolly > 0 then
+			table.insert(brollies, brolly)
+		end
 		m.Parent = moving
-		return { limbs = limbs, s = 0, v = 0, vmax = random:NextNumber(4.5, 7.5), half = 0.8, off = random:NextNumber(-2.6, 2.6), side = 0, model = m, phase = random:NextNumber(0, 6), hold = 0, skip = false, aside = false }
+		return { limbs = limbs, s = 0, v = 0, vmax = random:NextNumber(4.5, 7.5), half = 0.8, off = random:NextNumber(-2.6, 2.6), side = 0, model = m, phase = random:NextNumber(0, 6), hold = 0, skip = false, aside = false, brolly = if #brolly > 0 then brolly else nil }
 	end
 	for _, road in ipairs(roads()) do
 		local alongV = road[1] :: boolean
@@ -1289,6 +1387,19 @@ local function build()
 	shelter(slot(W * 0.7), D + far + 2.5, 0, -1)
 	kiosk(-far - 4, slot(D * 0.55 + 18), 1, 0)
 	kiosk(slot(W * 0.45 + 18), -far - 4, 0, 1)
+	subway(slot(W * 0.15), -far + 0.3, 0, 1)
+	subway(W + far - 0.3, slot(D * 0.75), -1, 0)
+	stack(-WALK - ROAD / 2, D * 0.62)
+	stack(W * 0.82, -WALK - ROAD / 2)
+	clutter(-far - 1.5, slot(D * 0.15), 0, 1, "bike")
+	clutter(-far - 1.5, slot(D * 0.15) + 3.6, 0, 1, "bike")
+	clutter(-far - 1.5, slot(D * 0.4) + 1, 1, 0, "bags")
+	clutter(-far - 1.5, slot(D * 0.95), 1, 0, "news")
+	clutter(slot(W * 0.7), -far - 1.5, 0, 1, "news")
+	clutter(slot(W * 0.9), -far - 1.5, 0, 1, "bags")
+	clutter(slot(W * 0.3) + 2, -far - 1.5, 1, 0, "bike")
+	clutter(W + far + 1.5, slot(D * 0.1), -1, 0, "bags")
+	clutter(slot(W * 0.2), D + far + 1.5, 0, -1, "news")
 	mists()
 	for _, spot in ipairs({ { 0.1, 5 }, { 0.36, 3.4 }, { 0.62, 4.4 }, { 0.88, 3 } }) do
 		local a, wide = spot[1], spot[2]
@@ -1505,7 +1616,9 @@ local function moveLane(lane: Lane, dt: number, t: number)
 				for _, limb in ipairs(e.limbs) do
 					local angle = stride * limb.swing
 					local arm = limb.joint.Position.Y > 3.2 and limb.joint.Position.X > 0
-					if stood and arm and e.act == 1 then
+					if limb.joint.Position.Y > 3.2 and limb.joint.Position.X > 0 and e.brolly and e.brolly[1].Transparency < 1 then
+						angle = 1.5 -- the hand with the umbrella
+					elseif stood and arm and e.act == 1 then
 						angle = 2.7 + math.sin(t * 9) * 0.3 -- a big wave
 					elseif stood and arm and e.act == 2 then
 						angle = 1.25 + math.sin(t * 1.3) * 0.05 -- holding a phone up
@@ -1593,8 +1706,20 @@ RunService.Heartbeat:Connect(function(dt)
 				m.part.Transparency = 1 - m.full * math.max(0, now.fog - 0.12) / 0.88
 			end
 			for _, p in ipairs(puddles) do
-				p.Color = haze:Lerp(rgb(40, 46, 66), 0.45)
+				p.Color = haze:Lerp(rgb(44, 48, 58), 0.7)
 				p.Transparency = 1 - 0.62 * wet * (1 - cover)
+			end
+		end
+		-- Umbrellas go up one by one as the rain starts, and down after it.
+		local want = if now.rain > 0.15 then 1 else 0
+		local changed = 0
+		for _, brolly in ipairs(brollies) do
+			local up = brolly[1].Transparency < 1
+			if up ~= (want == 1) and changed < 4 then
+				changed += 1
+				for _, p in ipairs(brolly) do
+					p.Transparency = 1 - want
+				end
 			end
 		end
 		if night then
@@ -1614,7 +1739,7 @@ local function reset()
 	end
 	folder = nil
 	lanes, buckets, tinted, windows, nightParts, signals = {}, {}, {}, {}, {}, {}
-	panes, litParts = {}, {}
+	panes, litParts, brollies = {}, {}, {}
 	caps, puddles, mist = {}, {}, {}
 	night, shade = nil, ""
 	leaves = nil
