@@ -320,6 +320,11 @@ local DRAW: { [string]: (Canvas) -> () } = {
 		R(c, 26, 26, 28, 28, "y")
 	end,
 }
+DRAW.pointer = function(c)
+	-- A fat arrow pointing down.
+	R(c, 11, 3, 20, 15, "y")
+	P(c, { 4, 15, 27, 15, 15.5, 28 }, "y")
+end
 DRAW.undo = function(c)
 	-- An arrow curling back to the left.
 	for a = -80, 170, 4 do

@@ -3564,14 +3564,22 @@ function Hud.showLift(data: any?)
 		b.TextTruncate = Enum.TextTruncate.AtEnd
 		b.Parent = panel
 		if floor == data.here then
-			b.BackgroundColor3 = ACCENT
+			-- Where we are: quiet, so it does not look like the one to press.
+			b.BackgroundTransparency = 0.8
+			b.TextColor3 = LIGHT
 			b.AutoButtonColor = false
 			b.Text ..= " - " .. Text.get("go.here")
 		else
+			if floor == data.mine then
+				b.BackgroundColor3 = ACCENT
+			end
 			b.Activated:Connect(function()
 				callbacks.onLift(floor)
 			end)
 		end
+	end
+	if data.mine then -- home comes first
+		floorButton(data.mine, Text.get("lift.mine", { n = data.mine }))
 	end
 	floorButton(0, Text.get("lift.lobby"))
 	local pair: Frame? = nil
@@ -3599,9 +3607,10 @@ function Hud.showLift(data: any?)
 		b.LayoutOrder = i
 		b.Parent = pair
 		if place.here then
-			b.BackgroundColor3 = ACCENT
+			b.BackgroundTransparency = 0.8
+			b.TextColor3 = LIGHT
 			b.AutoButtonColor = false
-			b.Text = Text.get("room." .. place.key)
+			b.Text = Text.get("room." .. place.key) .. " - " .. Text.get("go.here")
 		else
 			b.BackgroundColor3 = Color3.fromRGB(255, 222, 190)
 			b.Activated:Connect(function()
@@ -3621,9 +3630,6 @@ function Hud.showLift(data: any?)
 			Hud.showLift(nil)
 			callbacks.onPassport()
 		end)
-	end
-	if data.mine then
-		floorButton(data.mine, Text.get("lift.mine", { n = data.mine }))
 	end
 	for i, entry in ipairs(data.floors) do
 		if i <= 6 then
@@ -4619,7 +4625,8 @@ function Hud.toast(text: string, color: Color3?)
 			toastLabel.Visible = true
 			toastLabel.Position = UDim2.new(0.5, 0, 0, -30)
 			toastLabel.TextTransparency, toastLabel.BackgroundTransparency = 0, 0
-			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, 20) }, Enum.EasingStyle.Back)
+			-- (under the guide's line while there is one)
+			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, if guidePanel.Visible then 20 + guidePanel.AbsoluteSize.Y else 20) }, Enum.EasingStyle.Back)
 			local shown = os.clock()
 			-- Long enough to read; shorter once others are waiting.
 			while os.clock() - shown < (if #toastQueue > 0 then 1.7 else 2.6) do

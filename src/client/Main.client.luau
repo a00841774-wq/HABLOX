@@ -37,6 +37,7 @@ local Floor = require(script.Parent.Floor)
 local Ride = require(script.Parent.Ride)
 local Arcade = require(script.Parent.Arcade)
 local Places = {
+	pointer = require(script.Parent.Pointer),
 	guests = require(script.Parent.Guests),
 	gallery = require(script.Parent.Gallery),
 	cinema = require(script.Parent.Cinema),
@@ -562,7 +563,13 @@ local function showCosy(fresh: boolean)
 	cosyStars = result.stars
 	Hud.setCosy(result, cosyMine, gained)
 	if gained and cosyMine then
-		Hud.toast(Text.get(if result.stars == 5 then "cosy.max" else "cosy.up", { n = result.stars }))
+		-- Said once it stays put: many pieces can land one after another.
+		local stars = result.stars
+		task.delay(0.7, function()
+			if cosyMine and cosyStars == stars then
+				Hud.toast(Text.get(if stars == 5 then "cosy.max" else "cosy.up", { n = stars }))
+			end
+		end)
 	end
 end
 
@@ -570,6 +577,7 @@ end
 local stopFloorTool = function() end
 
 -- Redraws the first-visit guide (filled in further down).
+local tour: any = nil -- { step, number, floor, spot } from the server
 local paintTour = function() end
 
 local function setEditing(on: boolean)
@@ -681,7 +689,7 @@ function handlers.editing(on)
 	end
 	placeWhenEditing = nil
 	paintTour()
-	if on then
+	if on and (not tour or (tour.step or 7) >= 7) then -- (the guide says it already)
 		Hud.toast(Text.get("notice.editHint"))
 	end
 end
@@ -1077,8 +1085,6 @@ end
 -- to click next (the concierge, an elevator, your own door)
 ----------------------------------------------------------------------------
 
-local tour: any = nil -- { step, number, floor, spot } from the server
-local tourArrow: Part? = nil
 local tourTarget: Vector3? = nil
 
 paintTour = function()
@@ -1117,28 +1123,8 @@ paintTour = function()
 			button = if (step == 4 and not editing) or (step == 6 and editing) then "edit" else nil,
 		})
 	end
-	if tourTarget and not tourArrow then
-		local arrow = Instance.new("Part")
-		arrow.Name = "GuideArrow"
-		arrow.Anchored = true
-		arrow.CanCollide, arrow.CanQuery, arrow.CanTouch, arrow.CastShadow = false, false, false, false
-		arrow.Material = Enum.Material.Neon
-		arrow.Color = Color3.fromRGB(255, 206, 70)
-		arrow.Size = Vector3.new(1.5, 1.5, 1.5)
-		arrow.Parent = Workspace
-		tourArrow = arrow
-	elseif not tourTarget and tourArrow then
-		tourArrow:Destroy()
-		tourArrow = nil
-	end
+	Places.pointer.at(tourTarget, if tourTarget then tourTarget - Vector3.new(0, 9.5, 0) else nil, roomId == Hotel.LOBBY and step == 1)
 end
-
-RunService.RenderStepped:Connect(function()
-	if tourArrow and tourTarget then
-		local t = os.clock()
-		tourArrow.CFrame = CFrame.new(tourTarget + Vector3.new(0, math.sin(t * 4) * 0.7, 0)) * CFrame.Angles(math.rad(45), t * 2, math.rad(45))
-	end
-end)
 
 function handlers.tour(data)
 	Hud.setHints(data.hints)
