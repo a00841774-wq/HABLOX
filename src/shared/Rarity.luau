@@ -73,6 +73,8 @@ local OF: { [string]: string } = {
 	minisofa = "uncommon", minicube = "uncommon", minitable = "uncommon", miniconsole = "uncommon", miniboard = "uncommon", minibench = "rare",
 	-- Space Station (the flag and the rug are Common).
 	spacetable = "uncommon", spacepod = "rare", spacebot = "rare", spacesuit = "epic", spacerocket = "epic",
+	-- Terrace (chair, garden table, pouf, rug and lanterns are Common).
+	terracesofa = "uncommon", terracearmchair = "uncommon", terracecoffee = "uncommon", terracetree = "uncommon", terraceparasol = "rare", terracescreen = "rare", terracehammock = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

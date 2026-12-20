@@ -2687,6 +2687,47 @@ do
 	}, { walkable = true, top = 1 })
 end
 
+-- Rooftop Terrace (tools/blender/more_sets.py): teak, thick cushions and lantern light.
+do
+	local TEAK, CANVAS, SEA, CLAY, IRON, FLAME = 0xb98a5a, 0xf0e8da, 0x2f7f8a, 0xd9784a, 0x2a2a30, 0xe89a30
+	styled("terracesofa", "Terrace Sofa", "seats", 1, 2, 24, 2, {
+		{ "terraceSofaWood", TEAK, "Wood" }, { "terraceSofaFabric", CANVAS, "Fabric" }, { "terraceSofaPillow", SEA, "Fabric" }, { "terraceSofaThrow", CLAY, "Fabric" },
+	}, sofaSeat(11, 0.5))
+	styled("terracearmchair", "Terrace Armchair", "seats", 1, 1, 24, 2, {
+		{ "terraceArmchairWood", TEAK, "Wood" }, { "terraceArmchairFabric", CANVAS, "Fabric" }, { "terraceArmchairPillow", CLAY, "Fabric" },
+	}, sofaSeat(11, 0.5))
+	styled("terracecoffee", "Candle Table", "tables", 1, 1, 14, 3, {
+		{ "terraceCoffeeWood", TEAK, "Wood" }, { "terraceCoffeeTray", IRON, "SmoothPlastic" }, { "terraceCoffeeCandles", CANVAS, "SmoothPlastic" }, { "terraceCoffeeFlames", FLAME, "Neon", "twinkle" },
+	})
+	styled("terracetable", "Garden Table", "tables", 1, 1, 25, 1, {
+		{ "terraceTableMetal", SEA, "SmoothPlastic" }, { "terraceTableGlass", 0xcfe6f0, "Glass", "clear" }, { "terraceTableGlow", FLAME, "Neon", "twinkle" },
+	})
+	styled("terracechair", "Folding Chair", "seats", 1, 1, 25, 1, {
+		{ "terraceChairMetal", SEA, "SmoothPlastic" }, { "terraceChairSlats", TEAK, "Wood" },
+	}, sofaSeat(12, 0.3))
+	styled("terraceparasol", "Big Parasol", "decor", 1, 1, 47, 3, {
+		{ "terraceParasolPole", TEAK, "Wood" }, { "terraceParasolA", CANVAS, "Fabric" }, { "terraceParasolB", CLAY, "Fabric" },
+	})
+	styled("terracelantern", "Three Lanterns", "lights", 1, 1, 17, 1, {
+		{ "terraceLanternFrame", IRON, "SmoothPlastic" }, { "terraceLanternCandle", CANVAS, "SmoothPlastic" }, { "terraceLanternFlame", FLAME, "Neon", "on twinkle" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("terracetree", "Olive Tree", "decor", 1, 1, 36, 1, {
+		{ "terraceTreePot", TEAK, "Wood" }, { "terraceTreeSoil", 0x4a3222, "SmoothPlastic" }, { "terraceTreeTrunk", 0x7a6248, "Wood" }, { "terraceTreeLeaf", 0x6f9a52, "SmoothPlastic", "sway" },
+	})
+	styled("terracescreen", "Flower Trellis", "decor", 1, 2, 38, 3, {
+		{ "terraceScreenWood", TEAK, "Wood" }, { "terraceScreenVine", 0x4f8a4a, "SmoothPlastic" }, { "terraceScreenFlower", 0xe86aa0, "SmoothPlastic" },
+	})
+	styled("terracerug", "Striped Rug", "decor", 2, 2, 1, 2, {
+		{ "terraceRugBase", CANVAS, "Fabric" }, { "terraceRugStripes", SEA, "Fabric" },
+	}, { walkable = true, top = 1 })
+	styled("terracepouf", "Woven Pouf", "seats", 1, 1, 13, 2, {
+		{ "terracePoufWeave", 0xd9b77e, "Fabric" }, { "terracePoufCushion", CLAY, "Fabric" },
+	}, sofaSeat(12, 0.1))
+	styled("terracehammock", "Hammock", "seats", 1, 2, 22, 3, {
+		{ "terraceHammockStand", TEAK, "Wood" }, { "terraceHammockRope", CANVAS, "Fabric" }, { "terraceHammockClothA", SEA, "Fabric" }, { "terraceHammockClothB", CANVAS, "Fabric" },
+	}, sofaSeat(8, 0.1))
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
