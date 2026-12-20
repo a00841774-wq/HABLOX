@@ -18,6 +18,7 @@ Sets.LIST = {
 	{ id = "trad", name = "Traditional", pieces = { "tradsofa", "tradwing", "tradchair", "tradtable", "tradcoffee", "tradlamp", "tradcase", "tradrug", "tradfern", "tradboard", "tradclock" } },
 	{ id = "contemp", name = "Contemporary", pieces = { "contempsofa", "contemptub", "contempchair", "contemptable", "contempcoffee", "contempside", "contemplamp", "contempshelf", "contemprug", "contempplant", "contempboard" } },
 	{ id = "mini", name = "Minimalist", pieces = { "minisofa", "minicube", "minichair", "minitable", "minicoffee", "minilamp", "minibench", "miniconsole", "minirug", "miniplant", "miniboard" } },
+	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },
 	{ id = "greenhouse", name = "Greenhouse", pieces = { "cactus", "monstera", "fernstand", "terrarium", "wicker", "planterbench", "birdbath" } },
 	{ id = "neon", name = "Neon Night", pieces = { "neonheart", "lavalamp", "glowcube", "neonpalm", "neonsign" } },

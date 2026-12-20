@@ -2494,3 +2494,641 @@ def _(p):
                     f = (q0[i], q0[i + 1], q1[i + 1], q1[i])
                     b.faces.new(f if s == 0 else f[::-1])
         p._take(b, C)
+
+
+# ================================================================== TROPICAL
+# Bamboo, rattan, big leaves and a sea breeze.
+
+def bamboo(p, a, b, r=0.14, joints=None):
+    """A cane with its knots."""
+    a, b = Vector(a), Vector(b)
+    L = (b - a).length
+    n = joints if joints is not None else max(1, int(L / 1.3))
+    p.tube([tuple(a), tuple(b)], r, C, n=8)
+    d = (b - a).normalized()
+    for k in range(n):
+        q = a + (b - a) * ((k + 0.5) / n)
+        m = along(q.x, q.y, q.z, d)
+        p.lathe(0, 0, [(0, -0.06), (r * 1.25, -0.04), (r * 1.25, 0.04), (0, 0.06)], C, n=8, matrix=m)
+
+
+def thick_leaf(p, at, direction, length, width, bend=0.25, fold=0.18):
+    """A leaf you can see from above and from below."""
+    d = Vector(direction).normalized()
+    side = d.cross(Vector((0, 0, 1)))
+    side = side.normalized() if side.length > 0.01 else Vector((0, 1, 0))
+    up = side.cross(d)
+    at = Vector(at)
+    b = bmesh.new()
+    skins = []
+    for off in (0.03, -0.03):
+        rows = []
+        for t, w in ((0.0, 0.15), (0.2, 0.75), (0.45, 1.0), (0.7, 0.85), (0.9, 0.4), (1.0, 0.05)):
+            mid = at + d * length * t - Vector((0, 0, 1)) * bend * length * t * t + up * off
+            rows.append([b.verts.new(mid + side * width * w / 2 + up * width * fold * w), b.verts.new(mid), b.verts.new(mid - side * width * w / 2 + up * width * fold * w)])
+        skins.append(rows)
+    for s, rows in enumerate(skins):
+        for r0, r1 in zip(rows, rows[1:]):
+            for i in range(2):
+                f = (r0[i], r0[i + 1], r1[i + 1], r1[i])
+                b.faces.new(f if s == 0 else f[::-1])
+    p._take(b, C)
+
+
+# ---- bamboo sofa (two tiles)
+
+@piece("tiki", "tikisofaCane")
+def _(p):
+    for y in (0.4, 7.6):
+        bamboo(p, (0.6, y, 0), (0.6, y, 4.6), 0.16)
+        bamboo(p, (3.4, y, 0), (3.4, y, 3.0), 0.16)
+        bamboo(p, (0.45, y, 3.0), (3.65, y, 3.0), 0.15)
+        bamboo(p, (0.6, y, 1.2), (3.4, y, 1.2), 0.13)
+        bamboo(p, (0.6, y, 3.0), (3.4, y, 1.2), 0.08, 2)
+    for z in (1.2, 4.5):
+        bamboo(p, (0.6, 0.3, z), (0.6, 7.7, z), 0.16)
+    bamboo(p, (3.4, 0.3, 1.2), (3.4, 7.7, 1.2), 0.16)
+    for k in range(9):
+        y = 1.0 + k * 0.75
+        bamboo(p, (0.6, y, 1.2), (0.6, y, 4.5), 0.08, 2)
+
+
+@piece("tiki", "tikisofaCushion")
+def _(p):
+    for y0 in (0.62, 4.04):
+        cushion(p, 0.85, y0, 1.35, 3.65, y0 + 3.34, 2.35, soft=0.45)
+        cushion(p, 0.72, y0 + 0.1, 2.2, 1.4, y0 + 3.24, 4.3, soft=0.5, rot=("Y", -8))
+
+
+@piece("tiki", "tikisofaLeaf")
+def _(p):
+    for y0 in (0.62, 4.04):
+        for dy, tilt in ((0.9, 0.35), (2.3, -0.3)):
+            thick_leaf(p, (3.45, y0 + dy, 2.4), (-1, tilt, 0.02), 1.7, 0.8, bend=0.0, fold=0.06)
+        for dy in (0.85, 2.4):
+            thick_leaf(p, (1.62, y0 + dy, 2.55), (-0.14, 0.25 if dy < 1 else -0.25, 1), 1.5, 0.75, bend=0.0, fold=0.0)
+
+
+# ---- peacock chair
+
+@piece("tiki", "tikichairRattan")
+def _(p):
+    n = 20
+    cz, R = 4.3, 2.35
+    for rr, t in ((1.0, 0.13), (0.72, 0.07)):  # the big round back
+        pts = []
+        for k in range(n + 1):
+            a = -0.55 + (pi + 1.1) * k / n
+            pts.append((0.65 - 0.35 * sin(a) * rr, 2 + R * 0.8 * rr * cos(a), cz + R * 0.92 * rr * sin(a)))
+        p.tube(pts, t, C, n=7)
+    for k in range(13):  # the rays
+        a = -0.4 + (pi + 0.8) * k / 12
+        p.tube([(0.75, 2 + 0.55 * cos(a), 3.2 + 0.35 * sin(a)), (0.65 - 0.35 * sin(a), 2 + R * 0.8 * cos(a), cz + R * 0.92 * sin(a))], 0.05, C, n=5)
+    p.lathe(2.2, 2, [(0, 0), (1.2, 0), (1.25, 0.15), (0.75, 1.0), (1.35, 1.9), (1.4, 2.1), (0, 2.1)], C, n=26)
+    for s in (-1, 1):
+        p.tube([(0.75, 2 + s * 1.55, 3.4), (1.9, 2 + s * 1.5, 3.3), (2.9, 2 + s * 1.1, 2.9), (3.1, 2 + s * 0.9, 2.1)], 0.11, C, n=7)
+
+
+@piece("tiki", "tikichairWeave")
+def _(p):
+    n = 18
+    cz, R = 4.3, 2.35
+    b = bmesh.new()
+    skins = []
+    for off in (0.0, -0.08):
+        rows = []
+        for rr in (0.25, 0.5, 0.7):
+            rows.append([b.verts.new((0.68 + off - 0.35 * max(0, sin(a)) * rr, 2 + R * 0.8 * rr * cos(a), cz - 0.4 * (1 - rr) + R * 0.92 * rr * sin(a))) for a in [2 * pi * k / n for k in range(n)]])
+        mid = b.verts.new((0.7 + off, 2, cz - 0.5))
+        skins.append((mid, rows))
+    for s, (mid, rows) in enumerate(skins):
+        for k in range(n):
+            j = (k + 1) % n
+            f = (mid, rows[0][k], rows[0][j])
+            b.faces.new(f if s == 0 else f[::-1])
+            for q0, q1 in zip(rows, rows[1:]):
+                f = (q0[k], q1[k], q1[j], q0[j])
+                b.faces.new(f if s == 0 else f[::-1])
+    p._take(b, C)
+    for z in (0.5, 1.4):
+        p.lathe(2.2, 2, [(0.85, z - 0.08), (1.08 if z > 1 else 1.06, z - 0.08), (1.08 if z > 1 else 1.06, z + 0.08), (0.85, z + 0.08)], C, n=24)
+
+
+@piece("tiki", "tikichairCushion")
+def _(p):
+    p.puff(1.0, 0.8, 2.0, 3.4, 3.2, 2.7, C, e=0.7, nu=26, nv=10)
+    p.puff(0.75, 1.2, 2.6, 1.35, 2.8, 4.0, C, e=0.6, rot=("Y", -12), nu=18, nv=10)
+
+
+# ---- drum stool
+
+@piece("tiki", "tikistoolWood")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.2, 0.2), (0.9, 1.2), (1.2, 2.3), (1.2, 2.45), (0, 2.45)], C, n=26)
+
+
+@piece("tiki", "tikistoolSkin")
+def _(p):
+    p.lathe(2, 2, [(0, 2.4), (1.22, 2.4), (1.26, 2.5), (1.2, 2.65), (0.9, 2.72), (0, 2.74)], C, n=26)
+    p.lathe(2, 2, [(0, 0.28), (1.2, 0.28), (1.18, 0.42), (0, 0.42)], C, n=26)
+
+
+@piece("tiki", "tikistoolRope")
+def _(p):
+    n = 12
+    for k in range(n):
+        a, m, c = 2 * pi * k / n, 2 * pi * (k + 0.5) / n, 2 * pi * (k + 1) / n
+        for u, v in ((a, m), (c, m)):
+            um = (u + v) / 2
+            p.tube([(2 + 1.22 * cos(u), 2 + 1.22 * sin(u), 2.4), (2 + 0.99 * cos(um), 2 + 0.99 * sin(um), 1.3), (2 + 1.2 * cos(v), 2 + 1.2 * sin(v), 0.4)], 0.045, C, n=5)
+
+
+# ---- surfboard table (two tiles)
+
+def board_outline(L, W, n=18, cut=0.0):
+    pts = []
+    for k in range(n + 1):
+        t = -1 + 2 * k / n
+        pts.append((t * L / 2, W / 2 * (1 - abs(t) ** 2.4) ** 0.6 if abs(t) < 1 else 0.0))
+    return pts
+
+
+def flat_board(p, cx, cy, z0, z1, L, W, band=None):
+    pts = board_outline(L, W, 120 if band else 20)
+    if band:
+        pts = [(y, x) for y, x in pts if band[0] <= y <= band[1]]
+    loop = [(cx + x, cy + y) for y, x in pts] + [(cx - x, cy + y) for y, x in pts[::-1] if x > 0.001]
+    if band:
+        loop = [(cx + x, cy + y) for y, x in pts] + [(cx - x, cy + y) for y, x in pts[::-1]]
+    b = bmesh.new()
+    lo = [b.verts.new((x, y, z0)) for x, y in loop]
+    hi = [b.verts.new((x, y, z1)) for x, y in loop]
+    b.faces.new(hi)
+    b.faces.new(lo[::-1])
+    for i in range(len(loop)):
+        j = (i + 1) % len(loop)
+        b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+    for f in list(p.bm.faces)[-(len(loop) + 2):]:
+        f.smooth = False
+
+
+@piece("tiki", "tikitableBoard")
+def _(p):
+    flat_board(p, 2, 4, 1.75, 2.0, 7.4, 2.7)
+
+
+@piece("tiki", "tikitableStripe")
+def _(p):
+    for a, b in ((-2.5, -2.0), (-1.75, -1.5), (2.0, 2.5)):
+        flat_board(p, 2, 4, 1.99, 2.04, 7.4, 2.7, band=(a, b))
+    p.box(1.95, 0.5, 1.99, 2.05, 7.5, 2.03, C, bevel=0)
+
+
+@piece("tiki", "tikitableLegs")
+def _(p):
+    for y in (2.3, 5.7):
+        bamboo(p, (1.1, y, 0), (2.7, y, 1.75), 0.13, 2)
+        bamboo(p, (2.9, y, 0), (1.3, y, 1.75), 0.13, 2)
+    bamboo(p, (2, 2.3, 0.95), (2, 5.7, 0.95), 0.1)
+
+
+@piece("tiki", "tikitableCoconut")
+def _(p):
+    for x, y in ((1.7, 3.3), (2.3, 4.6)):
+        p.lathe(x, y, [(0, 2.0), (0.3, 2.05), (0.42, 2.35), (0.34, 2.68), (0.28, 2.68), (0, 2.6)], C, n=16)
+
+
+@piece("tiki", "tikitableMilk")
+def _(p):
+    for x, y in ((1.7, 3.3), (2.3, 4.6)):
+        p.lathe(x, y, [(0, 2.6), (0.29, 2.6), (0.29, 2.66), (0, 2.66)], C, n=14)
+        p.tube([(x + 0.1, y, 2.6), (x + 0.3, y + 0.1, 3.25)], 0.045, C, n=5)
+
+
+@piece("tiki", "tikitableFlower")
+def _(p):
+    for x, y in ((1.7, 3.3), (2.3, 4.6)):
+        for k in range(5):
+            a = 2 * pi * k / 5
+            ball(p, x - 0.22 + 0.13 * cos(a), y - 0.1 + 0.13 * sin(a), 2.74, 0.1, nu=7, nv=5)
+
+
+# ---- juice hut with a thatched roof (two tiles)
+
+@piece("tiki", "tikihutCane")
+def _(p):
+    for k in range(18):  # the counter's front of upright canes
+        y = 0.45 + k * 0.418
+        p.tube([(2.95, y, 0.1), (2.95, y, 3.0)], 0.2, C, n=8)
+    for x, y in ((0.5, 0.45), (0.5, 7.55), (3.0, 0.3), (3.0, 7.7)):
+        bamboo(p, (x, y, 0), (x, y, 6.9), 0.17)
+    for y in (0.4, 7.6):
+        for k in range(5):
+            p.tube([(0.75 + k * 0.45, y, 0.1), (0.75 + k * 0.45, y, 3.0)], 0.2, C, n=7)
+
+
+@piece("tiki", "tikihutTop")
+def _(p):
+    p.box(0.4, 0.1, 3.0, 3.65, 7.9, 3.3, C, bevel=0.1)
+    p.box(0.5, 0.5, 1.4, 2.6, 7.5, 1.55, C, bevel=0.03)
+    for z in (0.5, 2.3):
+        p.box(3.08, 0.3, z, 3.2, 7.7, z + 0.2, C, bevel=0.03)
+
+
+@piece("tiki", "tikihutThatch")
+def _(p):
+    rnd = random.Random(6)
+    for layer, (r0, z0, r1, z1) in enumerate(((1.3, 8.0, 2.4, 6.5), (0.65, 8.7, 1.7, 7.5), (0.0, 9.3, 1.0, 8.3))):
+        for s in (-1, 1):
+            n = 26
+            for k in range(n):
+                y = -0.15 + 8.3 * (k + 0.5) / n
+                q = rnd.uniform(-0.12, 0.12)
+                b = bmesh.new()
+                w = 0.2
+                pts = [(2 + s * r0, y - w, z0), (2 + s * r0, y + w, z0), (2 + s * (r1 + q), y + w * 0.6 + q, z1 - q), (2 + s * (r1 + q), y - w * 0.6 + q, z1 - q)]
+                hi = [b.verts.new(v) for v in pts]
+                lo = [b.verts.new((v[0], v[1], v[2] - 0.14)) for v in pts]
+                for f in ((0, 1, 2, 3),):
+                    b.faces.new([hi[i] for i in f])
+                    b.faces.new([lo[i] for i in f[::-1]])
+                for i in range(4):
+                    j = (i + 1) % 4
+                    b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+                bmesh.ops.recalc_face_normals(b, faces=b.faces)
+                p._take(b, C)
+
+
+@piece("tiki", "tikihutRidge")
+def _(p):
+    bamboo(p, (2, -0.2, 9.3), (2, 8.2, 9.3), 0.2)
+    for y in (0.3, 7.7):
+        bamboo(p, (0.3, y, 6.75), (3.2, y, 6.75), 0.13, 2)
+        p.tube([(0.3, y, 6.7), (2, y, 9.15), (3.6, y, 6.9)], 0.1, C, n=6)
+
+
+@piece("tiki", "tikihutFruit")
+def _(p):
+    for y, z in ((1.3, 3.3),):
+        ball(p, 2.6, y, z + 0.5, 0.46, squash=1.25, nu=14, nv=10)
+    p.lathe(2.5, 6.4, [(0, 3.3), (0.3, 3.3), (0.36, 4.5), (0, 4.5)], C, n=14)
+
+
+@piece("tiki", "tikihutLeaf")
+def _(p):
+    for k in range(9):
+        a = 2 * pi * k / 9
+        thick_leaf(p, (2.6, 1.3, 4.25), (cos(a) * 0.5, sin(a) * 0.5, 1.0 + 0.3 * (k % 2)), 0.85, 0.2, bend=0.1)
+    ball(p, 2.7, 4.0, 3.62, 0.36, nu=14, nv=8)
+    ball(p, 2.9, 4.6, 3.55, 0.28, nu=12, nv=8)
+
+
+# ---- torch
+
+@piece("tiki", "tikitorchCane")
+def _(p):
+    bamboo(p, (2, 2, 0.2), (2, 2, 5.6), 0.17, 4)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        bamboo(p, (2 + 0.95 * cos(a), 2 + 0.95 * sin(a), 0), (2, 2, 1.6), 0.1, 1)
+    for k in range(10):
+        a = 2 * pi * k / 10
+        p.tube([(2 + 0.15 * cos(a), 2 + 0.15 * sin(a), 5.2), (2 + 0.52 * cos(a), 2 + 0.52 * sin(a), 6.5)], 0.07, C, n=5)
+
+
+@piece("tiki", "tikitorchBand")
+def _(p):
+    for r, z in ((0.24, 5.4), (0.4, 5.95), (0.54, 6.4)):
+        p.lathe(2, 2, [(0, z), (r + 0.06, z), (r + 0.08, z + 0.16), (0, z + 0.16)], C, n=18)
+
+
+@piece("tiki", "tikitorchFlameA")
+def _(p):
+    p.lathe(2, 2, [(0, 6.45), (0.36, 6.6), (0.46, 7.0), (0.3, 7.6), (0.1, 8.1), (0, 8.3)], C, n=14)
+
+
+@piece("tiki", "tikitorchFlameB")
+def _(p):
+    for s in (-1, 1):
+        p.lathe(2.1, 2 + s * 0.28, [(0, 6.5), (0.22, 6.65), (0.24, 6.9), (0.1, 7.3), (0, 7.5)], C, n=10)
+
+
+# ---- two surfboards in a stand
+
+def upright_board(p, y, x0, L, W, band=None, th=0.2, lean=0.12):
+    pts = board_outline(L, W, 120 if band else 20)
+    if band:
+        pts = [(z, q) for z, q in pts if band[0] <= z <= band[1]]
+    loop = [(y + q, z) for z, q in pts] + [(y - q, z) for z, q in pts[::-1] if band or q > 0.001]
+    b = bmesh.new()
+    c = 0.5 + L / 2
+    f = [b.verts.new((x0 + th - lean * (z + L / 2), yy, c + z)) for yy, z in loop]
+    g = [b.verts.new((x0 - lean * (z + L / 2), yy, c + z)) for yy, z in loop]
+    b.faces.new(f)
+    b.faces.new(g[::-1])
+    for i in range(len(loop)):
+        j = (i + 1) % len(loop)
+        b.faces.new((f[j], f[i], g[i], g[j]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+    for q in list(p.bm.faces)[-(len(loop) + 2):]:
+        q.smooth = False
+
+
+@piece("tiki", "tikisurfStand")
+def _(p):
+    p.box(0.9, 0.2, 0, 2.9, 3.8, 0.3, C, bevel=0.06)
+    for y in (0.2, 1.9, 3.5):
+        bamboo(p, (2.7, y + 0.1, 0.3), (2.7, y + 0.1, 1.5), 0.1, 1)
+    bamboo(p, (2.7, 0.2, 1.5), (2.7, 3.8, 1.5), 0.1, 3)
+    for y in (0.3, 3.7):
+        bamboo(p, (0.9, y, 0.3), (0.9, y, 5.0), 0.12, 3)
+    bamboo(p, (0.9, 0.2, 5.0), (0.9, 3.8, 5.0), 0.12, 3)
+
+
+@piece("tiki", "tikisurfA")
+def _(p):
+    upright_board(p, 1.1, 2.1, 8.0, 1.5)
+
+
+@piece("tiki", "tikisurfAStripe")
+def _(p):
+    for band in ((-1.6, -0.8), (-0.4, 0.0), (0.4, 1.8)):
+        upright_board(p, 1.1, 2.11, 8.0, 1.52, band=band, th=0.23)
+
+
+@piece("tiki", "tikisurfB")
+def _(p):
+    upright_board(p, 2.9, 2.1, 7.0, 1.5)
+
+
+@piece("tiki", "tikisurfBFlower")
+def _(p):
+    for z, r in ((2.6, 0.5), (4.0, 0.62), (5.5, 0.48)):
+        x = 2.36 - 0.12 * (z - 0.5)
+        for k in range(5):
+            a = 2 * pi * k / 5 + z
+            spun(p, (x, 2.9 + r * 0.52 * cos(a), z + r * 0.52 * sin(a)), (1, 0, 0.12), [(0, 0), (r * 0.36, 0), (r * 0.36, 0.06), (0, 0.06)], n=12)
+
+
+# ---- coconut palm
+
+def palm_trunk(t):
+    return Vector((2 + 0.75 * sin(t * 1.5), 2 - 0.35 * t, 1.6 + 6.4 * t))
+
+
+@piece("tiki", "tikipalmTrunk")
+def _(p):
+    for k in range(13):
+        t = k / 13
+        a, b = palm_trunk(t), palm_trunk((k + 1) / 13 + 0.01)
+        d = (b - a)
+        r = 0.36 - 0.14 * t
+        p.lathe(0, 0, [(0, 0), (r * 0.85, 0), (r * 1.12, d.length), (0, d.length)], C, n=12, matrix=along(a.x, a.y, a.z, d))
+
+
+@piece("tiki", "tikipalmPot")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.0, 0), (1.35, 0.8), (1.3, 1.5), (1.4, 1.75), (1.15, 1.75), (1.1, 1.6), (0, 1.6)], C, n=26)
+
+
+@piece("tiki", "tikipalmSand")
+def _(p):
+    p.lathe(2, 2, [(0, 1.55), (1.16, 1.55), (0.9, 1.75), (0, 1.85)], C, n=24)
+
+
+@piece("tiki", "tikipalmLeaf")
+def _(p):
+    top = palm_trunk(1.0)
+    for k in range(7):
+        a = 2 * pi * k / 7 + 0.2
+        up = 0.75 if k % 2 else 0.35
+        L = 3.0 if k % 2 else 2.8
+        d = Vector((cos(a), sin(a), up)).normalized()
+        side = Vector((-sin(a), cos(a), 0))
+        spine = [top + d * L * t - Vector((0, 0, 1)) * 1.6 * t * t for t in [j / 7 for j in range(8)]]
+        p.tube([tuple(q) for q in spine], 0.05, C, n=5)
+        for j in range(1, 8):
+            t = j / 7
+            fwd = (spine[j] - spine[j - 1]).normalized()
+            w = 1.05 * sin(pi * (0.18 + 0.78 * t)) + 0.1
+            for s in (-1, 1):
+                thick_leaf(p, spine[j], side * s + fwd * 0.75 - Vector((0, 0, 0.25)), w, 0.42, bend=0.25, fold=0.1)
+
+
+@piece("tiki", "tikipalmNut")
+def _(p):
+    top = palm_trunk(0.97)
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.5
+        ball(p, top.x + 0.36 * cos(a), top.y + 0.36 * sin(a), top.z - 0.15, 0.32, nu=12, nv=8)
+
+
+# ---- parrot on a ring
+
+@piece("tiki", "tikiparrotStand")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (0.95, 0), (0.95, 0.14), (0.3, 0.35), (0.12, 0.5), (0.1, 3.0), (0, 3.0)], C, n=20)
+    p.tube([(2, 2 + 1.5 * cos(2 * pi * k / 26), 4.5 + 1.5 * sin(2 * pi * k / 26)) for k in range(27)], 0.1, C, n=7)
+    p.tube([(2, 0.95, 3.45), (2, 3.05, 3.45)], 0.09, C, n=7)
+
+
+@piece("tiki", "tikiparrotBody")
+def _(p):
+    p.puff(1.55, 1.55, 3.5, 2.45, 2.45, 5.1, C, e=0.95, rot=("Y", 10))
+    ball(p, 2.2, 2, 5.15, 0.42, nu=16, nv=10)
+    for k in range(3):
+        thick_leaf(p, (2.05, 2, 5.5), (-0.5 - 0.2 * k, 0, 1 - 0.2 * k), 0.5, 0.2, bend=0.2)
+
+
+@piece("tiki", "tikiparrotWing")
+def _(p):
+    for s in (-1, 1):
+        for k in range(3):
+            thick_leaf(p, (2.05 - 0.05 * k, 2 + s * (0.42 + 0.02 * k), 4.75 - 0.25 * k), (-0.35, s * 0.1, -1), 1.35, 0.55, bend=0.0)
+
+
+@piece("tiki", "tikiparrotTail")
+def _(p):
+    for s in (-0.15, 0, 0.15):
+        thick_leaf(p, (1.75, 2 + s, 3.7), (-0.35, s, -1), 1.7, 0.3, bend=0.0)
+
+
+@piece("tiki", "tikiparrotFace")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 2.42, 2 + s * 0.22, 5.2, 0.2, nu=10, nv=7)
+
+
+@piece("tiki", "tikiparrotBeak")
+def _(p):
+    p.tube([(2.5, 2, 5.15), (2.78, 2, 5.12), (2.82, 2, 4.88)], 0.12, C, n=8)
+    for s in (-1, 1):
+        ball(p, 2.56, 2 + s * 0.3, 5.26, 0.07, nu=7, nv=5)
+
+
+# ---- giant clam with a pearl
+
+def clam(p, top):
+    """A scalloped bowl with a thick rim; the lid is the same bowl, opened."""
+    n, m = 54, 7
+    b = bmesh.new()
+
+    def ringed(off):
+        rows = []
+        for i in range(1, m + 1):
+            t = i / m
+            row = []
+            for k in range(n):
+                a = 2 * pi * k / n
+                wav = cos(a * 9) * t
+                r = (1.7 - off) * t * (1 + 0.07 * wav)
+                z = 1.05 * t ** 2.2 + 0.1 * wav + off
+                q = Vector((r * cos(a), r * sin(a), z))
+                if top:
+                    q = Matrix.Rotation(math.radians(-72), 4, "Y") @ Vector((q.x + 1.6, q.y, 1.05 - q.z + 1.05))
+                    q = Vector((q.x + 2.2, q.y + 2, q.z + 1.15 - 0.3))
+                else:
+                    q = q + Vector((2.1, 2, 0.15))
+                row.append(b.verts.new(q))
+            rows.append(row)
+        mid = b.verts.new(rows[0][0].co.lerp(rows[0][n // 2].co, 0.5))
+        return mid, rows
+
+    (ma, ra), (mb, rb) = ringed(0.0), ringed(0.16)
+    for mid, rows in ((ma, ra), (mb, rb)):
+        for k in range(n):
+            b.faces.new((mid, rows[0][k], rows[0][(k + 1) % n]))
+            for q0, q1 in zip(rows, rows[1:]):
+                b.faces.new((q0[k], q1[k], q1[(k + 1) % n], q0[(k + 1) % n]))
+    for k in range(n):
+        j = (k + 1) % n
+        b.faces.new((ra[-1][k], rb[-1][k], rb[-1][j], ra[-1][j]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+@piece("tiki", "tikiclamShell")
+def _(p):
+    clam(p, False)
+    clam(p, True)
+
+
+@piece("tiki", "tikiclamBed")
+def _(p):
+    p.puff(1.1, 0.95, 0.5, 3.1, 3.05, 1.35, C, e=0.8)
+
+
+@piece("tiki", "tikiclamPearl")
+def _(p):
+    ball(p, 2.15, 2, 1.75, 0.55, nu=22, nv=14)
+
+
+# ---- rug: one huge monstera leaf (two by two)
+
+def monstera(scale, notch):
+    pts = []
+    n = 72
+    for k in range(n):
+        a = 2 * pi * k / n  # 0 = the tip
+        r = 3.6 * (0.78 + 0.22 * cos(a)) * (1 - 0.35 * max(0, -cos(a)) ** 6)
+        c = abs(((a * 11 / (2 * pi)) % 1) - 0.5) * 2
+        if notch and 0.4 < a < 2 * pi - 0.4 and not (2.7 < a < 3.6):
+            r *= 1 - 0.38 * max(0, 1 - c * 3.2)
+        if abs(a - pi) < 0.2:
+            r *= 0.45
+        pts.append((4.35 + r * cos(a) * scale, 4 + r * sin(a) * 1.08 * scale))
+    return pts
+
+
+@piece("tiki", "tikirugLeaf")
+def _(p):
+    pts = monstera(1.0, True)
+    b = bmesh.new()
+    for z, rev in ((0.12, False), (0.0, True)):
+        mid = b.verts.new((4.0, 4, z))
+        v = [b.verts.new((x, y, z)) for x, y in pts]
+        for i in range(len(v)):
+            f = (mid, v[i], v[(i + 1) % len(v)])
+            b.faces.new(f[::-1] if rev else f)
+    p._take(b, C)
+    for f in list(p.bm.faces)[-2 * len(pts):]:
+        f.smooth = False
+
+
+@piece("tiki", "tikirugVein")
+def _(p):
+    p.tube([(2.2, 4, 0.1), (7.4, 4, 0.1)], 0.08, C, n=4)
+    for k, (x, L) in enumerate(((2.9, 1.9), (3.8, 2.3), (4.7, 2.1), (5.6, 1.6))):
+        for s in (-1, 1):
+            p.tube([(x, 4, 0.1), (x + 0.45 * L * 0.6, 4 + s * L, 0.1)], 0.05, C, n=4)
+
+
+# ---- an upright canoe with shelves
+
+@piece("tiki", "tikicanoeHull")
+def _(p):
+    n = 22
+    b = bmesh.new()
+    L, W, D = 9.0, 1.65, 1.55
+    skins = []
+    for off in (0.0, 0.14):
+        rows = []
+        for k in range(n + 1):
+            t = -1 + 2 * k / n
+            w = (W - off) * max(0.0, 1 - abs(t) ** 2.6) ** 0.75 + 0.02
+            d = (D - off) * max(0.0, 1 - abs(t) ** 3.5) ** 0.8 + 0.02
+            rows.append([b.verts.new((2.05 - d * sin(a), 2 - w * cos(a), 4.55 + t * (L / 2 - off))) for a in [pi * j / 10 for j in range(11)]])
+        skins.append(rows)
+    for rows in skins:
+        for q0, q1 in zip(rows, rows[1:]):
+            for j in range(10):
+                b.faces.new((q0[j], q0[j + 1], q1[j + 1], q1[j]))
+    for k in range(n):
+        for j in (0, 10):
+            b.faces.new((skins[0][k][j], skins[1][k][j], skins[1][k + 1][j], skins[0][k + 1][j]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+    p.box(0.7, 1.0, 0, 2.5, 3.0, 0.35, C, bevel=0.08)
+
+
+@piece("tiki", "tikicanoeShelf")
+def _(p):
+    for z, w in ((1.7, 1.0), (3.6, 1.42), (5.5, 1.42), (7.2, 1.0)):
+        slabs = [(2.1, 2 - w), (2.1, 2 + w), (1.2, 2 + w * 0.82), (0.8, 2 + w * 0.45), (0.8, 2 - w * 0.45), (1.2, 2 - w * 0.82)]
+        b = bmesh.new()
+        hi = [b.verts.new((x, y, z + 0.15)) for x, y in slabs]
+        lo = [b.verts.new((x, y, z)) for x, y in slabs]
+        b.faces.new(hi)
+        b.faces.new(lo[::-1])
+        for i in range(6):
+            b.faces.new((lo[i], lo[(i + 1) % 6], hi[(i + 1) % 6], hi[i]))
+        p._take(b, C)
+
+
+@piece("tiki", "tikicanoeA")
+def _(p):
+    p.lathe(1.6, 1.3, [(0, 3.75), (0.3, 3.75), (0.42, 4.2), (0.24, 4.7), (0.32, 4.85), (0, 4.85)], C, n=16)
+    for k in range(3):
+        p.box(1.2, 2.15 + k * 0.26, 5.65, 2.0, 2.37 + k * 0.26, 6.6 - 0.12 * k, C, bevel=0.03)
+
+
+@piece("tiki", "tikicanoeB")
+def _(p):
+    ball(p, 1.6, 2.7, 4.15, 0.42, nu=16, nv=10)
+    for k in range(3):
+        p.box(1.0, 1.2 + k * 0.24, 1.85, 1.9, 1.4 + k * 0.24, 2.95 - 0.1 * k, C, bevel=0.03)
+    p.lathe(1.6, 2, [(0, 7.35), (0.3, 7.35), (0.36, 7.75), (0, 7.75)], C, n=14)
+
+
+@piece("tiki", "tikicanoeLeaf")
+def _(p):
+    rnd = random.Random(4)
+    for k in range(12):
+        a = 2 * pi * k / 12
+        thick_leaf(p, (1.6, 2, 7.7), (cos(a) * 0.8, sin(a) * 0.7, rnd.uniform(0.2, 0.9)), 0.75, 0.26, bend=0.35)
+        if k < 7:
+            thick_leaf(p, (1.6, 1.45, 6.05), (cos(a) * 0.8, sin(a) * 0.5, rnd.uniform(0.3, 1.0)), 0.6, 0.3, bend=0.3)
+    p.lathe(1.6, 1.45, [(0, 5.65), (0.25, 5.65), (0.32, 6.1), (0, 6.1)], C, n=12)

@@ -2841,7 +2841,7 @@ do
 		{ "cottagehutchWood", SAGE, P }, { "cottagehutchTop", 0xe8c890, "Wood" }, { "cottagehutchKnob", BRASS, P }, { "cottagehutchPlate", MILK, P }, { "cottagehutchBlue", 0x4a80c0, P }, { "cottagehutchFlower", PINK, P },
 	})
 	styled("cottagelamp", "Tulip Lamp", "lights", 1, 1, 40, 3, {
-		{ "cottagelampStem", LEAF, P }, { "cottagelampPot", 0xc87850, P }, { "cottagelampPetal", PINK, P }, { "cottagelampGlow", 0xe8b868, "Neon", "on" },
+		{ "cottagelampStem", LEAF, P }, { "cottagelampPot", 0xc87850, P }, { "cottagelampPetals", PINK, P }, { "cottagelampGlow", 0xe8b868, "Neon", "on" },
 	}, { toggle = true, use = "toggle", useLabel = "Light" })
 	styled("cottagerug", "Daisy Rug", "decor", 2, 2, 1, 3, { { "cottagerugPetal", MILK, "Fabric" }, { "cottagerugLine", 0xd8cdb8, "Fabric" }, { "cottagerugHeart", BUTTER, "Fabric" } }, { walkable = true, top = 1 })
 	styled("cottagebarrow", "Flower Barrow", "decor", 1, 1, 19, 1, {
@@ -2853,6 +2853,38 @@ do
 	styled("cottagebird", "Birdhouse", "decor", 1, 1, 37, 2, { { "cottagebirdWood", MILK, P }, { "cottagebirdRoof", 0xd0604a, P }, { "cottagebirdHole", IRON, P }, { "cottagebirdBird", 0x5aa0e0, P }, { "cottagebirdBeak", 0xf0a030, P } })
 	styled("cottagewell", "Wishing Well", "decor", 2, 2, 45, 6, {
 		{ "cottagewellStone", 0xb8b0a4, P }, { "cottagewellMortar", 0x8a8278, P }, { "cottagewellWater", 0x4ab0d8, P }, { "cottagewellWood", OAK, "Wood" }, { "cottagewellRope", 0xe0cfa0, P }, { "cottagewellRoof", 0xb0553c, P }, { "cottagewellVine", LEAF, P },
+	})
+end
+
+-- Tropical (tools/blender/more_sets.py): bamboo, big leaves and the sea.
+do
+	local P = "SmoothPlastic"
+	local CANE, WHITE, LEAF, CORAL, SEA, SUN, BROWN = 0xd9b060, 0xfffaf0, 0x3f9a5a, 0xf0705a, 0x3ab0c8, 0xffc83a, 0x8a5232
+	styled("tikisofa", "Bamboo Sofa", "seats", 1, 2, 23, 2, { { "tikisofaCane", CANE, P }, { "tikisofaCushion", WHITE, "Fabric" }, { "tikisofaLeaf", LEAF, P } }, sofaSeat(12, 0.6))
+	styled("tikichair", "Peacock Chair", "seats", 1, 1, 33, 3, { { "tikichairRattan", CANE, P }, { "tikichairWeave", 0xe8c890, P }, { "tikichairCushion", CORAL, "Fabric" } }, sofaSeat(13, 0.4))
+	styled("tikistool", "Drum Stool", "seats", 1, 1, 14, 1, { { "tikistoolWood", BROWN, P }, { "tikistoolSkin", 0xf0dcb8, P }, { "tikistoolRope", WHITE, P } }, sofaSeat(14, 0))
+	styled("tikitable", "Surfboard Table", "tables", 1, 2, 16, 1, {
+		{ "tikitableBoard", SEA, P }, { "tikitableStripe", WHITE, P }, { "tikitableLegs", CANE, P }, { "tikitableCoconut", BROWN, P }, { "tikitableMilk", WHITE, P }, { "tikitableFlower", CORAL, P },
+	})
+	styled("tikihut", "Juice Hut", "decor", 1, 2, 47, 3, {
+		{ "tikihutCane", CANE, P }, { "tikihutTop", BROWN, P }, { "tikihutThatch", 0xd8b870, P }, { "tikihutRidge", 0xa87a3a, P }, { "tikihutFruit", 0xf0a030, P }, { "tikihutLeaf", LEAF, P },
+	})
+	styled("tikitorch", "Island Torch", "lights", 1, 1, 41, 1, {
+		{ "tikitorchCane", CANE, P }, { "tikitorchBand", BROWN, P }, { "tikitorchFlameA", 0xe8602a, "Neon", "on twinkle" }, { "tikitorchFlameB", 0xe8a030, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("tikisurf", "Surfboard Rack", "decor", 1, 1, 43, 2, {
+		{ "tikisurfStand", CANE, P }, { "tikisurfA", SUN, P }, { "tikisurfAStripe", CORAL, P }, { "tikisurfB", SEA, P }, { "tikisurfBFlower", WHITE, P },
+	})
+	styled("tikipalm", "Coconut Palm", "decor", 1, 1, 48, 2, {
+		{ "tikipalmTrunk", 0xa87a4a, P }, { "tikipalmPot", 0xd8c8a8, P }, { "tikipalmSand", 0xf0dca8, P }, { "tikipalmLeaf", LEAF, P }, { "tikipalmNut", 0x6a4028, P },
+	})
+	styled("tikiparrot", "Parrot Perch", "decor", 1, 1, 30, 2, {
+		{ "tikiparrotStand", CANE, P }, { "tikiparrotBody", 0xe83a3a, P }, { "tikiparrotWing", 0x2f7fe0, P }, { "tikiparrotTail", SUN, P }, { "tikiparrotFace", WHITE, P }, { "tikiparrotBeak", 0x2a2a30, P },
+	})
+	styled("tikiclam", "Pearl Clam", "decor", 1, 1, 17, 1, { { "tikiclamShell", 0xf6c8d0, P }, { "tikiclamBed", 0xd870a0, P }, { "tikiclamPearl", WHITE, P } })
+	styled("tikirug", "Big Leaf Rug", "decor", 2, 2, 1, 1, { { "tikirugLeaf", LEAF, "Fabric" }, { "tikirugVein", 0x9ad88a, "Fabric" } }, { walkable = true, top = 1 })
+	styled("tikicanoe", "Canoe Shelf", "decor", 1, 1, 45, 1, {
+		{ "tikicanoeHull", CORAL, P }, { "tikicanoeShelf", CANE, P }, { "tikicanoeA", SEA, P }, { "tikicanoeB", SUN, P }, { "tikicanoeLeaf", LEAF, P },
 	})
 end
 
