@@ -119,6 +119,8 @@ local OF: { [string]: string } = {
 	cldstar = "common", cldrug = "common", cldtable = "common", cldlamp = "uncommon", cldsheep = "uncommon", cldsofa = "uncommon", cldbow = "rare", cldjar = "rare", cldmoon = "rare", cldcastle = "epic", cldswing = "epic",
 	-- Carnival (friday 4).
 	carnstool = "common", carnrug = "common", carntable = "common", carnlamp = "uncommon", carnsofa = "uncommon", carncandy = "uncommon", carncart = "uncommon", carntea = "rare", carnbell = "rare", carnhorse = "epic", carntent = "epic", carnwheel = "legendary",
+	-- Wizard Tower (friday 5).
+	wizstool = "common", wizrug = "common", wizowl = "uncommon", wizhat = "uncommon", wizdesk = "uncommon", wizsofa = "uncommon", wizshelf = "rare", wizchair = "rare", wizball = "rare", wizbook = "epic", wizpot = "epic", wizorb = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

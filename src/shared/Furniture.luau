@@ -3251,6 +3251,25 @@ do
 	styled("carnrug", "Circus Ring Rug", "decor", 2, 2, 1, 1, { { "carnrugRed", RED, F }, { "carnrugCream", CREAM, F }, { "carnrugGold", GOLD, F } }, { walkable = true, top = 1 })
 end
 
+-- Wizard Tower (tools/blender/friday_sets.py): velvet, old wood and green brew.
+do
+	local P, F, N, W = "SmoothPlastic", "Fabric", "Neon", "Wood"
+	local WOOD, PURPLE, VIOLET, GOLD, NIGHT, PAPER, GREEN = 0x84523a, 0x6444ac, 0x9468dc, 0xf0b83a, 0x2c3478, 0xf6e6c0, 0x48c878
+	local light = { toggle = true, use = "toggle", useLabel = "Light" }
+	styled("wizsofa", "Starry Sofa", "seats", 1, 2, 38, 3, { { "wizsofaWood", WOOD, W }, { "wizsofaBack", NIGHT, F }, { "wizsofaSeat", VIOLET, F }, { "wizsofaGold", GOLD, P } }, sofaSeat(12.7, 0.6))
+	styled("wizchair", "Wizard's Chair", "seats", 1, 1, 38, 2, { { "wizchairWood", WOOD, W }, { "wizchairVelvet", PURPLE, F }, { "wizchairGold", GOLD, P } }, sofaSeat(12.7, 0.45))
+	styled("wizstool", "Spell Book Stool", "seats", 1, 1, 12, 0, { { "wizstoolRed", 0xc0444c, P }, { "wizstoolGreen", 0x3c9c78, P }, { "wizstoolPurple", PURPLE, P }, { "wizstoolPage", PAPER, P }, { "wizstoolGold", GOLD, P } }, sofaSeat(12.2, 0))
+	styled("wizdesk", "Scroll Desk", "tables", 1, 2, 16, 0, { { "wizdeskWood", WOOD, W }, { "wizdeskPaper", PAPER, P }, { "wizdeskGold", GOLD, P }, { "wizdeskInk", NIGHT, P }, { "wizdeskQuill", 0xf4f4fc, P }, { "wizdeskFlame", 0xd08030, N, "on twinkle" } }, light)
+	styled("wizpot", "Bubbling Cauldron", "fun", 1, 1, 24, 2, { { "wizpotIron", 0x3c3a50, P }, { "wizpotBrew", 0x2c9c58, N, "on" }, { "wizpotBubble", 0x2c9c58, N, "on bob", 0, 2 }, { "wizpotSpoon", WOOD, W } }, { toggle = true, use = "toggle", useLabel = "Brew" })
+	styled("wizball", "Crystal Ball", "lights", 1, 1, 25, 3, { { "wizballBall", 0xc0b0ff, "Glass", "clear" }, { "wizballGold", GOLD, P }, { "wizballCloth", PURPLE, F }, { "wizballStar", 0x9060d8, N, "on twinkle" } }, light)
+	styled("wizshelf", "Potion Shelf", "decor", 1, 2, 37, 0, { { "wizshelfWood", WOOD, W }, { "wizshelfGreen", GREEN, P }, { "wizshelfPink", 0xf070b0, P }, { "wizshelfBlue", 0x50a8f0, P }, { "wizshelfCork", 0xd0a070, P }, { "wizshelfGold", GOLD, P } })
+	styled("wizowl", "Wise Owl", "decor", 1, 1, 31, 1, { { "wizowlFeather", 0x946e54, P }, { "wizowlCream", PAPER, P }, { "wizowlEye", 0x2a2030, P }, { "wizowlGold", GOLD, P }, { "wizowlWood", WOOD, W } })
+	styled("wizbook", "Floating Spell Book", "decor", 1, 1, 31, 2, { { "wizbookWood", WOOD, W }, { "wizbookCover", PURPLE, P, "bob", 0, 1.5 }, { "wizbookPage", PAPER, P, "bob", 0, 1.5 }, { "wizbookGlow", 0xc89438, N, "on bob", 1.2, 2 } }, light)
+	styled("wizhat", "Wizard Hat Lamp", "lights", 1, 1, 30, 1, { { "wizhatHat", PURPLE, F }, { "wizhatGold", GOLD, P }, { "wizhatGlow", 0xc88030, N, "on" } }, light)
+	styled("wizorb", "Turning Planets", "fun", 1, 1, 24, 0, { { "wizorbBase", WOOD, W }, { "wizorbRing", GOLD, P }, { "wizorbSun", 0xd08828, N, "on" }, { "wizorbRed", 0xe0604c, P, "spin" }, { "wizorbBlue", 0x50a0e8, P, "spin" }, { "wizorbGold", 0x70c8a0, P, "spin" } }, { toggle = true, use = "toggle", useLabel = "Turn on" })
+	styled("wizrug", "Magic Circle Rug", "decor", 2, 2, 1, 2, { { "wizrugNight", NIGHT, F }, { "wizrugPurple", PURPLE, F }, { "wizrugGold", GOLD, F } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

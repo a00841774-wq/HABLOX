@@ -1831,3 +1831,412 @@ def gores_flat(p, odd):
 def _(p):
     flat_star(p, 4, 4, 0.1, 0.18, 1.9, 0.48, 5, 0.3)
     ring(p, 4, 4, 0.1, 2.32, 0.07, n=40)
+
+
+# =============================================================== WIZARD TOWER
+# Where a wizard studies: purple velvet, old wood, gold moons and green brew.
+
+def spire(p, y, z, r):
+    """A little gold ball with a point, on top of a post at x = 0.75."""
+    p.lathe(0.75, y, [(0, z - r), (r * 0.8, z - r * 0.6), (r, z), (r * 0.75, z + r * 0.6), (r * 0.25, z + r * 1.3), (0, z + r * 2.2)], C, n=14)
+
+
+# ---- sofa under a starry arch
+
+@piece("wizard", "wizsofaWood")
+def _(p):
+    p.box(0.5, 0.35, 0.45, 3.5, 7.65, 1.75, C, bevel=0.14)
+    for y in (0.55, 7.45):
+        p.box(0.5, y - 0.25, 0.3, 1.0, y + 0.25, 5.2, C, bevel=0.1)
+        p.box(0.6, y - 0.25, 2.8, 3.55, y + 0.25, 3.2, C, bevel=0.12)
+        p.box(3.1, y - 0.25, 0.3, 3.55, y + 0.25, 3.0, C, bevel=0.1)
+        for x in (0.8, 3.2):
+            p.puff(x - 0.32, y - 0.32, 0, x + 0.32, y + 0.32, 0.5, C, e=0.8)
+    band_arch(p, 0.5, 1.0, 4, 4.0, 3.2, 3.7)
+
+
+@piece("wizard", "wizsofaBack")
+def _(p):
+    pts = [(0.75, 1.5), (7.25, 1.5), (7.25, 4.0)] + [(4 + 3.25 * cos(pi * k / 24), 4.0 + 3.25 * sin(pi * k / 24)) for k in range(1, 24)] + [(0.75, 4.0)]
+    slab(p, pts, 0.62, 0.86)
+
+
+@piece("wizard", "wizsofaSeat")
+def _(p):
+    cushion(p, 0.85, 0.85, 1.6, 3.6, 4.0, 2.6, soft=0.35)
+    cushion(p, 0.85, 4.0, 1.6, 3.6, 7.15, 2.6, soft=0.35)
+
+
+@piece("wizard", "wizsofaGold")
+def _(p):
+    moon(p, 0.92, 4, 5.5, 0.85, 0.16, turn=0.6)
+    for y, z, r in ((2.3, 5.0, 0.36), (5.75, 4.9, 0.36), (3.1, 6.4, 0.24), (5.1, 6.35, 0.24), (1.6, 4.0, 0.22), (6.45, 3.95, 0.22)):
+        star_up(p, 0.9, y, z, r, 0.1)
+    for y in (0.55, 7.45):
+        spire(p, y, 5.45, 0.3)
+
+
+# ---- the wizard's own chair: a tall pointed back
+
+@piece("wizard", "wizchairWood")
+def _(p):
+    slab(p, [(0.45, 0.3), (3.55, 0.3), (3.55, 5.3), (2.0, 7.4), (0.45, 5.3)], 0.45, 0.85)
+    p.box(0.6, 0.45, 0.4, 3.5, 3.55, 1.7, C, bevel=0.12)
+    for y in (0.5, 3.5):
+        p.box(0.6, y - 0.24, 2.9, 3.4, y + 0.24, 3.28, C, bevel=0.12)
+        p.box(3.0, y - 0.22, 0, 3.4, y + 0.22, 3.0, C, bevel=0.1)
+        p.box(0.5, y - 0.22, 0, 0.9, y + 0.22, 1.0, C, bevel=0.1)
+
+
+@piece("wizard", "wizchairVelvet")
+def _(p):
+    slab(p, [(0.85, 2.0), (3.15, 2.0), (3.15, 5.15), (2.0, 6.7), (0.85, 5.15)], 0.8, 1.02)
+    cushion(p, 0.85, 0.7, 1.55, 3.55, 3.3, 2.6, soft=0.35)
+
+
+@piece("wizard", "wizchairGold")
+def _(p):
+    star_up(p, 1.04, 2, 5.15, 0.6, 0.14)
+    for y, z in ((0.45, 5.45), (3.55, 5.45), (2.0, 7.55)):
+        ball(p, 0.65, y, z, 0.25, nu=12, nv=8)
+    for y in (0.5, 3.5):
+        ball(p, 3.42, y, 3.12, 0.27, nu=12, nv=8)
+
+
+# ---- a stool made of spell books
+
+BOOKS = ((0.0, 0.85, 1.6, 0.06), (0.85, 1.65, 1.45, -0.18), (1.65, 2.4, 1.5, 0.12))
+
+
+def book(p, k, cover):
+    z0, z1, h, turn = BOOKS[k]
+    rot = ("Z", math.degrees(turn))
+    if cover:
+        for a, b in ((z0, z0 + 0.13), (z1 - 0.13, z1)):
+            p.box(2 - h, 2 - h, a, 2 + h, 2 + h, b, C, bevel=0.05, rot=rot)
+        x, y = 2 - (h - 0.08) * cos(turn), 2 - (h - 0.08) * sin(turn)
+        p.box(x - 0.08, y - h, z0, x + 0.08, y + h, z1, C, bevel=0.05, rot=rot)
+    else:
+        p.box(2 - h + 0.1, 2 - h + 0.12, z0 + 0.1, 2 + h - 0.14, 2 + h - 0.12, z1 - 0.1, C, bevel=0.03, rot=rot)
+
+
+for _n, _k in (("Red", 0), ("Green", 1), ("Purple", 2)):
+    piece("wizard", "wizstool" + _n)(lambda p, k=_k: book(p, k, True))
+
+
+@piece("wizard", "wizstoolPage")
+def _(p):
+    for k in range(3):
+        book(p, k, False)
+
+
+@piece("wizard", "wizstoolGold")
+def _(p):
+    flat_star(p, 2, 2, 2.38, 2.46, 0.85, 0.5, 5, 0.2)
+
+
+# ---- writing desk: a long scroll, a quill and a candle
+
+@piece("wizard", "wizdeskWood")
+def _(p):
+    p.box(0.35, 0.3, 2.75, 3.65, 7.7, 3.1, C, bevel=0.1)
+    p.box(0.6, 0.6, 1.7, 3.4, 2.7, 2.85, C, bevel=0.08)
+    p.box(0.6, 5.3, 1.7, 3.4, 7.4, 2.85, C, bevel=0.08)
+    for y in (0.8, 2.5, 5.5, 7.2):
+        for x in (0.8, 3.2):
+            p.lathe(x, y, [(0, 0), (0.16, 0), (0.22, 0.2), (0.12, 0.5), (0.22, 1.1), (0.16, 1.75), (0, 1.75)], C, n=12)
+
+
+@piece("wizard", "wizdeskPaper")
+def _(p):
+    p.box(1.1, 2.7, 3.08, 2.9, 5.3, 3.16, C, bevel=0.02)
+    for y in (2.6, 5.4):
+        p.tube([(1.0, y, 3.28), (3.0, y, 3.28)], 0.19, C, n=12)
+    p.lathe(1.1, 6.9, [(0, 3.1), (0.24, 3.1), (0.24, 3.95), (0, 4.0)], C, n=14)
+
+
+@piece("wizard", "wizdeskGold")
+def _(p):
+    for y in (1.65, 6.35):
+        ball(p, 3.45, y, 2.3, 0.16, nu=10, nv=8)
+    p.lathe(1.1, 6.9, [(0, 3.08), (0.48, 3.1), (0.5, 3.25), (0.3, 3.2), (0, 3.2)], C, n=18)
+    for k in range(5):
+        p.box(1.35 + k * 0.3, 3.1, 3.15, 1.43 + k * 0.3, 4.9 - (k % 3) * 0.4, 3.18, C, bevel=0.0)
+
+
+@piece("wizard", "wizdeskInk")
+def _(p):
+    p.lathe(1.2, 1.5, [(0, 3.08), (0.38, 3.08), (0.42, 3.35), (0.2, 3.6), (0.24, 3.75), (0, 3.75)], C, n=16)
+
+
+@piece("wizard", "wizdeskQuill")
+def _(p):
+    slab(p, [(1.48, 3.7), (1.54, 3.7), (1.85, 4.5), (1.95, 5.2), (1.85, 5.75), (1.5, 5.2), (1.4, 4.6)], 1.17, 1.24)
+
+
+@piece("wizard", "wizdeskFlame")
+def _(p):
+    p.lathe(1.1, 6.9, [(0, 4.0), (0.13, 4.15), (0.11, 4.35), (0, 4.65)], C, n=10)
+
+
+# ---- bubbling pot
+
+@piece("wizard", "wizpotIron")
+def _(p):
+    p.lathe(2, 2, [(0, 0.45), (0.8, 0.5), (1.5, 1.0), (1.7, 1.75), (1.5, 2.5), (1.3, 2.75), (1.55, 2.9), (1.55, 3.12), (1.25, 3.12), (1.2, 2.7), (0, 2.7)], C, n=32)
+    for k in range(3):
+        a = 2 * pi * k / 3 + 0.5
+        p.tube([(2 + 0.9 * cos(a), 2 + 0.9 * sin(a), 0.8), (2 + 1.25 * cos(a), 2 + 1.25 * sin(a), 0.08)], 0.17, C, n=10)
+    for s in (-1, 1):
+        hoop(p, 2, 2 + s * 1.68, 2.1, 0.3, 0.08, n=18)
+
+
+@piece("wizard", "wizpotBrew")
+def _(p):
+    p.lathe(2, 2, [(0, 2.6), (1.24, 2.6), (1.24, 2.9), (0, 2.94)], C, n=28)
+    for x, y, r in ((2.5, 1.5, 0.26), (1.6, 2.5, 0.32), (2.5, 2.6, 0.2), (1.5, 1.5, 0.18)):
+        ball(p, x, y, 2.95, r, nu=12, nv=8)
+
+
+@piece("wizard", "wizpotBubble")
+def _(p):
+    for x, y, z, r in ((2.2, 1.8, 3.7, 0.24), (1.7, 2.4, 4.2, 0.18), (2.4, 2.4, 4.6, 0.14), (1.9, 1.9, 5.0, 0.1)):
+        ball(p, x, y, z, r, nu=12, nv=8)
+
+
+@piece("wizard", "wizpotSpoon")
+def _(p):
+    p.tube([(1.9, 2.7, 2.8), (1.2, 3.3, 4.7)], 0.1, C, n=8)
+    ball(p, 1.17, 3.33, 4.78, 0.18, nu=10, nv=8)
+
+
+# ---- crystal ball
+
+@piece("wizard", "wizballBall")
+def _(p):
+    ball(p, 2, 2, 3.75, 1.05, nu=28, nv=18)
+
+
+@piece("wizard", "wizballGold")
+def _(p):
+    p.lathe(2, 2, [(0, 2.45), (0.75, 2.45), (0.95, 2.75), (0.8, 2.9), (0, 2.85)], C, n=24)
+    for k in range(4):
+        a = pi / 4 + k * pi / 2
+        p.tube([(2 + r * cos(a), 2 + r * sin(a), z) for r, z in ((0.75, 2.75), (1.12, 3.1), (1.2, 3.6), (1.05, 4.0))], 0.1, C, n=8)
+    for k in range(8):
+        a = 2 * pi * k / 8
+        ball(p, 2 + 1.42 * cos(a), 2 + 1.42 * sin(a), 1.45, 0.14, nu=8, nv=6)
+
+
+@piece("wizard", "wizballCloth")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.5, 0), (1.35, 0.8), (1.4, 1.5), (1.42, 2.3), (1.25, 2.5), (0, 2.52)], C, n=28)
+
+
+@piece("wizard", "wizballStar")
+def _(p):
+    star_up(p, 2, 2, 3.75, 0.5, 0.18)
+
+
+# ---- shelf of potions
+
+@piece("wizard", "wizshelfWood")
+def _(p):
+    p.box(0.3, 0.3, 0, 0.5, 7.7, 5.9, C, bevel=0.04)
+    for y in (0.3, 7.4):
+        p.box(0.3, y, 0, 2.2, y + 0.3, 6.1, C, bevel=0.08)
+    for z in (0.2, 2.05, 3.95, 5.8):
+        p.box(0.3, 0.4, z, 2.15, 7.6, z + 0.25, C, bevel=0.05)
+    slab(p, [(0.3, 6.0), (7.7, 6.0), (6.4, 6.7), (4.0, 7.3), (1.6, 6.7)], 0.3, 0.6)
+
+
+def flask(p, y, z, kind):
+    if kind == 0:
+        prof = [(0, 0), (0.45, 0), (0.52, 0.3), (0.4, 0.65), (0.15, 0.85), (0.15, 1.15), (0, 1.15)]
+    elif kind == 1:
+        prof = [(0, 0), (0.3, 0), (0.3, 0.85), (0.13, 1.0), (0.13, 1.25), (0, 1.25)]
+    else:
+        prof = [(0, 0), (0.5, 0.02), (0.14, 0.9), (0.14, 1.2), (0, 1.2)]
+    p.lathe(1.35, y, [(r, z + h) for r, h in prof], C, n=16)
+
+
+BOTTLES = {
+    "Green": ((1.2, 2.3, 0), (4.6, 4.2, 2), (6.6, 0.45, 1), (3.3, 0.45, 0)),
+    "Pink": ((2.4, 2.3, 1), (5.7, 4.2, 0), (4.4, 0.45, 2), (6.8, 2.3, 0)),
+    "Blue": ((3.4, 2.3, 2), (1.2, 4.2, 1), (5.5, 0.45, 0), (2.3, 4.2, 0)),
+}
+for _n, _l in BOTTLES.items():
+    piece("wizard", "wizshelf" + _n)(lambda p, l=_l: [flask(p, y, z, k) for y, z, k in l])
+
+
+@piece("wizard", "wizshelfCork")
+def _(p):
+    for l in BOTTLES.values():
+        for y, z, k in l:
+            p.lathe(1.35, y, [(0, z + 1.1), (0.17, z + 1.12), (0.19, z + 1.4), (0, z + 1.42)], C, n=10)
+    # three books lean at the end of the middle shelf
+    for y, h in ((4.6, 1.35), (5.0, 1.5), (5.4, 1.3)):
+        p.box(0.6, y - 0.17, 2.3, 1.9, y + 0.17, 2.3 + h, C, bevel=0.04)
+
+
+@piece("wizard", "wizshelfGold")
+def _(p):
+    moon(p, 0.62, 4, 6.55, 0.42, 0.14, turn=0.6)
+    for y in (0.45, 7.55):
+        ball(p, 1.3, y, 6.25, 0.2, nu=10, nv=8)
+    for y in (4.6, 5.0, 5.4):
+        p.box(1.88, y - 0.18, 2.6, 1.94, y + 0.18, 2.75, C, bevel=0.0)
+
+
+# ---- an owl on a perch
+
+@piece("wizard", "wizowlFeather")
+def _(p):
+    p.puff(1.2, 1.05, 2.7, 2.8, 2.95, 5.0, C, e=0.9)
+    p.puff(1.25, 1.1, 4.1, 2.75, 2.9, 5.75, C, e=0.85)
+    for s in (-1, 1):
+        p.lathe(2.05, 2 + s * 0.62, [(0.3, 5.45), (0.16, 5.8), (0, 6.15)], C, n=10)
+        p.puff(1.35, 2 + s * 1.0 - 0.2, 2.75, 2.5, 2 + s * 1.0 + 0.2, 4.5, C, e=0.9)
+    p.puff(0.75, 1.5, 2.1, 1.5, 2.5, 3.3, C, e=0.8)
+
+
+@piece("wizard", "wizowlCream")
+def _(p):
+    p.puff(2.2, 1.35, 2.95, 2.95, 2.65, 4.35, C, e=0.9)
+    for s in (-1, 1):
+        ball(p, 2.55, 2 + s * 0.4, 5.0, 0.42, nu=16, nv=10)
+
+
+@piece("wizard", "wizowlEye")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 2.9, 2 + s * 0.38, 5.0, 0.2, nu=12, nv=8)
+
+
+@piece("wizard", "wizowlGold")
+def _(p):
+    p.puff(2.8, 1.85, 4.55, 3.2, 2.15, 4.95, C, e=0.8)
+    for s in (-1, 1):
+        for d in (-0.14, 0.14):
+            p.puff(1.95, 2 + s * 0.4 + d - 0.1, 2.5, 2.55, 2 + s * 0.4 + d + 0.1, 2.85, C, e=0.8)
+    p.lathe(2, 2, [(0, 0), (1.3, 0), (1.3, 0.2), (1.0, 0.35), (0, 0.4)], C, n=28)
+
+
+@piece("wizard", "wizowlWood")
+def _(p):
+    p.tube([(2, 2, 0.3), (2, 2, 2.55)], 0.17, C, n=10)
+    p.tube([(2, 0.5, 2.52), (2, 3.5, 2.52)], 0.17, C, n=10)
+
+
+# ---- a spell book that floats above its stand
+
+@piece("wizard", "wizbookWood")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.2, 0), (1.25, 0.2), (0.6, 0.5), (0.25, 0.9), (0.2, 1.8), (0.45, 2.1), (0.9, 2.35), (0.95, 2.5), (0, 2.5)], C, n=26)
+
+
+def spread(p, half, z0, z1, x0, x1):
+    """An open book seen from the front: two sides that rise like wings."""
+    for s in (-1, 1):
+        pts = [(2 + s * half * t, z0 + 0.55 * sin(t * pi * 0.62)) for t in [k / 8 for k in range(9)]]
+        top = [(y, z + (z1 - z0)) for y, z in pts][::-1]
+        slab(p, (pts + top) if s > 0 else (pts + top)[::-1], x0, x1)
+
+
+@piece("wizard", "wizbookCover")
+def _(p):
+    spread(p, 1.65, 3.4, 3.55, 0.75, 3.25)
+
+
+@piece("wizard", "wizbookPage")
+def _(p):
+    spread(p, 1.5, 3.54, 3.8, 0.88, 3.12)
+
+
+@piece("wizard", "wizbookGlow")
+def _(p):
+    star_up(p, 2, 2, 5.15, 0.48, 0.16)
+    for y, z, r in ((1.2, 5.0, 0.2), (2.85, 4.95, 0.22), (1.55, 5.75, 0.16), (2.5, 5.85, 0.18)):
+        star_up(p, 2, y, z, r, 0.08)
+
+
+# ---- the hat that became a lamp
+
+@piece("wizard", "wizhatHat")
+def _(p):
+    p.lathe(2, 2, [(0, 2.9), (1.2, 2.85), (1.8, 2.65), (1.85, 2.8), (1.3, 3.08), (1.1, 3.2), (0, 3.2)], C, n=32)
+    b = bmesh.new()
+    n, rows = 28, []
+    for r, z, dx, dy in ((1.1, 3.1, 0, 0), (0.92, 3.7, 0, 0), (0.72, 4.3, 0, 0.05), (0.52, 4.9, 0, 0.15), (0.34, 5.4, 0, 0.38), (0.2, 5.75, 0, 0.75), (0.07, 5.8, 0, 1.15)):
+        rows.append([b.verts.new((2 + dx + r * cos(2 * pi * k / n), 2 + dy + r * sin(2 * pi * k / n), z)) for k in range(n)])
+    for u, v in zip(rows, rows[1:]):
+        for k in range(n):
+            b.faces.new((u[k], u[(k + 1) % n], v[(k + 1) % n], v[k]))
+    b.faces.new(rows[-1])
+    b.faces.new(rows[0][::-1])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+@piece("wizard", "wizhatGold")
+def _(p):
+    p.lathe(2, 2, [(0.9, 3.18), (1.14, 3.15), (1.08, 3.55), (0.9, 3.55)], C, n=32)
+    star_up(p, 2.95, 2, 4.0, 0.34, 0.12)
+    star_up(p, 2.68, 2.1, 4.85, 0.2, 0.1)
+    ball(p, 2, 3.2, 5.8, 0.18, nu=10, nv=8)
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.15, 0.18), (0.5, 0.35), (0.16, 0.55), (0.16, 2.0), (0, 2.0)], C, n=24)
+
+
+@piece("wizard", "wizhatGlow")
+def _(p):
+    p.lathe(2, 2, [(0, 1.7), (0.5, 1.8), (0.75, 2.2), (0.7, 2.65), (0.5, 2.9), (0, 2.9)], C, n=24)
+
+
+# ---- the planets turn round the sun
+
+@piece("wizard", "wizorbBase")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.35, 0), (1.4, 0.25), (0.95, 0.5), (0.4, 0.8), (0.28, 1.4), (0.45, 1.7), (0.2, 1.95), (0.14, 3.6), (0, 3.6)], C, n=28)
+
+
+@piece("wizard", "wizorbRing")
+def _(p):
+    for r in (1.0, 1.35, 1.7):
+        ring(p, 2, 2, 4.2, r, 0.045, n=40)
+    for a in (0, pi / 2):
+        p.tube([(2 - 1.7 * cos(a), 2 - 1.7 * sin(a), 4.2), (2 + 1.7 * cos(a), 2 + 1.7 * sin(a), 4.2)], 0.035, C, n=6)
+
+
+@piece("wizard", "wizorbSun")
+def _(p):
+    ball(p, 2, 2, 4.2, 0.6, nu=22, nv=14)
+
+
+# (each planet has a twin across the sun, so the pair turns round its middle)
+for _n, _r, _s, _a in (("Red", 1.0, 0.17, 0.3), ("Blue", 1.35, 0.24, 1.5), ("Gold", 1.7, 0.28, 2.5)):
+    piece("wizard", "wizorb" + _n)(lambda p, r=_r, s=_s, a=_a: [ball(p, 2 + k * r * cos(a), 2 + k * r * sin(a), 4.2, s, nu=14, nv=10) for k in (-1, 1)])
+
+
+# ---- magic circle rug
+
+@piece("wizard", "wizrugNight")
+def _(p):
+    flat_disc(p, 4, 4, 3.85, 0.0, 0.1)
+
+
+@piece("wizard", "wizrugPurple")
+def _(p):
+    flat_disc(p, 4, 4, 2.5, 0.04, 0.14)
+
+
+@piece("wizard", "wizrugGold")
+def _(p):
+    for r in (3.6, 2.5):
+        ring(p, 4, 4, 0.11, r, 0.07, n=48)
+    flat_star(p, 4, 4, 0.1, 0.2, 2.2, 0.55, 8, 0.0)
+    for k in range(8):
+        a = 2 * pi * (k + 0.5) / 8
+        if k % 2:
+            flat_star(p, 4 + 3.05 * cos(a), 4 + 3.05 * sin(a), 0.06, 0.16, 0.36, 0.5, 5, a)
+        else:
+            flat_disc(p, 4 + 3.05 * cos(a), 4 + 3.05 * sin(a), 0.28, 0.06, 0.16)
