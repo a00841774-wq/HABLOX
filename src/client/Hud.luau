@@ -3679,7 +3679,7 @@ function Hud.showGive(data: { codes: { string }, monies: number, pieces: number,
 end
 
 -- What happened in our lounge while we were somewhere else.
-function Hud.showAway(data: { visits: number, likes: number, stamps: number, tips: number })
+function Hud.showAway(data: { visits: number, likes: number, stamps: number, tips: number, pet: any })
 	for _, child in ipairs(awayPanel:GetChildren()) do
 		if child:IsA("GuiObject") then
 			child:Destroy()
@@ -3697,6 +3697,13 @@ function Hud.showAway(data: { visits: number, likes: number, stamps: number, tip
 			l.TextColor3 = if what == "tips" then ACCENT else LIGHT
 			l.Text = Text.get("away." .. what, { n = n })
 		end
+	end
+	if data.pet then
+		local l = makeTitle(awayPanel)
+		l.LayoutOrder = order + 1
+		l.TextSize = 15
+		l.TextColor3 = LIGHT
+		l.Text = Text.get(if data.pet.sleepy then "away.petSleepy" else "away.pet", { name = require(Shared.Pets).NAMES[data.pet.name] })
 	end
 	local ok = makeButton(Text.get("away.ok"), 150)
 	ok.LayoutOrder = 9
@@ -4254,12 +4261,13 @@ paintLevel = function()
 			TweenService:Create(bar, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(share, -12 * share, 0, 2) }):Play()
 		end
 		note(8, Text.get(if todayNow.all then "task.allDone" else "task.all", { name = Rarity.CRATE[Tasks.CRATE].name })).TextTransparency = 0.25
-		local streak = todayNow.streak or 0
-		if streak > 0 then
-			local nextDay = streak + 1
-			local monies = Levels.DAILY_MONIES[math.min(nextDay, #Levels.DAILY_MONIES)]
-			note(9, Text.get(if nextDay % 7 == 0 then "daily.nextCrate" else "daily.next", { d = streak, m = monies, name = Rarity.CRATE[Levels.WEEK_CRATE].name }), ACCENT)
-		end
+		local stay = makeButton(Text.get("stay.see", { d = todayNow.stay or 0 }), 330)
+		stay.Name = "Stay"
+		stay.LayoutOrder = 9
+		stay.Parent = levelPanel
+		stay.Activated:Connect(function()
+			callbacks.onStayCard(todayNow.stay or 0)
+		end)
 	end
 	note(14, Text.get("level.road"), ACCENT)
 	local road = Instance.new("ScrollingFrame")
@@ -5022,7 +5030,7 @@ function Hud.toast(text: string, color: Color3?)
 			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, if guidePanel.Visible then 20 + guidePanel.AbsoluteSize.Y / Fit.scale() else 20) }, Enum.EasingStyle.Back)
 			local shown = os.clock()
 			-- Long enough to read; shorter once others are waiting.
-			while os.clock() - shown < (if #toastQueue > 0 then 1.7 else 2.6) do
+			while os.clock() - shown < (if #toastQueue > 0 then 1.7 else math.max(2.6, #now.text * 0.06)) do
 				task.wait(0.1)
 			end
 			tween(toastLabel, 0.25, { Position = UDim2.new(0.5, 0, 0, -30), TextTransparency = 1, BackgroundTransparency = 1 })

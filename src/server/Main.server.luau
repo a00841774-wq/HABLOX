@@ -1698,34 +1698,31 @@ local function giveXp(player: Player, amount: number)
 	sendWallet(player)
 end
 
--- The first visit of a day: points, and Monies that grow for every day in
--- a row (it starts again after a day missed).
+-- The first visit of a day: points, a stamp on the stay card, and Monies that
+-- grow over the first seven visits and then stay there.
 local function dailyVisit(player: Player)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile then
 		return
 	end
 	local today = os.time() // 86400
-	local last = profile.data.day
-	if last == today then
+	if profile.data.day == today then
 		return
 	end
-	-- A safety net: one missed day a week does not break the streak.
+	-- Every day counts, and days away cost nothing. (Saves from before the
+	-- stay card carry on from the row of days they had.)
 	local data = profile.data :: any
-	local saved = last == today - 2 and (data.streak or 1) > 1 and (type(data.saver) ~= "number" or data.saver <= today - 7)
-	if saved then
-		data.saver = today
-	end
-	local streak = if last == today - 1 or saved then (profile.data.streak or 1) + 1 else 1
-	profile.data.day, profile.data.streak = today, streak
-	local monies = Levels.DAILY_MONIES[math.min(streak, #Levels.DAILY_MONIES)]
+	local before = if type(data.stay) == "number" and data.stay >= 0 then data.stay else data.streak or 0
+	local stay = math.floor(before) + 1
+	data.stay, data.day = stay, today
+	local monies = Levels.DAILY_MONIES[math.min(stay, #Levels.DAILY_MONIES)]
 	profile.data.coins += monies
 	profile.dirty = true
-	local week = streak % 7 == 0
-	remote:FireClient(player, "daily", { streak = streak, monies = monies, xp = Levels.XP.daily, crate = week, saved = saved })
+	local week = stay % 7 == 0
+	remote:FireClient(player, "daily", { stay = stay, monies = monies })
 	Daily.send(player)
 	if week then
-		task.defer(function()
+		task.delay(3.5, function() -- (the stamp comes down first)
 			freeCrate(player, Levels.WEEK_CRATE)
 		end)
 	end

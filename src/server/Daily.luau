@@ -76,8 +76,8 @@ function Daily.send(player: Player)
 	for i, task in ipairs(todays(player, tasks)) do
 		list[i] = { id = task.id, need = task.need, n = math.min(tasks.n[i] or 0, task.need), got = tasks.got[i] == true }
 	end
-	local streak = if profile.data.day == today() then profile.data.streak or 1 else 0
-	remote:FireClient(player, "tasks", { list = list, all = tasks.all == true, streak = streak, likes = profile.data.likes or 0 })
+	local stay = (profile.data :: any).stay or profile.data.streak or 0
+	remote:FireClient(player, "tasks", { list = list, all = tasks.all == true, stay = stay, likes = profile.data.likes or 0 })
 end
 
 -- Something a task may be about just happened.

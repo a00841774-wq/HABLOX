@@ -120,9 +120,16 @@ function Hosting.entered(player: Player, ownerId: number?)
 		return
 	end
 	local away = awayOf(profile.data)
-	if away.visits + away.likes + away.stamps + away.tips > 0 then
+	-- After half a day or more, their pet has something to say too.
+	local data = profile.data :: any
+	local pet: any = nil
+	if isInt(data.homeAt) and os.time() - data.homeAt > 12 * 3600 then
+		pet = require(script.Parent.Pets).seen(ownerId)
+	end
+	data.homeAt = os.time()
+	if away.visits + away.likes + away.stamps + away.tips > 0 or pet then
 		local tips = away.tips
-		remote:FireClient(player, "away", { visits = away.visits, likes = away.likes, stamps = away.stamps, tips = tips })
+		remote:FireClient(player, "away", { visits = away.visits, likes = away.likes, stamps = away.stamps, tips = tips, pet = pet and { name = pet.name, sleepy = pet.sleepy } })
 		profile.data.away = { visits = 0, likes = 0, stamps = 0, tips = 0 }
 		profile.dirty = true
 		if tips > 0 then

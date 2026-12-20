@@ -57,7 +57,8 @@ export type Data = {
 	muted: { number }?, -- people they don't want to hear from (server/Staff)
 	tour: number?, -- the first-visit guide: the step they are on (7 = finished)
 	day: number?, -- the last day they came in (days since 1970)
-	streak: number?, -- days in a row
+	streak: number?, -- days in a row (before the stay card)
+	stay: number?, -- days visited, ever (the stay card)
 	receipts: { [string]: boolean }, -- Robux purchases already handed out
 	home: Hotel.Home?, -- their permanent floor and door (nil only if Roblox couldn't give one)
 }
@@ -149,7 +150,7 @@ local function check(data: any): { string }
 	if changed then
 		table.insert(fixed, "credits")
 	end
-	for _, field in ipairs({ "xp", "dry", "dryL", "day", "streak", "tour", "likes" }) do
+	for _, field in ipairs({ "xp", "dry", "dryL", "day", "streak", "stay", "tour", "likes" }) do
 		if data[field] ~= nil then
 			data[field], changed = wholeNumber(data[field], 0, MAX_MONEY)
 			if changed then

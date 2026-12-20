@@ -23,9 +23,12 @@ Levels.XP = {
 	pet = 10, wish = 10, -- petted the hotel cat (once a day)
 }
 
--- Monies for coming back: day 1, 2, 3... of a row of days (then it stays).
+-- Monies for coming back: the 1st, 2nd, 3rd... day somebody visits (then it
+-- stays). The days are counted for ever and never start over.
 Levels.DAILY_MONIES = { 100, 150, 200, 250, 300, 400, 500 }
--- Every 7th day in a row also brings this crate, free.
+-- Days on one stay card.
+Levels.CARD = 28
+-- Every 7th day also brings this crate, free.
 Levels.WEEK_CRATE = "gold"
 
 -- Points needed to go from `level` to the next one.

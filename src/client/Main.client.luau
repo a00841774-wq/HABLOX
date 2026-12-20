@@ -47,6 +47,7 @@ local Places = {
 	passport = require(script.Parent.Passport),
 	goals = require(script.Parent.Goals),
 	pets = require(script.Parent.Pets),
+	stay = require(script.Parent.StayCard),
 	askGoals = function() end, -- asks the server again, set below
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
@@ -1369,8 +1370,23 @@ function handlers.levelUp(data)
 end
 
 function handlers.daily(data)
-	Hud.toast(Text.get(if data.saved then "daily.saved" elseif data.streak > 1 then "daily.row" else "daily.one", { d = data.streak, m = data.monies }))
+	-- (somebody still following the guide only gets a line)
+	if tour and (tour.step or 7) < 7 then
+		Hud.toast(Text.get("daily.one", { m = data.monies }))
+	else
+		Places.stay.show(data.stay, data.monies)
+	end
 end
+
+-- Once an hour, a kind word about taking a break. Nothing is given or lost.
+task.spawn(function()
+	local hours = 0
+	while true do
+		task.wait(3600)
+		hours += 1
+		Hud.toast(Text.get(if hours == 1 then "rest.1" else "rest.2"))
+	end
+end)
 
 function handlers.giftClock(data)
 	Hud.setGiftClock(data.wait, data.out, data.place, Places.nameOf(data.place))
@@ -1387,6 +1403,7 @@ function handlers.bigFind(data)
 end
 
 function handlers.crate(data)
+	Places.stay.close()
 	Feel.play("place")
 	if data.reward then
 		Hud.toast(Text.get("crate.free", { name = Rarity.CRATE[data.crate].name }))
@@ -2027,6 +2044,10 @@ Hud.build(gui, {
 	onWindow = function()
 		Phone.show(false)
 		Places.pets.close()
+		Places.stay.close()
+	end,
+	onStayCard = function(days: number)
+		Places.stay.show(days)
 	end,
 	onOpenRooms = function()
 		Feel.play("ui")
