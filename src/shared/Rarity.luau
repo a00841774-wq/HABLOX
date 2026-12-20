@@ -107,6 +107,10 @@ local OF: { [string]: string } = {
 	studiodesk = "epic", studiochair = "uncommon", studiosofa = "rare", studiomix = "rare", studiomic = "uncommon", studioring = "uncommon", studiocam = "rare", studiosign = "uncommon", studiohex = "rare", studiosynth = "uncommon", studioshelf = "uncommon",
 	-- Winter Lodge (log stool, sled table, firewood and rug are Common).
 	lodgesofa = "uncommon", lodgechair = "uncommon", lodgecar = "epic", lodgefire = "rare", lodgelamp = "uncommon", lodgeski = "uncommon", lodgecocoa = "rare", lodgebear = "rare", lodgepeng = "uncommon", lodgeigloo = "epic", lodgeglobe = "legendary",
+	-- Toy Shop (arrives on a Friday).
+	toyblock = "common", toyrug = "common", toyring = "uncommon", toychest = "uncommon", toyhorse = "uncommon", toyrobot = "rare", toyjack = "rare", toyhouse = "rare", toynut = "rare", toysofa = "epic", toytrain = "epic", toyduck = "legendary",
+	-- Bakery (arrives on a Friday).
+	bakcup = "common", bakrug = "common", bakcookie = "common", baktoast = "uncommon", bakdonut = "uncommon", bakmix = "uncommon", bakginger = "uncommon", baksofa = "rare", bakcake = "rare", bakrack = "rare", bakcase = "epic", bakoven = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",
@@ -227,10 +231,10 @@ function Rarity.title(typeId: string, finish: string?, serial: number?): string
 end
 
 -- Every piece of these tiers, always in the same order.
-local function pool(tiers: { string }): { string }
+local function pool(tiers: { string }, now: number): { string }
 	local list = {}
 	for _, id in ipairs(Furniture.order) do
-		if Rarity.ownable(id) and not Furniture.defs[id].earn and table.find(tiers, Rarity.of(id).id) then
+		if Rarity.ownable(id) and not Furniture.defs[id].earn and Sets.out(id, now) and table.find(tiers, Rarity.of(id).id) then
 			table.insert(list, id)
 		end
 	end
@@ -242,7 +246,7 @@ function Rarity.shelf(shelfId: string, now: number): ({ string }, number)
 	for _, shelf in ipairs(Rarity.SHELVES) do
 		if shelf.id == shelfId then
 			local turn = now // shelf.seconds
-			local list = pool(shelf.tiers)
+			local list = pool(shelf.tiers, turn * shelf.seconds)
 			local random = Random.new(turn * 31 + #shelfId)
 			for i = #list, 2, -1 do
 				local j = random:NextInteger(1, i)
@@ -276,6 +280,16 @@ end
 
 -- Days until a style is on sale (0 = today).
 function Rarity.styleWait(setId: string, now: number): number
+	for _, set in ipairs(Sets.LIST) do
+		if set.id == setId and set.friday then
+			local at = Sets.arrives(set) :: number
+			if now < at then
+				return math.ceil((at - now) / DAY) -- not here yet
+			elseif Sets.isNew(set, now) then
+				return 0
+			end
+		end
+	end
 	if Theme.now(now).sets[1] == setId then
 		return 0 -- the contest's theme is on sale all week
 	end
@@ -331,7 +345,7 @@ function Rarity.roll(random: Random, dry: number, crateId: string?, points: numb
 	if (points or 0) + crate.points >= Rarity.PITY_LEGEND and Rarity.RANK[tierId] < Rarity.RANK.legendary then
 		tierId = "legendary"
 	end
-	local list = pool({ tierId })
+	local list = pool({ tierId }, os.time())
 	local typeId = list[random:NextInteger(1, #list)]
 	local finish: string? = nil
 	local luck = random:NextNumber(0, 1000)

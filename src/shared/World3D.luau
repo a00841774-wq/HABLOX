@@ -1279,6 +1279,9 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 			p:Destroy()
 			continue
 		end
+		if has("spin") and lit then
+			p:AddTag("HabloxSpin") -- goes round its own middle (client/Alive)
+		end
 		if has("bob") then
 			p:SetAttribute("Phase", k[5] or i)
 			p:SetAttribute("Reach", k[6] or 1)
@@ -1320,7 +1323,7 @@ end
 -- The effect each top piece has. It fits what the piece is; pieces not
 -- listed get a quiet golden glint.
 local EFFECT: { [string]: string } = {
-	harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
+	toyduck = "bubbles", harp = "notes", djdeck = "pulse", telescope = "stars", crystallamp = "shimmer",
 	arcade = "pixels", aquarium = "bubbles", crystaltree = "snow", fountain = "mist",
 	skyballoon = "flame", galaxyorb = "galaxy", throne = "royal",
 	starclock = "dust", raincloud = "rain", emberegg = "embers",

@@ -12,7 +12,12 @@ Sets.MILESTONES = {
 	{ 100, 10000 }, { 140, 12000 }, { 190, 15000 }, { 250, 18000 }, { 320, 22000 }, { 400, 30000 },
 }
 
-export type Set = { id: string, name: string, pieces: { string } }
+export type Set = { id: string, name: string, pieces: { string }, friday: number? }
+
+-- A new style arrives every Friday: friday = 1 comes on the first one, 2 a
+-- week later, and so on. Moving this one date moves them all. (Year, month,
+-- day; they arrive at noon in London, when it is Friday nearly everywhere.)
+Sets.FIRST_FRIDAY = os.time({ year = 2026, month = 12, day = 25, hour = 12 })
 Sets.LIST = {
 	{ id = "modern", name = "Modern", pieces = { "modernsofa", "modernarmchair", "modernchair", "moderntable", "moderncoffee", "modernlamp", "modernshelf", "modernrug", "modernplant", "modernsideboard", "modernmirror" } },
 	{ id = "scandi", name = "Scandinavian", pieces = { "scandisofa", "scandichair", "scandistool", "scandibench", "scanditable", "scandilamp", "scandishelf", "scandirug", "scandiplant", "scandidresser" } },
@@ -33,6 +38,8 @@ Sets.LIST = {
 	{ id = "fairy", name = "Fairy Forest", pieces = { "fairysofa", "fairytulip", "fairyswing", "fairystool", "fairytable", "fairylamp", "fairyjar", "fairyhouse", "fairytree", "fairysnail", "fairyrug" } },
 	{ id = "studio", name = "Creator Studio", pieces = { "studiodesk", "studiochair", "studiosofa", "studiomix", "studiomic", "studiospeak", "studiopanel", "studioring", "studiocam", "studiosign", "studiohex", "studiosynth", "studioshelf", "studiocase", "studiorug" } },
 	{ id = "lodge", name = "Winter Lodge", pieces = { "lodgesofa", "lodgechair", "lodgestool", "lodgecar", "lodgesled", "lodgefire", "lodgelamp", "lodgeski", "lodgecocoa", "lodgebear", "lodgepeng", "lodgeigloo", "lodgeglobe", "lodgewood", "lodgerug" } },
+	{ id = "toys", name = "Toy Shop", friday = 1, pieces = { "toysofa", "toyblock", "toyhorse", "toytrain", "toyring", "toyrobot", "toyjack", "toyhouse", "toychest", "toynut", "toyduck", "toyrug" } },
+	{ id = "bakery", name = "Bakery", friday = 2, pieces = { "baksofa", "bakcup", "baktoast", "bakcookie", "bakcase", "bakoven", "bakdonut", "bakmix", "bakcake", "bakrack", "bakginger", "bakrug" } },
 	{ id = "museum", name = "Museum", pieces = { "museumbench", "museumrope", "museumlamp", "museumrug", "museumvase", "museumbust", "museumglobe", "museumeasel", "museumcase", "museumknight", "museummeteor", "museumdino" } },
 	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },
@@ -59,6 +66,43 @@ for _, set in ipairs(Sets.LIST) do
 end
 function Sets.of(typeId: string): Set?
 	return OF[typeId]
+end
+
+-- When a set arrives (seconds since 1970); nil = it was always here.
+function Sets.arrives(set: Set): number?
+	return if set.friday then Sets.FIRST_FRIDAY + (set.friday - 1) * 7 * 24 * 3600 else nil
+end
+
+-- Is a piece out yet? Until then no shop, crate or page has it, but whoever
+-- does hold one keeps it: this only hides, it never takes away.
+function Sets.out(typeId: string, now: number): boolean
+	local set = OF[typeId]
+	local at = if set then Sets.arrives(set) else nil
+	return at == nil or now >= at
+end
+
+-- The sets to show now: all that are here, and the one that comes next.
+function Sets.shown(now: number): { Set }
+	local list: { Set } = {}
+	local coming: Set? = nil
+	for _, set in ipairs(Sets.LIST) do
+		local at = Sets.arrives(set)
+		if not at or now >= at then
+			table.insert(list, set)
+		elseif not coming or (set.friday :: number) < (coming.friday :: number) then
+			coming = set
+		end
+	end
+	if coming then
+		table.insert(list, coming)
+	end
+	return list
+end
+
+-- In its first week a new style is on sale every day.
+function Sets.isNew(set: Set, now: number): boolean
+	local at = Sets.arrives(set)
+	return at ~= nil and now >= at and now < at + 7 * 24 * 3600
 end
 
 -- How many pieces of a set are in `found` (a set of piece ids).

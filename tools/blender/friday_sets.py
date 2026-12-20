@@ -1,0 +1,1027 @@
+# The styles that arrive one Friday at a time (src/shared/Sets.luau says when).
+# Same rules as more_sets.py: plain-colour parts, 1 unit = 1 stud, a piece
+# faces +X with its back at x = 0, one tile is 4 by 4.
+#
+# How to use: exec it with HERE set to this folder and call run("toys").
+
+import math
+import os
+
+HERE = globals().get("HERE") or os.path.dirname(os.path.abspath(__file__))
+MORE = {"__name__": "more_sets", "HERE": HERE}
+with open(os.path.join(HERE, "more_sets.py")) as _f:
+    exec(compile(_f.read(), "more_sets.py", "exec"), MORE)
+
+C, piece, ball, cushion, slab, ring, run, along, spun, flat_disc, flat_star, posts = (
+    MORE[k] for k in ("C", "piece", "ball", "cushion", "slab", "ring", "run", "along", "spun", "flat_disc", "flat_star", "posts"))
+pi, sin, cos = math.pi, math.sin, math.cos
+
+
+# =============================================================== TOY SHOP
+# Toys as big as furniture: felt, painted wood and bright plain colours.
+
+# ---- a teddy bear that is a sofa
+
+@piece("toys", "toysofaFur")
+def _(p):
+    p.puff(0.7, 1.1, 0.25, 3.75, 6.9, 2.15, C, e=0.5)
+    p.puff(0.25, 0.9, 1.0, 1.75, 7.1, 4.7, C, e=0.65)
+    p.puff(0.2, 2.35, 4.1, 2.1, 5.65, 6.9, C, e=0.9)
+    for s in (-1, 1):
+        ball(p, 1.05, 4 + s * 1.35, 6.7, 0.62)
+        p.puff(0.6, 4 + s * 3.15 - 0.75, 0.2, 3.7, 4 + s * 3.15 + 0.75, 3.15, C, e=0.7)
+
+
+@piece("toys", "toysofaLight")
+def _(p):
+    p.puff(1.55, 3.3, 4.45, 2.45, 4.7, 5.5, C, e=0.9)
+    p.puff(1.35, 2.5, 2.0, 1.9, 5.5, 4.3, C, e=0.85)
+    for s in (-1, 1):
+        p.puff(1.45, 4 + s * 1.35 - 0.36, 6.35, 1.75, 4 + s * 1.35 + 0.36, 7.05, C, e=0.95)
+        p.puff(3.5, 4 + s * 3.15 - 0.5, 1.1, 3.85, 4 + s * 3.15 + 0.5, 2.4, C, e=0.95)
+
+
+@piece("toys", "toysofaDark")
+def _(p):
+    p.puff(2.3, 3.72, 5.1, 2.6, 4.28, 5.5, C, e=0.9)
+    for s in (-1, 1):
+        ball(p, 1.98, 4 + s * 0.62, 5.95, 0.2)
+
+
+@piece("toys", "toysofaBow")
+def _(p):
+    for s in (-1, 1):
+        p.puff(1.6, 4 + s * 0.65 - 0.5, 3.85, 2.2, 4 + s * 0.65 + 0.5, 4.65, C, e=0.6)
+    ball(p, 1.98, 4, 4.25, 0.3)
+
+
+# ---- alphabet block
+
+@piece("toys", "toyblockFace")
+def _(p):
+    p.box(0.62, 0.62, 0.12, 3.38, 3.38, 2.4, C, bevel=0.05)
+
+
+@piece("toys", "toyblockEdge")
+def _(p):
+    a, b, w = 0.5, 3.5, 0.34
+    for z0 in (0.0, 2.2):
+        for y in (a, b - w):
+            p.box(a, y, z0, b, y + w, z0 + w, C, bevel=0.07)
+            p.box(y, a, z0, y + w, b, z0 + w, C, bevel=0.07)
+    for x in (a, b - w):
+        for y in (a, b - w):
+            p.box(x, y, 0, x + w, y + w, 2.54, C, bevel=0.07)
+
+
+@piece("toys", "toyblockLetter")
+def _(p):
+    # an A on the front, a star on the top
+    for pts in ([(1.25, 0.6), (1.6, 0.6), (2.16, 2.0), (1.84, 2.0)], [(2.75, 0.6), (2.4, 0.6), (1.84, 2.0), (2.16, 2.0)], [(1.55, 0.98), (2.45, 0.98), (2.35, 1.25), (1.65, 1.25)]):
+        slab(p, pts, 3.3, 3.5)
+    flat_star(p, 2, 2, 2.38, 2.5, 0.95, 0.5, 5, 0.0)
+
+
+# ---- the train table: the train runs round and round
+
+@piece("toys", "toytrainWood")
+def _(p):
+    posts(p, ((0.8, 0.8), (0.8, 7.2), (7.2, 0.8), (7.2, 7.2)), 0, 2.2, w=0.6, bevel=0.12)
+    p.box(0.3, 0.3, 2.0, 7.7, 7.7, 2.45, C, bevel=0.12)
+    for a, b in ((0.3, 0.62), (7.38, 7.7)):
+        p.box(a, 0.3, 2.3, b, 7.7, 2.85, C, bevel=0.1)
+        p.box(0.3, a, 2.3, 7.7, b, 2.85, C, bevel=0.1)
+
+
+@piece("toys", "toytrainGrass")
+def _(p):
+    p.box(0.6, 0.6, 2.4, 7.4, 7.4, 2.55, C, bevel=0.02)
+    p.puff(3.0, 2.9, 2.2, 5.1, 5.0, 3.5, C, e=0.95)
+
+
+@piece("toys", "toytrainTree")
+def _(p):
+    for x, y, h in ((4.9, 4.9, 1.2), (3.1, 5.1, 0.95), (5.2, 3.2, 0.85)):
+        p.lathe(x, y, [(0, 2.55), (0.5, 2.6), (0.22, 2.8 + h * 0.6), (0.38, 2.8 + h * 0.6), (0, 2.8 + h * 1.5)], C, n=10)
+
+
+@piece("toys", "toytrainTrack")
+def _(p):
+    for r in (2.45, 2.95):
+        p.lathe(4, 4, [(r - 0.07, 2.6), (r + 0.07, 2.6), (r + 0.07, 2.74), (r - 0.07, 2.74), (r - 0.07, 2.6)], C, n=40)
+    for k in range(26):
+        a = 2 * pi * k / 26
+        p.tube([(4 + 2.25 * cos(a), 4 + 2.25 * sin(a), 2.6), (4 + 3.15 * cos(a), 4 + 3.15 * sin(a), 2.6)], 0.09, C, n=5)
+
+
+def train(part):
+    """Two little trains, one across from the other, so they turn evenly."""
+    out = []
+    for half in (0, pi):
+        for k in range(3):
+            out.append((half + part[0] - k * part[1], k))
+    return out
+
+
+def wagon(p, a, u0, u1, v0, v1, z0, z1, bevel=0.08):
+    """A block on the track at angle a: u along the rail, v outwards."""
+    before = len(p.bm.verts)
+    p.box(u0, v0, z0, u1, v1, z1, C, bevel=bevel)
+    turn(p, before, a)
+
+
+def turn(p, before, a):
+    from mathutils import Matrix
+    m = Matrix.Translation((4 + 2.7 * cos(a), 4 + 2.7 * sin(a), 0)) @ Matrix.Rotation(a + pi / 2, 4, "Z")
+    p.bm.verts.ensure_lookup_table()
+    for v in list(p.bm.verts)[before:]:
+        v.co.y = -v.co.y  # (the builder keeps y upside down)
+        v.co = m @ v.co
+        v.co.y = -v.co.y
+
+
+SPOTS = (0.9, 0.42)
+
+
+@piece("toys", "toytrainRed")
+def _(p):
+    for a, k in train(SPOTS):
+        if k == 0:
+            before = len(p.bm.verts)
+            spun(p, (-0.1, 0, 3.22), (1, 0, 0), [(0, 0), (0.3, 0), (0.3, 0.7), (0, 0.74)], n=14)
+            turn(p, before, a)
+            wagon(p, a, -0.5, 0.0, -0.34, 0.34, 2.9, 3.85)
+
+
+@piece("toys", "toytrainBlue")
+def _(p):
+    for a, k in train(SPOTS):
+        if k == 1:
+            wagon(p, a, -0.48, 0.48, -0.34, 0.34, 2.92, 3.45)
+        elif k == 0:
+            wagon(p, a, -0.6, 0.08, -0.42, 0.42, 3.82, 3.97)
+
+
+@piece("toys", "toytrainYellow")
+def _(p):
+    for a, k in train(SPOTS):
+        if k == 2:
+            wagon(p, a, -0.48, 0.48, -0.34, 0.34, 2.92, 3.45)
+        elif k == 0:
+            before = len(p.bm.verts)
+            p.lathe(0.42, 0, [(0, 3.45), (0.1, 3.45), (0.2, 3.95), (0, 3.95)], C, n=12)
+            turn(p, before, a)
+        else:
+            before = len(p.bm.verts)
+            for u in (-0.22, 0.22):
+                ball(p, u, 0, 3.5, 0.24, nu=10, nv=7)
+            turn(p, before, a)
+
+
+@piece("toys", "toytrainWheel")
+def _(p):
+    for a, k in train(SPOTS):
+        before = len(p.bm.verts)
+        for u in (-0.3, 0.32):
+            for v in (-0.4, 0.28):
+                spun(p, (u, v, 2.9), (0, 1, 0), [(0, 0), (0.17, 0), (0.17, 0.12), (0, 0.12)], n=10)
+        turn(p, before, a)
+
+
+# ---- rocking horse
+
+@piece("toys", "toyhorseRocker")
+def _(p):
+    for y in (1.15, 2.85):
+        arc = [(2 + 3.4 * sin(t), y, 3.52 - 3.4 * cos(t)) for t in [(-0.58 + 1.16 * k / 12) for k in range(13)]]
+        p.tube(arc, 0.17, C, n=8)
+    for x, z in ((0.9, 0.3), (3.1, 0.3)):
+        p.tube([(x, 1.1, z + 0.1), (x, 2.9, z + 0.1)], 0.13, C, n=8)
+
+
+@piece("toys", "toyhorseBody")
+def _(p):
+    p.puff(0.65, 1.25, 1.75, 3.2, 2.75, 3.1, C, e=0.75)
+    for x, fx in ((1.0, 0.75), (2.85, 3.15)):
+        for y in (1.15, 2.85):
+            p.tube([(x, 2 + (y - 2) * 0.6, 2.2), (fx, y, 0.45)], 0.24, C, n=9)
+    p.tube([(2.7, 2, 2.6), (3.05, 2, 3.6), (3.1, 2, 4.35)], 0.46, C, n=12)
+    p.puff(2.45, 1.4, 3.75, 3.7, 2.6, 5.0, C, e=0.9)
+    p.puff(3.0, 1.5, 3.55, 4.0, 2.5, 4.35, C, e=0.85)
+    for y in (1.75, 2.25):
+        p.lathe(2.95, y, [(0, 4.7), (0.2, 4.7), (0, 5.45)], C, n=8)
+
+
+@piece("toys", "toyhorseMane")
+def _(p):
+    for k in range(6):
+        t = k / 5
+        ball(p, 2.75 - 0.42 * sin(t * pi * 0.75), 2, 5.1 - 2.0 * t, 0.36, nu=11, nv=8)
+    p.tube([(0.75, 2, 2.75), (0.35, 2, 2.6), (0.2, 2, 1.7)], 0.22, C, n=9)
+    ball(p, 0.2, 2, 1.6, 0.26, nu=10, nv=7)
+
+
+@piece("toys", "toyhorseSaddle")
+def _(p):
+    p.puff(1.1, 1.12, 2.55, 2.45, 2.88, 3.3, C, e=0.5)
+    p.tube([(3.0, 1.2, 4.15), (3.0, 2.8, 4.15)], 0.11, C, n=8)
+    for y in (1.2, 2.8):
+        ball(p, 3.0, y, 4.15, 0.17, nu=9, nv=6)
+
+
+@piece("toys", "toyhorseEye")
+def _(p):
+    for y in (1.6, 2.4):
+        ball(p, 3.55, y, 4.6, 0.15, nu=10, nv=7)
+    for y in (1.78, 2.22):
+        ball(p, 3.97, y, 4.05, 0.07, nu=8, nv=6)
+
+
+# ---- jack-in-the-box
+
+@piece("toys", "toyjackBox")
+def _(p):
+    p.box(0.6, 0.6, 0.0, 3.4, 3.4, 2.6, C, bevel=0.1)
+
+
+@piece("toys", "toyjackTrim")
+def _(p):
+    for z in (0.0, 2.35):
+        p.box(0.48, 0.48, z, 3.52, 3.52, z + 0.32, C, bevel=0.08)
+    flat = along(3.38, 2, 1.45, (1, 0, 0))
+    p.lathe(0, 0, [(0, 0), (0.75, 0), (0.75, 0.1), (0, 0.1)], C, n=20, matrix=flat)
+    # the lid, thrown open, and the handle
+    p.box(0.28, 0.5, 2.6, 0.5, 3.5, 5.3, C, bevel=0.08, rot=("Y", -12))
+    p.tube([(2, 3.4, 1.5), (2, 3.75, 1.5), (2, 3.75, 2.1), (2, 3.98, 2.1)], 0.09, C, n=7)
+
+
+@piece("toys", "toyjackSpring")
+def _(p):
+    pts = [(2 + 0.5 * cos(k * pi / 6), 2 + 0.5 * sin(k * pi / 6), 2.5 + k * 0.034) for k in range(49)]
+    p.tube(pts, 0.09, C, n=6)
+
+
+@piece("toys", "toyjackFace")
+def _(p):
+    ball(p, 2, 2, 4.9, 0.95, nu=20, nv=14)
+
+
+@piece("toys", "toyjackHat")
+def _(p):
+    ring(p, 2, 2, 5.5, 0.72, 0.2, n=20)
+    for s in (-1, 1):
+        p.tube([(2, 2 + s * 0.2, 5.55), (2, 2 + s * 0.7, 6.4), (2, 2 + s * 1.35, 6.35), (2, 2 + s * 1.5, 5.9)], 0.3, C, n=10)
+    p.puff(1.35, 1.35, 5.3, 2.65, 2.65, 6.3, C, e=0.9)
+    flat_star(p, 2, 2, 3.9, 4.15, 1.35, 0.66, 8, 0.2)
+
+
+@piece("toys", "toyjackBell")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 2, 2 + s * 1.5, 5.65, 0.26, nu=12, nv=8)
+    star = [(2 + 0.62 * (1 if k % 2 == 0 else 0.48) * sin(pi * k / 5), 1.45 + 0.62 * (1 if k % 2 == 0 else 0.48) * cos(pi * k / 5)) for k in range(10)]
+    slab(p, star, 3.42, 3.56)
+
+
+@piece("toys", "toyjackSmile")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 2.86, 2 + s * 0.33, 5.05, 0.13, nu=9, nv=6)
+    p.tube([(2 + 0.94 * cos(t * 0.42) * cos(0.3), 2 + 0.94 * sin(t * 0.42), 4.62 + 0.13 * t * t) for t in (-1, -0.5, 0, 0.5, 1)], 0.06, C, n=6)
+
+
+# ---- wind-up robot
+
+@piece("toys", "toyrobotBody")
+def _(p):
+    p.box(1.1, 0.85, 1.2, 2.9, 3.15, 3.5, C, bevel=0.2)
+    p.box(1.2, 1.0, 3.75, 2.8, 3.0, 5.2, C, bevel=0.22)
+
+
+@piece("toys", "toyrobotRed")
+def _(p):
+    for y in (0.9, 2.2):
+        p.box(1.0, y, 0.0, 3.2, y + 0.9, 0.55, C, bevel=0.16)
+    for s in (-1, 1):
+        ball(p, 2, 2 + s * 1.25, 3.05, 0.36)
+        p.puff(2.55, 2 + s * 1.42 - 0.34, 1.85, 3.3, 2 + s * 1.42 + 0.34, 2.55, C, e=0.8)
+        spun(p, (2, 2 + s * 1.0, 4.5), (0, s, 0), [(0, 0), (0.36, 0), (0.28, 0.25), (0, 0.25)], n=14)
+    ball(p, 2, 2, 5.95, 0.24)
+
+
+@piece("toys", "toyrobotGrey")
+def _(p):
+    for y in (1.35, 2.65):
+        p.lathe(2, y, [(0, 0.5), (0.26, 0.5), (0.26, 1.25), (0, 1.25)], C, n=12)
+    p.lathe(2, 2, [(0, 3.45), (0.5, 3.45), (0.5, 3.8), (0, 3.8)], C, n=16)
+    p.tube([(2, 2, 5.15), (2, 2, 5.85)], 0.09, C, n=7)
+    for s in (-1, 1):
+        p.tube([(2, 2 + s * 1.3, 3.05), (2.2, 2 + s * 1.5, 2.45), (2.8, 2 + s * 1.42, 2.2)], 0.17, C, n=8)
+    p.box(2.85, 1.2, 1.6, 2.98, 2.8, 2.5, C, bevel=0.04)
+    p.box(2.75, 1.45, 4.0, 2.86, 2.55, 4.2, C, bevel=0.03)
+
+
+@piece("toys", "toyrobotGlow")
+def _(p):
+    for s in (-1, 1):
+        spun(p, (2.76, 2 + s * 0.45, 4.65), (1, 0, 0), [(0, 0), (0.29, 0), (0.24, 0.14), (0, 0.14)], n=16)
+    for k in range(3):
+        spun(p, (2.86, 1.55 + k * 0.45, 2.95), (1, 0, 0), [(0, 0), (0.14, 0), (0.1, 0.1), (0, 0.1)], n=12)
+
+
+@piece("toys", "toyrobotKey")
+def _(p):
+    p.tube([(1.15, 2, 2.4), (0.55, 2, 2.4)], 0.1, C, n=8)
+    for s in (-1, 1):
+        pts = [(0.5, 2 + s * 0.42 + 0.34 * cos(2 * pi * k / 12), 2.4 + 0.34 * sin(2 * pi * k / 12)) for k in range(13)]
+        p.tube(pts, 0.1, C, n=7)
+
+
+# ---- dollhouse
+
+@piece("toys", "toyhouseWall")
+def _(p):
+    p.box(0.3, 0.4, 0.3, 0.55, 7.6, 5.0, C, bevel=0.04)
+    slab(p, [(0.4, 5.0), (7.6, 5.0), (4.0, 8.0)], 0.3, 0.55)
+    for y in (0.4, 7.35):
+        p.box(0.3, y, 0.3, 3.2, y + 0.25, 5.0, C, bevel=0.04)
+
+
+@piece("toys", "toyhouseWhite")
+def _(p):
+    p.box(0.1, 0.1, 0.0, 3.6, 7.9, 0.35, C, bevel=0.08)
+    p.box(0.3, 0.4, 2.55, 3.2, 7.6, 2.75, C, bevel=0.04)
+    p.box(0.3, 0.3, 4.9, 3.3, 7.7, 5.1, C, bevel=0.04)
+    p.box(0.5, 3.9, 0.3, 3.1, 4.1, 4.95, C, bevel=0.04)
+    for y, z in ((1.6, 1.2), (5.6, 1.2), (1.6, 3.5), (5.6, 3.5)):  # window frames
+        p.box(0.54, y, z, 0.64, y + 1.0, z + 1.0, C, bevel=0.02)
+
+
+@piece("toys", "toyhouseRoof")
+def _(p):
+    for s in (-1, 1):
+        n = 5
+        for k in range(n):
+            t0, t1 = k / n, (k + 1) / n + 0.05
+            y0, y1 = 4 + s * (4.0 - 4.0 * t0), 4 + s * (4.0 - 4.0 * min(t1, 1.0))
+            z0, z1 = 5.0 + 3.35 * t0, 5.0 + 3.35 * min(t1, 1.0)
+            slab(p, ([(y0, z0), (y1, z1), (y1, z1 + 0.22), (y0, z0 + 0.34)])[::s], 0.1, 3.5)
+    p.box(1.2, 5.7, 6.6, 2.0, 6.5, 8.4, C, bevel=0.06)
+
+
+@piece("toys", "toyhouseGlow")
+def _(p):
+    for y, z in ((1.6, 1.2), (5.6, 1.2), (1.6, 3.5), (5.6, 3.5)):
+        for a in (0.1, 0.54):
+            for b in (0.1, 0.54):
+                p.box(0.6, y + a, z + b, 0.69, y + a + 0.36, z + b + 0.36, C, bevel=0)
+    spun(p, (0.56, 4, 6.4), (1, 0, 0), [(0, 0), (0.5, 0), (0.5, 0.08), (0, 0.08)], n=18)
+
+
+@piece("toys", "toyhouseRed")
+def _(p):
+    # a sofa, a little stool and a bedroom chair
+    p.box(1.0, 0.9, 0.35, 2.1, 3.2, 0.85, C, bevel=0.12)
+    p.box(0.9, 0.9, 0.35, 1.25, 3.2, 1.4, C, bevel=0.12)
+    p.puff(1.5, 6.4, 2.75, 2.4, 7.2, 3.35, C, e=0.5)
+    p.box(1.0, 0.95, 2.75, 1.9, 2.0, 3.2, C, bevel=0.1)
+
+
+@piece("toys", "toyhouseBlue")
+def _(p):
+    p.lathe(1.9, 5.8, [(0, 1.1), (0.75, 1.1), (0.75, 1.25), (0, 1.25)], C, n=18)
+    p.lathe(1.9, 5.8, [(0, 0.35), (0.35, 0.35), (0.12, 0.5), (0.12, 1.1), (0, 1.1)], C, n=12)
+    p.box(0.7, 2.5, 2.75, 1.4, 3.6, 4.5, C, bevel=0.06)
+    p.box(0.7, 4.5, 2.75, 1.5, 5.4, 3.5, C, bevel=0.08)
+
+
+# ---- toy chest, so full that it doesn't shut
+
+@piece("toys", "toychestWood")
+def _(p):
+    p.box(0.6, 0.5, 0.2, 3.5, 7.5, 2.05, C, bevel=0.06)
+    p.box(0.25, 0.4, 2.5, 0.55, 7.6, 4.9, C, bevel=0.1, rot=("Y", -10))
+
+
+@piece("toys", "toychestTrim")
+def _(p):
+    for y in (0.4, 7.2):
+        p.box(0.5, y, 0.0, 3.6, y + 0.4, 2.6, C, bevel=0.08)
+    for x in (0.5, 3.28):
+        p.box(x, 0.4, 2.0, x + 0.32, 7.6, 2.6, C, bevel=0.08)
+    p.box(0.5, 0.4, 0.0, 3.6, 7.6, 0.3, C, bevel=0.08)
+
+
+@piece("toys", "toychestStar")
+def _(p):
+    for cy in (2.2, 4.0, 5.8):
+        star = [(cy + 0.55 * (1 if k % 2 == 0 else 0.48) * sin(pi * k / 5), 1.4 + 0.55 * (1 if k % 2 == 0 else 0.48) * cos(pi * k / 5)) for k in range(10)]
+        slab(p, star, 3.48, 3.62)
+    p.box(1.4, 4.6, 2.05, 2.6, 5.8, 3.3, C, bevel=0.1, rot=("Z", 20))
+
+
+@piece("toys", "toychestRed")
+def _(p):
+    ball(p, 2.1, 1.75, 2.95, 1.05, nu=20, nv=14)
+    p.lathe(2.3, 6.5, [(0, 2.0), (0.55, 2.0), (0.55, 3.3), (0.35, 3.7), (0, 4.4)], C, n=14)
+
+
+@piece("toys", "toychestBlue")
+def _(p):
+    # a paper-thin plane and a bunny's ears
+    p.tube([(1.2, 3.3, 3.0), (2.9, 3.6, 4.1)], 0.28, C, n=10)
+    p.box(1.95, 2.3, 3.45, 2.5, 4.7, 3.6, C, bevel=0.05, rot=("Y", -30))
+    p.box(1.1, 2.85, 2.95, 1.45, 3.8, 3.07, C, bevel=0.03)
+    p.box(1.15, 3.27, 3.0, 1.45, 3.4, 3.65, C, bevel=0.03)
+
+
+# ---- nutcracker
+
+@piece("toys", "toynutRed")
+def _(p):
+    p.lathe(2, 2, [(0, 2.35), (0.85, 2.35), (0.95, 3.2), (0.85, 4.3), (0, 4.3)], C, n=20)
+    for s in (-1, 1):
+        p.tube([(2, 2 + s * 1.05, 4.0), (2, 2 + s * 1.15, 2.5)], 0.28, C, n=10)
+
+
+@piece("toys", "toynutBlue")
+def _(p):
+    for y in (1.55, 2.45):
+        p.lathe(2, y, [(0, 0.6), (0.36, 0.6), (0.36, 2.4), (0, 2.4)], C, n=14)
+    p.lathe(2, 2, [(0, 5.85), (0.78, 5.85), (0.85, 7.1), (0, 7.1)], C, n=20)
+
+
+@piece("toys", "toynutBlack")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.25, 0), (1.25, 0.28), (0, 0.28)], C, n=24)
+    for y in (1.55, 2.45):
+        p.puff(1.6, y - 0.4, 0.25, 2.75, y + 0.4, 0.95, C, e=0.6)
+    p.lathe(2, 2, [(0.8, 2.4), (0.95, 2.4), (0.98, 2.7), (0.8, 2.7), (0.8, 2.4)], C, n=20)
+    p.puff(2.2, 1.2, 5.75, 3.15, 2.8, 5.97, C, e=0.7)
+    for s in (-1, 1):
+        ball(p, 2.68, 2 + s * 0.26, 5.42, 0.1, nu=9, nv=6)
+
+
+@piece("toys", "toynutFace")
+def _(p):
+    p.lathe(2, 2, [(0, 4.3), (0.66, 4.3), (0.72, 5.1), (0.7, 5.86), (0, 5.86)], C, n=20)
+    ball(p, 2.75, 2, 5.15, 0.15, nu=10, nv=7)
+    for s in (-1, 1):
+        ball(p, 2, 2 + s * 1.17, 2.35, 0.26, nu=11, nv=8)
+
+
+@piece("toys", "toynutWhite")
+def _(p):
+    p.puff(2.45, 1.5, 4.15, 2.95, 2.5, 4.85, C, e=0.8)
+    for s in (-1, 1):
+        p.puff(2.55, 2 + s * 0.3 - 0.3, 4.85, 2.9, 2 + s * 0.3 + 0.3, 5.08, C, e=0.9)
+        p.puff(1.6, 2 + s * 0.68 - 0.18, 4.4, 2.4, 2 + s * 0.68 + 0.18, 5.8, C, e=0.8)
+    for z in (3.0, 3.5, 4.0):
+        p.tube([(2.86, 1.55, z), (2.95, 2, z), (2.86, 2.45, z)], 0.07, C, n=6)
+
+
+@piece("toys", "toynutGold")
+def _(p):
+    for s in (-1, 1):
+        p.puff(1.5, 2 + s * 1.02 - 0.38, 3.95, 2.5, 2 + s * 1.02 + 0.38, 4.35, C, e=0.8)
+    for z in (5.85, 6.95):
+        p.lathe(2, 2, [(0.7, z), (0.9, z), (0.9, z + 0.2), (0.7, z + 0.2), (0.7, z)], C, n=22)
+    ball(p, 2, 2, 7.3, 0.28, nu=12, nv=8)
+    p.box(2.92, 1.75, 2.35, 3.05, 2.25, 2.75, C, bevel=0.04)
+    spun(p, (2.82, 2, 6.5), (1, 0, 0), [(0, 0), (0.28, 0), (0.28, 0.1), (0, 0.1)], n=14)
+
+
+# ---- ring tower, lit from inside
+
+def tower(p, k):
+    R = (1.2, 1.03, 0.86, 0.69, 0.52)[k]
+    ring(p, 2, 2, 0.95 + k * 0.82, R, 0.42, n=26, m=12)
+
+
+for _k, _n in enumerate("ABCDE"):
+    piece("toys", "toyring" + _n)(lambda p, _k=_k: tower(p, _k))
+
+
+@piece("toys", "toyringBase")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.5, 0), (1.35, 0.5), (0, 0.5)], C, n=26)
+    p.lathe(2, 2, [(0, 0.4), (0.3, 0.4), (0.2, 4.9), (0, 4.9)], C, n=12)
+    ball(p, 2, 2, 5.15, 0.45, nu=16, nv=11)
+
+
+# ---- the giant rubber duck
+
+@piece("toys", "toyduckBody")
+def _(p):
+    p.puff(0.35, 0.5, 0.0, 3.6, 3.5, 2.7, C, e=0.85, nu=28, nv=16)
+    p.lathe(0.75, 2, [(0, 1.5), (0.8, 1.5), (0.5, 2.6), (0, 3.2)], C, n=14)
+    ball(p, 2.45, 2, 3.55, 1.15, nu=24, nv=16)
+    for s in (-1, 1):
+        p.puff(0.8, 2 + s * 1.4 - 0.3, 0.9, 2.5, 2 + s * 1.4 + 0.3, 2.1, C, e=0.85)
+
+
+@piece("toys", "toyduckBeak")
+def _(p):
+    p.puff(3.2, 1.45, 3.2, 4.0, 2.55, 3.52, C, e=0.85)
+    p.puff(3.2, 1.55, 3.0, 3.8, 2.45, 3.26, C, e=0.85)
+
+
+@piece("toys", "toyduckEye")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 3.32, 2 + s * 0.52, 3.95, 0.2, nu=12, nv=9)
+
+
+@piece("toys", "toyduckShine")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 3.49, 2 + s * 0.5, 4.03, 0.07, nu=8, nv=6)
+
+
+# ---- race track rug
+
+def track(t):
+    """A bean-shaped loop round the rug (t from 0 to 1)."""
+    a = 2 * pi * t
+    r = 2.75 - 0.75 * cos(a - pi / 4) ** 2 * (1 if cos(a - pi / 4) > 0 else 0)
+    return 4 + r * cos(a), 4 + r * sin(a)
+
+
+def ribbon(p, off, half, z0, z1, parts=56, dash=0):
+    import bmesh
+    b = bmesh.new()
+    for k in range(parts):
+        if dash and k % dash:
+            continue
+        rows = []
+        for q in (k, k + 1):
+            x, y = track(q / parts)
+            x2, y2 = track((q + 0.1) / parts)
+            n = math.hypot(x2 - x, y2 - y)
+            nx, ny = (y2 - y) / n, -(x2 - x) / n
+            rows.append([b.verts.new((x + nx * (off + s * half), y + ny * (off + s * half), z)) for s in (-1, 1) for z in (z1, z0)])
+        (a0, a1, b0, b1), (c0, c1, d0, d1) = rows
+        for f in ((a0, b0, d0, c0), (a1, c1, d1, b1), (a0, c0, c1, a1), (b0, b1, d1, d0), (a0, a1, b1, b0), (c0, d0, d1, c1)):
+            b.faces.new(f)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+@piece("toys", "toyrugBase")
+def _(p):
+    p.box(0.2, 0.2, 0.0, 7.8, 7.8, 0.09, C, bevel=0.03)
+
+
+@piece("toys", "toyrugRoad")
+def _(p):
+    ribbon(p, 0, 0.62, 0.05, 0.13)
+
+
+@piece("toys", "toyrugLine")
+def _(p):
+    ribbon(p, 0, 0.07, 0.1, 0.16, dash=2)
+    for s in (-1, 1):
+        ribbon(p, s * 0.68, 0.06, 0.06, 0.15)
+    for i in range(3):
+        for j in range(5):
+            if (i + j) % 2 == 0:
+                p.box(1.0 - 0.37 + j * 0.25 + 0.0, 3.7 + i * 0.2, 0.1, 1.0 - 0.12 + j * 0.25, 3.9 + i * 0.2, 0.17, C, bevel=0)
+
+
+@piece("toys", "toyrugPond")
+def _(p):
+    p.puff(3.0, 3.1, 0.02, 4.6, 4.6, 0.15, C, e=0.9)
+    for x, y in ((7.2, 7.1), (0.85, 7.1), (7.2, 0.85)):
+        flat_disc(p, x, y, 0.4, 0.05, 0.13, n=12)
+
+
+# ================================================================ BAKERY
+# Things from the oven, big enough to sit on, and the shop they come from.
+
+# ---- croissant sofa
+
+def croissant(p, k, n, R=3.35, grow=0.0):
+    """One swollen fold of the crescent; it opens towards +X."""
+    t = (k + 0.5) / n * 2 - 1                     # -1 .. 1 from tip to tip
+    a = t * 1.22
+    fat = (0.55 + 0.95 * (1 - t * t)) + grow
+    x, y = 4.55 - R * cos(a) * 1.0, 4 + R * sin(a) * 1.08
+    d = (sin(a), cos(a) * 1.08, 0)
+    spun(p, (x, y, fat * 0.92), d, [(0, -0.55), (fat * 0.72, -0.5), (fat, -0.12), (fat * 0.97, 0.18), (fat * 0.7, 0.5), (0, 0.55)], n=20)
+
+
+@piece("bakery", "baksofaCrust")
+def _(p):
+    for k in range(11):
+        croissant(p, k, 11)
+    for s in (-1, 1):
+        p.puff(3.0, 4 + s * 3.35 - 0.5, 0.0, 3.95, 4 + s * 3.35 + 0.5, 1.0, C, e=0.9)
+
+
+@piece("bakery", "baksofaSeat")
+def _(p):
+    p.puff(1.3, 1.5, 0.15, 3.85, 6.5, 2.2, C, e=0.55)
+
+
+@piece("bakery", "baksofaJam")
+def _(p):
+    for y, r in ((2.55, 10), (5.45, -10)):
+        p.puff(1.55, y - 0.65, 2.05, 2.2, y + 0.65, 3.3, C, e=0.5, rot=("Y", -14))
+
+
+# ---- cupcake stool
+
+@piece("bakery", "bakcupCase")
+def _(p):
+    import bmesh
+    n = 36
+    b = bmesh.new()
+    rows = []
+    for z, r in ((0.0, 1.05), (1.6, 1.45)):
+        rows.append([b.verts.new((2 + (r + (0.09 if k % 2 else -0.05)) * cos(2 * pi * k / n), 2 + (r + (0.09 if k % 2 else -0.05)) * sin(2 * pi * k / n), z)) for k in range(n)])
+    for k in range(n):
+        b.faces.new((rows[0][k], rows[0][(k + 1) % n], rows[1][(k + 1) % n], rows[1][k]))
+    b.faces.new(rows[0][::-1])
+    b.faces.new(rows[1])
+    p._take(b, C)
+    for f in list(p.bm.faces)[-(n + 2):]:
+        f.smooth = False
+
+
+@piece("bakery", "bakcupCream")
+def _(p):
+    p.lathe(2, 2, [(0, 1.5), (1.45, 1.5), (1.66, 1.75), (1.5, 2.02), (1.42, 2.06), (1.46, 2.22), (1.25, 2.46), (0.95, 2.56), (0, 2.6)], C, n=32)
+
+
+@piece("bakery", "bakcupSprinkle")
+def _(p):
+    for k in range(16):
+        a = k * 2.4
+        r = 1.05 + 0.4 * ((k * 7) % 5) / 5
+        x, y = 2 + r * cos(a), 2 + r * sin(a)
+        r = 0.35 + 0.75 * ((k * 7) % 11) / 11
+        x, y, z = 2 + r * cos(a), 2 + r * sin(a), 2.6 - 0.09 * max(0, r - 0.6)
+        p.tube([(x - 0.11 * cos(a * 3), y - 0.11 * sin(a * 3), z), (x + 0.11 * cos(a * 3), y + 0.11 * sin(a * 3), z)], 0.055, C, n=5)
+
+
+# ---- toast chair
+
+def toast(inset=0.0):
+    """The outline of a slice, seen from the front (y, z)."""
+    i = inset
+    pts = [(0.75 + i, 1.2 + i), (3.25 - i, 1.2 + i), (3.25 - i, 4.0)]
+    pts += [(2.85 + (0.62 - i) * cos(t), 4.55 + (0.62 - i) * sin(t)) for t in [(-0.4 + k * 0.36) for k in range(6)]]
+    pts += [(1.15 - (0.62 - i) * cos(t), 4.55 + (0.62 - i) * sin(t)) for t in [(1.4 - k * 0.36) for k in range(6)]]
+    pts += [(0.75 + i, 4.0)]
+    return pts
+
+
+@piece("bakery", "baktoastCrust")
+def _(p):
+    slab(p, toast(), 0.45, 1.05)
+    p.box(0.5, 0.6, 1.2, 3.6, 3.4, 1.95, C, bevel=0.24, seg=3)
+
+
+@piece("bakery", "baktoastCrumb")
+def _(p):
+    slab(p, toast(0.2), 1.0, 1.13)
+    p.box(0.95, 0.85, 1.85, 3.4, 3.15, 2.03, C, bevel=0.08)
+
+
+@piece("bakery", "baktoastButter")
+def _(p):
+    p.box(1.65, 1.35, 1.95, 2.95, 2.65, 2.3, C, bevel=0.12, rot=("Z", 12))
+
+
+@piece("bakery", "baktoastLeg")
+def _(p):
+    for x in (0.85, 3.25):
+        for y in (0.95, 3.05):
+            p.tube([(x, y, 1.3), (x, y, 0.0)], 0.17, C, n=10)
+
+
+# ---- pastry case
+
+@piece("bakery", "bakcaseWood")
+def _(p):
+    p.box(0.4, 0.3, 0.0, 3.6, 7.7, 2.3, C, bevel=0.08)
+    p.box(0.4, 0.3, 4.95, 2.9, 7.7, 5.15, C, bevel=0.06)
+    p.box(0.4, 0.3, 2.2, 0.6, 7.7, 5.1, C, bevel=0.04)
+
+
+@piece("bakery", "bakcaseTrim")
+def _(p):
+    p.box(0.3, 0.2, 2.2, 3.7, 7.8, 2.45, C, bevel=0.06)
+    p.box(0.3, 0.2, 0.0, 3.7, 7.8, 0.25, C, bevel=0.05)
+    for y in (0.3, 7.58):
+        p.tube([(3.55, y + 0.06, 2.4), (3.45, y + 0.06, 3.7), (2.85, y + 0.06, 5.05)], 0.07, C, n=6)
+    for k in range(4):  # panels
+        p.box(3.56, 0.65 + k * 1.75, 0.5, 3.68, 2.1 + k * 1.75, 1.95, C, bevel=0.04)
+    p.box(0.6, 0.45, 3.62, 2.6, 7.55, 3.7, C, bevel=0.0)
+
+
+@piece("bakery", "bakcaseGlass")
+def _(p):
+    for a, b in (((3.5, 2.45), (3.4, 3.7)), ((3.4, 3.7), (2.8, 5.0))):
+        import bmesh
+        m = bmesh.new()
+        q = [m.verts.new(v) for v in ((a[0], 0.4, a[1]), (a[0], 7.6, a[1]), (b[0], 7.6, b[1]), (b[0], 0.4, b[1]))]
+        w = [m.verts.new((v.co.x - 0.06, v.co.y, v.co.z)) for v in q]
+        m.faces.new(q)
+        m.faces.new(w[::-1])
+        for i in range(4):
+            j = (i + 1) % 4
+            m.faces.new((q[i], w[i], w[j], q[j]))
+        p._take(m, C)
+
+
+@piece("bakery", "bakcaseGlow")
+def _(p):
+    p.box(0.7, 0.6, 4.86, 1.0, 7.4, 4.96, C, bevel=0.02)
+
+
+@piece("bakery", "bakcaseCake")
+def _(p):
+    p.lathe(2.1, 1.6, [(0, 2.45), (0.75, 2.45), (0.75, 3.1), (0, 3.1)], C, n=22)
+    for k in range(4):
+        ball(p, 1.6 + (k % 2) * 0.9, 5.6 + (k // 2) * 0.95, 2.72, 0.38, squash=0.75, nu=12, nv=8)
+    for k in range(5):
+        p.puff(1.2, 0.9 + k * 1.35, 3.7, 2.2, 1.75 + k * 1.35, 4.15, C, e=0.8)
+
+
+@piece("bakery", "bakcasePink")
+def _(p):
+    p.lathe(2.1, 1.6, [(0, 3.08), (0.78, 3.08), (0.78, 3.2), (0.6, 3.3), (0, 3.3)], C, n=22)
+    for k in range(3):
+        ring(p, 1.5 + (k % 2) * 0.95, 3.05 + k * 0.8, 2.68, 0.3, 0.19, n=16, m=8)
+    for k in range(5):
+        p.puff(1.35, 1.02 + k * 1.35, 4.0, 2.05, 1.63 + k * 1.35, 4.27, C, e=0.85)
+
+
+# ---- brick oven
+
+@piece("bakery", "bakovenBrick")
+def _(p):
+    p.box(0.3, 0.4, 0.0, 3.5, 7.6, 2.3, C, bevel=0.06)
+    p.puff(0.2, 0.7, 0.4, 3.35, 7.3, 6.3, C, e=0.75, nu=28, nv=18)
+    p.box(0.8, 3.2, 5.6, 2.2, 4.8, 8.2, C, bevel=0.08)
+
+
+@piece("bakery", "bakovenStone")
+def _(p):
+    p.box(0.2, 0.3, 2.2, 3.75, 7.7, 2.55, C, bevel=0.08)
+    p.box(0.65, 3.05, 8.1, 2.35, 4.95, 8.4, C, bevel=0.07)
+    n = 9
+    for k in range(n):  # the arch round the mouth
+        a0, a1 = pi * k / n + 0.03, pi * (k + 1) / n - 0.03
+        slab(p, [(4 + 1.55 * cos(a0), 2.6 + 1.55 * sin(a0)), (4 + 2.1 * cos(a0), 2.6 + 2.1 * sin(a0)), (4 + 2.1 * cos(a1), 2.6 + 2.1 * sin(a1)), (4 + 1.55 * cos(a1), 2.6 + 1.55 * sin(a1))], 2.6, 3.6)
+
+
+@piece("bakery", "bakovenDark")
+def _(p):
+    pts = [(4 + 1.56 * cos(pi * k / 14), 2.5 + 1.62 * sin(pi * k / 14)) for k in range(15)]
+    slab(p, pts, 2.9, 3.42)
+    p.box(3.4, 2.5, 0.35, 3.56, 5.5, 1.85, C, bevel=0.02)
+
+
+@piece("bakery", "bakovenFire")
+def _(p):
+    for y, r, h in ((4.0, 0.42, 1.15), (3.4, 0.3, 0.8), (4.55, 0.32, 0.9)):
+        MORE["flame"](p, 3.45, y, 2.55, r, h)
+
+
+@piece("bakery", "bakovenBread")
+def _(p):
+    for y in (1.3, 6.8):
+        p.puff(2.2, y - 0.6, 2.5, 3.6, y + 0.6, 3.25, C, e=0.8)
+    for k in range(4):
+        p.tube([(3.5, 2.8 + k * 0.75, 0.75), (3.7, 2.8 + k * 0.75, 0.75)], 0.3, C, n=10)
+
+
+# ---- stand mixer on its cupboard
+
+@piece("bakery", "bakmixCupboard")
+def _(p):
+    p.box(0.5, 0.5, 0.0, 3.5, 3.5, 2.5, C, bevel=0.1)
+    p.box(3.45, 0.8, 0.35, 3.6, 1.93, 2.2, C, bevel=0.06)
+    p.box(3.45, 2.07, 0.35, 3.6, 3.2, 2.2, C, bevel=0.06)
+
+
+@piece("bakery", "bakmixTop")
+def _(p):
+    p.box(0.35, 0.35, 2.45, 3.65, 3.65, 2.72, C, bevel=0.08)
+    for y in (1.75, 2.25):
+        ball(p, 3.66, y, 1.5, 0.11, nu=10, nv=7)
+
+
+@piece("bakery", "bakmixBody")
+def _(p):
+    p.puff(0.75, 1.3, 2.65, 3.3, 2.7, 3.1, C, e=0.4)
+    p.puff(0.8, 1.45, 2.8, 1.65, 2.55, 5.0, C, e=0.5)
+    p.puff(0.7, 1.35, 4.55, 3.4, 2.65, 5.75, C, e=0.7)
+
+
+@piece("bakery", "bakmixSteel")
+def _(p):
+    p.lathe(2.55, 2, [(0, 3.05), (0.4, 3.05), (0.75, 3.5), (0.82, 4.15), (0.72, 4.15), (0.6, 3.5), (0, 3.3)], C, n=22)
+    p.tube([(2.55, 2, 4.6), (2.55, 2, 3.7)], 0.08, C, n=7)
+    spun(p, (3.36, 2, 5.15), (1, 0, 0), [(0, 0), (0.28, 0), (0.28, 0.1), (0, 0.1)], n=14)
+
+
+@piece("bakery", "bakmixDough")
+def _(p):
+    p.puff(1.9, 1.35, 3.75, 3.2, 2.65, 4.2, C, e=0.9)
+
+
+# ---- three-tier cake
+
+@piece("bakery", "bakcakeCream")
+def _(p):
+    for r, z0, z1 in ((1.55, 0.45, 2.1), (1.15, 2.1, 3.7), (0.75, 3.7, 5.1)):
+        p.lathe(2, 2, [(0, z0), (r, z0), (r, z1 - 0.12), (r - 0.12, z1), (0, z1)], C, n=30)
+
+
+@piece("bakery", "bakcakePink")
+def _(p):
+    for r, z in ((1.55, 0.55), (1.15, 2.2), (0.75, 3.8)):
+        n = int(r * 12)
+        for k in range(n):
+            a = 2 * pi * k / n
+            ball(p, 2 + r * cos(a), 2 + r * sin(a), z, 0.2, nu=9, nv=6)
+    for r, z in ((1.5, 2.08), (1.1, 3.68), (0.7, 5.08)):  # icing that runs down
+        n = 11 if r > 1 else 8
+        for k in range(n):
+            a = 2 * pi * k / n
+            h = 0.35 + 0.3 * ((k * 5) % 3) / 2
+            p.puff(2 + r * cos(a) - 0.17, 2 + r * sin(a) - 0.17, z - h, 2 + r * cos(a) + 0.17, 2 + r * sin(a) + 0.17, z + 0.1, C, e=0.85, nu=10, nv=8)
+        p.lathe(2, 2, [(0, z), (r + 0.08, z), (r, z + 0.12), (0, z + 0.12)], C, n=30)
+
+
+@piece("bakery", "bakcakePlate")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.0, 0), (0.5, 0.25), (1.9, 0.32), (1.9, 0.46), (0, 0.46)], C, n=34)
+
+
+@piece("bakery", "bakcakeBerry")
+def _(p):
+    for k in range(7):
+        a = 2 * pi * k / 7
+        ball(p, 2 + 1.33 * cos(a), 2 + 1.33 * sin(a), 2.36, 0.2, squash=1.15, nu=10, nv=8)
+    p.lathe(2, 2, [(0, 5.1), (0.3, 5.45), (0.34, 5.7), (0.2, 5.9), (0, 5.95)], C, n=14)
+
+
+@piece("bakery", "bakcakeLeaf")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5
+        p.tube([(2, 2, 5.93), (2 + 0.3 * cos(a), 2 + 0.3 * sin(a), 5.98)], 0.07, C, n=6)
+    p.tube([(2, 2, 5.9), (2.04, 2, 6.2)], 0.05, C, n=6)
+
+
+# ---- bread rack
+
+@piece("bakery", "bakrackWood")
+def _(p):
+    for y in (0.35, 7.35):
+        p.box(0.4, y, 0.0, 0.75, y + 0.3, 7.6, C, bevel=0.06)
+        p.box(2.9, y, 0.0, 3.2, y + 0.3, 3.4, C, bevel=0.06)
+        p.tube([(3.05, y + 0.15, 3.35), (0.6, y + 0.15, 6.9)], 0.14, C, n=8)
+    for x, z in ((3.3, 0.7), (3.3, 2.9), (2.1, 5.1)):
+        p.box(0.4, 0.4, z, x, 7.6, z + 0.18, C, bevel=0.05)
+        p.box(x - 0.15, 0.4, z, x + 0.05, 7.6, z + 0.55, C, bevel=0.05)
+    p.box(0.4, 0.5, 6.9, 0.65, 7.5, 7.9, C, bevel=0.08)
+
+
+@piece("bakery", "bakrackLoaf")
+def _(p):
+    for k in range(5):   # round loaves
+        p.puff(0.8, 0.75 + k * 1.35, 0.85, 2.9, 1.95 + k * 1.35, 1.95, C, e=0.85)
+    for k in range(4):   # tin loaves
+        p.puff(0.75, 0.8 + k * 1.7, 3.05, 2.9, 2.1 + k * 1.7, 4.35, C, e=0.5)
+
+
+@piece("bakery", "bakrackBaguette")
+def _(p):
+    for k in range(8):
+        y = 0.95 + k * 0.82
+        p.puff(0.85, y - 0.3, 5.2, 1.45, y + 0.3, 7.75, C, e=0.8, rot=("Y", -14), nu=12, nv=12)
+
+
+@piece("bakery", "bakrackFlour")
+def _(p):
+    for k in range(5):
+        for j in range(3):
+            p.tube([(1.35 + j * 0.45, 1.05 + k * 1.35, 1.94 - 0.1 * abs(j - 1)), (1.5 + j * 0.45, 1.65 + k * 1.35, 1.94 - 0.1 * abs(j - 1))], 0.06, C, n=5)
+    # a wheat ear on the sign
+    for j in range(4):
+        for s in (-1, 1):
+            p.puff(0.62, 4 + s * 0.16 + (j - 1.5) * 0.0 - 0.1, 7.1 + j * 0.17, 0.74, 4 + s * 0.16 + 0.1, 7.36 + j * 0.17, C, e=0.9, nu=8, nv=6)
+
+
+# ---- doughnut lamp
+
+def upright(p, R, r, n=34, m=14, x=2.0, z=3.2):
+    prof = [(R + r * cos(2 * pi * k / m), r * 0.85 * sin(2 * pi * k / m)) for k in range(m)]
+    p.lathe(0, 0, prof + prof[:1], C, n=n, matrix=along(x, 2, z, (1, 0, 0)))
+
+
+@piece("bakery", "bakdonutDough")
+def _(p):
+    upright(p, 1.15, 0.62, x=1.95)
+
+
+@piece("bakery", "bakdonutIcing")
+def _(p):
+    upright(p, 1.15, 0.6, x=2.16)
+
+
+@piece("bakery", "bakdonutSprinkle")
+def _(p):
+    for k in range(22):
+        a = k * 2.399
+        R = 1.15 + 0.36 * (((k * 5) % 7) / 3.5 - 1)
+        y, z = 2 + R * cos(a), 3.2 + R * sin(a)
+        x = 2.66 - 0.45 * (R - 1.15) ** 2 * 1.6
+        u = a * 3.1
+        p.tube([(x, y - 0.12 * cos(u), z - 0.12 * sin(u)), (x, y + 0.12 * cos(u), z + 0.12 * sin(u))], 0.06, C, n=5)
+
+
+@piece("bakery", "bakdonutBase")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.2, 0), (1.1, 0.3), (0.3, 0.45), (0.22, 1.5), (0, 1.5)], C, n=24)
+
+
+# ---- cookie table
+
+@piece("bakery", "bakcookieDough")
+def _(p):
+    p.lathe(2, 2, [(0, 2.1), (1.55, 2.1), (1.85, 2.25), (1.88, 2.4), (1.7, 2.56), (1.2, 2.62), (0, 2.6)], C, n=34)
+
+
+@piece("bakery", "bakcookieChip")
+def _(p):
+    for k in range(12):
+        a, r = k * 2.4, 0.45 + 1.15 * ((k * 0.37) % 1)
+        p.puff(2 + r * cos(a) - 0.2, 2 + r * sin(a) - 0.2, 2.42, 2 + r * cos(a) + 0.2, 2 + r * sin(a) + 0.2, 2.72, C, e=0.8, nu=10, nv=7)
+
+
+@piece("bakery", "bakcookieMilk")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.05, 0), (0.95, 0.25), (0.55, 0.45), (0.5, 2.2), (0, 2.2)], C, n=24)
+
+
+# ---- gingerbread friend
+
+@piece("bakery", "bakgingerBody")
+def _(p):
+    p.puff(1.35, 1.2, 1.3, 2.35, 2.8, 3.6, C, e=0.7)
+    p.puff(1.3, 1.0, 3.35, 2.4, 3.0, 5.2, C, e=0.8)
+    for s in (-1, 1):
+        p.tube([(1.85, 2 + s * 0.5, 3.0), (1.85, 2 + s * 1.5, 3.35)], 0.42, C, n=12)
+        ball(p, 1.85, 2 + s * 1.5, 3.35, 0.44, nu=12, nv=9)
+        p.tube([(1.85, 2 + s * 0.42, 1.8), (1.85, 2 + s * 0.6, 0.45)], 0.46, C, n=12)
+        ball(p, 1.9, 2 + s * 0.6, 0.48, 0.48, nu=12, nv=9)
+
+
+@piece("bakery", "bakgingerIcing")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 2.33, 2 + s * 0.35, 4.5, 0.15, nu=10, nv=7)
+        p.tube([(2.25, 2 + s * 1.28, 3.0 + 0.08), (2.33, 2 + s * 1.35, 3.35), (2.22, 2 + s * 1.28, 3.72)], 0.07, C, n=6)
+        p.tube([(2.28, 2 + s * 0.2, 0.75), (2.39, 2 + s * 0.6, 0.85), (2.26, 2 + s * 1.0, 0.75)], 0.07, C, n=6)
+    p.tube([(2.33, 2 + 0.42 * sin(t), 4.2 - 0.28 * cos(t)) for t in (-1.1, -0.55, 0, 0.55, 1.1)], 0.07, C, n=6)
+
+
+@piece("bakery", "bakgingerCandy")
+def _(p):
+    for z in (3.0, 2.45, 1.95):
+        ball(p, 2.36, 2, z, 0.17, nu=10, nv=8)
+    for s in (-1, 1):
+        p.puff(2.15, 2 + s * 0.38 - 0.33, 3.3, 2.55, 2 + s * 0.38 + 0.33, 3.8, C, e=0.7)
+    ball(p, 2.42, 2, 3.55, 0.18, nu=10, nv=8)
+
+
+# ---- waffle rug
+
+@piece("bakery", "bakrugBase")
+def _(p):
+    p.box(0.25, 0.25, 0.0, 7.75, 7.75, 0.08, C, bevel=0.03)
+
+
+@piece("bakery", "bakrugGrid")
+def _(p):
+    for k in range(7):
+        u = 0.25 + k * 1.2
+        p.box(u, 0.25, 0.04, u + 0.3, 7.75, 0.16, C, bevel=0.03)
+        p.box(0.25, u, 0.04, 7.75, u + 0.3, 0.16, C, bevel=0.03)
+
+
+@piece("bakery", "bakrugSyrup")
+def _(p):
+    for x0, y0, x1, y1 in ((2.2, 2.0, 5.8, 5.9), (4.6, 4.2, 7.2, 6.7), (1.0, 3.4, 3.2, 4.8), (3.5, 0.9, 5.0, 3.0)):
+        p.puff(x0, y0, 0.02, x1, y1, 0.19, C, e=0.9)
+
+
+@piece("bakery", "bakrugButter")
+def _(p):
+    p.box(3.2, 3.2, 0.1, 4.8, 4.8, 0.24, C, bevel=0.05, rot=("Z", 14))

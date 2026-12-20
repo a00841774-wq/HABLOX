@@ -81,6 +81,11 @@ local function missing(set: any): (number, number)
 	return n, price
 end
 
+-- The style that arrives next Friday: to look at, not to buy yet.
+local function coming(set: any, now: number): boolean
+	return not Sets.out(set.pieces[1], now)
+end
+
 local function waitText(days: number): string
 	return if days == 0 then Text.get("style.today") elseif days == 1 then Text.get("style.tomorrow") else Text.get("style.wait", { n = days })
 end
@@ -91,7 +96,9 @@ local function paintButton()
 	local days = Rarity.styleWait(current, nowTime())
 	local n, price = missing(set)
 	local short = 0
-	if days > 0 then
+	if coming(set, nowTime()) then
+		restButton.Text = Text.get("style.arrives")
+	elseif days > 0 then
 		restButton.Text = if days == 1 then Text.get("style.laterOne") else Text.get("style.later", { n = days })
 	elseif selected then
 		price = Rarity.of(selected).price
@@ -120,12 +127,12 @@ local function paintRows()
 		local have = Sets.have(set, found)
 		row.BackgroundColor3 = if id == current then GOLD else TILE
 		local ink = if id == current then DARK else LIGHT
-		row.LayoutOrder = days * 100 + (table.find(Sets.LIST, set) or 0)
+		row.LayoutOrder = (if Sets.isNew(set, now) then -2 elseif coming(set, now) then -1 else days) * 100 + (table.find(Sets.LIST, set) or 0)
 		local name, when, bar = row:FindFirstChild("Name_") :: TextLabel, row:FindFirstChild("When") :: TextLabel, row:FindFirstChild("Bar") :: Frame
 		name.TextColor3 = ink
 		when.TextColor3 = if id == current then DARK elseif days == 0 then GOLD else LIGHT
 		when.TextTransparency = if days == 0 or id == current then 0 else 0.35
-		when.Text = waitText(days);
+		when.Text = if Sets.isNew(set, now) then Text.get("style.new") elseif coming(set, now) then Text.get("style.coming") else waitText(days);
 		(bar:FindFirstChild("Fill") :: Frame).Size = UDim2.fromScale(have / #set.pieces, 1)
 	end
 end
@@ -378,8 +385,8 @@ function Styles.build(thePage: Frame, theKit: any, theCallbacks: any)
 	stack.SortOrder = Enum.SortOrder.LayoutOrder
 	stack.Parent = list
 	list.Parent = page
-	for _, set in ipairs(Sets.LIST) do
-		if Rarity.styleWait(set.id, now) == 0 and Rarity.styleWait(current, now) ~= 0 then
+	for _, set in ipairs(Sets.shown(now)) do
+		if Sets.isNew(set, now) or Rarity.styleWait(set.id, now) == 0 and Rarity.styleWait(current, now) ~= 0 then
 			current = set.id
 		end
 		local row = Instance.new("TextButton")

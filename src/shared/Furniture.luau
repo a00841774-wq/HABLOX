@@ -3131,6 +3131,52 @@ do
 	styled("lodgerug", "Snowflake Rug", "decor", 2, 2, 1, 1, { { "lodgerugBase", NAVY, "Fabric" }, { "lodgerugFlake", SNOW, "Fabric" } }, { walkable = true, top = 1 })
 end
 
+-- Toy Shop (tools/blender/friday_sets.py): toys as big as furniture.
+do
+	local P = "SmoothPlastic"
+	local RED, BLUE, YELLOW, GREEN, WOOD, CREAM, DARK = 0xd83c40, 0x2f78c8, 0xf4b82c, 0x5aa848, 0xc48a52, 0xf6e7c4, 0x3a2a2c
+	styled("toysofa", "Teddy Bear Sofa", "seats", 1, 2, 35, 1, { { "toysofaFur", 0xb07a48, "Fabric" }, { "toysofaLight", 0xf0d9b0, "Fabric" }, { "toysofaDark", DARK, P }, { "toysofaBow", RED, "Fabric" } }, sofaSeat(11, 0.6))
+	styled("toyblock", "Alphabet Block", "seats", 1, 1, 13, 2, { { "toyblockFace", CREAM, P }, { "toyblockEdge", RED, P }, { "toyblockLetter", BLUE, P } }, sofaSeat(13, 0))
+	styled("toyhorse", "Rocking Horse", "seats", 1, 1, 26, 4, { { "toyhorseRocker", RED, P }, { "toyhorseBody", 0xf3e4c8, P }, { "toyhorseMane", 0x8a5634, "Fabric" }, { "toyhorseSaddle", BLUE, "Fabric" }, { "toyhorseEye", DARK, P } }, sofaSeat(16, -0.2))
+	styled("toytrain", "Train Table", "tables", 2, 2, 22, 1, {
+		{ "toytrainWood", WOOD, "Wood" }, { "toytrainGrass", GREEN, P }, { "toytrainTree", 0x2f7a3c, P }, { "toytrainTrack", 0x6b4a34, P }, { "toytrainRed", RED, P, "spin" }, { "toytrainBlue", BLUE, P, "spin" }, { "toytrainYellow", YELLOW, P, "spin" }, { "toytrainWheel", DARK, P, "spin" },
+	}, { toggle = true, use = "toggle", useLabel = "Run the train" })
+	styled("toyring", "Ring Tower Lamp", "lights", 1, 1, 28, 1, {
+		{ "toyringBase", CREAM, P }, { "toyringA", 0x1c4c88, "Neon", "on" }, { "toyringB", 0x24682f, "Neon", "on" }, { "toyringC", 0x9a6c12, "Neon", "on" }, { "toyringD", 0x9a4816, "Neon", "on" }, { "toyringE", 0x8c2026, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("toyrobot", "Wind-up Robot", "lights", 1, 1, 30, 1, { { "toyrobotBody", 0x3aa6a0, P }, { "toyrobotRed", RED, P }, { "toyrobotGrey", 0x9aa2b0, "Metal" }, { "toyrobotGlow", 0xe8b840, "Neon", "on twinkle" }, { "toyrobotKey", YELLOW, P } }, { toggle = true, use = "toggle", useLabel = "Wind up" })
+	styled("toyjack", "Jack-in-the-Box", "decor", 1, 1, 33, 1, {
+		{ "toyjackBox", BLUE, P }, { "toyjackTrim", YELLOW, P }, { "toyjackSpring", 0xb8bcc8, "Metal" }, { "toyjackFace", 0xf7d6b4, P, "bob", 1, 0.5 }, { "toyjackHat", RED, "Fabric", "bob", 1, 0.5 }, { "toyjackBell", YELLOW, P }, { "toyjackSmile", DARK, P, "bob", 1, 0.5 },
+	})
+	styled("toyhouse", "Dollhouse", "decor", 1, 2, 42, 1, { { "toyhouseWall", 0xf29cb4, P }, { "toyhouseWhite", 0xfff6ea, P }, { "toyhouseRoof", 0x4a7ab8, P }, { "toyhouseGlow", 0xe0a850, "Neon" }, { "toyhouseRed", 0xd8504c, P }, { "toyhouseBlue", 0x58a8a0, P } })
+	styled("toychest", "Toy Chest", "decor", 1, 2, 25, 2, { { "toychestWood", WOOD, "Wood" }, { "toychestTrim", BLUE, P }, { "toychestStar", YELLOW, P }, { "toychestRed", RED, P }, { "toychestBlue", 0x4ab0a8, P } })
+	styled("toynut", "Nutcracker", "decor", 1, 1, 38, 1, { { "toynutRed", 0xc83038, P }, { "toynutBlue", 0x28488c, P }, { "toynutBlack", 0x2a2630, P }, { "toynutFace", 0xf7d0ae, P }, { "toynutWhite", 0xfffaf0, "Fabric" }, { "toynutGold", 0xf0b030, P } })
+	styled("toyduck", "Giant Rubber Duck", "decor", 1, 1, 24, 1, { { "toyduckBody", 0xffc81e, P }, { "toyduckBeak", 0xf08030, P }, { "toyduckEye", DARK, P }, { "toyduckShine", 0xffffff, P } })
+	styled("toyrug", "Race Track Rug", "decor", 2, 2, 1, 1, { { "toyrugBase", 0x6cae50, "Fabric" }, { "toyrugRoad", 0x50565f, "Fabric" }, { "toyrugLine", 0xfff6e4, "Fabric" }, { "toyrugPond", 0x4a9ad0, "Fabric" } }, { walkable = true, top = 1 })
+end
+
+-- Bakery (tools/blender/friday_sets.py): fresh from the oven, and big.
+do
+	local P = "SmoothPlastic"
+	local CRUST, DOUGH, CREAM, PINK, MINT, WOOD, RED = 0xd08a3c, 0xd8984c, 0xfaeed8, 0xf48cb0, 0x58b0a4, 0xb87c48, 0xd83c4c
+	styled("baksofa", "Croissant Sofa", "seats", 1, 2, 18, 2, { { "baksofaCrust", CRUST, P }, { "baksofaSeat", 0xf3d9a4, "Fabric" }, { "baksofaJam", RED, "Fabric" } }, sofaSeat(11, 0.7))
+	styled("bakcup", "Cupcake Stool", "seats", 1, 1, 13, 2, { { "bakcupCase", MINT, P }, { "bakcupCream", 0xffb4cc, P }, { "bakcupSprinkle", 0xfff4e0, P } }, sofaSeat(13, 0))
+	styled("baktoast", "Toast Chair", "seats", 1, 1, 26, 3, { { "baktoastCrust", 0xb87838, P }, { "baktoastCrumb", 0xf6ddac, "Fabric" }, { "baktoastButter", 0xffd84a, P }, { "baktoastLeg", 0x8a5a34, "Wood" } }, sofaSeat(12, 0.4))
+	styled("bakcookie", "Cookie Table", "tables", 1, 1, 13, 1, { { "bakcookieDough", DOUGH, P }, { "bakcookieChip", 0x5a3422, P }, { "bakcookieMilk", CREAM, P } }, { top = 13 })
+	styled("bakcase", "Pastry Case", "tables", 1, 2, 26, 2, {
+		{ "bakcaseWood", CREAM, P }, { "bakcaseTrim", MINT, P }, { "bakcaseGlass", 0xd0e8f0, "Glass", "clear" }, { "bakcaseGlow", 0xe0b060, "Neon", "on" }, { "bakcaseCake", DOUGH, P }, { "bakcasePink", PINK, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("bakoven", "Brick Oven", "lights", 1, 2, 42, 1, {
+		{ "bakovenBrick", 0xc8694c, "Brick" }, { "bakovenStone", 0xe8d8c0, P }, { "bakovenDark", 0x2e2430, P }, { "bakovenFire", 0xe07828, "Neon", "on twinkle" }, { "bakovenBread", 0xd89a50, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("bakdonut", "Doughnut Lamp", "lights", 1, 1, 25, 2, { { "bakdonutDough", DOUGH, P }, { "bakdonutIcing", 0xc04878, "Neon", "on" }, { "bakdonutSprinkle", 0xfff4c0, P }, { "bakdonutBase", CREAM, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("bakmix", "Stand Mixer", "decor", 1, 1, 29, 3, { { "bakmixCupboard", CREAM, P }, { "bakmixTop", WOOD, "Wood" }, { "bakmixBody", 0xe05468, P }, { "bakmixSteel", 0xb8c0cc, "Metal" }, { "bakmixDough", 0xf6deac, P } })
+	styled("bakcake", "Three-Tier Cake", "decor", 1, 1, 31, 2, { { "bakcakeCream", 0xfff4e4, P }, { "bakcakePink", PINK, P }, { "bakcakePlate", MINT, P }, { "bakcakeBerry", RED, P }, { "bakcakeLeaf", 0x58a048, P } })
+	styled("bakrack", "Bread Rack", "decor", 1, 2, 40, 1, { { "bakrackWood", 0x9a6238, "Wood" }, { "bakrackLoaf", 0xc98844, P }, { "bakrackBaguette", 0xe4ac5c, P }, { "bakrackFlour", CREAM, P } })
+	styled("bakginger", "Gingerbread Friend", "decor", 1, 1, 26, 1, { { "bakgingerBody", 0xb8703c, P }, { "bakgingerIcing", 0xfff8ec, P }, { "bakgingerCandy", RED, P } })
+	styled("bakrug", "Waffle Rug", "decor", 2, 2, 1, 1, { { "bakrugBase", 0xd0903e, "Fabric" }, { "bakrugGrid", 0xe8b868, "Fabric" }, { "bakrugSyrup", 0x9a5424, "Fabric" }, { "bakrugButter", 0xffe070, "Fabric" } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

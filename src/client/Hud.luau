@@ -3270,7 +3270,7 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	end
 	local all: { string } = {}
 	for _, id in ipairs(Furniture.order) do
-		if Rarity.ownable(id) then
+		if Rarity.ownable(id) and (found[id] or Sets.out(id, os.time())) then
 			table.insert(all, id)
 		end
 	end
@@ -3577,7 +3577,12 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	local everything = tab(0, Text.get("set.all"), data.count, all, false)
 	rings[everything].Enabled = true
 	-- The sets closest to done come first, the finished ones last.
-	local lines = table.clone(Sets.LIST)
+	local lines = {}
+	for _, set in ipairs(Sets.LIST) do
+		if Sets.out(set.pieces[1], os.time()) then
+			table.insert(lines, set)
+		end
+	end
 	local function near(set: any): number
 		local have = Sets.have(set, found)
 		return if have == #set.pieces then -1 else have / #set.pieces
@@ -4790,7 +4795,7 @@ function Hud.showReveal(code: string, reward: boolean?, crateId: string?)
 	local byTier: { [string]: { string } } = {}
 	for _, id in ipairs(Furniture.order) do
 		local def = Furniture.defs[id]
-		if Rarity.ownable(id) and not def.earn then
+		if Rarity.ownable(id) and not def.earn and Sets.out(id, os.time()) then
 			local t = Rarity.of(id).id
 			byTier[t] = byTier[t] or {}
 			table.insert(byTier[t], id)

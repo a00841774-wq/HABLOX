@@ -10,6 +10,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Furniture = require(Shared.Furniture)
 local Rarity = require(Shared.Rarity)
 local RoomGrid = require(Shared.RoomGrid)
+local Sets = require(Shared.Sets)
 local World3D = require(Shared.World3D)
 
 local Reel = {}
@@ -37,7 +38,7 @@ function Reel.start(grid: RoomGrid.Grid)
 		task.wait(12) -- the hotel itself comes first
 		local pools: { [string]: { string } } = {}
 		for _, id in ipairs(Furniture.order) do
-			if Rarity.ownable(id) and not Furniture.defs[id].earn then
+			if Rarity.ownable(id) and not Furniture.defs[id].earn and Sets.out(id, os.time()) then
 				local tier = Rarity.of(id).id
 				pools[tier] = pools[tier] or {}
 				table.insert(pools[tier], id)

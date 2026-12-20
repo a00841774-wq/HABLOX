@@ -38,7 +38,7 @@ type Rest = { still: BasePart, at: CFrame }
 -- leaves crept away and bulbs slowly turned white.)
 local rest: { [BasePart]: Rest } = {}
 local lit: { [BasePart]: Color3 } = {}
-for _, tag in ipairs({ "HabloxSway", "HabloxBob", "HabloxSwing" }) do
+for _, tag in ipairs({ "HabloxSway", "HabloxBob", "HabloxSwing", "HabloxSpin" }) do
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
 		rest[part :: any] = nil
 	end)
@@ -74,7 +74,7 @@ local function restOf(part: BasePart): Rest?
 	end
 	for _, other in ipairs(model:GetChildren()) do
 		-- (never an effect part: the stars that circle a rare piece move)
-		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") and not other:HasTag("HabloxSwing") and string.sub(other.Name, 1, 6) ~= "Rarity" then
+		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") and not other:HasTag("HabloxSwing") and not other:HasTag("HabloxSpin") and string.sub(other.Name, 1, 6) ~= "Rarity" then
 			r = { still = other, at = other.CFrame:ToObjectSpace(part.CFrame) }
 			rest[part] = r
 			return r
@@ -109,6 +109,15 @@ RunService.Heartbeat:Connect(function(dt)
 				local b = math.sin(t * 0.9 + phase * 1.7) * 0.03
 				local half = leaf.Size.Y / 2
 				leaf.CFrame = home.still.CFrame * home.at * CFrame.new(0, -half, 0) * CFrame.Angles(a, 0, b) * CFrame.new(0, half, 0)
+			end
+		end
+	end
+	-- A toy train goes round and round: one lap in nine seconds.
+	for _, wheel in ipairs(CollectionService:GetTagged("HabloxSpin")) do
+		if wheel:IsA("BasePart") and wheel:IsDescendantOf(workspace) then
+			local home = restOf(wheel)
+			if home then
+				wheel.CFrame = home.still.CFrame * home.at * CFrame.Angles(0, -t * math.pi * 2 / 9, 0)
 			end
 		end
 	end

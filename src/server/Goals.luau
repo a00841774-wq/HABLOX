@@ -88,7 +88,7 @@ function Goals.of(player: Player, theme: number?): ({ Goal }, number?)
 	for _, set in ipairs(Sets.LIST) do
 		local have = Sets.have(set, data.found)
 		local at = have / #set.pieces - Rarity.styleWait(set.id, os.time()) / 1000
-		if have < #set.pieces and (not best or at > bestAt) then
+		if have < #set.pieces and Sets.out(set.pieces[1], os.time()) and (not best or at > bestAt) then
 			best, bestAt = { kind = "set", id = set.id, n = have, all = #set.pieces }, at
 		end
 	end
