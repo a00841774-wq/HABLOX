@@ -4,7 +4,8 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Meshes = require(Shared.Meshes)
 local Text = require(Shared.Text)
 local Venues = require(Shared.Venues)
@@ -14,14 +15,28 @@ local Falling = require(script.Parent.Falling)
 
 local Skyline = {}
 
-local HAZE = Color3.fromRGB(46, 38, 84) -- the sky at the edge of town
+local HAZE = Color3.fromRGB(34, 36, 66) -- the sky at the edge of town
 local STREET = 52 -- studs down to the street
 local BLOCK = 27 -- from one building to the next
 local REACH = 6 -- buildings each way
-local KINDS = { { name = "A", high = 68, half = 8 }, { name = "B", high = 52, half = 10 }, { name = "C", high = 40, half = 9 }, { name = "D", high = 74, half = 5 } }
-local WALLS = { Color3.fromRGB(58, 62, 106), Color3.fromRGB(74, 58, 104), Color3.fromRGB(52, 72, 110), Color3.fromRGB(86, 62, 98), Color3.fromRGB(64, 54, 92) }
+-- The buildings (tools/blender/city_set4.py): how tall and how wide (from the
+-- middle) they were drawn, and how big they look from up here.
+local KINDS: { [string]: any } = {
+	nyBlockA = { high = 56, half = 20, scale = 0.58, tank = true },
+	nyBlockB = { high = 48, half = 21, scale = 0.56, tank = true },
+	nyDecoA = { high = 147, half = 21, scale = 0.46, crown = Color3.fromRGB(128, 136, 148) },
+	nyDecoB = { high = 119, half = 21, scale = 0.5, crown = Color3.fromRGB(168, 130, 66) },
+	nyDecoC = { high = 115, half = 20, scale = 0.5, crown = Color3.fromRGB(66, 112, 98) },
+	nyGlassA = { high = 150, half = 18, scale = 0.44, glass = true },
+	nyGlassB = { high = 190, half = 8, scale = 0.46, glass = true },
+}
+local LOW = { "nyBlockA", "nyBlockB" }
+local TALL = { "nyDecoA", "nyDecoB", "nyDecoC", "nyGlassA", "nyDecoA", "nyGlassB" }
+local BRICK = { Color3.fromRGB(104, 52, 44), Color3.fromRGB(88, 48, 42), Color3.fromRGB(116, 76, 56), Color3.fromRGB(80, 56, 50), Color3.fromRGB(122, 64, 48) }
+local ROOFS = { Color3.fromRGB(84, 76, 84), Color3.fromRGB(100, 88, 84), Color3.fromRGB(122, 122, 134), Color3.fromRGB(92, 66, 62), Color3.fromRGB(74, 72, 88) }
+local LIME = { Color3.fromRGB(124, 110, 92), Color3.fromRGB(108, 98, 90), Color3.fromRGB(132, 120, 106) }
 -- (soft, so the roof stays the brightest thing on the screen)
-local LIT = { Color3.fromRGB(196, 150, 78), Color3.fromRGB(186, 124, 66), Color3.fromRGB(188, 164, 120), Color3.fromRGB(96, 140, 176) }
+local LIT = { Color3.fromRGB(172, 128, 66), Color3.fromRGB(164, 108, 58), Color3.fromRGB(164, 140, 100), Color3.fromRGB(104, 124, 150) }
 local LOOK_TIME = 14
 local SHOW_EVERY, SHOW_LASTS = 120, 16 -- fireworks, by the server's clock
 
@@ -42,14 +57,77 @@ local function quiet(p: BasePart)
 	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 end
 
-local function tower(kind: any, at: CFrame, scale: Vector3, wall: Color3, lit: Color3)
-	local body = Meshes.place(folder, "sTower" .. kind.name, at, scale)
-	local windows = Meshes.place(folder, "sTower" .. kind.name .. "Lit", at, scale)
-	if body and windows then
-		quiet(body)
-		quiet(windows)
-		body.Color, body.Material = wall, Enum.Material.SmoothPlastic
-		windows.Color, windows.Material = lit, Enum.Material.Neon
+local function piece(name: string, at: CFrame, scale: Vector3, color: Color3, glows: boolean?): BasePart?
+	local models = ReplicatedStorage:FindFirstChild("CityModels")
+	local source = models and models:FindFirstChild(name)
+	if not (source and source:IsA("MeshPart")) then
+		return nil
+	end
+	local p = source:Clone()
+	p.Size *= scale
+	p.PivotOffset = p.PivotOffset.Rotation + p.PivotOffset.Position * scale
+	p.Color = color
+	p.Material = if glows then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	p:PivotTo(at)
+	p.Parent = folder
+	return p
+end
+
+-- One building; `deep` (0 to 1) is how far off it stands in the night air.
+local function tower(name: string, at: CFrame, tall: number, deep: number, random: Random)
+	local kind = KINDS[name]
+	local size = Vector3.new(1, tall, 1) * kind.scale
+	local function far(color: Color3): Color3
+		return color:Lerp(HAZE, deep * 0.6)
+	end
+	local wall = if kind.crown then LIME[random:NextInteger(1, #LIME)] elseif kind.glass then Color3.fromRGB(46, 58, 78) else BRICK[random:NextInteger(1, #BRICK)]
+	piece(name .. "Body", at, size, far(wall))
+	piece(name .. "Dark", at, size, far(Color3.fromRGB(42, 40, 50)))
+	piece(name .. "Trim", at, size, far(if kind.glass then Color3.fromRGB(86, 98, 116) else Color3.fromRGB(148, 134, 114)))
+	piece(name .. "Glass", at, size, far(Color3.fromRGB(26, 30, 50)))
+	piece(name .. "Crown", at, size, far(kind.crown or wall))
+	piece(name .. "Glow", at, size, Color3.fromRGB(196, 146, 76), true)
+	local lit = LIT[random:NextInteger(1, #LIT)]
+	piece(name .. "Lit", at, size, lit:Lerp(HAZE, deep * 0.35), true)
+	if kind.tank then
+		-- The roof: tar or silver paint, with everything that stands on one.
+		local up = kind.high * kind.scale * tall
+		local wide, long = (if name == "nyBlockB" then 32 else 40) * kind.scale, kind.half * 2 * kind.scale
+		local tar = Instance.new("Part")
+		tar.Name = "Roof"
+		quiet(tar)
+		tar.Size = Vector3.new(wide - 0.4, 0.4, long - 0.4)
+		tar.CFrame = at * CFrame.new(0, up + 0.1, 0)
+		tar.Color = far(ROOFS[random:NextInteger(1, #ROOFS)])
+		tar.Material = Enum.Material.SmoothPlastic
+		tar.Parent = folder
+		local s1, s2 = if random:NextNumber() < 0.5 then 1 else -1, if random:NextNumber() < 0.5 then 1 else -1
+		local function spot(a: number, b: number): CFrame
+			return at * CFrame.new(a * wide / 2, up + 0.3, b * long / 2) * CFrame.Angles(0, random:NextInteger(0, 3) * math.pi / 2, 0)
+		end
+		local small = Vector3.one * 0.6
+		local stairs = spot(0.4 * s1, 0.45 * s2)
+		piece("stairHouse", stairs, small, far(wall:Lerp(Color3.fromRGB(148, 134, 114), 0.3)))
+		piece("stairHouseDark", stairs, small, far(Color3.fromRGB(42, 40, 50)))
+		local grey = far(Color3.fromRGB(128, 130, 142))
+		piece("acBody", spot(-0.45 * s1, 0.5 * s2), small, grey)
+		piece("roofVent", spot(0.1 * s1, -0.1 * s2), small, grey)
+		piece("roofVent", spot(0.5 * s1, -0.3 * s2), small, grey)
+		if random:NextNumber() < 0.5 then
+			local tank = spot(-0.4 * s1, -0.42 * s2)
+			piece("tankWood", tank, small, far(Color3.fromRGB(122, 80, 52)))
+			piece("tankIron", tank, small, far(Color3.fromRGB(34, 34, 42)))
+			piece("tankRoof", tank, small, far(Color3.fromRGB(78, 64, 62)))
+		elseif random:NextNumber() < 0.5 then
+			-- Somebody's roof garden.
+			for k = 0, 2 do
+				local tree = spot(-0.5 * s1 + k * 0.28 * s1, -0.55 * s2)
+				piece("treeTrunk", tree, Vector3.one * 0.36, far(Color3.fromRGB(90, 62, 44)))
+				piece("treeLeaves", tree, Vector3.one * 0.36, far(Color3.fromRGB(58, 110, 66)))
+			end
+		else
+			piece("chimney", spot(-0.5 * s1, -0.5 * s2), small, far(wall))
+		end
 	end
 end
 
@@ -60,11 +138,24 @@ local function build(grid: any, mine: number)
 	middle = O + Vector3.new(w / 2, 0, d / 2)
 	local random = Random.new(7)
 	-- Our own hotel, under our feet.
-	local across, along = 5, 3
-	for i = 0, across - 1 do
-		for j = 0, along - 1 do
-			local scale = Vector3.new(w / across / 12, 1, d / along / 20)
-			tower(KINDS[2], CFrame.new(O.X + (i + 0.5) * w / across, O.Y - 1.9 - 52, O.Z + (j + 0.5) * d / along), scale, Color3.fromRGB(140, 78, 64), LIT[1])
+	local brick = Instance.new("Part")
+	brick.Name = "Hotel"
+	quiet(brick)
+	brick.Size = Vector3.new(w - 1, STREET - 1.9, d - 1)
+	brick.Position = middle - Vector3.new(0, 1.9 + brick.Size.Y / 2, 0)
+	brick.Color, brick.Material = Color3.fromRGB(132, 62, 48), Enum.Material.Brick
+	brick.Parent = folder
+	for i, side in ipairs({ Vector3.xAxis, Vector3.zAxis, -Vector3.xAxis, -Vector3.zAxis }) do
+		local out, long = if i % 2 == 1 then w / 2 - 0.5 else d / 2 - 0.5, if i % 2 == 1 then d - 1 else w - 1
+		local n = math.max(1, math.floor(long / 15 + 0.5))
+		for k = 1, n do
+			local turned = CFrame.Angles(0, math.atan2(-side.Z, side.X), 0)
+			local at = CFrame.new(middle - Vector3.new(0, STREET, 0)) * turned * CFrame.new(out, 0, (k - 0.5) * long / n - long / 2)
+			local size = Vector3.new(0.6, (STREET - 1.9) / 96, long / n / 28)
+			piece("nyFlatsGlass", at, size, Color3.fromRGB(30, 32, 50))
+			piece("nyFlatsLit", at, size, LIT[(k + i) % 3 + 1], true)
+			piece("nyFlatsFrame", at, size, Color3.fromRGB(176, 160, 136))
+			piece("nyFlatsTrim", at, size, Color3.fromRGB(186, 168, 140))
 		end
 	end
 	-- The streets: dark, with a warm glow of cars and shops.
@@ -73,7 +164,7 @@ local function build(grid: any, mine: number)
 	quiet(ground)
 	ground.Size = Vector3.new(900, 1, 900)
 	ground.Position = middle - Vector3.new(0, STREET + 0.5, 0)
-	ground.Color, ground.Material = Color3.fromRGB(58, 46, 84), Enum.Material.SmoothPlastic
+	ground.Color, ground.Material = Color3.fromRGB(44, 44, 60), Enum.Material.SmoothPlastic
 	ground.Parent = folder
 	for i = -REACH, REACH do
 		if i % 2 == 0 then
@@ -97,15 +188,19 @@ local function build(grid: any, mine: number)
 			local x, z = i * BLOCK, j * BLOCK
 			-- How far this one stands from the edge of our roof.
 			local gap = math.max(math.abs(x) - w / 2, math.abs(z) - d / 2)
-			local kind = KINDS[random:NextInteger(1, #KINDS)]
-			local wall, lit = WALLS[random:NextInteger(1, #WALLS)], LIT[random:NextInteger(1, #LIT)]
+			-- Mostly brick houses; the tall ones crowd together in two places.
+			local near1, near2 = math.abs(i + 4) + math.abs(j + 3), math.abs(i - 1) + math.abs(j + 5)
+			local high = random:NextNumber() < (if math.min(near1, near2) <= 2 then 0.8 else 0.16)
+			local name = if high then TALL[random:NextInteger(1, #TALL)] else LOW[random:NextInteger(1, #LOW)]
+			local kind = KINDS[name]
 			local turned = random:NextInteger(0, 3)
-			local tall = random:NextNumber(0.75, 1.15)
-			if gap > kind.half + 4 then
+			local tall = if high then random:NextNumber(0.85, 1.15) else random:NextNumber(0.85, 1.5)
+			local half, real = kind.half * kind.scale, kind.high * kind.scale * tall
+			if gap > half + 3 then
 				-- Never so high that it hides the roof from the camera.
-				local most = math.min(34, (gap - kind.half) * 0.55 - 6)
-				local top = math.min(kind.high * tall - STREET, most)
-				tower(kind, CFrame.new(middle + Vector3.new(x, top - kind.high * tall, z)) * CFrame.Angles(0, turned * math.pi / 2, 0), Vector3.new(1, tall, 1), wall, lit)
+				local most = math.min(34, (gap - half) * 0.55 - 8)
+				local top = math.min(real - STREET, most)
+				tower(name, CFrame.new(middle + Vector3.new(x, top - real, z)) * CFrame.Angles(0, turned * math.pi / 2, 0), tall, math.clamp(gap / 190, 0, 1), random)
 			end
 		end
 		task.wait()

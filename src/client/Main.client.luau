@@ -108,7 +108,8 @@ void.Size = Vector3.new(1600, 900, 1)
 void.Parent = Workspace
 
 local zoomLevel = 2 -- 0 in the lobby: a low look out over the city
-local cityView = 0 -- how far the camera has moved into that look
+local opening: number? = 6 -- seconds the game opens on that look, before it glides in
+local cityView = 1 -- how far the camera has moved into that look
 local turn = 0 -- quarter turns around the room (0-3)
 local editShift = 0
 local EDIT_SHIFT_SPAN = 2 * math.tan(math.rad(CAMERA_FOV / 2)) -- screen height, per stud of distance
@@ -323,7 +324,14 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	if zoomLevel < 1 and (editing or not City.shown()) then
 		zoomLevel = 1
 	end
-	cityView += ((if zoomLevel < 1 then 1 else 0) - cityView) * blend * 0.5
+	if opening and City.shown() then
+		opening -= dt
+		if opening <= 0 or zoomLevel ~= 2 or editing then
+			opening = nil
+		end
+	end
+	local wide = zoomLevel < 1 or opening ~= nil
+	cityView += ((if wide then 1 else 0) - cityView) * (1 - math.exp(-dt * (if wide then 4 else 2.2)))
 	if not City.shown() then
 		cityView = 0
 	end
