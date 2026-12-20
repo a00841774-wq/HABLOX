@@ -114,6 +114,21 @@ local paintLevel: () -> ()
 local owned: { [string]: number } = {} -- pieces in the bag, by type
 local paintOwned = function() end
 local purseNow = { monies = math.huge, habloxs = math.huge }
+local onPurse: { () -> () } = {} -- store pages that repaint when your money changes
+-- A buy button that says how much is missing, in grey, when something is too dear.
+local function payable(b: TextButton, kind: string, price: number, words: string)
+	local short = price - purseNow[kind]
+	b.Text = if short > 0 then Text.get(if kind == "habloxs" then "store.shortH" else "store.short", { n = short }) else words
+	b.BackgroundColor3 = if short > 0 then LIGHT else ACCENT
+	b.BackgroundTransparency = if short > 0 then 0.35 else 0
+end
+-- ...and its price on the card, in red.
+local function tintPrice(card: Instance, kind: string, price: number)
+	local label = card:FindFirstChild("Price", true)
+	if label and label:IsA("TextLabel") then
+		label.TextColor3 = if price > purseNow[kind] then Color3.fromRGB(255, 130, 110) else LIGHT
+	end
+end
 local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
 local paintDoorCard = function() end
 local phoneBadge: TextLabel
@@ -2082,7 +2097,13 @@ function Hud.build(gui: ScreenGui, cb)
 				table.insert(finishOdds, string.format('<font color="#%s">%s %s%%</font>', finish.color:ToHex(), finish.name, tostring(finish.chance * crate.finishes / 10)))
 			end
 			odds.Text = Text.get("shop.odds", { odds = table.concat(parts, "   "), finishes = table.concat(finishOdds, "   "), n = Rarity.PITY })
-			open.Text = Text.get("shop.open", { name = crate.name, n = crate.price })
+			payable(open, "monies", crate.price, Text.get("shop.open", { name = crate.name, n = crate.price }))
+			for _, other in ipairs(Rarity.CRATES) do
+				local b = page:FindFirstChild("Crate_" .. other.id)
+				if b then
+					tintPrice(b, "monies", other.price)
+				end
+			end
 		end
 		for i, crate in ipairs(Rarity.CRATES) do
 			local b, band = card(page, 372 + (i - 1) * 254, 0, 240, 316, CRATE_COLORS[crate.id] or TILE)
@@ -2126,6 +2147,7 @@ function Hud.build(gui: ScreenGui, cb)
 			callbacks.onCrate(lastCrate)
 		end)
 		paintCrate()
+		table.insert(onPurse, paintCrate)
 		tabButtons.crates.Activated:Connect(function()
 			choose(page:FindFirstChild("Crate_" .. lastCrate) :: GuiObject)
 		end)
@@ -2142,9 +2164,17 @@ function Hud.build(gui: ScreenGui, cb)
 		local pay = makeButton("", 420)
 		local function paintPay()
 			local pack = packs[pick]
-			pay.Text = if id == "monies"
-				then Text.get("store.monies.buy", { n = pack.price })
-				else Text.get("store.habloxs.buy")
+			if id == "monies" then
+				payable(pay, "habloxs", pack.price, Text.get("store.monies.buy", { n = pack.price }))
+				for i, other in ipairs(packs) do
+					local b = page:FindFirstChild("Pack_" .. i)
+					if b then
+						tintPrice(b, "habloxs", other.price)
+					end
+				end
+			else
+				pay.Text = Text.get("store.habloxs.buy")
+			end
 			-- What the pack is worth in time, so nobody has to guess.
 			if id == "monies" then
 				local hours = (pack.amount + pack.bonus) / Config.MONIES_PER_HOUR
@@ -2221,6 +2251,7 @@ function Hud.build(gui: ScreenGui, cb)
 			end
 		end)
 		paintPay()
+		table.insert(onPurse, paintPay)
 	end
 	packPage("monies", Config.MONIES_PACKS, Color3.fromRGB(176, 122, 36))
 	packPage("habloxs", Config.HABLOXS_PACKS, Color3.fromRGB(130, 70, 170))
@@ -2781,6 +2812,9 @@ end
 function Hud.setWallet(data)
 	purseNow.monies, purseNow.habloxs = data.coins or 0, data.credits or 0
 	paintOwned()
+	for _, paint in ipairs(onPurse) do
+		paint()
+	end
 	for kind, amount in pairs({ monies = data.coins, habloxs = data.credits }) do
 		if storeAmounts[kind] then
 			storeAmounts[kind].Text = grouped(amount)

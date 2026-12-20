@@ -608,6 +608,7 @@ local EN: { [string]: string } = {
 	["store.door"] = "Door",
 	["store.door.all"] = "All doors bought",
 	["store.owned"] = "In your bag: {n}",
+	["store.shortH"] = "You need {n} more Habloxs",
 	["store.short"] = "You need {n} more Monies",
 	["price.monies"] = "{n} Monies",
 	["store.door.help"] = "A new room for your lounge. Place it on any wall",
