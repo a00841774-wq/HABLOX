@@ -144,7 +144,7 @@ end
 ----------------------------------------------------------------------------
 
 local function paint()
-	gui.Enabled = last.on and shown and not quiet
+	gui.Enabled = last.on and shown and not quiet and not (gui.Parent :: Instance):GetAttribute("StoreOpen")
 	if not last.on then
 		return
 	end
@@ -211,6 +211,8 @@ card.Activated:Connect(function()
 		Hunt.onGo(last.hint)
 	end
 end)
+
+Players.LocalPlayer:WaitForChild("PlayerGui"):GetAttributeChangedSignal("StoreOpen"):Connect(paint)
 
 task.spawn(function()
 	while true do

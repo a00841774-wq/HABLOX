@@ -74,7 +74,7 @@ local playerTitle: TextLabel
 local shownPlayer: Player? = nil
 local roomLabel: TextLabel
 local roomsPanel: Frame
-local roomsList: Frame
+local roomsList: ScrollingFrame
 local suitePanel: Frame
 local suiteBody: Frame
 local suiteData: any = nil
@@ -2213,6 +2213,15 @@ function Hud.build(gui: ScreenGui, cb)
 				local hours = (pack.amount + pack.bonus) / Config.MONIES_PER_HOUR
 				local shown = if hours < 1.5 then Text.get("store.play.one") else Text.get("store.play.many", { n = math.floor(hours + 0.5) })
 				note.Text = Text.get("store.monies.note") .. ". " .. shown
+			else
+				-- What these Habloxs turn into, taking the biggest packs first.
+				local left, monies = pack.amount + pack.bonus, 0
+				for n = #Config.MONIES_PACKS, 1, -1 do
+					local other = Config.MONIES_PACKS[n]
+					monies += left // other.price * (other.amount + other.bonus)
+					left %= other.price
+				end
+				note.Text = Text.get("store.habloxs.worth", { h = pack.amount + pack.bonus, m = grouped(monies) })
 			end
 		end
 		local W, GAP = 236, 18
@@ -2240,10 +2249,10 @@ function Hud.build(gui: ScreenGui, cb)
 			for n = 1, (i - 1) * 2 do
 				sparkle(b, ((n * 53) % 170) - 85, ((n * 37) % 150) - 95, 10 + (n % 3) * 5, n * 0.35, 6)
 			end
-			if i == #packs then
-				ribbon(b, Text.get("store.best"), Color3.fromRGB(255, 226, 140))
-			elseif i == #packs - 1 then
-				ribbon(b, Text.get("store.popular"), LIGHT)
+			-- Only what can be counted: how much more it gives than the first pack.
+			if pack.bonus > 0 then
+				local more = math.floor(pack.bonus / pack.amount * 100 + 0.5)
+				ribbon(b, Text.get("store.more", { n = more }), if i == #packs then Color3.fromRGB(255, 226, 140) else LIGHT)
 			end
 			band.Size = UDim2.new(1, 0, 0, 92)
 			band.ZIndex = 20
@@ -2406,15 +2415,27 @@ function Hud.build(gui: ScreenGui, cb)
 	roomsPanel.Position = UDim2.new(0, 104, 0.45, 0)
 	roomsTitle = makeTitle(roomsPanel)
 	roomsTitle.Text = Text.get("dock.places")
-	roomsList = Instance.new("Frame")
+	-- (a full hotel has more lounges than fit on a screen, so it scrolls)
+	roomsList = Instance.new("ScrollingFrame")
 	roomsList.Name = "List"
 	roomsList.BackgroundTransparency = 1
-	roomsList.AutomaticSize = Enum.AutomaticSize.XY
+	roomsList.BorderSizePixel = 0
+	roomsList.ScrollBarThickness = 6
+	roomsList.ScrollBarImageColor3 = ACCENT
+	roomsList.ScrollingDirection = Enum.ScrollingDirection.Y
+	roomsList.CanvasSize = UDim2.new()
 	roomsList.LayoutOrder = 2
 	local listLayout = Instance.new("UIListLayout")
 	listLayout.Padding = UDim.new(0, 6)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = roomsList
+	local function fitList()
+		local size = listLayout.AbsoluteContentSize / Fit.scale()
+		roomsList.CanvasSize = UDim2.fromOffset(0, size.Y)
+		roomsList.Size = UDim2.fromOffset(size.X + 10, math.min(size.Y, 420))
+	end
+	listLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitList)
+	fitList()
 	roomsList.Parent = roomsPanel
 
 	-- Where we are, bottom left.
@@ -4717,6 +4738,7 @@ function Hud.showShop(on: boolean)
 	if nextUp and nextUp:IsA("ScreenGui") then
 		nextUp.Enabled = not on
 	end
+	Players.LocalPlayer:WaitForChild("PlayerGui"):SetAttribute("StoreOpen", on) -- (the Lost keys card steps aside)
 	-- The edit drawer steps aside too, so nothing shows through the store.
 	for _, object in ipairs(editOnly) do
 		object.Visible = not on and editButton:GetAttribute("On") == true and editButton:GetAttribute("Helper") ~= true

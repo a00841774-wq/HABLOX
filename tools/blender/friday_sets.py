@@ -7,6 +7,8 @@
 import math
 import os
 
+import bmesh
+
 HERE = globals().get("HERE") or os.path.dirname(os.path.abspath(__file__))
 MORE = {"__name__": "more_sets", "HERE": HERE}
 with open(os.path.join(HERE, "more_sets.py")) as _f:
@@ -1025,3 +1027,325 @@ def _(p):
 @piece("bakery", "bakrugButter")
 def _(p):
     p.box(3.2, 3.2, 0.1, 4.8, 4.8, 0.24, C, bevel=0.05, rot=("Z", 14))
+
+
+# =============================================================== CLOUD NINE
+# A room in the sky: soft clouds, a rainbow, the moon and paper stars.
+
+def puffs(p, balls):
+    """A cloud out of balls (x, y, z, r); the lower ones are flattened."""
+    for x, y, z, r in balls:
+        lo = max(z - r, 0.0)
+        p.puff(x - r, y - r, lo, x + r, y + r, z + r * 0.95, C, e=0.97, nu=18, nv=10)
+
+
+def star_up(p, x, y, z, r, t=0.16, inner=0.5):
+    """A plump five-pointed star standing up, facing the front."""
+    pts = [(y + (r if k % 2 == 0 else r * inner) * sin(k * pi / 5), z + (r if k % 2 == 0 else r * inner) * cos(k * pi / 5)) for k in range(10)]
+    b = bmesh.new()
+    rim = [b.verts.new((x, u, v)) for u, v in pts]
+    front, back = b.verts.new((x + t, y, z)), b.verts.new((x - t, y, z))
+    for k in range(10):
+        b.faces.new((rim[k], rim[(k + 1) % 10], front))
+        b.faces.new((rim[(k + 1) % 10], rim[k], back))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+    for f in list(p.bm.faces)[-20:]:
+        f.smooth = False
+
+
+def moon(p, x, y, z, r, t, turn=0.0, n=22):
+    """A crescent standing up, t thick, open towards +y."""
+    out = [(r * cos(a), r * sin(a)) for a in (pi * 0.28 + k * (2 * pi - pi * 0.56) / n for k in range(n + 1))]
+    cut = 0.46 * r
+    ir = math.hypot(out[0][0] - cut, out[0][1])
+    a0 = math.atan2(out[0][1], out[0][0] - cut)
+    inn = [(cut + ir * cos(a), ir * sin(a)) for a in (a0 + k * (2 * pi - 2 * a0) / n for k in range(n + 1))]
+    ct, st = cos(turn), sin(turn)
+    b = bmesh.new()
+
+    def ringed(xx, f):
+        rows = []
+        for (u0, v0), (u1, v1) in zip(out, inn):
+            mu, mv = (u0 + u1) / 2, (v0 + v1) / 2
+            row = []
+            for u, v in ((mu + (u0 - mu) * f, mv + (v0 - mv) * f), (mu + (u1 - mu) * f, mv + (v1 - mv) * f)):
+                row.append(b.verts.new((xx, y + u * ct - v * st, z + u * st + v * ct)))
+            rows.append(row)
+        return rows
+    layers = [ringed(x - t / 2, 0.72), ringed(x - t / 4, 1.0), ringed(x + t / 4, 1.0), ringed(x + t / 2, 0.72)]
+    for i in range(n):
+        for a_, b_ in zip(layers, layers[1:]):
+            b.faces.new((a_[i][0], a_[i + 1][0], b_[i + 1][0], b_[i][0]))
+            b.faces.new((a_[i][1], b_[i][1], b_[i + 1][1], a_[i + 1][1]))
+        b.faces.new((layers[0][i][0], layers[0][i][1], layers[0][i + 1][1], layers[0][i + 1][0]))
+        b.faces.new((layers[3][i][0], layers[3][i + 1][0], layers[3][i + 1][1], layers[3][i][1]))
+    bmesh.ops.remove_doubles(b, verts=b.verts, dist=0.005)
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+def band_arch(p, x0, x1, cy, cz, r0, r1, n=30):
+    """Half a ring standing up, from r0 to r1."""
+    b = bmesh.new()
+    rows = []
+    for k in range(n + 1):
+        a = pi * k / n
+        rows.append([b.verts.new((x, cy - r * cos(a), cz + r * sin(a))) for x, r in ((x0, r0), (x1, r0), (x1, r1), (x0, r1))])
+    for u, v in zip(rows, rows[1:]):
+        for i in range(4):
+            b.faces.new((u[i], u[(i + 1) % 4], v[(i + 1) % 4], v[i]))
+    b.faces.new(rows[0])
+    b.faces.new(rows[-1][::-1])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+# ---- cloud sofa
+
+@piece("cloud", "cldsofaCloud")
+def _(p):
+    p.puff(0.55, 0.5, 0.1, 3.85, 7.5, 2.1, C, e=0.6)
+    puffs(p, [(1.1, 1.4, 3.1, 1.15), (0.95, 2.9, 3.9, 1.35), (0.95, 4.7, 4.2, 1.45), (1.1, 6.4, 3.3, 1.25),
+              (2.2, 0.95, 2.2, 0.95), (2.2, 7.05, 2.2, 0.95), (3.1, 0.95, 1.6, 0.8), (3.1, 7.05, 1.6, 0.8)])
+
+
+@piece("cloud", "cldsofaSeat")
+def _(p):
+    cushion(p, 1.3, 1.55, 1.6, 3.8, 4.0, 2.5)
+    cushion(p, 1.3, 4.0, 1.6, 3.8, 6.45, 2.5)
+
+
+@piece("cloud", "cldsofaStar")
+def _(p):
+    star_up(p, 2.15, 2.2, 3.15, 0.8, 0.3)
+
+
+# ---- a chair in the crook of the moon
+
+@piece("cloud", "cldmoonMoon")
+def _(p):
+    moon(p, 1.9, 2.0, 2.95, 2.65, 1.3, turn=pi * 0.36)
+
+
+@piece("cloud", "cldmoonSeat")
+def _(p):
+    cushion(p, 0.95, 0.75, 1.75, 3.15, 3.0, 2.55)
+
+
+@piece("cloud", "cldmoonCloud")
+def _(p):
+    puffs(p, [(2.0, 0.9, 0.45, 0.6), (2.2, 2.0, 0.5, 0.75), (2.0, 3.1, 0.45, 0.6), (1.2, 1.5, 0.4, 0.55), (1.3, 2.6, 0.4, 0.55)])
+
+
+# ---- star stool
+
+@piece("cloud", "cldstarTop")
+def _(p):
+    flat_star(p, 2, 2, 1.75, 2.45, 1.75, 0.62, 5, 0.0)
+
+
+@piece("cloud", "cldstarLeg")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.0, 0), (0.95, 0.2), (0.35, 0.45), (0.28, 1.2), (0.6, 1.9), (0, 1.9)], C, n=22)
+
+
+# ---- a table floating on a cloud
+
+@piece("cloud", "cldtableCloud")
+def _(p):
+    puffs(p, [(1.2, 1.4, 0.75, 0.85), (2.6, 1.2, 0.65, 0.75), (2.9, 2.6, 0.75, 0.85), (1.5, 2.8, 0.8, 0.9), (2.0, 2.0, 1.05, 1.0)])
+
+
+@piece("cloud", "cldtableTop")
+def _(p):
+    p.lathe(2, 2, [(0, 2.1), (1.6, 2.1), (1.75, 2.2), (1.75, 2.35), (1.6, 2.45), (0, 2.45)], C, n=34)
+
+
+@piece("cloud", "cldtableStar")
+def _(p):
+    flat_star(p, 2, 2, 2.42, 2.52, 0.95, 0.5, 5, 0.3)
+
+
+# ---- moon lamp
+
+@piece("cloud", "cldlampMoon")
+def _(p):
+    moon(p, 2.0, 2.0, 5.5, 1.6, 0.8, turn=pi * 0.12)
+
+
+@piece("cloud", "cldlampPole")
+def _(p):
+    p.tube([(2, 2, 0.5), (2, 2, 3.95)], 0.14, C, n=10)
+    star_up(p, 2.0, 2.75, 5.55, 0.48, 0.16)
+    p.tube([(2, 2.75, 6.95), (2, 2.75, 5.95)], 0.035, C, n=6)
+
+
+@piece("cloud", "cldlampCloud")
+def _(p):
+    puffs(p, [(2.0, 1.2, 0.5, 0.65), (2.1, 2.1, 0.6, 0.8), (2.0, 2.95, 0.45, 0.6), (1.35, 1.8, 0.4, 0.55), (2.75, 1.8, 0.4, 0.5)])
+
+
+# ---- rainbow arch: four bands between two clouds
+
+BANDS = ("Red", "Yellow", "Green", "Blue")
+for _k, _name in enumerate(BANDS):
+    def _band(p, k=_k):
+        r1 = 3.35 - k * 0.42
+        band_arch(p, 1.6, 2.4, 4, 2.6, r1 - 0.42, r1)
+        for s in (-1, 1):
+            y = 4 + s * (r1 - 0.21)
+            p.box(1.6, y - 0.21, 0.4, 2.4, y + 0.21, 2.6, C)
+    piece("cloud", "cldbow" + _name)(_band)
+
+
+@piece("cloud", "cldbowCloud")
+def _(p):
+    for s in (-1, 1):
+        puffs(p, [(2.0, 4 + s * 2.5, 0.75, 0.95), (2.6, 4 + s * 3.1, 0.5, 0.7), (2.6, 4 + s * 1.95, 0.45, 0.6), (1.3, 4 + s * 2.7, 0.5, 0.7), (2.0, 4 + s * 3.35, 0.55, 0.6)])
+
+
+# ---- a sheep that jumped one cloud too many
+
+@piece("cloud", "cldsheepWool")
+def _(p):
+    import random
+    r = random.Random(4)
+    p.puff(0.7, 1.0, 1.0, 3.0, 3.0, 2.9, C, e=0.9)
+    for k in range(34):
+        a, h = k * 2.4, 1 - 2 * (k + 0.5) / 34
+        q = math.sqrt(1 - h * h)
+        ball(p, 1.85 + 1.0 * h, 2 + 0.95 * q * cos(a), 1.95 + 0.9 * q * sin(a), 0.36 + 0.06 * r.random(), nu=10, nv=7)
+    for dy in (-0.3, 0, 0.3):
+        ball(p, 2.95, 2 + dy, 3.18 - abs(dy) * 0.3, 0.27, nu=10, nv=7)
+
+
+@piece("cloud", "cldsheepFace")
+def _(p):
+    p.puff(2.65, 1.5, 1.95, 3.6, 2.5, 3.15, C, e=0.85)
+    for s in (-1, 1):
+        p.puff(2.75, 2 + s * 0.72 - 0.35, 2.6, 3.0, 2 + s * 0.72 + 0.35, 2.95, C, e=0.9)
+        for x in (1.2, 2.5):
+            p.tube([(x, 2 + s * 0.5, 1.3), (x, 2 + s * 0.5, 0.0)], 0.2, C, n=10)
+
+
+@piece("cloud", "cldsheepEye")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 3.5, 2 + s * 0.26, 2.72, 0.13, nu=10, nv=8)
+
+
+@piece("cloud", "cldsheepPink")
+def _(p):
+    p.puff(3.5, 1.86, 2.3, 3.7, 2.14, 2.48, C, e=0.9)
+    for s in (-1, 1):
+        ball(p, 3.44, 2 + s * 0.4, 2.42, 0.12, nu=10, nv=8)
+    ring(p, 2.75, 2, 1.75, 0.5, 0.09, n=18)
+
+
+# ---- a jar that keeps falling stars
+
+@piece("cloud", "cldjarGlass")
+def _(p):
+    p.lathe(2, 2, [(0, 0.1), (1.15, 0.1), (1.35, 0.4), (1.35, 2.7), (0.95, 3.3), (0.95, 3.6), (0.85, 3.6), (0.85, 3.3), (1.25, 2.65), (1.25, 0.45), (1.1, 0.2), (0, 0.2)], C, n=28)
+
+
+@piece("cloud", "cldjarStar")
+def _(p):
+    for x, y, z, r in ((2.1, 1.5, 0.65, 0.42), (2.3, 2.45, 0.7, 0.45), (1.6, 2.1, 1.1, 0.42), (2.35, 1.75, 1.45, 0.4), (1.9, 2.5, 1.75, 0.38), (2.1, 1.7, 2.25, 0.34), (2.1, 2.3, 2.7, 0.28)):
+        star_up(p, x, y, z, r, 0.15)
+
+
+@piece("cloud", "cldjarLid")
+def _(p):
+    p.lathe(2, 2, [(0, 3.55), (1.0, 3.55), (1.05, 3.65), (1.05, 3.95), (0.95, 4.05), (0, 4.05)], C, n=28)
+    ring(p, 2, 2, 3.35, 0.98, 0.09, n=24)
+    star_up(p, 3.02, 2, 3.3, 0.35, 0.1)
+
+
+# ---- castle on a cloud
+
+@piece("cloud", "cldcastleCloud")
+def _(p):
+    puffs(p, [(2.0, 1.2, 0.7, 0.95), (2.4, 2.6, 0.8, 1.1), (2.4, 4.1, 0.85, 1.15), (2.4, 5.6, 0.8, 1.1), (2.0, 6.9, 0.65, 0.9),
+              (3.1, 1.9, 0.5, 0.75), (3.15, 3.4, 0.5, 0.75), (3.15, 4.9, 0.5, 0.75), (3.0, 6.3, 0.5, 0.75), (1.1, 2.0, 0.6, 0.8), (1.1, 4.0, 0.6, 0.85), (1.1, 6.0, 0.6, 0.8)])
+
+
+TOWERS = ((1.9, 1.9, 0.62, 3.6), (1.7, 4.0, 0.85, 5.1), (1.9, 6.1, 0.62, 3.9))
+
+
+@piece("cloud", "cldcastleWall")
+def _(p):
+    p.box(1.45, 1.9, 0.9, 2.15, 6.1, 2.9, C, bevel=0.06)
+    for k in range(7):
+        p.box(1.45, 2.15 + k * 0.55, 2.85, 2.15, 2.45 + k * 0.55, 3.15, C, bevel=0.04)
+    for x, y, r, h in TOWERS:
+        p.lathe(x, y, [(0, 0.8), (r, 0.8), (r * 0.92, h), (r * 1.15, h + 0.12), (r * 1.15, h + 0.4), (0, h + 0.4)], C, n=24)
+
+
+@piece("cloud", "cldcastleRoof")
+def _(p):
+    for x, y, r, h in TOWERS:
+        p.lathe(x, y, [(0, h + 0.38), (r * 1.35, h + 0.38), (r * 1.2, h + 0.55), (r * 0.5, h + 1.45), (0, h + 2.2)], C, n=24)
+
+
+@piece("cloud", "cldcastleGold")
+def _(p):
+    for x, y, r, h in TOWERS:
+        ball(p, x, y, h + 2.25, 0.15, nu=10, nv=8)
+    slab(p, [(3.55, 1.2), (4.45, 1.2), (4.45, 2.1), (4.25, 2.45), (4.0, 2.6), (3.75, 2.45), (3.55, 2.1)], 2.45, 2.62)
+
+
+@piece("cloud", "cldcastleGlow")
+def _(p):
+    for x, y, r, h in TOWERS:
+        fx = x + r * 0.93
+        slab(p, [(y - 0.16, h - 0.95), (y + 0.16, h - 0.95), (y + 0.16, h - 0.5), (y, h - 0.28), (y - 0.16, h - 0.5)], fx - 0.1, fx + 0.06)
+
+
+# ---- a swing hung from a cloud
+
+@piece("cloud", "cldswingCloud")
+def _(p):
+    puffs(p, [(2.0, 1.6, 7.0, 1.0), (2.0, 3.0, 7.4, 1.25), (2.0, 4.6, 7.5, 1.3), (2.0, 6.2, 7.05, 1.05), (2.4, 2.3, 6.8, 0.85), (2.4, 3.9, 6.85, 0.95), (2.4, 5.5, 6.8, 0.85)])
+
+
+@piece("cloud", "cldswingRope")
+def _(p):
+    for y in (1.5, 6.5):
+        for x in (1.35, 2.9):
+            p.tube([(x, y, 2.0), (2.0, y, 6.7)], 0.07, C, n=8)
+
+
+@piece("cloud", "cldswingWood")
+def _(p):
+    p.box(0.9, 1.15, 1.75, 3.35, 6.85, 2.05, C, bevel=0.1)
+    p.box(0.85, 1.4, 3.2, 1.1, 6.6, 3.9, C, bevel=0.08)
+    for y in (2.0, 4.0, 6.0):
+        p.box(0.9, y - 0.13, 2.0, 1.08, y + 0.13, 3.3, C, bevel=0.04)
+
+
+@piece("cloud", "cldswingSeat")
+def _(p):
+    cushion(p, 1.15, 1.6, 2.0, 3.25, 4.0, 2.55)
+    cushion(p, 1.15, 4.0, 2.0, 3.25, 6.4, 2.55)
+
+
+# ---- cloud rug with a rainbow edge
+
+@piece("cloud", "cldrugCloud")
+def _(p):
+    for x, y, r in ((2.1, 2.2, 1.7), (4.2, 1.9, 1.7), (6.0, 2.7, 1.65), (6.2, 4.8, 1.6), (4.6, 6.1, 1.7), (2.5, 5.8, 1.65), (1.8, 4.1, 1.55), (4, 4, 2.4)):
+        flat_disc(p, x, y, r, 0.06, 0.16)
+
+
+@piece("cloud", "cldrugEdge")
+def _(p):
+    for x, y, r in ((2.1, 2.2, 1.9), (4.2, 1.9, 1.85), (6.0, 2.7, 1.85), (6.2, 4.8, 1.75), (4.6, 6.1, 1.85), (2.5, 5.8, 1.85), (1.8, 4.1, 1.7)):
+        flat_disc(p, x, y, r, 0.0, 0.1)
+
+
+@piece("cloud", "cldrugStar")
+def _(p):
+    for x, y, r, t in ((3.0, 3.0, 0.75, 0.2), (5.2, 4.4, 0.95, 0.9), (3.1, 5.3, 0.55, 0.5)):
+        flat_star(p, x, y, 0.12, 0.24, r, 0.5, 5, t)

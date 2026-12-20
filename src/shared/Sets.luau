@@ -40,6 +40,7 @@ Sets.LIST = {
 	{ id = "lodge", name = "Winter Lodge", pieces = { "lodgesofa", "lodgechair", "lodgestool", "lodgecar", "lodgesled", "lodgefire", "lodgelamp", "lodgeski", "lodgecocoa", "lodgebear", "lodgepeng", "lodgeigloo", "lodgeglobe", "lodgewood", "lodgerug" } },
 	{ id = "toys", name = "Toy Shop", friday = 1, pieces = { "toysofa", "toyblock", "toyhorse", "toytrain", "toyring", "toyrobot", "toyjack", "toyhouse", "toychest", "toynut", "toyduck", "toyrug" } },
 	{ id = "bakery", name = "Bakery", friday = 2, pieces = { "baksofa", "bakcup", "baktoast", "bakcookie", "bakcase", "bakoven", "bakdonut", "bakmix", "bakcake", "bakrack", "bakginger", "bakrug" } },
+	{ id = "cloud", name = "Cloud Nine", friday = 3, pieces = { "cldsofa", "cldmoon", "cldstar", "cldtable", "cldlamp", "cldbow", "cldsheep", "cldjar", "cldcastle", "cldswing", "cldrug" } },
 	{ id = "museum", name = "Museum", pieces = { "museumbench", "museumrope", "museumlamp", "museumrug", "museumvase", "museumbust", "museumglobe", "museumeasel", "museumcase", "museumknight", "museummeteor", "museumdino" } },
 	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },

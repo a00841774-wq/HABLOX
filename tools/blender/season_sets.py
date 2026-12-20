@@ -117,7 +117,7 @@ def _(p):
 
 @piece("winter", "winfishWater")
 def _(p):
-    flat_disc(p, 4, 4, 0.1, 0.2, 1.55)
+    flat_disc(p, 4, 4, 1.55, 0.44, 0.5)
 
 
 @piece("winter", "winfishWood")

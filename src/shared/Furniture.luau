@@ -3196,6 +3196,23 @@ do
 	styled("wintrophy", "Winter Trophy", "decor", 1, 1, 36, 0, { { "wintrophyStone", 0x2f4a78, P }, { "wintrophyGold", GOLD, P }, { "wintrophySnow", SNOW, P }, { "wintrophyFlake", 0x8ad0f4, P, "spin" } }, { earn = 0 })
 end
 
+-- Cloud Nine (tools/blender/friday_sets.py): a room in the sky.
+do
+	local P, F = "SmoothPlastic", "Fabric"
+	local CLOUD, PINK, YELLOW, SKY, LILAC, MOON = 0xf2f5fc, 0xf49cc0, 0xffcc4c, 0x86bcf0, 0xa88cec, 0xf6cc64
+	styled("cldsofa", "Cloud Sofa", "seats", 1, 2, 27, 2, { { "cldsofaCloud", CLOUD, P }, { "cldsofaSeat", PINK, F }, { "cldsofaStar", YELLOW, P } }, sofaSeat(12.5, 0.6))
+	styled("cldmoon", "Moon Chair", "seats", 1, 1, 28, 2, { { "cldmoonMoon", MOON, P }, { "cldmoonSeat", LILAC, F }, { "cldmoonCloud", CLOUD, P } }, sofaSeat(12.5, 0.4))
+	styled("cldstar", "Star Stool", "seats", 1, 1, 13, 1, { { "cldstarTop", YELLOW, F }, { "cldstarLeg", CLOUD, P } }, sofaSeat(12, 0))
+	styled("cldtable", "Cloud Table", "tables", 1, 1, 12, 2, { { "cldtableCloud", CLOUD, P }, { "cldtableTop", SKY, P }, { "cldtableStar", YELLOW, P } }, { top = 12 })
+	styled("cldlamp", "Moon Lamp", "lights", 1, 1, 36, 2, { { "cldlampMoon", 0xc89438, "Neon", "on" }, { "cldlampPole", SKY, P }, { "cldlampCloud", CLOUD, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("cldbow", "Rainbow Arch", "decor", 1, 2, 30, 0, { { "cldbowRed", 0xf07084, P }, { "cldbowYellow", YELLOW, P }, { "cldbowGreen", 0x68c894, P }, { "cldbowBlue", 0x6ca4f0, P }, { "cldbowCloud", CLOUD, P } })
+	styled("cldsheep", "Dream Sheep", "decor", 1, 1, 17, 4, { { "cldsheepWool", CLOUD, P }, { "cldsheepFace", 0x50507a, P }, { "cldsheepEye", 0xffffff, P }, { "cldsheepPink", PINK, P } })
+	styled("cldjar", "Jar of Stars", "lights", 1, 1, 21, 3, { { "cldjarGlass", 0xd4ecfa, "Glass", "clear" }, { "cldjarStar", 0xd8a030, "Neon", "on twinkle" }, { "cldjarLid", LILAC, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("cldcastle", "Sky Castle", "decor", 1, 2, 38, 3, { { "cldcastleCloud", CLOUD, P }, { "cldcastleWall", 0xf0d4e6, P }, { "cldcastleRoof", LILAC, P }, { "cldcastleGold", YELLOW, P }, { "cldcastleGlow", 0xe0a848, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("cldswing", "Cloud Swing", "seats", 1, 2, 43, 4, { { "cldswingCloud", CLOUD, P }, { "cldswingRope", YELLOW, P }, { "cldswingWood", 0xc89a6c, "Wood" }, { "cldswingSeat", SKY, F } }, sofaSeat(12.7, 0.5))
+	styled("cldrug", "Cloud Rug", "decor", 2, 2, 1, 2, { { "cldrugCloud", CLOUD, F }, { "cldrugEdge", SKY, F }, { "cldrugStar", YELLOW, F } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
