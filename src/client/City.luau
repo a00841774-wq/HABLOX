@@ -14,8 +14,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local World3D = require(Shared.World3D)
-local Config = require(Shared.Config)
 local Text = require(Shared.Text)
+local Weather = require(Shared.Weather)
+local Falling = require(script.Parent.Falling)
 
 local City = {}
 
@@ -73,12 +74,17 @@ type Ent = { limbs: { Limb }?, s: number, v: number, vmax: number, half: number,
 type Lane = { len: number, axis: string?, stops: { number }, ents: { Ent }, car: boolean, at: (s: number) -> (number, number, number, number) }
 local lanes: { Lane } = {}
 local buckets: { [string]: { folder: Folder, bu: number, bv: number, shown: boolean } } = {}
-local tinted: { { part: BasePart, color: Color3 } } = {}
+-- What changes colour with the hour and the weather. `far` is how deep in the
+-- haze it stands, `snow` how white it gets, `wet` how dark the rain makes it.
+local tinted: { { part: BasePart, color: Color3, far: number, snow: number, wet: number } } = {}
+local caps: { BasePart } = {} -- snow lying on the roofs
+local puddles: { BasePart } = {}
+local mist: { { part: BasePart, full: number } } = {}
 local windows: { { frame: Frame, lit: Color3? } } = {}
 local nightParts: { { part: BasePart, on: number } } = {} -- see-through by day, glowing at night
 local signals: { { axis: string, lamps: { BasePart } } } = {}
 local night: boolean? = nil
-local shade = -1
+local shade = ""
 local lightState: { [string]: string } = { u = "", v = "" }
 local sounds: { [string]: Sound } = {}
 local muted = false
@@ -156,8 +162,12 @@ local function bucket(u: number, v: number): Folder
 	return b.folder
 end
 
-local function tint(p: BasePart): BasePart
-	table.insert(tinted, { part = p, color = p.Color })
+local function tint(p: BasePart, snow: number?, wet: number?): BasePart
+	local u, v = p.Position.X - origin.X, p.Position.Z - origin.Z
+	local away = math.max(-u, u - W, -v, v - D, 0)
+	-- (the ground is one big sheet: only tall things fade into the distance)
+	local far = if wet then 0 else math.clamp((away - WALK) / 190, 0, 1)
+	table.insert(tinted, { part = p, color = p.Color, far = far, snow = snow or 0, wet = wet or 0 })
 	return p
 end
 
@@ -232,6 +242,9 @@ local function building(u0: number, u1: number, v0: number, v1: number, high: nu
 	local body = tint(box(parent, u0, u1, v0, v1, 0.4, high, color, Enum.Material.Brick)) :: Part
 	tint(box(parent, u0 - 0.4, u1 + 0.4, v0 - 0.4, v1 + 0.4, 0.4, 10, color:Lerp(Color3.new(0, 0, 0), 0.45), Enum.Material.Concrete))
 	tint(box(parent, u0 - 0.6, u1 + 0.6, v0 - 0.6, v1 + 0.6, high, high + 1.2, color:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Concrete))
+	local cap = tint(box(parent, u0 - 0.2, u1 + 0.2, v0 - 0.2, v1 + 0.2, high + 1.2, high + 1.7, rgb(244, 248, 252)))
+	cap.Transparency = 1
+	table.insert(caps, cap)
 	local awning = AWNINGS[random:NextInteger(1, #AWNINGS)]
 	-- Shop fronts and windows on the faces that look at a street.
 	local faces = {
@@ -387,15 +400,15 @@ local function buildGround(parent: Instance)
 	local lowV, highV = -WALK - ROAD - REACH, D + WALK + ROAD + REACH
 	local asphalt = rgb(52, 52, 60)
 	local concrete = rgb(190, 186, 178)
-	tint(box(parent, lowU, highU, lowV, highV, -3, -0.2, asphalt, Enum.Material.Asphalt))
+	tint(box(parent, lowU, highU, lowV, highV, -3, -0.2, asphalt, Enum.Material.Asphalt), 0.35, 0.42)
 	if outdoors then
-		tint(box(parent, -WALK, W + WALK, -WALK, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete))
+		tint(box(parent, -WALK, W + WALK, -WALK, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete), 0.85, 0.3)
 	else
 		-- The hotel's sidewalk, as four strips around the lobby floor.
-		tint(box(parent, -WALK, W + WALK, -WALK, -0.8, -1, 0.4, concrete, Enum.Material.Concrete))
-		tint(box(parent, -WALK, W + WALK, D + 0.8, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete))
-		tint(box(parent, -WALK, -0.8, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
-		tint(box(parent, W + 0.8, W + WALK, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete))
+		tint(box(parent, -WALK, W + WALK, -WALK, -0.8, -1, 0.4, concrete, Enum.Material.Concrete), 0.85, 0.3)
+		tint(box(parent, -WALK, W + WALK, D + 0.8, D + WALK, -1, 0.4, concrete, Enum.Material.Concrete), 0.85, 0.3)
+		tint(box(parent, -WALK, -0.8, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete), 0.85, 0.3)
+		tint(box(parent, W + 0.8, W + WALK, -0.8, D + 0.8, -1, 0.4, concrete, Enum.Material.Concrete), 0.85, 0.3)
 	end
 	-- The eight blocks around it.
 	local us = { { lowU, -WALK - ROAD }, { -WALK, W + WALK }, { W + WALK + ROAD, highU } }
@@ -403,7 +416,7 @@ local function buildGround(parent: Instance)
 	for i, ur in ipairs(us) do
 		for j, vr in ipairs(vs) do
 			if not (i == 2 and j == 2) then
-				tint(box(parent, ur[1], ur[2], vr[1], vr[2], -1, 0.4, concrete, Enum.Material.Concrete))
+				tint(box(parent, ur[1], ur[2], vr[1], vr[2], -1, 0.4, concrete, Enum.Material.Concrete), 0.85, 0.3)
 			end
 		end
 	end
@@ -598,7 +611,7 @@ function tree(u: number, v: number)
 	if piece("treeTrunk", parent, turn, rgb(90, 62, 44), grown) then
 		local top = piece("treeLeaves", parent, turn, leaf:Lerp(rgb(40, 90, 50), random:NextNumber(0, 0.3)), grown)
 		if top then
-			tint(top)
+			tint(top, 0.6)
 		end
 		return
 	end
@@ -652,77 +665,40 @@ local function hydrant(u: number, v: number)
 	box(f, u - 0.9, u + 0.9, v - 0.35, v + 0.35, 1.5, 2, rgb(170, 40, 36))
 end
 
--- Snow Days: soft flakes over the whole street in the winter months.
-local function snowing(): boolean
-	if Config.SNOW == "on" or Config.SNOW == "off" then
-		return Config.SNOW == "on"
-	end
-	local month = tonumber(os.date("!%m")) or 6
-	return month == 12 or month <= 2
+-- Shallow puddles that fill up when it rains.
+local function puddle(u: number, v: number, wide: number, long: number)
+	local p = P(folder :: Folder, Vector3.new(0.06, wide, long), at(u, -0.17, v), rgb(70, 82, 104))
+	p.Shape = Enum.PartType.Cylinder
+	p.Size = Vector3.new(0.06, wide, wide)
+	p.Orientation = Vector3.new(0, 0, 90)
+	p.Reflectance = 0.25
+	p.Transparency = 1
+	table.insert(puddles, p)
+	local q = p:Clone()
+	q.Size = Vector3.new(0.06, wide * 0.7, wide * 0.7)
+	q.Position += Vector3.new(wide * 0.36, 0.005, long)
+	q.Parent = folder
+	table.insert(puddles, q)
 end
 
-local function snow()
-	if not snowing() then
-		return
+-- Thin sheets of fog lying over the streets, one above the other.
+local function mists()
+	local far = WALK + ROAD + REACH
+	for i, y in ipairs({ 4, 9, 15, 22, 31, 42, 56 }) do
+		for _, r in ipairs({ { -far, -8, -far, D + far }, { W + 8, W + far, -far, D + far }, { -8, W + 8, -far, -8 }, { -8, W + 8, D + 8, D + far } }) do
+			-- (the high ones go in their side's folder, so none hangs in front of the lobby)
+			local sheet = box(if i <= 2 then folder :: Folder else bucket((r[1] + r[2]) / 2, (r[3] + r[4]) / 2), r[1], r[2], r[3], r[4], y, y + 0.05, rgb(200, 206, 212))
+			sheet.Transparency = 1
+			table.insert(mist, { part = sheet, full = if i <= 4 then 0.2 else 0.14 })
+		end
 	end
+end
+
+-- It rains and snows all round the lobby, never in it.
+local function sky()
 	local far = WALK + ROAD + 60
-	local clouds: { BasePart } = {}
-	local function cloud(u0: number, u1: number, v0: number, v1: number)
-		if u1 - u0 < 4 or v1 - v0 < 4 then
-			return
-		end
-		local c = P(folder :: Folder, Vector3.new(u1 - u0, 1, v1 - v0), at((u0 + u1) / 2, height + 70, (v0 + v1) / 2), rgb(255, 255, 255))
-		c.Name = "SnowCloud"
-		c.Transparency = 1
-		local flakes = Instance.new("ParticleEmitter")
-		flakes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		flakes.Color = ColorSequence.new(rgb(250, 252, 255))
-		flakes.LightEmission = 0.3
-		flakes.Size = NumberSequence.new(0.9)
-		flakes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.1, 0.15), NumberSequenceKeypoint.new(0.9, 0.15), NumberSequenceKeypoint.new(1, 1) })
-		flakes.EmissionDirection = Enum.NormalId.Bottom
-		flakes.Speed = NumberRange.new(7, 11)
-		flakes.SpreadAngle = Vector2.new(4, 4)
-		flakes.Lifetime = NumberRange.new(9, 12)
-		flakes.Rotation = NumberRange.new(0, 360)
-		flakes.RotSpeed = NumberRange.new(-30, 30)
-		flakes.Rate = math.clamp((u1 - u0) * (v1 - v0) / 900, 2, 120)
-		flakes.Parent = c
-		table.insert(clouds, c)
-	end
-	if outdoors and not gallery then
-		cloud(-far, W + far, -far, D + far) -- a balcony is out in it
-		return
-	end
-	-- Indoors it snows all round the room, never in it.
-	local u0, u1, v0, v1 = 0, W, 0, D
-	if gallery then
-		u0, u1, v0, v1 = TOWER - 4, TOWER + roomW + 4, SIDE - 4, SIDE + roomD + 4
-	end
-	cloud(-far, u0 - 6, -far, D + far)
-	cloud(u1 + 6, W + far, -far, D + far)
-	cloud(u0 - 6, u1 + 6, -far, v0 - 6)
-	cloud(u0 - 6, u1 + 6, v1 + 6, D + far)
-	-- Only behind the room, as the camera sees it: flakes between the camera
-	-- and the room would look like snow indoors.
-	local middle = at((u0 + u1) / 2, height, (v0 + v1) / 2)
-	local mine = folder
-	task.spawn(function()
-		while mine and folder == mine do
-			local camera = workspace.CurrentCamera
-			if camera then
-				local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
-				for _, c in ipairs(clouds) do
-					local flakes = c:FindFirstChildOfClass("ParticleEmitter")
-					if flakes then
-						local side = (c.Position - middle) * Vector3.new(1, 0, 1)
-						flakes.Enabled = side.Unit:Dot(look.Unit) > 0.35
-					end
-				end
-			end
-			task.wait(0.5)
-		end
-	end)
+	local low, high = at(-far, 0.4, -far), at(W + far, 72, D + far)
+	Falling.set("city", { low = low, high = high, roomLow = at(0, 0, 0), roomHigh = at(W, 0, D), roofed = true, loud = 0.5 })
 end
 
 -- A food cart with a striped umbrella, and somebody selling.
@@ -1174,7 +1150,14 @@ local function build()
 	shelter(slot(W * 0.7), D + far + 2.5, 0, -1)
 	kiosk(-far - 4, slot(D * 0.55 + 18), 1, 0)
 	kiosk(slot(W * 0.45 + 18), -far - 4, 0, 1)
-	snow()
+	mists()
+	for _, spot in ipairs({ { 0.1, 5 }, { 0.36, 3.4 }, { 0.62, 4.4 }, { 0.88, 3 } }) do
+		local a, wide = spot[1], spot[2]
+		puddle(-WALK - 4.5, D * a, wide, 1.6)
+		puddle(W * a, -WALK - 4.5, wide, 1.6)
+		puddle(W + WALK + 4.5, D * (1 - a), wide, -1.6)
+		puddle(W * (1 - a), D + WALK + 4.5, wide, -1.6)
+	end
 	task.wait()
 	buildTraffic(f)
 end
@@ -1222,7 +1205,7 @@ local function setNight(on: boolean)
 			if e.head and e.beam and e.tail then
 				e.head.Material = if on then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				e.tail.Material = e.head.Material
-				e.beam.Transparency = if on then 0.8 else 1
+				e.beam.Transparency = if on then 0.9 else 1
 			end
 		end
 	end
@@ -1246,7 +1229,13 @@ end
 
 -- The colour far away, where the streets run out.
 function City.haze(): Color3
-	return rgb(22, 24, 44):Lerp(rgb(156, 184, 212), daylight())
+	local day, now = daylight(), Weather.now()
+	local sunny = rgb(18, 20, 42):Lerp(rgb(150, 190, 226), day)
+	-- Dawn and dusk warm the edge of town.
+	local low = math.max(0, 1 - math.abs(Lighting.ClockTime - 18) / 1.7) + math.max(0, 1 - math.abs(Lighting.ClockTime - 6) / 1.7)
+	sunny = sunny:Lerp(rgb(236, 142, 104), low * 0.7)
+	local grey = rgb(34, 36, 48):Lerp(rgb(158, 166, 176), day)
+	return sunny:Lerp(grey, math.max(now.cloud * 0.8, now.fog)):Lerp(rgb(20, 22, 30), now.storm * 0.35)
 end
 
 local function moveLane(lane: Lane, dt: number, t: number)
@@ -1423,14 +1412,35 @@ RunService.Heartbeat:Connect(function(dt)
 	if slow <= 0 then
 		slow = 1
 		local day = daylight()
-		if (day < 0.3) ~= night then
-			setNight(day < 0.3)
+		local now = Weather.now()
+		local cover, wet = Falling.ground(1)
+		-- (the street lights also come on when it gets that dark)
+		local dark = day < 0.3 or (day < 0.7 and now.storm > 0.5)
+		if dark ~= night then
+			setNight(dark)
 		end
-		local want = 0.72 + 0.28 * day
-		if math.abs(want - shade) > 0.03 then
-			shade = want
+		local haze = City.haze()
+		local key = string.format("%.2f %.2f %.2f %.2f %.2f %.2f", day * 1.5, now.cloud, now.fog, cover, wet, now.storm)
+		if key ~= shade then
+			shade = key
+			local dim = 0.42 * (1 - day) + 0.12 * now.cloud * day + 0.12 * now.storm
+			local deep = rgb(14, 18, 44):Lerp(rgb(30, 34, 42), now.cloud * 0.6)
+			local white = rgb(236, 242, 250)
 			for _, item in ipairs(tinted) do
-				item.part.Color = item.color:Lerp(rgb(16, 18, 40), 1 - want)
+				local c = item.color:Lerp(Color3.new(0, 0, 0), item.wet * wet)
+				c = c:Lerp(white, item.snow * cover):Lerp(deep, dim)
+				item.part.Color = c:Lerp(haze, item.far * (0.16 + 0.12 * now.cloud + 0.6 * now.fog))
+			end
+			for _, cap in ipairs(caps) do
+				cap.Transparency = 1 - math.min(1, cover * 1.5)
+			end
+			for _, m in ipairs(mist) do
+				m.part.Color = haze
+				m.part.Transparency = 1 - m.full * math.max(0, now.fog - 0.12) / 0.88
+			end
+			for _, p in ipairs(puddles) do
+				p.Color = haze:Lerp(rgb(40, 46, 66), 0.45)
+				p.Transparency = 1 - 0.62 * wet * (1 - cover)
 			end
 		end
 		if night then
@@ -1450,7 +1460,8 @@ local function reset()
 	end
 	folder = nil
 	lanes, buckets, tinted, windows, nightParts, signals = {}, {}, {}, {}, {}, {}
-	night, shade = nil, -1
+	caps, puddles, mist = {}, {}, {}
+	night, shade = nil, ""
 	leaves = nil
 	random = Random.new(7)
 end
@@ -1556,6 +1567,7 @@ function City.show(grid: any?, up: number?)
 		if folder then
 			folder.Parent = nil
 		end
+		Falling.set("city", nil)
 		return
 	end
 	layer("Street", STREET_SOUND)
@@ -1565,6 +1577,7 @@ function City.show(grid: any?, up: number?)
 	local key = string.format("%s|%d|%d|%d", tostring(at0), grid.width, grid.depth, wantUp)
 	if key == builtKey and folder then
 		folder.Parent = Workspace
+		sky()
 		return
 	end
 	if busy then
@@ -1578,6 +1591,7 @@ function City.show(grid: any?, up: number?)
 			local k = string.format("%s|%d|%d|%d", tostring(o), g.width, g.depth, wantUp)
 			if k == builtKey and folder then
 				folder.Parent = Workspace
+				sky()
 				break
 			end
 			reset()
@@ -1606,6 +1620,7 @@ end
 -- Sound off or on, with the hotel's music.
 function City.setMuted(on: boolean)
 	muted = on
+	Falling.setMuted(on)
 end
 
 return City

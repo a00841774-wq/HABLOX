@@ -9,6 +9,8 @@ local Meshes = require(Shared.Meshes)
 local Text = require(Shared.Text)
 local Venues = require(Shared.Venues)
 local World3D = require(Shared.World3D)
+local Weather = require(Shared.Weather)
+local Falling = require(script.Parent.Falling)
 
 local Skyline = {}
 
@@ -180,7 +182,15 @@ end)
 
 -- The colour behind everything, while we are on the roof.
 function Skyline.haze(): Color3?
-	return if on then HAZE elseif day then SKY else nil
+	if not on and not day then
+		return nil
+	end
+	local now = Weather.now()
+	local grey = math.max(now.cloud * 0.6, now.fog * 0.85)
+	if on then
+		return HAZE:Lerp(Color3.fromRGB(62, 62, 78), grey):Lerp(Color3.fromRGB(22, 22, 32), now.storm * 0.4)
+	end
+	return SKY:Lerp(Color3.fromRGB(132, 142, 148), grey):Lerp(Color3.fromRGB(52, 62, 74), now.storm * 0.5)
 end
 
 local function stopLooking()
@@ -264,6 +274,15 @@ function Skyline.setRoom(grid: any)
 	local style = Venues.STYLES[grid.style or ""]
 	on = style ~= nil and style.outdoors == true
 	day = grid.style == "garden"
+	if on or day then
+		-- Out on the roof you stand in it; the garden has its glass.
+		local O = World3D.originOf(grid)
+		local far = Vector3.new(grid.width * World3D.TILE, 0, grid.depth * World3D.TILE)
+		local edge = Vector3.new(90, 0, 90)
+		Falling.set("sky", { low = O - edge - Vector3.new(0, 24, 0), high = O + far + edge + Vector3.new(0, 56, 0), roomLow = O, roomHigh = O + far, roofed = day, loud = if day then 0.8 else 1 })
+	else
+		Falling.set("sky", nil)
+	end
 	if on then
 		task.spawn(build, grid, room)
 	end

@@ -61,6 +61,10 @@ local Config = {
 	-- Snow over the city: "auto" = December to February, "on" or "off".
 	SNOW = "auto",
 
+	-- The weather: "auto" changes by itself, or hold one kind from
+	-- shared/Weather ("clear", "cloudy", "rain", "storm", "snow", "fog").
+	WEATHER = "auto",
+
 	-- Background colour behind the room (the "void").
 	VOID_COLOR = 0x0b0f1a,
 }

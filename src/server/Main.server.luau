@@ -86,7 +86,7 @@ end
 ----------------------------------------------------------------------------
 
 local Lighting = game:GetService("Lighting")
-local DAY_LENGTH = 8 * 60 -- seconds for one full day and night
+local DAY_LENGTH = 16 * 60 -- seconds for one full day and night
 
 local function ensure(className: string, name: string): any
 	-- Reuse what the place already has: two of the same effect would fight.
