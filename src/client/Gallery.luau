@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Text = require(Shared.Text)
 local Venues = require(Shared.Venues)
+local Fit = require(script.Parent.Fit)
 local Feel = require(script.Parent.Feel)
 local Mini = require(script.Parent.Mini)
 
@@ -32,6 +33,7 @@ gui.Name = "HabloxGalleryGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 6
+Fit.attach(gui)
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function round(parent: GuiObject, radius: number)

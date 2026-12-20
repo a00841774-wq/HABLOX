@@ -55,6 +55,7 @@ local Hotel = require(Shared.Hotel)
 local Pricing = require(Shared.Pricing)
 local Rarity = require(Shared.Rarity)
 local Cosy = require(Shared.Cosy)
+local Fit = require(script.Parent.Fit)
 local Phone = require(script.Parent.Phone)
 local Staff = require(script.Parent.Staff)
 
@@ -410,6 +411,7 @@ gui.Name = "Hablox"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Fit.attach(gui)
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local state = nil

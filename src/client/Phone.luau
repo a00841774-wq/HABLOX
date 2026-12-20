@@ -13,6 +13,8 @@ local TweenService = game:GetService("TweenService")
 local Text = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Text"))
 local Looks = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Looks"))
 
+local Fit = require(script.Parent.Fit)
+
 local Phone = {}
 
 local me = Players.LocalPlayer
@@ -922,10 +924,10 @@ function Phone.build(gui: ScreenGui, callbacks: { [string]: any })
 	local fit = Instance.new("UIScale")
 	fit.Parent = body
 	local function refit()
-		fit.Scale = math.clamp((gui.AbsoluteSize.Y - 80) / H, 0.5, 1.15)
+		fit.Scale = math.clamp((gui.AbsoluteSize.Y - 80 * Fit.scale()) / H, 0.5, 1.15) / Fit.scale()
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit)
-	refit()
+	Fit.watch(refit)
 
 	local glass = frame(body, WHITE) -- white, so the wallpaper keeps its colours
 	glass.Name = "Screen"

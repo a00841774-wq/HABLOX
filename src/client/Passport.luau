@@ -10,6 +10,7 @@ local Furniture = require(Shared.Furniture)
 local Pages = require(Shared.Passport)
 local Text = require(Shared.Text)
 local Venues = require(Shared.Venues)
+local Fit = require(script.Parent.Fit)
 local Feel = require(script.Parent.Feel)
 local Glyphs = require(script.Parent.Glyphs)
 local Hud = require(script.Parent.Hud)
@@ -38,6 +39,7 @@ gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 8
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Fit.attach(gui)
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local function hex(n: number): Color3
@@ -230,6 +232,7 @@ under.Name = "HabloxPassportCard"
 under.ResetOnSpawn = false
 under.IgnoreGuiInset = true
 under.DisplayOrder = -1
+Fit.attach(under)
 under.Parent = gui.Parent
 card.Parent = under
 card.MouseEnter:Connect(function()

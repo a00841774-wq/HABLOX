@@ -14,6 +14,7 @@ local Meshes = require(Shared.Meshes)
 local Text = require(Shared.Text)
 local Venues = require(Shared.Venues)
 local World3D = require(Shared.World3D)
+local Fit = require(script.Parent.Fit)
 local Feel = require(script.Parent.Feel)
 local Vibe = require(script.Parent.Vibe)
 
@@ -269,6 +270,7 @@ gui.Name = "HabloxFloorGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Fit.attach(gui)
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local function round(parent: GuiObject, radius: number)

@@ -11,6 +11,7 @@ local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
+local Fit = require(script.Parent.Fit)
 local Glyphs = require(script.Parent.Glyphs)
 local Feel = require(script.Parent.Feel)
 local Tasks = require(Shared.Tasks)
@@ -246,6 +247,7 @@ local function layer(): Frame
 		l.BackgroundTransparency = 1
 		l.ZIndex = 60
 		l.Active = false
+		Fit.raw(l)
 		l.Parent = screen
 		juiceLayer = l
 	end
@@ -412,8 +414,8 @@ local function showTip(b: GuiObject, side: string)
 		label.Parent = screen
 		tipLabel = label
 	end
-	local at = b.AbsolutePosition - screen.AbsolutePosition
-	local size = b.AbsoluteSize
+	local at = (b.AbsolutePosition - screen.AbsolutePosition) / Fit.scale()
+	local size = b.AbsoluteSize / Fit.scale()
 	label.Text = b:GetAttribute("Tip")
 	label.AnchorPoint = if side == "right" then Vector2.new(0, 0.5) elseif side == "above" then Vector2.new(0.5, 1) else Vector2.new(1, 0)
 	label.Position = if side == "right"
@@ -1566,10 +1568,12 @@ function Hud.build(gui: ScreenGui, cb)
 	local function fitStage()
 		local size = gui.AbsoluteSize
 		-- (Smaller than the screen on purpose: the room shows all around it.)
-		stageScale.Scale = math.clamp(math.min(size.X / 1480, size.Y / 800), 0.45, 1.2)
+		-- On a phone it takes nearly all of it, so the words stay big enough.
+		local room = if Fit.scale() < 0.9 then Vector2.new(1190, 690) else Vector2.new(1480, 800)
+		stageScale.Scale = math.clamp(math.min(size.X / room.X, size.Y / room.Y), 0.45, 1.2) / Fit.scale()
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitStage)
-	fitStage()
+	Fit.watch(fitStage)
 
 	local function text(parent: Instance, size: number, color: Color3, value: string): TextLabel
 		local t = Instance.new("TextLabel")
@@ -2595,18 +2599,6 @@ function Hud.build(gui: ScreenGui, cb)
 	testButton.LayoutOrder = 10
 	testButton.Visible = false
 	testButton.Parent = wallet
-
-	-- Smaller on small screens.
-	local function fit()
-		local size = math.clamp(math.min(gui.AbsoluteSize.X / 900, gui.AbsoluteSize.Y / 560), 0.7, 1)
-		for _, piece in ipairs({ dock, strip, card, wallet, views, goals }) do
-			local scale = piece:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
-			scale.Scale = size
-			scale.Parent = piece
-		end
-	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
 end
 
 -- The building blocks of this look, for the other on-screen pieces (Drawer).
@@ -2721,7 +2713,12 @@ function Hud.setEditing(on: boolean)
 	emoteTray.Visible = false
 	sayTray.Visible = false
 	editButton:SetAttribute("On", on)
+	-- While editing, the card is only the stars: the drawer needs the room.
+	for _, b in ipairs({ likeButton, bookButton }) do
+		b.Visible = not on and b:GetAttribute("Here") == true
+	end
 	if on then
+		callbacks.onWindow() -- the phone goes away too
 		levelPanel.Visible = false
 		collectionPanel.Visible = false
 		firstHint("edit")
@@ -3044,7 +3041,8 @@ end
 
 -- The likes of the suite we are in. nil = not in a suite.
 function Hud.setLikes(data: { likes: number, mine: boolean, liked: boolean }?)
-	likeButton.Visible = data ~= nil
+	likeButton:SetAttribute("Here", data ~= nil)
+	likeButton.Visible = data ~= nil and editButton:GetAttribute("On") ~= true
 	if not data then
 		return
 	end
@@ -3059,7 +3057,8 @@ end
 -- has not stamped today) the stamps to pick from. nil = not in a lounge.
 local STAMP_COLORS = { Color3.fromRGB(240, 120, 110), Color3.fromRGB(255, 196, 92), Color3.fromRGB(200, 140, 255), Color3.fromRGB(255, 150, 190), Color3.fromRGB(255, 226, 120), Color3.fromRGB(120, 200, 230), Color3.fromRGB(130, 220, 160), Color3.fromRGB(250, 246, 236) }
 function Hud.setGuestbook(data: { list: { any }, mine: boolean, stamped: boolean }?)
-	bookButton.Visible = data ~= nil
+	bookButton:SetAttribute("Here", data ~= nil)
+	bookButton.Visible = data ~= nil and editButton:GetAttribute("On") ~= true
 	if not data then
 		bookPanel.Visible = false
 		return
@@ -3174,7 +3173,8 @@ function Hud.showCollection(data: { ids: { string }, count: number, paid: number
 	grid.BackgroundTransparency = 1
 	grid.BorderSizePixel = 0
 	grid.LayoutOrder = 3
-	grid.Size = UDim2.fromOffset(4 * 134, 290)
+	-- (a low screen gets a shorter list, so the window ends above the edge)
+	grid.Size = UDim2.fromOffset(4 * 134, math.clamp(screen.AbsoluteSize.Y / Fit.scale() - 360, 130, 290))
 	grid.CanvasSize = UDim2.new()
 	grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	grid.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -4730,7 +4730,7 @@ function Hud.toast(text: string, color: Color3?)
 			toastLabel.Position = UDim2.new(0.5, 0, 0, -30)
 			toastLabel.TextTransparency, toastLabel.BackgroundTransparency = 0, 0
 			-- (under the guide's line while there is one)
-			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, if guidePanel.Visible then 20 + guidePanel.AbsoluteSize.Y else 20) }, Enum.EasingStyle.Back)
+			tween(toastLabel, 0.3, { Position = UDim2.new(0.5, 0, 0, if guidePanel.Visible then 20 + guidePanel.AbsoluteSize.Y / Fit.scale() else 20) }, Enum.EasingStyle.Back)
 			local shown = os.clock()
 			-- Long enough to read; shorter once others are waiting.
 			while os.clock() - shown < (if #toastQueue > 0 then 1.7 else 2.6) do

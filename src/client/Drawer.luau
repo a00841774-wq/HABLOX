@@ -9,6 +9,7 @@ local Looks = require(Shared.Looks)
 local Text = require(Shared.Text)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
+local Fit = require(script.Parent.Fit)
 local Glyphs = require(script.Parent.Glyphs)
 
 local Drawer = {}
@@ -775,10 +776,10 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	panel.Position = UDim2.new(0.5, 0, 1, -kit.BAR_HEIGHT - 10)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	local function fit()
-		panel.Size = UDim2.fromOffset(math.clamp(gui.AbsoluteSize.X - 150, 300, 826), 0) -- (room for the six tabs, Undo and Redo)
+		panel.Size = UDim2.fromOffset(math.clamp(gui.AbsoluteSize.X / Fit.scale() - 150, 300, 826), 0) -- (room for the six tabs, Undo and Redo)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
+	Fit.watch(fit)
 
 	local tabs = Instance.new("Frame")
 	tabs.LayoutOrder = 1
