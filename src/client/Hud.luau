@@ -110,6 +110,9 @@ local bookPanel: Frame
 local awayPanel: Frame
 local levelNow = { level = 1, into = 0, need = 100 }
 local paintLevel: () -> ()
+local owned: { [string]: number } = {} -- pieces in the bag, by type
+local paintOwned = function() end
+local purseNow = { monies = math.huge, habloxs = math.huge }
 local doorInfo: { price: number?, have: number, saved: number } = { price = nil, have = 0, saved = 0 }
 local paintDoorCard = function() end
 local phoneBadge: TextLabel
@@ -127,6 +130,12 @@ local toastLabel: TextLabel
 local toastToken = 0
 local screen: ScreenGui
 local liftPanel: Frame? = nil
+
+-- 12345 -> "12,345"
+local function grouped(amount: number): string
+	local digits = tostring(math.floor(amount + 0.5))
+	return string.reverse((string.gsub(string.gsub(string.reverse(digits), "(%d%d%d)", "%1,"), ",$", "")))
+end
 
 local function tween(object: Instance, seconds: number, goal: any, style: Enum.EasingStyle?)
 	TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play()
@@ -1585,7 +1594,7 @@ function Hud.build(gui: ScreenGui, cb)
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "Tabs"
 	tabBar.AnchorPoint = Vector2.new(0.5, 0)
-	tabBar.Position = UDim2.fromScale(0.5, 0)
+	tabBar.Position = UDim2.new(0.5, 18, 0, 0) -- (your money needs its room on the left)
 	tabBar.AutomaticSize = Enum.AutomaticSize.XY
 	tabBar.BackgroundTransparency = 1
 	makeRow(tabBar, 8)
@@ -1720,6 +1729,7 @@ function Hud.build(gui: ScreenGui, cb)
 			makeIcon(icon, 24).Parent = row
 		end
 		local t = text(row, 20, LIGHT, value)
+		t.Name = "Price"
 		t.AutomaticSize = Enum.AutomaticSize.XY
 		t.LayoutOrder = 2
 	end
@@ -1740,6 +1750,14 @@ function Hud.build(gui: ScreenGui, cb)
 		elseif chosen then
 			buyBar.Text = Text.get("store.buy", { name = Furniture.defs[chosen].name, n = Rarity.of(chosen).price })
 		end
+		-- Too dear right now: the bar says how much is missing.
+		local price = if chosen == "door" then doorInfo.price elseif chosen then Rarity.of(chosen).price else nil
+		local short = if price then price - purseNow.monies else 0
+		if short > 0 then
+			buyBar.Text = Text.get("store.short", { n = grouped(short) })
+		end
+		buyBar.BackgroundColor3 = if short > 0 then LIGHT else ACCENT
+		buyBar.BackgroundTransparency = if short > 0 then 0.35 else 0
 	end
 	local function fillShelf(id: string)
 		local shelf, shape = shelves[id], LAYOUT[id]
@@ -1782,11 +1800,46 @@ function Hud.build(gui: ScreenGui, cb)
 				paintBuy()
 			end)
 		end
+		paintOwned()
 		if chosen and chosen ~= "door" and not Rarity.onSale(chosen, math.floor(workspace:GetServerTimeNow())) then
 			chosen = nil
 			choose(nil)
 			paintBuy()
 		end
+	end
+	-- "In your bag" on what you have already, and a red price on what costs
+	-- more than you have.
+	paintOwned = function()
+		for _, shelf in pairs(shelves) do
+			for _, b in ipairs(shelf.holder:GetChildren()) do
+				if b:IsA("TextButton") then
+					local n = owned[b.Name] or 0
+					local tag = b:FindFirstChild("Owned") :: TextLabel?
+					if n > 0 and not tag then
+						local made = text(b, 12, ACCENT, "")
+						made.Name = "Owned"
+						made.BackgroundTransparency = 0.25
+						made.BackgroundColor3 = DARK
+						made.AnchorPoint = Vector2.new(1, 1)
+						made.Position = UDim2.new(1, -6, 1, -68)
+						made.AutomaticSize = Enum.AutomaticSize.X
+						made.Size = UDim2.fromOffset(0, 18)
+						pad(made, 6, 0)
+						round(made, 5)
+						tag = made
+					end
+					if tag then
+						tag.Visible = n > 0
+						tag.Text = Text.get("store.owned", { n = n })
+					end
+					local price = b:FindFirstChild("Price", true)
+					if price and price:IsA("TextLabel") then
+						price.TextColor3 = if Rarity.of(b.Name).price > purseNow.monies then Color3.fromRGB(255, 130, 110) else LIGHT
+					end
+				end
+			end
+		end
+		paintBuy()
 	end
 	for _, shelfInfo in ipairs(Rarity.SHELVES) do
 		local shape = LAYOUT[shelfInfo.id]
@@ -1830,10 +1883,10 @@ function Hud.build(gui: ScreenGui, cb)
 	local doorCost = text(doorCard, 18, LIGHT, "")
 	doorCost.AnchorPoint = Vector2.new(1, 0)
 	doorCost.Position = UDim2.new(1, -12, 0, 0)
-	doorCost.Size = UDim2.new(0, 120, 1, 0)
+	doorCost.Size = UDim2.new(0, 220, 1, 0)
 	doorCost.TextXAlignment = Enum.TextXAlignment.Right
 	paintDoorCard = function()
-		doorCost.Text = if doorInfo.price then Text.get("price.monies", { n = doorInfo.price }) else "-"
+		doorCost.Text = if doorInfo.price then Text.get("price.monies", { n = doorInfo.price }) else Text.get("store.door.all")
 		doorNote.Text = if doorInfo.have > 0 then Text.get("store.door.have", { n = doorInfo.have }) else Text.get("store.door.help")
 		paintBuy()
 	end
@@ -2720,14 +2773,11 @@ function Hud.setRoom(data)
 	roomDetail.Text = text
 end
 
--- The numbers roll to their new value, and the icon hops when you gain some.
--- 12345 -> "12,345"
-local function grouped(amount: number): string
-	local digits = tostring(math.floor(amount + 0.5))
-	return string.reverse((string.gsub(string.gsub(string.reverse(digits), "(%d%d%d)", "%1,"), ",$", "")))
-end
 
+-- The numbers roll to their new value, and the icon hops when you gain some.
 function Hud.setWallet(data)
+	purseNow.monies, purseNow.habloxs = data.coins or 0, data.credits or 0
+	paintOwned()
 	for kind, amount in pairs({ monies = data.coins, habloxs = data.credits }) do
 		if storeAmounts[kind] then
 			storeAmounts[kind].Text = grouped(amount)
@@ -4152,6 +4202,18 @@ function Hud.showGuide(data: { text: string, step: number, total: number, button
 			end
 		end)
 	end
+end
+
+-- What is in the bag, for the little tags in the store.
+function Hud.setOwned(codes: { string })
+	owned = {}
+	for _, code in ipairs(codes) do
+		local id = Rarity.parse(code)
+		if id then
+			owned[id] = (owned[id] or 0) + 1
+		end
+	end
+	paintOwned()
 end
 
 -- What the next door costs and how many are in the bag (for the store).

@@ -1075,6 +1075,7 @@ function handlers.bag(codes, doorInfo)
 		Hud.setDoors(doorInfo)
 	end
 	Drawer.setBag(codes)
+	Hud.setOwned(codes)
 	if placing and not table.find(codes, placing.code) then
 		setPlacing(nil)
 	end

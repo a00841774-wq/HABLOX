@@ -224,7 +224,14 @@ card.BorderSizePixel = 0
 card.Visible = false
 round(card, 12)
 edge(card, Color3.fromRGB(255, 226, 180), 1, 0.8)
-card.Parent = gui
+-- On its own layer under the menus, so the store and the windows cover it.
+local under = Instance.new("ScreenGui")
+under.Name = "HabloxPassportCard"
+under.ResetOnSpawn = false
+under.IgnoreGuiInset = true
+under.DisplayOrder = -1
+under.Parent = gui.Parent
+card.Parent = under
 card.MouseEnter:Connect(function()
 	card.BackgroundColor3 = Color3.fromRGB(58, 44, 46)
 end)
