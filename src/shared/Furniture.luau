@@ -3045,6 +3045,42 @@ do
 	styled("searug", "Compass Rug", "decor", 2, 2, 1, 1, { { "searugBlue", NAVY, "Fabric" }, { "searugWhite", WHITE, "Fabric" }, { "searugRed", RED, "Fabric" } }, { walkable = true, top = 1 })
 end
 
+-- Candy (tools/blender/more_sets.py): a sweet shop you can live in.
+do
+	local P = "SmoothPlastic"
+	local CREAM, PINK, MINT, RED, CHOC, BISCUIT, GOLD, WHITE = 0xfff0d8, 0xf58ab8, 0x7ad8c0, 0xe0364a, 0x6a3a28, 0xb8743c, 0xffc83a, 0xfffaf4
+	styled("candysofa", "Ice Cream Sandwich Sofa", "seats", 1, 2, 26, 1, { { "candysofaBiscuit", CHOC, P }, { "candysofaCream", PINK, P }, { "candysofaHole", 0x3a1e16, P }, { "candysofaSprinkle", WHITE, P } }, sofaSeat(12, 0.5))
+	styled("candychair", "Cupcake Chair", "seats", 1, 1, 33, 1, { { "candychairCup", MINT, P }, { "candychairCream", CREAM, P }, { "candychairCherry", RED, P }, { "candychairSprinkle", PINK, P } }, sofaSeat(13, 0.4))
+	styled("candystool", "Macaron Stool", "seats", 1, 1, 12, 1, { { "candystoolShell", 0xb48ae0, P }, { "candystoolCream", CREAM, P } }, sofaSeat(12, 0))
+	styled("candytable", "Doughnut Table", "tables", 1, 1, 14, 1, { { "candytableDough", 0xe0a050, P }, { "candytableIcing", PINK, P }, { "candytableSprinkle", WHITE, P } })
+	styled("candylolly", "Lollipop Lamp", "lights", 1, 1, 39, 2, { { "candylollyStick", WHITE, P }, { "candylollyGlow", 0xe890b0, "Neon", "on" }, { "candylollySwirl", RED, P }, { "candylollyBow", MINT, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("candyarch", "Candy Cane Arch", "decor", 1, 2, 48, 2, { { "candyarchWhite", WHITE, P }, { "candyarchRed", RED, P }, { "candyarchSweet", MINT, P } }, { walkable = true })
+	styled("candyhouse", "Gingerbread House", "lights", 1, 1, 26, 1, { { "candyhouseGinger", BISCUIT, P }, { "candyhouseIcing", WHITE, P }, { "candyhouseRed", RED, P }, { "candyhouseGreen", 0x4ab86a, P }, { "candyhouseGlow", 0xe0a040, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("candycone", "Giant Ice Cream", "decor", 1, 1, 42, 2, { { "candyconeWafer", 0xe0a050, P }, { "candyconePink", PINK, P }, { "candyconeMint", MINT, P }, { "candyconeChip", CHOC, P }, { "candyconeStand", RED, P } })
+	styled("candybear", "Gummy Bear", "decor", 1, 1, 26, 1, { { "candybearGummy", 0xf04a5a, P }, { "candybearBelly", 0xff9aa0, P }, { "candybearFace", 0x3a1620, P } })
+	styled("candychoco", "Chocolate Fountain", "decor", 1, 1, 25, 1, { { "candychocoChoc", CHOC, P }, { "candychocoSilver", 0xb0bccc, P }, { "candychocoBerry", RED, P }, { "candychocoLeaf", 0x4ab86a, P } })
+	styled("candyrug", "Peppermint Rug", "decor", 2, 2, 1, 2, { { "candyrugWhite", WHITE, "Fabric" }, { "candyrugRed", RED, "Fabric" } }, { walkable = true, top = 1 })
+end
+
+-- Fairy Forest (tools/blender/more_sets.py): mushrooms, moss and fireflies.
+do
+	local P = "SmoothPlastic"
+	local BARK, MOSS, RED, WHITE, LEAF, GLOW, PINK = 0x8a5c3c, 0x6aa84a, 0xe0423c, 0xfff6e6, 0x3f9a4a, 0x38b0c0, 0xf28ab8
+	styled("fairysofa", "Mossy Log Sofa", "seats", 1, 2, 24, 1, { { "fairysofaBark", BARK, P }, { "fairysofaRing", 0xe0b880, P }, { "fairysofaMoss", MOSS, "Fabric" }, { "fairysofaCap", RED, P }, { "fairysofaDot", WHITE, P } }, sofaSeat(14, 0.4))
+	styled("fairytulip", "Tulip Chair", "seats", 1, 1, 28, 1, { { "fairytulipPetal", PINK, P }, { "fairytulipSeat", 0xffd0e0, "Fabric" }, { "fairytulipStem", LEAF, P } }, sofaSeat(13, 0.4))
+	styled("fairyswing", "Vine Swing", "seats", 1, 2, 40, 4, { { "fairyswingWood", BARK, P }, { "fairyswingVine", LEAF, P }, { "fairyswingFlower", PINK, P }, { "fairyswingPillow", WHITE, "Fabric" } }, sofaSeat(13, 0))
+	styled("fairystool", "Toadstool", "seats", 1, 1, 14, 2, { { "fairystoolStem", WHITE, P }, { "fairystoolCap", RED, P }, { "fairystoolDot", WHITE, P } }, sofaSeat(14, 0))
+	styled("fairytable", "Stump Tea Table", "tables", 1, 1, 17, 1, { { "fairytableBark", BARK, P }, { "fairytableTop", 0xe8c490, P }, { "fairytableRing", 0xc08a54, P }, { "fairytableCup", 0xd89a4a, P }, { "fairytableCap", RED, P } })
+	styled("fairylamp", "Glowing Mushrooms", "lights", 1, 1, 28, 2, { { "fairylampStem", WHITE, P }, { "fairylampGlow", GLOW, "Neon", "on" }, { "fairylampDot", WHITE, P }, { "fairylampMoss", MOSS, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("fairyjar", "Jar of Fireflies", "lights", 1, 1, 28, 2, { { "fairyjarGlass", 0xd8f0ff, "Glass", "clear" }, { "fairyjarLid", BARK, P }, { "fairyjarFly", 0xd8c840, "Neon", "on twinkle" }, { "fairyjarFern", LEAF, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("fairyhouse", "Mushroom House", "lights", 1, 1, 29, 2, {
+		{ "fairyhouseWall", WHITE, P }, { "fairyhouseRoof", RED, P }, { "fairyhouseDot", WHITE, P }, { "fairyhouseWood", BARK, P }, { "fairyhouseGlow", 0xe0a840, "Neon", "on" }, { "fairyhouseLeaf", LEAF, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("fairytree", "Wise Old Tree", "decor", 1, 1, 42, 3, { { "fairytreeBark", BARK, P }, { "fairytreeEye", 0x2a1c18, P }, { "fairytreeLeaf", 0x5aa84a, P }, { "fairytreeMoss", 0x9ac85a, P } })
+	styled("fairysnail", "Garden Snail", "decor", 1, 1, 20, 2, { { "fairysnailBody", 0xe8c490, P }, { "fairysnailShell", 0xf09a4a, P }, { "fairysnailSwirl", WHITE, P }, { "fairysnailWindow", 0x3a2a24, P } })
+	styled("fairyrug", "Meadow Rug", "decor", 2, 2, 1, 1, { { "fairyrugMoss", MOSS, "Fabric" }, { "fairyrugDark", 0x4f9040, "Fabric" }, { "fairyrugFlower", WHITE, "Fabric" }, { "fairyrugDot", 0xffc83a, "Fabric" } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

@@ -97,6 +97,10 @@ local OF: { [string]: string } = {
 	zenbench = "uncommon", zensand = "uncommon", zendrum = "uncommon", zencat = "rare", zenbridge = "rare", zengate = "rare", zenblossom = "epic", zenkoi = "legendary",
 	-- Nautical (barrel stool, anchor, crates and rug are Common).
 	seachair = "uncommon", seatable = "uncommon", seawheel = "uncommon", seagull = "uncommon", sealight = "rare", seabottle = "rare", seaport = "epic", seaboat = "epic",
+	-- Candy (macaron stool, doughnut table and rug are Common).
+	candysofa = "uncommon", candychair = "uncommon", candybear = "uncommon", candylolly = "uncommon", candycone = "rare", candyarch = "rare", candychoco = "rare", candyhouse = "epic",
+	-- Fairy Forest (toadstool, stump table, snail and rug are Common).
+	fairysofa = "uncommon", fairytulip = "uncommon", fairylamp = "uncommon", fairyjar = "rare", fairyhouse = "rare", fairyswing = "epic", fairytree = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

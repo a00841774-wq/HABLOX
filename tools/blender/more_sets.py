@@ -6029,7 +6029,7 @@ def _(p):
 @piece("sea", "seaportBrass")
 def _(p):
     m = along(1.0, 2, 3.4, (1, 0, 0))
-    p.lathe(0, 0, [(1.35, 0), (1.85, 0), (1.85, 1.5), (1.7, 1.7), (1.35, 1.7), (1.35, 1.5)], C, n=40, matrix=m)
+    p.lathe(0, 0, [(1.4, 0), (1.85, 0), (1.85, 1.5), (1.7, 1.7), (1.4, 1.7), (1.4, 0)], C, n=40, matrix=m)
     p.lathe(0, 0, [(0, 0), (1.85, 0), (0, 0.02)], C, n=40, matrix=along(1.0, 2, 3.4, (1, 0, 0)))
     for k in range(10):
         a = 2 * pi * k / 10
@@ -6045,24 +6045,24 @@ def _(p):
 
 @piece("sea", "seaportWater")
 def _(p):
-    p.lathe(0, 0, [(0, 0.08), (1.4, 0.08), (0, 0.1)], C, n=36, matrix=along(1.05, 2, 3.4, (1, 0, 0)))
+    p.lathe(0, 0, [(0, 0.08), (1.4, 0.08), (0, 0.1)], C, n=36, matrix=along(2.15, 2, 3.4, (1, 0, 0)))
 
 
 @piece("sea", "seaportFish")
 def _(p):
     for y, z, s, d in ((1.5, 3.9, 0.42, 1), (2.6, 3.3, 0.36, -1), (1.7, 2.8, 0.3, 1)):
-        p.puff(1.8, y - s, z - s * 0.6, 2.05, y + s, z + s * 0.6, C, e=0.95, nu=12, nv=8)
+        p.puff(2.3, y - s, z - s * 0.6, 2.55, y + s, z + s * 0.6, C, e=0.95, nu=12, nv=8)
         b = bmesh.new()
-        b.faces.new([b.verts.new(v) for v in ((1.94, y - d * s * 0.8, z), (1.94, y - d * s * 1.6, z + s * 0.6), (1.94, y - d * s * 1.6, z - s * 0.6))][::d])
+        b.faces.new([b.verts.new(v) for v in ((2.42, y - d * s * 0.8, z), (2.42, y - d * s * 1.6, z + s * 0.6), (2.42, y - d * s * 1.6, z - s * 0.6))][::d])
         p._take(b, C)
 
 
 @piece("sea", "seaportWeed")
 def _(p):
     for y, h in ((1.2, 1.0), (1.5, 0.65), (2.5, 0.8), (2.8, 1.2)):
-        p.tube([(1.6, y + 0.1 * sin(k * 1.5), 2.35 + h * k / 5) for k in range(6)], 0.08, C, n=6)
+        p.tube([(2.38, y + 0.1 * sin(k * 1.5), 2.35 + h * k / 5) for k in range(6)], 0.08, C, n=6)
     for y, z in ((2.1, 3.9), (2.15, 4.25), (2.05, 4.5)):
-        ball(p, 1.8, y, z, 0.08, nu=8, nv=6)
+        ball(p, 2.42, y, z, 0.08, nu=8, nv=6)
 
 
 @piece("sea", "seaportGlass")
@@ -6238,3 +6238,914 @@ def _(p):
         c = Vector((4, 4, 0.16))
         b.faces.new([b.verts.new(v) for v in (c, c + (d * 0.41 - s * 0.41), c + d * 2.9)])
         p._take(b, C)
+
+
+# ================================================================== CANDY
+# A sweet shop you can live in.
+
+def swirl(p, x, y, z, R, x0, x1, arms, turn=0.0, width=0.5, n=14):
+    """The coloured arms of a lollipop, on a disc that faces +X."""
+    for k in range(arms):
+        a0 = turn + 2 * pi * k / arms
+        b = bmesh.new()
+        rows = []
+        for i in range(n + 1):
+            t = i / n
+            r = R * t
+            a = a0 + 2.2 * t
+            w = 2 * pi / arms * width
+            rows.append([b.verts.new((x1 + 0.04 * (1 - t * t), y + r * cos(a + q), z + r * sin(a + q))) for q in (0, w / 2, w)])
+        for r0, r1 in zip(rows, rows[1:]):
+            for i in range(2):
+                b.faces.new((r0[i], r1[i], r1[i + 1], r0[i + 1]))
+        bmesh.ops.remove_doubles(b, verts=b.verts[:], dist=0.0005)
+        p._take(b, C)
+
+
+def disc_x(p, x0, x1, y, z, R, n=36, rim=0.12):
+    """A thick round sweet that faces +X."""
+    p.lathe(0, 0, [(0, 0), (R - rim, 0), (R, rim), (R, x1 - x0 - rim), (R - rim, x1 - x0), (0, x1 - x0)], C, n=n, matrix=along(x0, y, z, (1, 0, 0)))
+
+
+# ---- ice cream sandwich sofa
+
+@piece("candy", "candysofaBiscuit")
+def _(p):
+    p.box(0.5, 0.3, 0.35, 3.8, 7.7, 1.2, C, bevel=0.25)
+    p.box(0.25, 0.3, 1.0, 0.95, 7.7, 5.2, C, bevel=0.25)
+    for y in (0.8, 7.2):
+        for x in (0.9, 3.3):
+            p.lathe(x, y, [(0, 0), (0.25, 0), (0.25, 0.4), (0, 0.4)], C, n=12)
+
+
+@piece("candy", "candysofaCream")
+def _(p):
+    p.puff(0.75, 0.35, 1.1, 3.85, 7.65, 2.4, C, e=0.35)
+    p.puff(0.8, 0.45, 2.0, 1.5, 7.55, 5.0, C, e=0.35)
+
+
+@piece("candy", "candysofaHole")
+def _(p):
+    for k in range(9):
+        for z in (0.6, 0.95):
+            ball(p, 3.8, 0.75 + k * 0.81, z, 0.08, nu=8, nv=5)
+
+
+@piece("candy", "candysofaSprinkle")
+def _(p):
+    rnd = random.Random(8)
+    for k in range(34):
+        if k % 2:
+            c, n = Vector((rnd.uniform(1.6, 3.6), rnd.uniform(0.7, 7.3), 2.37)), Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0))
+        else:
+            c, n = Vector((1.49, rnd.uniform(0.8, 7.2), rnd.uniform(2.7, 4.7))), Vector((0, rnd.uniform(-1, 1), rnd.uniform(-1, 1)))
+        n = n.normalized() * 0.16
+        p.tube([tuple(c - n), tuple(c + n)], 0.07, C, n=6)
+
+
+# ---- cupcake chair
+
+@piece("candy", "candychairCup")
+def _(p):
+    n = 22
+    b = bmesh.new()
+    lo, hi = [], []
+    for k in range(n * 2):
+        a = pi * k / n
+        w = 0.1 if k % 2 else 0.0
+        lo.append(b.verts.new((2 + (1.25 - w) * cos(a), 2 + (1.25 - w) * sin(a), 0)))
+        hi.append(b.verts.new((2 + (1.68 - w) * cos(a), 2 + (1.68 - w) * sin(a), 1.75)))
+    for k in range(n * 2):
+        j = (k + 1) % (n * 2)
+        b.faces.new((lo[k], lo[j], hi[j], hi[k]))
+    b.faces.new(hi)
+    p._take(b, C)
+    for f in list(p.bm.faces)[-(n * 2 + 1):]:
+        f.smooth = False
+
+
+@piece("candy", "candychairCream")
+def _(p):
+    p.puff(0.35, 0.3, 1.5, 3.75, 3.7, 2.75, C, e=0.75)
+    # the cream climbs up behind you
+    for z, r, x in ((2.9, 1.55, 1.15), (3.6, 1.3, 1.05), (4.25, 0.95, 1.0), (4.8, 0.6, 0.95)):
+        p.puff(x - 0.62, 2 - r, z - 0.5, x + 0.5, 2 + r, z + 0.45, C, e=0.85)
+
+
+@piece("candy", "candychairCherry")
+def _(p):
+    ball(p, 0.95, 2, 5.5, 0.4)
+    p.tube([(0.95, 2, 5.8), (1.0, 2.15, 6.3), (1.1, 2.5, 6.6)], 0.05, C, n=5)
+
+
+@piece("candy", "candychairSprinkle")
+def _(p):
+    rnd = random.Random(3)
+    for k in range(22):
+        a = rnd.uniform(-2.4, 2.4)
+        c = Vector((2.05 + 1.5 * cos(a), 2 + 1.5 * sin(a), 2.45 + rnd.uniform(-0.1, 0.06)))
+        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 0.1)).normalized() * 0.15
+        p.tube([tuple(c - d), tuple(c + d)], 0.07, C, n=6)
+
+
+# ---- macaron stool
+
+@piece("candy", "candystoolShell")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.35, 0), (1.6, 0.25), (1.62, 0.75), (0, 0.75)], C, n=32)
+    p.lathe(2, 2, [(0, 1.4), (1.62, 1.4), (1.6, 1.85), (1.3, 2.2), (0.7, 2.36), (0, 2.4)], C, n=32)
+
+
+@piece("candy", "candystoolCream")
+def _(p):
+    p.lathe(2, 2, [(0, 0.7), (1.4, 0.7), (1.52, 1.07), (1.4, 1.45), (0, 1.45)], C, n=32)
+    for z in (0.75, 1.4):  # the frilly feet
+        for k in range(26):
+            a = 2 * pi * k / 26
+            ball(p, 2 + 1.58 * cos(a), 2 + 1.58 * sin(a), z, 0.13, nu=6, nv=4)
+
+
+# ---- doughnut table
+
+@piece("candy", "candytableDough")
+def _(p):
+    prof = [(1.02 + 0.82 * cos(a), 2.3 + 0.5 * sin(a)) for a in [2 * pi * k / 14 for k in range(15)]]
+    p.lathe(2, 2, [(r + 0.0, z) for r, z in prof], C, n=36)
+    p.lathe(2, 2, [(0, 0), (0.95, 0), (0.8, 0.3), (0.3, 0.6), (0.3, 2.2), (0, 2.2)], C, n=20)
+
+
+@piece("candy", "candytableIcing")
+def _(p):
+    n = 44
+    b = bmesh.new()
+    rows = []
+    for k in range(n):
+        a = 2 * pi * k / n
+        drip = 0.14 * sin(a * 7) + 0.1 * sin(a * 11 + 1)
+        row = []
+        for t in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
+            e = -0.12 - drip * 0.8 + (pi + 0.2 + drip * 0.8) * t
+            row.append(b.verts.new((2 + (1.02 + 0.87 * cos(e)) * cos(a), 2 + (1.02 + 0.87 * cos(e)) * sin(a), 2.3 + 0.55 * sin(e))))
+        rows.append(row)
+    for k in range(n):
+        j = (k + 1) % n
+        for i in range(5):
+            b.faces.new((rows[k][i], rows[j][i], rows[j][i + 1], rows[k][i + 1]))
+    p._take(b, C)
+
+
+@piece("candy", "candytableSprinkle")
+def _(p):
+    rnd = random.Random(6)
+    for k in range(32):
+        a, e = rnd.random() * 2 * pi, rnd.uniform(0.5, 2.6)
+        c = Vector((2 + (1.02 + 0.88 * cos(e)) * cos(a), 2 + (1.02 + 0.88 * cos(e)) * sin(a), 2.31 + 0.56 * sin(e)))
+        t = rnd.random() * pi
+        d = Vector((cos(t), sin(t), 0)) * 0.15
+        p.tube([tuple(c - d), tuple(c + d)], 0.065, C, n=6)
+
+
+# ---- lollipop lamp
+
+@piece("candy", "candylollyStick")
+def _(p):
+    p.tube([(2, 2, 0.3), (2, 2, 4.6)], 0.14, C, n=10)
+    p.lathe(2, 2, [(0, 0), (1.1, 0), (1.0, 0.25), (0.4, 0.4), (0, 0.4)], C, n=24)
+
+
+@piece("candy", "candylollyGlow")
+def _(p):
+    disc_x(p, 1.7, 2.3, 2, 6.0, 1.8, rim=0.18)
+
+
+@piece("candy", "candylollySwirl")
+def _(p):
+    swirl(p, 2, 2, 6.0, 1.6, 1.7, 2.31, 6)
+
+
+@piece("candy", "candylollyBow")
+def _(p):
+    for s in (1, -1):
+        p.puff(2.05, 2 + s * 0.5 - 0.45, 3.65, 2.35, 2 + s * 0.5 + 0.45, 4.3, C, e=0.8, rot=("X", s * 18))
+        p.tube([(2.2, 2 + s * 0.1, 3.9), (2.25, 2 + s * 0.45, 3.1)], 0.1, C, n=6)
+    ball(p, 2.2, 2, 3.95, 0.2, nu=10, nv=7)
+
+
+# ---- candy cane arch, to walk through
+
+def flat_tube(p, pts, r, n=14):
+    """A round bar along a path that stays in one upright plane (no twist)."""
+    pts = [Vector(q) for q in pts]
+    b = bmesh.new()
+    rows = []
+    for i, q in enumerate(pts):
+        d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+        u = Vector((1, 0, 0))
+        v = d.cross(u)
+        rows.append([b.verts.new(q + (u * cos(2 * pi * k / n) + v * sin(2 * pi * k / n)) * r) for k in range(n)])
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+    p._take(b, C)
+
+
+def cane_path(t):
+    """The arch from foot to foot, t from 0 to 1."""
+    if t < 0.3:
+        return Vector((2, 0.75, 6.2 * t / 0.3))
+    if t > 0.7:
+        return Vector((2, 7.25, 6.2 * (1 - t) / 0.3))
+    a = pi * (t - 0.3) / 0.4
+    return Vector((2, 4 - 3.25 * cos(a), 6.2 + 3.0 * sin(a)))
+
+
+@piece("candy", "candyarchWhite")
+def _(p):
+    pts = [cane_path(t) for t in [0.3 * k / 4 for k in range(4)] + [0.3 + 0.4 * k / 26 for k in range(27)] + [0.7 + 0.3 * k / 4 for k in range(1, 5)]]
+    flat_tube(p, pts, 0.42)
+
+
+@piece("candy", "candyarchRed")
+def _(p):
+    # stripes that wind round the cane
+    n, m = 400, 1
+    for s in (0.0,):
+        b = bmesh.new()
+        prev = None
+        for k in range(n + 1):
+            t = k / n
+            c = cane_path(t)
+            d = (cane_path(min(1, t + 0.004)) - cane_path(max(0, t - 0.004))).normalized()
+            u = Vector((1, 0, 0))
+            v = d.cross(u)
+            a = 2 * pi * 13 * t
+            row = []
+            for q in (-0.55, 0.0, 0.55):
+                # the band is wide along the cane
+                c2 = c + d * q * 0.62
+                at = c2 + (u * cos(a) + v * sin(a)) * 0.45
+                at.z = max(0.0, at.z)
+                row.append(b.verts.new(at))
+            if prev:
+                for i in range(2):
+                    b.faces.new((prev[i], row[i], row[i + 1], prev[i + 1]))
+            prev = row
+        bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+        two = b.copy()
+        bmesh.ops.reverse_faces(two, faces=two.faces[:])
+        p._take(b, C)
+        p._take(two, C)
+
+
+@piece("candy", "candyarchSweet")
+def _(p):
+    for y in (0.75, 7.25):
+        p.puff(1.15, y - 0.75, 0, 2.85, y + 0.75, 0.95, C, e=0.8)
+    for s in (1, -1):
+        p.puff(2.3, 4 + s * 0.75 - 0.7, 8.6, 2.8, 4 + s * 0.75 + 0.7, 9.7, C, e=0.8, rot=("X", s * 15))
+    ball(p, 2.6, 4, 9.15, 0.36)
+
+
+# ---- gingerbread house (a lamp)
+
+@piece("candy", "candyhouseGinger")
+def _(p):
+    p.box(0.8, 0.7, 0.2, 3.2, 3.3, 3.0, C, bevel=0.06)
+    slab(p, [(0.7, 2.95), (3.3, 2.95), (2, 4.8)], 0.8, 3.2)
+    p.box(1.2, 2.6, 3.4, 1.7, 3.1, 5.1, C, bevel=0.05)
+
+
+@piece("candy", "candyhouseIcing")
+def _(p):
+    for s in (1, -1):  # snowy roof
+        y0, y1 = 2, 2 + s * 1.62
+        pts = [(y0, 4.95), (y1, 2.65), (y1, 2.95), (y0, 5.25)]
+        slab(p, pts if s < 0 else pts[::-1], 0.55, 3.5)
+        for k in range(7):
+            ball(p, 0.75 + k * 0.42, y1, 2.72, 0.19, nu=8, nv=6)
+    p.lathe(2, 2, [(0, 0), (1.95, 0), (1.85, 0.25), (0, 0.32)], C, n=28)
+    p.box(1.12, 2.52, 5.0, 1.78, 3.18, 5.25, C, bevel=0.08)
+    for y, z in ((1.0, 0.4), (3.0, 0.4)):
+        p.tube([(3.2, y, 0.3), (3.2, y, 2.6)], 0.1, C, n=7)
+
+
+@piece("candy", "candyhouseRed")
+def _(p):
+    for k in range(6):
+        for s in (1, -1):
+            t = 0.2 + 0.13 * k
+            ball(p, 3.52, 2 + s * 1.62 * t * 1.1, 5.1 - 2.3 * t * 1.1, 0.13, nu=8, nv=6) if k % 2 else None
+    for x in (1.1, 1.9, 2.7):
+        for s in (1, -1):
+            for t in (0.3, 0.72):
+                ball(p, x, 2 + s * 1.62 * t, 5.12 - 2.3 * t, 0.22, nu=10, nv=7)
+    slab(p, [(1.62, 0.3), (2.38, 0.3), (2.38, 1.35), (2.2, 1.6), (2, 1.68), (1.8, 1.6), (1.62, 1.35)], 3.18, 3.3)
+
+
+@piece("candy", "candyhouseGreen")
+def _(p):
+    for x in (1.5, 2.3):
+        for s in (1, -1):
+            for t in (0.5, 0.92):
+                ball(p, x, 2 + s * 1.62 * t, 5.12 - 2.3 * t, 0.22, nu=10, nv=7)
+    for y in (0.55, 3.45):
+        p.lathe(3.0, y, [(0, 0.2), (0.4, 0.2), (0.28, 0.65), (0.3, 0.65), (0.15, 1.1), (0, 1.4)], C, n=12)
+
+
+@piece("candy", "candyhouseGlow")
+def _(p):
+    for y in (1.12, 2.88):
+        p.box(3.16, y - 0.24, 1.55, 3.24, y + 0.24, 2.15, C, bevel=0.03)
+    disc_x(p, 3.14, 3.26, 2, 3.55, 0.36, n=18, rim=0.03)
+
+
+# ---- ice cream cone
+
+@piece("candy", "candyconeWafer")
+def _(p):
+    p.lathe(2, 2, [(0, 0.35), (0.2, 0.35), (1.25, 3.6), (1.35, 3.6), (1.35, 3.95), (0, 3.95)], C, n=24)
+    for k in range(9):  # the waffle pattern
+        for s in (1, -1):
+            pts = []
+            for j in range(9):
+                t = j / 8
+                r = 0.24 + 1.05 * t
+                a = 2 * pi * k / 9 + s * 1.1 * t
+                pts.append((2 + r * cos(a), 2 + r * sin(a), 0.4 + 3.2 * t))
+            p.tube(pts, 0.045, C, n=4)
+
+
+@piece("candy", "candyconePink")
+def _(p):
+    p.puff(0.55, 0.55, 3.6, 3.45, 3.45, 5.6, C, e=0.95, nu=22, nv=14)
+    for k in range(12):
+        a = 2 * pi * k / 12
+        ball(p, 2 + 1.3 * cos(a), 2 + 1.3 * sin(a), 3.95, 0.36, nu=10, nv=7)
+
+
+@piece("candy", "candyconeMint")
+def _(p):
+    p.puff(0.8, 0.8, 5.0, 3.2, 3.2, 6.9, C, e=0.95, nu=22, nv=14)
+    for k in range(10):
+        a = 2 * pi * k / 10
+        ball(p, 2 + 1.02 * cos(a), 2 + 1.02 * sin(a), 5.4, 0.32, nu=10, nv=7)
+
+
+@piece("candy", "candyconeChip")
+def _(p):
+    rnd = random.Random(5)
+    for k in range(24):
+        a, e = rnd.random() * 2 * pi, rnd.uniform(0.05, 1.2)
+        c = Vector((2 + 1.17 * cos(a) * cos(e), 2 + 1.17 * sin(a) * cos(e), 5.95 + 0.92 * sin(e)))
+        p.box(c.x - 0.1, c.y - 0.1, c.z - 0.08, c.x + 0.1, c.y + 0.1, c.z + 0.08, C, bevel=0.03)
+    p.tube([(2.0, 2.4, 6.4), (2.0, 3.2, 8.4)], 0.17, C, n=10)  # chocolate stick
+
+
+@piece("candy", "candyconeStand")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.2, 0), (1.2, 0.18), (0.5, 0.4), (0.4, 0.95), (0.5, 0.95), (0.32, 1.1), (0, 1.1)], C, n=24)
+    ball(p, 1.75, 1.75, 7.1, 0.34)
+
+
+# ---- gummy bear
+
+def bear(p):
+    p.puff(1.05, 0.95, 0.6, 3.0, 3.05, 3.4, C, e=0.85, nu=24, nv=16)
+    p.puff(1.0, 0.9, 2.9, 3.0, 3.1, 4.9, C, e=0.9, nu=24, nv=16)
+    for s in (-1, 1):
+        ball(p, 1.9, 2 + s * 0.85, 4.75, 0.42)
+        p.puff(2.2, 2 + s * 0.85 - 0.4, 1.9, 3.35, 2 + s * 0.85 + 0.4, 2.75, C, e=0.9)
+        p.puff(2.1, 2 + s * 0.8 - 0.5, 0.1, 3.6, 2 + s * 0.8 + 0.5, 1.15, C, e=0.9)
+    p.puff(2.6, 1.6, 3.4, 3.25, 2.4, 3.95, C, e=0.9)
+
+
+@piece("candy", "candybearGummy")
+def _(p):
+    bear(p)
+
+
+@piece("candy", "candybearBelly")
+def _(p):
+    p.puff(2.3, 1.35, 1.1, 3.12, 2.65, 2.75, C, e=0.95)
+    for s in (-1, 1):
+        ball(p, 2.12, 2 + s * 0.87, 4.78, 0.3)
+        ball(p, 3.5, 2 + s * 0.8, 0.62, 0.26)
+
+
+@piece("candy", "candybearFace")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 2.93, 2 + s * 0.42, 4.15, 0.13, nu=10, nv=7)
+    ball(p, 3.24, 2, 3.8, 0.13, nu=10, nv=7)
+
+
+# ---- chocolate fountain
+
+@piece("candy", "candychocoChoc")
+def _(p):
+    p.lathe(2, 2, [(0, 0.95), (1.5, 0.95), (0, 1.0)], C, n=30)
+    for z, r, z2, r2 in ((4.35, 0.6, 3.2, 0.75), (3.15, 1.0, 1.0, 1.18)):
+        n = 40
+        b = bmesh.new()
+        rows = []
+        for t in (0, 0.12, 0.5, 1.0):
+            rows.append([b.verts.new((2 + (r + (r2 - r) * t + 0.05 * sin(k * 2 * pi / n * 9)) * cos(2 * pi * k / n), 2 + (r + (r2 - r) * t + 0.05 * sin(k * 2 * pi / n * 9)) * sin(2 * pi * k / n), z + (z2 - z) * (t ** 1.4))) for k in range(n)])
+        top = b.verts.new((2, 2, z + 0.12))
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((rows[0][k], rows[0][j], top))
+            for r0, r1 in zip(rows, rows[1:]):
+                b.faces.new((r1[k], r1[j], r0[j], r0[k]))
+        p._take(b, C)
+    p.lathe(2, 2, [(0, 4.4), (0.22, 4.4), (0.16, 4.8), (0, 5.0)], C, n=14)
+
+
+@piece("candy", "candychocoSilver")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.2, 0), (1.2, 0.2), (0.7, 0.4), (1.5, 0.75), (1.72, 1.15), (1.62, 1.15), (1.45, 0.9), (0, 0.85)], C, n=32)
+    p.lathe(2, 2, [(0, 0.9), (0.24, 0.9), (0.24, 4.4), (0, 4.4)], C, n=14)
+
+
+@piece("candy", "candychocoBerry")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5 + 0.3
+        spun(p, (2 + 1.52 * cos(a), 2 + 1.52 * sin(a), 1.62), (cos(a) * 0.3, sin(a) * 0.3, -1), [(0, 0), (0.2, 0.03), (0.24, 0.18), (0.1, 0.42), (0, 0.48)], n=12)
+
+
+@piece("candy", "candychocoLeaf")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5 + 0.3
+        c = (2 + 1.52 * cos(a), 2 + 1.52 * sin(a), 1.64)
+        for j in range(5):
+            q = 2 * pi * j / 5
+            leaf(p, c, (cos(q), sin(q), 0.35), 0.24, 0.14, 0.1)
+
+
+# ---- peppermint rug
+
+@piece("candy", "candyrugWhite")
+def _(p):
+    flat_disc(p, 4, 4, 3.75, 0, 0.1, 56)
+
+
+@piece("candy", "candyrugRed")
+def _(p):
+    for k in range(8):
+        a0 = 2 * pi * k / 8
+        b = bmesh.new()
+        n = 12
+        rows = []
+        for i in range(n + 1):
+            t = i / n
+            r = 0.35 + 3.1 * t
+            a = a0 + 0.9 * t
+            w = pi / 8
+            rows.append([b.verts.new((4 + r * cos(a + q), 4 + r * sin(a + q), 0.14)) for q in (0, w / 2, w)])
+        for r0, r1 in zip(rows, rows[1:]):
+            for i in range(2):
+                b.faces.new((r0[i], r1[i], r1[i + 1], r0[i + 1]))
+        p._take(b, C)
+    p.lathe(4, 4, [(3.45, 0.06), (3.75, 0.06), (3.75, 0.14), (3.45, 0.14), (3.45, 0.06)], C, n=56)
+
+
+# =========================================================== FAIRY FOREST
+# Mushrooms, moss and fireflies: a wood where something small lives.
+
+def cap(p, x, y, z, r, h, part, seed=1, spots=9, n=26):
+    """A mushroom cap. Parts: top, under, spot."""
+    if part == "top":
+        p.lathe(x, y, [(r * 0.2, z + 0.02), (r * 0.96, z), (r, z + h * 0.12), (r * 0.86, z + h * 0.55), (r * 0.5, z + h * 0.9), (0, z + h)], C, n=n)
+    elif part == "under":
+        p.lathe(x, y, [(0, z - 0.05), (r * 0.5, z - 0.05), (r * 0.93, z - 0.01), (0, z + 0.02)], C, n=n)
+    else:
+        rnd = random.Random(seed)
+        for k in range(spots):
+            a = 2 * pi * k * 0.618
+            e = 0.25 + 1.1 * (k + 0.5) / spots
+            q = Vector((x + r * 0.97 * cos(a) * cos(e), y + r * 0.97 * sin(a) * cos(e), z + h * (0.1 + 0.86 * sin(e))))
+            ball(p, q.x, q.y, q.z, r * rnd.uniform(0.1, 0.17), squash=0.55, nu=9, nv=6)
+
+
+def stem(p, x, y, z, r, flare=1.4):
+    p.lathe(x, y, [(0, 0), (r * flare, 0), (r * 1.05, z * 0.3), (r * 0.85, z * 0.75), (r * 1.0, z), (0, z)], C, n=16)
+
+
+# ---- mossy log sofa
+
+@piece("fairy", "fairysofaBark")
+def _(p):
+    n = 18
+    b = bmesh.new()
+    rows = []
+    rnd = random.Random(3)
+    for i in range(9):
+        y = 0.2 + 7.6 * i / 8
+        rows.append([b.verts.new((2.0 + (1.75 + 0.1 * sin(k * 2.3 + i)) * cos(2 * pi * k / n), y, 1.35 + (1.3 + 0.08 * sin(k * 3.1 + i)) * sin(2 * pi * k / n))) for k in range(n)])
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((r0[k], r1[k], r1[j], r0[j]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces[:])
+    p._take(b, C)
+    p.box(0.3, 0.5, 1.4, 1.0, 7.5, 4.2, C, bevel=0.2)
+    for y in (0.9, 2.6, 4.4, 6.4):
+        p.box(0.28, y, 3.8, 0.95, y + 0.9, 4.2 + 0.35 * sin(y * 2), C, bevel=0.12)
+
+
+@piece("fairy", "fairysofaRing")
+def _(p):
+    for y, d in ((0.16, -1), (7.84, 1)):
+        for R, t in ((1.62, 0.0), (1.1, 0.05), (0.55, 0.1)):
+            p.lathe(0, 0, [(0, 0), (R, 0), (R, 0.05 + t), (0, 0.05 + t)], C, n=20, matrix=along(2.0, y, 1.35, (0, d, 0))) if t != 0.05 else None
+
+
+@piece("fairy", "fairysofaMoss")
+def _(p):
+    p.puff(0.8, 0.4, 1.9, 3.65, 7.6, 2.85, C, e=0.5, nu=28)
+    for y in (1.3, 3.3, 5.6, 7.0):
+        ball(p, 0.75, y, 4.2, 0.5, squash=0.5, nu=12, nv=7)
+    for y in (0.9, 2.2, 3.8, 5.3, 6.9):
+        ball(p, 3.5, y, 2.15, 0.4, squash=0.9, nu=10, nv=7)
+
+
+@piece("fairy", "fairysofaCap")
+def _(p):
+    for x, y, z, r in ((3.6, 1.5, 1.3, 0.4), (3.55, 2.1, 0.9, 0.3), (0.65, 6.2, 4.5, 0.45)):
+        cap(p, x, y, z, r, r * 0.8, "top", n=14)
+
+
+@piece("fairy", "fairysofaDot")
+def _(p):
+    for x, y, z, r in ((3.6, 1.5, 1.3, 0.4), (3.55, 2.1, 0.9, 0.3), (0.65, 6.2, 4.5, 0.45)):
+        cap(p, x, y, z, r, r * 0.8, "spot", spots=6)
+        p.tube([(x, y, z - 0.35), (x, y, z + 0.05)], r * 0.35, C, n=8)
+    for k in range(7):  # little daisies in the moss
+        a = k * 2.1
+        ball(p, 2.2 + 1.0 * sin(a), 1.0 + k * 1.0, 2.84, 0.1, squash=0.5, nu=8, nv=5)
+
+
+# ---- toadstools to sit on
+
+@piece("fairy", "fairystoolStem")
+def _(p):
+    stem(p, 2, 2, 1.75, 0.62)
+
+
+@piece("fairy", "fairystoolCap")
+def _(p):
+    cap(p, 2, 2, 1.6, 1.6, 1.2, "top")
+
+
+@piece("fairy", "fairystoolDot")
+def _(p):
+    cap(p, 2, 2, 1.6, 1.6, 1.2, "spot", spots=11)
+    cap(p, 2, 2, 1.6, 1.6, 1.2, "under")
+
+
+# ---- a chair inside a tulip
+
+@piece("fairy", "fairytulipPetal")
+def _(p):
+    for k, a in enumerate((pi * 0.72, pi * 1.28, pi)):
+        c = Vector((2.1 + 1.15 * cos(a), 2 + 1.15 * sin(a), 0))
+        top = 5.4 if k == 2 else 4.5
+        p.puff(c.x - 0.28, c.y - 0.95, 1.2, c.x + 0.28, c.y + 0.95, top, C, e=0.8, rot=(("Y", -8), ("Z", math.degrees(a) + 180)), nu=18, nv=12)
+    for a in (pi * 0.38, pi * 1.62):
+        c = Vector((2.1 + 1.2 * cos(a), 2 + 1.2 * sin(a), 0))
+        p.puff(c.x - 0.25, c.y - 0.8, 1.1, c.x + 0.25, c.y + 0.8, 3.3, C, e=0.8, rot=("Z", math.degrees(a) + 180), nu=18, nv=12)
+
+
+@piece("fairy", "fairytulipSeat")
+def _(p):
+    p.puff(0.95, 0.85, 1.4, 3.4, 3.15, 2.6, C, e=0.7)
+
+
+@piece("fairy", "fairytulipStem")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (0.8, 0), (0.4, 0.3), (0.35, 1.0), (1.1, 1.5), (0, 1.6)], C, n=18)
+    for a in (0.6, 2.4, 4.4):
+        thick_leaf(p, (2 + 0.4 * cos(a), 2 + 0.4 * sin(a), 0.1), (cos(a), sin(a), 0.7), 1.9, 0.8, 0.45)
+
+
+# ---- tree stump tea table
+
+@piece("fairy", "fairytableBark")
+def _(p):
+    b = bmesh.new()
+    n = 26
+    rows = []
+    for z, r in ((0, 1.75), (0.35, 1.4), (1.2, 1.25), (2.1, 1.35)):
+        rows.append([b.verts.new((2 + (r + (0.22 if z < 0.2 else 0.08) * sin(5 * 2 * pi * k / n)) * cos(2 * pi * k / n), 2 + (r + (0.22 if z < 0.2 else 0.08) * sin(5 * 2 * pi * k / n)) * sin(2 * pi * k / n), z)) for k in range(n)])
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    b.faces.new(rows[-1])
+    p._take(b, C)
+
+
+@piece("fairy", "fairytableTop")
+def _(p):
+    p.lathe(2, 2, [(0, 2.08), (1.26, 2.08), (1.26, 2.14), (0, 2.14)], C, n=26)
+
+
+@piece("fairy", "fairytableRing")
+def _(p):
+    for r in (0.35, 0.7, 1.05):
+        p.lathe(2.05, 1.97, [(r - 0.04, 2.1), (r + 0.04, 2.1), (r + 0.04, 2.17), (r - 0.04, 2.17), (r - 0.04, 2.1)], C, n=24)
+
+
+@piece("fairy", "fairytableCup")
+def _(p):
+    # acorn cups and a teapot made from an acorn
+    for x, y in ((2.7, 1.5), (2.6, 2.7)):
+        p.lathe(x, y, [(0, 2.14), (0.14, 2.14), (0.26, 2.35), (0.24, 2.5), (0.2, 2.5), (0, 2.3)], C, n=12)
+    p.lathe(1.55, 2.1, [(0, 2.14), (0.3, 2.16), (0.5, 2.5), (0.45, 2.85), (0, 2.9)], C, n=18)
+    p.tube([(1.95, 2.1, 2.45), (2.25, 2.1, 2.6), (2.35, 2.1, 2.85)], 0.07, C, n=6)
+
+
+@piece("fairy", "fairytableCap")
+def _(p):
+    p.lathe(1.55, 2.1, [(0, 2.8), (0.56, 2.8), (0.5, 3.0), (0.2, 3.15), (0.07, 3.2), (0.07, 3.4), (0, 3.4)], C, n=18)
+    for a, z in ((0.9, 0.9), (2.6, 0.6)):
+        cap(p, 2 + 1.5 * cos(a), 2 + 1.5 * sin(a), z, 0.35, 0.28, "top", n=12)
+
+
+# ---- glowing mushrooms (a lamp)
+
+GLOWS = [(2.0, 2.0, 4.3, 1.35, 1.3), (3.05, 1.1, 2.3, 0.8, 0.75), (1.0, 3.0, 2.9, 0.85, 0.8), (2.95, 3.05, 1.3, 0.55, 0.5)]
+
+
+@piece("fairy", "fairylampStem")
+def _(p):
+    for x, y, z, r, h in GLOWS:
+        stem(p, x, y, z, r * 0.24, flare=1.7)
+
+
+@piece("fairy", "fairylampGlow")
+def _(p):
+    for x, y, z, r, h in GLOWS:
+        cap(p, x, y, z, r, h, "top")
+
+
+@piece("fairy", "fairylampDot")
+def _(p):
+    for k, (x, y, z, r, h) in enumerate(GLOWS):
+        cap(p, x, y, z, r, h, "spot", seed=k, spots=8)
+
+
+@piece("fairy", "fairylampMoss")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.75, 0), (1.65, 0.28), (0.9, 0.45), (0, 0.48)], C, n=24)
+    for k in range(10):
+        a = 2 * pi * k / 10
+        leaf(p, (2 + 1.5 * cos(a), 2 + 1.5 * sin(a), 0.15), (cos(a) * 0.5, sin(a) * 0.5, 1), 0.75, 0.2, 0.25)
+
+
+# ---- mushroom house
+
+@piece("fairy", "fairyhouseWall")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.45, 0), (1.35, 0.6), (1.1, 2.2), (1.2, 3.4), (0, 3.4)], C, n=26)
+
+
+@piece("fairy", "fairyhouseRoof")
+def _(p):
+    p.lathe(2, 2, [(1.0, 3.2), (1.95, 2.9), (2.0, 3.15), (1.75, 4.2), (1.1, 5.1), (0.45, 5.55), (0, 5.65)], C, n=30)
+
+
+@piece("fairy", "fairyhouseDot")
+def _(p):
+    for a, z, r, s in ((0.2, 3.7, 1.86, 0.36), (1.2, 4.0, 1.75, 0.28), (-0.9, 4.1, 1.72, 0.32), (0.5, 4.8, 1.3, 0.28), (-0.4, 5.1, 1.0, 0.22), (2.3, 3.9, 1.8, 0.34), (-2.0, 3.8, 1.82, 0.34), (3.2, 4.4, 1.55, 0.32), (2.2, 5.0, 1.1, 0.24)):
+        ball(p, 2 + r * cos(a), 2 + r * sin(a), z, s, squash=0.8, nu=12, nv=8)
+    p.lathe(2, 2, [(0.9, 3.15), (1.9, 2.88), (1.0, 3.35)], C, n=30)
+
+
+@piece("fairy", "fairyhouseWood")
+def _(p):
+    slab(p, [(1.5, 0.1), (2.5, 0.1), (2.5, 1.15), (2.3, 1.6), (2, 1.78), (1.7, 1.6), (1.5, 1.15)], 3.1, 3.42)
+    p.lathe(2, 2, [(0, 0)], C, n=3) if False else None
+    p.tube([(1.2, 2.9, 4.4), (1.1, 3.0, 5.6)], 0.22, C, n=10)
+    for a, z in ((0.95, 2.0), (-0.95, 2.0)):
+        c = Vector((2 + 1.12 * cos(a), 2 + 1.12 * sin(a), z))
+        p.lathe(0, 0, [(0.26, 0), (0.38, 0), (0.38, 0.14), (0.26, 0.14), (0.26, 0)], C, n=16, matrix=along(*c, (cos(a), sin(a), 0)))
+    p.lathe(3.6, 2.0, [(0, 0), (0.35, 0), (0.35, 0.1), (0, 0.1)], C, n=14)
+
+
+@piece("fairy", "fairyhouseGlow")
+def _(p):
+    for a, z in ((0.95, 2.0), (-0.95, 2.0)):
+        c = Vector((2 + 1.12 * cos(a), 2 + 1.12 * sin(a), z))
+        p.lathe(0, 0, [(0, 0), (0.28, 0), (0.28, 0.1), (0, 0.1)], C, n=16, matrix=along(*c, (cos(a), sin(a), 0)))
+    ball(p, 3.45, 2.3, 0.9, 0.07, nu=8, nv=6)
+
+
+@piece("fairy", "fairyhouseLeaf")
+def _(p):
+    for a0 in (1.3, 2.2, 3.4, 4.4, 5.2):
+        for j in range(6):
+            q = a0 + 0.35 * (j - 2.5)
+            leaf(p, (2 + 1.4 * cos(a0), 2 + 1.4 * sin(a0), 0), (cos(q) * 0.5, sin(q) * 0.5, 1), 0.9, 0.22, 0.3)
+
+
+# ---- jar of fireflies
+
+@piece("fairy", "fairyjarGlass")
+def _(p):
+    p.lathe(2, 2, [(0, 0.5), (1.15, 0.5), (1.3, 0.8), (1.3, 3.2), (1.05, 3.7), (0.9, 3.8), (0.9, 4.05)], C, n=28)
+
+
+@piece("fairy", "fairyjarLid")
+def _(p):
+    p.lathe(2, 2, [(0, 4.0), (1.02, 4.0), (1.02, 4.4), (0, 4.45)], C, n=28)
+    pts = [(2, 2 + 1.1 * cos(a), 4.2 + 1.35 * sin(a)) for a in [pi * k / 14 for k in range(15)]]
+    flat_tube(p, pts, 0.07, n=7)
+    p.lathe(2, 2, [(0, 0), (1.5, 0), (1.4, 0.3), (1.2, 0.5), (0, 0.5)], C, n=9)
+
+
+@piece("fairy", "fairyjarFly")
+def _(p):
+    rnd = random.Random(4)
+    for k in range(13):
+        a, r = rnd.random() * 2 * pi, rnd.uniform(0.2, 0.95)
+        ball(p, 2 + r * cos(a), 2 + r * sin(a), rnd.uniform(1.4, 3.5), rnd.uniform(0.08, 0.14), nu=8, nv=6)
+
+
+@piece("fairy", "fairyjarFern")
+def _(p):
+    p.lathe(2, 2, [(0, 0.52), (1.1, 0.52), (1.0, 0.85), (0, 1.0)], C, n=20)
+    for k in range(9):
+        a = 2 * pi * k / 9
+        leaf(p, (2 + 0.3 * cos(a), 2 + 0.3 * sin(a), 0.9), (cos(a) * 0.5, sin(a) * 0.5, 1), 1.0 + 0.3 * (k % 2), 0.2, 0.35)
+
+
+# ---- wise old tree
+
+@piece("fairy", "fairytreeBark")
+def _(p):
+    b = bmesh.new()
+    n = 22
+    rows = []
+    for z, r, cx in ((0, 1.6, 2), (0.5, 1.15, 2), (1.8, 0.95, 1.95), (3.4, 0.95, 2.05), (4.6, 1.15, 2)):
+        rows.append([b.verts.new((cx + (r + (0.28 if z < 0.2 else 0.06) * sin(5 * 2 * pi * k / n)) * cos(2 * pi * k / n), 2 + (r + (0.28 if z < 0.2 else 0.06) * sin(5 * 2 * pi * k / n)) * sin(2 * pi * k / n), z)) for k in range(n)])
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((r0[k], r0[j], r1[j], r1[k]))
+    b.faces.new(rows[-1])
+    p._take(b, C)
+    for s in (1, -1):
+        p.tube([(2, 2 + s * 0.8, 3.3), (2.2, 2 + s * 1.5, 3.7), (2.3, 2 + s * 1.75, 4.5)], 0.2, C, n=8)
+        p.puff(2.75, 2 + s * 0.42 - 0.36, 3.42, 3.2, 2 + s * 0.42 + 0.36, 3.62, C, e=0.8, rot=("X", s * -12))
+    p.puff(2.8, 1.72, 2.4, 3.5, 2.28, 3.1, C, e=0.85)
+
+
+@piece("fairy", "fairytreeEye")
+def _(p):
+    for s in (1, -1):
+        ball(p, 2.95, 2 + s * 0.42, 3.2, 0.2, nu=12, nv=8)
+    p.puff(2.75, 1.55, 1.85, 3.02, 2.45, 2.15, C, e=0.9)
+
+
+@piece("fairy", "fairytreeLeaf")
+def _(p):
+    rnd = random.Random(8)
+    for x, y, z, r in ((2, 2, 6.2, 1.5), (2.5, 0.8, 5.5, 1.1), (2.4, 3.3, 5.5, 1.1), (1.2, 1.4, 5.8, 1.1), (1.2, 2.8, 5.9, 1.0), (2.2, 2.1, 7.4, 1.0)):
+        ball(p, x, y, z, r, squash=0.82, nu=14, nv=9)
+    for k in range(26):
+        a, e = rnd.random() * 2 * pi, rnd.uniform(-0.3, 1.2)
+        d = Vector((cos(a) * cos(e), sin(a) * cos(e), sin(e)))
+        leaf(p, Vector((2, 2, 6.1)) + Vector((d.x * 1.5, d.y * 1.6, d.z * 1.5)), d + Vector((0, 0, 0.2)), 0.7, 0.4, 0.2)
+
+
+@piece("fairy", "fairytreeMoss")
+def _(p):
+    p.puff(2.75, 1.45, 2.25, 3.3, 2.55, 2.62, C, e=0.8)  # moustache
+    for a, z in ((0.9, 0.7), (2.0, 1.6), (4.0, 1.0), (5.4, 0.6)):
+        ball(p, 2 + 1.0 * cos(a), 2 + 1.0 * sin(a), z, 0.4, squash=0.6, nu=10, nv=7)
+    ball(p, 2.1, 0.35, 4.6, 0.22)
+
+
+# ---- snail with a house on its back
+
+@piece("fairy", "fairysnailBody")
+def _(p):
+    p.puff(0.4, 1.4, 0, 3.6, 2.6, 0.75, C, e=0.7)
+    p.tube([(3.0, 2, 0.4), (3.35, 2, 0.9), (3.4, 2, 1.7)], 0.42, C, n=12)
+    ball(p, 3.42, 2, 1.95, 0.56)
+    for s in (1, -1):
+        p.tube([(3.5, 2 + s * 0.25, 2.3), (3.65, 2 + s * 0.45, 3.0)], 0.08, C, n=6)
+
+
+@piece("fairy", "fairysnailShell")
+def _(p):
+    p.lathe(0, 0, [(0, -0.7), (0.7, -0.68), (1.25, -0.4), (1.4, 0), (1.25, 0.4), (0.7, 0.68), (0, 0.7)], C, n=32, matrix=along(1.6, 2, 1.95, (0, 1, 0)))
+
+
+@piece("fairy", "fairysnailSwirl")
+def _(p):
+    for s in (1, -1):
+        pts = []
+        for k in range(38):
+            t = k / 37
+            a = 4.4 * pi * t
+            r = 0.12 + 1.08 * t
+            off = 0.72 - 0.28 * (r / 1.3) ** 2.6
+            pts.append((1.6 + r * cos(a), 2 + s * off, 1.95 + r * sin(a)))
+        p.tube(pts, 0.075, C, n=6)
+
+
+@piece("fairy", "fairysnailWindow")
+def _(p):
+    for s in (1, -1):
+        ball(p, 3.9, 2 + s * 0.22, 2.0, 0.1, nu=8, nv=6)
+        ball(p, 3.66, 2 + s * 0.46, 3.08, 0.17, nu=10, nv=7)
+
+
+# ---- moss and flower rug
+
+@piece("fairy", "fairyrugMoss")
+def _(p):
+    pts = [(4 + (3.45 + 0.3 * sin(5 * a) + 0.15 * sin(9 * a + 1)) * cos(a), 4 + (3.45 + 0.3 * sin(5 * a) + 0.15 * sin(9 * a + 1)) * sin(a)) for a in [2 * pi * k / 72 for k in range(72)]]
+    b = bmesh.new()
+    top = [b.verts.new((x, y, 0.1)) for x, y in pts]
+    bot = [b.verts.new((x, y, 0)) for x, y in pts]
+    mid = b.verts.new((4, 4, 0.1))
+    for k in range(72):
+        j = (k + 1) % 72
+        b.faces.new((top[k], top[j], mid))
+        b.faces.new((bot[k], bot[j], top[j], top[k]))
+    p._take(b, C)
+
+
+@piece("fairy", "fairyrugDark")
+def _(p):
+    rnd = random.Random(2)
+    for k in range(12):
+        a, r = 2 * pi * k * 0.618, 3.0 * ((k + 0.5) / 12) ** 0.5
+        flat_disc(p, 4 + r * cos(a), 4 + r * sin(a), rnd.uniform(0.3, 0.55), 0.05, 0.13, 14)
+
+
+@piece("fairy", "fairyrugFlower")
+def _(p):
+    rnd = random.Random(5)
+    for k in range(11):
+        a, r = 2 * pi * (k + 0.5) * 0.618, 3.05 * ((k + 0.5) / 11) ** 0.5
+        x, y, t = 4 + r * cos(a), 4 + r * sin(a), rnd.random()
+        for j in range(5):
+            q = t + 2 * pi * j / 5
+            flat_disc(p, x + 0.17 * cos(q), y + 0.17 * sin(q), 0.13, 0.05, 0.16, 10)
+
+
+@piece("fairy", "fairyrugDot")
+def _(p):
+    for k in range(11):
+        a, r = 2 * pi * (k + 0.5) * 0.618, 3.05 * ((k + 0.5) / 11) ** 0.5
+        flat_disc(p, 4 + r * cos(a), 4 + r * sin(a), 0.1, 0.05, 0.19, 10)
+
+
+# ---- swing hung from a branch
+
+@piece("fairy", "fairyswingWood")
+def _(p):
+    for y, lean in ((0.6, 0.2), (7.4, -0.2)):
+        p.tube([(2.0, y, 0), (1.95, y + lean * 0.5, 3.5), (2.0, y + lean, 7.4)], 0.32, C, n=10)
+        p.tube([(2.0, y, 1.4), (3.0, y, 0)], 0.2, C, n=8)
+        p.tube([(2.0, y, 1.4), (1.0, y, 0)], 0.2, C, n=8)
+    p.tube([(2.0, 0.2, 7.3), (2.05, 2.5, 7.6), (1.95, 5.5, 7.6), (2.0, 7.8, 7.3)], 0.3, C, n=10)
+    p.box(1.1, 1.9, 1.95, 3.1, 6.1, 2.2, C, bevel=0.08)
+
+
+@piece("fairy", "fairyswingVine")
+def _(p):
+    for y in (2.15, 5.85):
+        pts = [(2.05 + 0.08 * sin(k * 1.2), y, 2.1 + 5.3 * k / 12) for k in range(13)]
+        p.tube(pts, 0.1, C, n=7)
+    rnd = random.Random(6)
+    for y in (2.15, 5.85):
+        for k in range(15):
+            a = rnd.random() * 2 * pi
+            leaf(p, (2.05, y, 2.5 + 0.33 * k), (cos(a), sin(a), 0.3), 0.5, 0.28, 0.3)
+    for k in range(20):
+        a = rnd.random() * 2 * pi
+        leaf(p, (2, 0.6 + 6.8 * k / 19, 7.75), (cos(a), sin(a), 0.2), 0.65, 0.36, 0.4)
+
+
+@piece("fairy", "fairyswingFlower")
+def _(p):
+    rnd = random.Random(9)
+    for k in range(16):
+        y, z = (rnd.choice((2.15, 5.85)), rnd.uniform(2.8, 7.2)) if k % 2 else (rnd.uniform(0.7, 7.3), 7.9)
+        x = 2.05 + rnd.uniform(0.1, 0.28)
+        for j in range(5):
+            q = 2 * pi * j / 5
+            ball(p, x, y + 0.14 * cos(q), z + 0.14 * sin(q), 0.1, nu=7, nv=5)
+
+
+@piece("fairy", "fairyswingPillow")
+def _(p):
+    cushion(p, 1.15, 2.2, 2.15, 3.05, 5.8, 2.6, soft=0.4)
