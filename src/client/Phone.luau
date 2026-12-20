@@ -5,6 +5,7 @@
 -- the pixel world.
 
 local Players = game:GetService("Players")
+local SocialService = game:GetService("SocialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
@@ -25,6 +26,7 @@ local INK = Color3.fromRGB(20, 22, 30)
 local SOFT = Color3.fromRGB(150, 156, 172)
 local BLUE = Color3.fromRGB(52, 132, 255)
 local GREY = Color3.fromRGB(46, 50, 64)
+local MIX = Color3.fromRGB(92, 70, 160) -- a whole playlist
 local SHEET = Color3.fromRGB(18, 20, 28)
 local RED = Color3.fromRGB(255, 76, 76)
 local W, H = 268, 556
@@ -513,6 +515,46 @@ local function placeText(place: string): string
 	return if place == "" then Text.get("phone.somewhere") else place
 end
 
+-- A wide button at the end of a list.
+local function wide(order: number, text: string, color: Color3, onClick: () -> ()): TextButton
+	local b = button(listHolder, color)
+	b.Name = "Wide"
+	b.Size = UDim2.new(1, 0, 0, 42)
+	b.LayoutOrder = order
+	b.FontFace = BOLD
+	b.TextSize = 14
+	b.TextColor3 = WHITE
+	b.Text = text
+	corner(b, 14)
+	b.Activated:Connect(onClick)
+	return b
+end
+
+-- Roblox's own window for asking your friends to come and play.
+local function inviteFriends()
+	task.spawn(function()
+		local ok, can = pcall(function()
+			return SocialService:CanSendGameInviteAsync(me)
+		end)
+		if ok and can then
+			pcall(function()
+				SocialService:PromptGameInvite(me)
+			end)
+		else
+			-- Roblox says no (the account's settings, or too many sent).
+			local b = listHolder:FindFirstChild("Wide")
+			if b and b:IsA("TextButton") then
+				b.Text = Text.get("phone.cantInvite")
+				task.delay(2.5, function()
+					if b.Parent then
+						b.Text = Text.get("phone.inviteFriends")
+					end
+				end)
+			end
+		end
+	end)
+end
+
 render = function()
 	if not body then
 		return
@@ -544,6 +586,7 @@ render = function()
 			if n == 0 then
 				emptyNote(Text.get("phone.nobody"))
 			end
+			wide(1000, Text.get("phone.inviteFriends"), BLUE, inviteFriends)
 		elseif page == "groups" then
 			listTitle.Text = Text.get("phone.groups")
 			local n = 0
@@ -612,6 +655,7 @@ render = function()
 			if n == 0 then
 				emptyNote(Text.get("phone.nobody"))
 			end
+			wide(1000, Text.get("phone.inviteFriends"), BLUE, inviteFriends)
 		elseif page == "person" then
 			-- One contact: what you can do with them.
 			local entry = person
@@ -704,13 +748,17 @@ render = function()
 			listTitle.Text = Text.get("phone.app.music")
 			if song == nil then
 				emptyNote(Text.get("phone.musicElsewhere"))
+				wide(1000, Text.get("phone.goHome"), BLUE, function()
+					remote:FireServer("enter", { id = string.format("home:%d:1", me.UserId) })
+				end)
 			else
-				local function tune(order: number, id: string, name: string)
+				-- What plays now comes first. Playlists stand out from single songs.
+				local function tune(order: number, id: string, name: string, mix: boolean?)
 					local on = song == id
-					local b = button(listHolder, if on then BLUE else GREY, if on then 0 else 0.35)
+					local b = button(listHolder, if on then BLUE elseif mix then MIX else GREY, if on or mix then 0 else 0.35)
 					b.Size = UDim2.new(1, 0, 0, 38)
-					b.LayoutOrder = order
-					b.FontFace = MEDIUM
+					b.LayoutOrder = if on then -1 else order
+					b.FontFace = if mix then BOLD else MEDIUM
 					b.TextSize = 14
 					b.TextColor3 = WHITE
 					b.Text = (if on then "♪  " else "") .. name
@@ -723,7 +771,7 @@ render = function()
 				local n = 0
 				for _, kind in ipairs(Looks.KINDS) do
 					n += 1
-					tune(n, "mix:" .. kind, Text.get("phone.mix", { name = Text.get("kind." .. kind) }))
+					tune(n, "mix:" .. kind, Text.get("phone.mix", { name = Text.get("kind." .. kind) }), true)
 					for _, info in ipairs(Looks.songsOf(kind)) do
 						n += 1
 						tune(n, info.id, info.name)
@@ -1477,6 +1525,13 @@ function Phone.camera(on: boolean)
 	end
 	if hooks.onCamera then
 		hooks.onCamera(on)
+	end
+end
+
+-- We walked into another room: the music page is about this one now.
+function Phone.roomChanged()
+	if opened and page == "music" then
+		remote:FireServer("phoneMusic")
 	end
 end
 

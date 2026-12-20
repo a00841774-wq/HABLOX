@@ -608,6 +608,7 @@ function handlers.snapshot(data)
 	Hud.showLift(nil)
 	if changed and state then
 		Hud.clearWindows() -- what was open belonged to the last room
+		Phone.roomChanged()
 	end
 	grid = newGrid
 	roomId = data.roomId
