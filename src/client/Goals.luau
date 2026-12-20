@@ -19,6 +19,7 @@ local WIDTH, ROW = 236, 34
 
 local onPress: (any) -> () = function() end
 local quiet, shown, folded = true, true, false
+local few = false -- a new player: only the closest one shows
 local last: { any } = {}
 local bars: { [string]: number } = {} -- how full each bar was, so it grows from there
 
@@ -68,7 +69,8 @@ end
 local function paint()
 	card.Visible = shown and not quiet and #last > 0
 	-- (a phone has room for the closest goal only: the menu starts under it)
-	local rows = if Fit.scale() < 0.8 then math.min(#last, 1) else #last
+	-- (and a new player gets one thing to do at a time)
+	local rows = if Fit.scale() < 0.8 or few then math.min(#last, 1) else #last
 	title.Text = Text.get("next.title") .. (if folded then "  +" else "")
 	card.Size = UDim2.fromOffset(if folded then 110 else WIDTH, 28 + (if folded then 0 else rows * ROW + 4))
 	for _, child in ipairs(card:GetChildren()) do
@@ -146,6 +148,13 @@ end
 function Goals.setQuiet(on: boolean)
 	quiet = on
 	paint()
+end
+
+function Goals.setFew(on: boolean)
+	if few ~= on then
+		few = on
+		paint()
+	end
 end
 
 function Goals.setShown(on: boolean)

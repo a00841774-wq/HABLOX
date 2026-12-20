@@ -2725,7 +2725,8 @@ function Hud.build(gui: ScreenGui, cb)
 	ready.Parent = seasonButton
 	seasonButton.Visible = false
 	Hud.setSeason = function(n: number?)
-		seasonButton.Visible = n ~= nil
+		Hud.opens.season = n ~= nil
+		seasonButton.Visible = n ~= nil and Hud.isOpen("Goal_season")
 		ready.Visible = n ~= nil and n > 0
 		ready.Text = tostring(n)
 	end
@@ -3002,6 +3003,8 @@ function Hud.setWallet(data)
 			Debris:AddItem(shine, 0.8)
 		end
 		levelNow = { level = data.level, into = data.into, need = data.need }
+		Hud.opens.known = true
+		Hud.openButtons()
 		levelChip.Text = Text.get("level.chip", { n = data.level })
 		tween(levelBar, 0.6, { Size = UDim2.fromScale(if data.need > 0 then data.into / data.need else 1, 1) })
 		if grew or levelPanel.Visible then
@@ -4555,21 +4558,34 @@ firstHint = function(id: string)
 end
 Hud.firstHint = firstHint
 
--- While somebody is still on their first visit the goals row shows only
--- Tasks, Level and Music. The rest arrive when the guide is finished, so a
--- new player meets a few buttons at a time.
-local newcomer: boolean? = nil
-function Hud.setNewcomer(on: boolean)
-	if not goalsRow or newcomer == on then
+-- A new player meets a few buttons at a time: Level and Music on the first
+-- visit, Tasks and Effects when the guide is finished, and then one more at
+-- each of the next Hotel Levels.
+Hud.OPENS = { Goal_tasks = 1, Goal_effects = 1, Book = 3, Goal_season = 4, Top = 5 } :: { [string]: number }
+Hud.opens = {} :: any -- guide (still on it?), known (our level came in), season, last
+
+-- Is this button there yet?
+function Hud.isOpen(name: string): boolean
+	return Hud.opens.guide == false and levelNow.level >= (Hud.OPENS[name] or 1)
+end
+
+function Hud.openButtons()
+	local now = Hud.opens
+	if not goalsRow or not now.known or now.guide == nil then
 		return
 	end
-	local arrived = newcomer == true and not on
-	newcomer = on
-	for _, name in ipairs({ "Book", "Top", "Goal_effects" }) do
-		local b = goalsRow:FindFirstChild(name)
-		if b and b:IsA("GuiObject") then
-			b.Visible = not on
-			if arrived then
+	local last, fresh = now.last, {}
+	now.last = {}
+	for name in pairs(Hud.OPENS) do
+		local b = goalsRow:FindFirstChild(name) :: GuiObject?
+		local on = Hud.isOpen(name)
+		now.last[name] = on
+		if b then
+			b.Visible = on and (name ~= "Goal_season" or now.season == true)
+			if last and on and not last[name] and b.Visible then
+				if name ~= "Goal_effects" then -- (a setting, not news)
+					table.insert(fresh, name)
+				end
 				local scale = Instance.new("UIScale")
 				scale.Scale = 0.3
 				scale.Parent = b
@@ -4580,9 +4596,14 @@ function Hud.setNewcomer(on: boolean)
 			end
 		end
 	end
-	if arrived then
-		Hud.toast(Text.get("goal.unlocked"))
+	for _, name in ipairs(fresh) do
+		Hud.toast(Text.get("goal.unlocked." .. name))
 	end
+end
+
+function Hud.setNewcomer(on: boolean)
+	Hud.opens.guide = on
+	Hud.openButtons()
 end
 
 -- The game table's board, for the two who are playing (nil hides it).
@@ -5149,7 +5170,7 @@ function Hud.setGiftClock(wait: number, out: boolean, where: string, name: strin
 	task.spawn(function()
 		while chip.Parent do
 			local left = math.floor(giftDue - os.clock())
-			local show = (giftOut or (left > 0 and left <= 300)) and not shopPanel.Visible
+			local show = (giftOut or (left > 0 and left <= 300)) and not shopPanel.Visible and Hud.opens.guide == false
 			if show and not chip.Visible then
 				chip.Position = UDim2.new(1, 200, 0, 126)
 				chip.Visible = true

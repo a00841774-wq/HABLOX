@@ -1264,6 +1264,9 @@ end
 
 function handlers.wallet(data)
 	Hud.setWallet(data)
+	if data.level then
+		Places.goals.setFew(data.level < 3)
+	end
 	Places.askGoals()
 end
 
