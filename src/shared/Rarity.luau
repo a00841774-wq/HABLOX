@@ -123,6 +123,8 @@ local OF: { [string]: string } = {
 	wizstool = "common", wizrug = "common", wizowl = "uncommon", wizhat = "uncommon", wizdesk = "uncommon", wizsofa = "uncommon", wizshelf = "rare", wizchair = "rare", wizball = "rare", wizbook = "epic", wizpot = "epic", wizorb = "legendary",
 	-- Movie Night (the cinema floor).
 	movtub = "common", movrug = "common", movrope = "common", movchair = "uncommon", movreel = "uncommon", movlight = "uncommon", movcandy = "uncommon", movclap = "uncommon", movsofa = "rare", movcam = "rare", movbooth = "epic", movstar = "epic", movscreen = "legendary",
+	-- Grand Hotel (the lobby's own furniture).
+	ghtchair = "common", ghttable = "common", ghtrug = "common", ghtumb = "common", ghtlamp = "uncommon", ghtbell = "uncommon", ghthedge = "uncommon", ghtwing = "uncommon", ghttea = "uncommon", ghtsofa = "rare", ghtvase = "rare", ghtcafe = "epic", ghtclock = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

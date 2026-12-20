@@ -3290,6 +3290,26 @@ do
 	styled("movrug", "Red Carpet", "decor", 2, 2, 1, 1, { { "movrugRed", RED, F }, { "movrugGold", GOLD, F }, { "movrugPink", RED, F } }, { walkable = true, top = 1 })
 end
 
+-- Grand Hotel (tools/blender/grand_set.py): made for the lobby, and for rooms that want to match it.
+do
+	local P, F, N, W, M = "SmoothPlastic", "Fabric", "Neon", "Wood", "Metal"
+	local GREEN, RED, WALNUT, MARBLE, GOLD, LEAF, CREAM, ROSE, DARK = 0x1c5e50, 0x7a2438, 0x6a3c26, 0xf2ece2, 0xe8b040, 0x3c8c48, 0xf8ecd4, 0xe86a80, 0x34303c
+	local light = { toggle = true, use = "toggle", useLabel = "Light" }
+	styled("ghtsofa", "Grand Velvet Sofa", "seats", 1, 2, 28, 1, { { "ghtsofaVelvet", GREEN, F }, { "ghtsofaGold", GOLD, P }, { "ghtsofaWood", WALNUT, W }, { "ghtsofaPillow", GOLD, F } }, sofaSeat(12.7, 0.6))
+	styled("ghtwing", "Wing Chair", "seats", 1, 1, 32, 1, { { "ghtwingVelvet", RED, F }, { "ghtwingGold", GOLD, P }, { "ghtwingWood", WALNUT, W } }, sofaSeat(12.7, 0.6))
+	styled("ghtchair", "Hotel Cafe Chair", "seats", 1, 1, 29, 2, { { "ghtchairWood", WALNUT, W }, { "ghtchairSeat", RED, F } }, sofaSeat(12.7, 0.3))
+	styled("ghtbell", "Desk Bell Stool", "seats", 1, 1, 13, 1, { { "ghtbellGold", GOLD, P }, { "ghtbellWood", WALNUT, W }, { "ghtbellSeat", RED, F } }, sofaSeat(12.7, 0))
+	styled("ghttable", "Marble Cafe Table", "tables", 1, 1, 15, 0, { { "ghttableMarble", MARBLE, P }, { "ghttableIron", DARK, P }, { "ghttableGold", GOLD, P } }, { top = 15 })
+	styled("ghttea", "Marble Tea Table", "tables", 1, 2, 19, 0, { { "ghtteaMarble", MARBLE, P }, { "ghtteaGold", GOLD, P }, { "ghtteaWhite", 0xffffff, P }, { "ghtteaRose", ROSE, P }, { "ghtteaLeaf", LEAF, P } })
+	styled("ghtlamp", "Brass Reading Lamp", "lights", 1, 1, 41, 2, { { "ghtlampBrass", GOLD, P }, { "ghtlampShade", GREEN, F }, { "ghtlampGlow", 0xd0a868, N, "on" } }, light)
+	styled("ghtclock", "Hall Clock", "decor", 1, 1, 54, 2, { { "ghtclockWood", WALNUT, W }, { "ghtclockFace", CREAM, P }, { "ghtclockGold", GOLD, P }, { "ghtclockHands", DARK, P }, { "ghtclockPendulum", GOLD, P, "swing" } })
+	styled("ghtvase", "Grand Flower Vase", "decor", 1, 1, 41, 3, { { "ghtvaseMarble", MARBLE, P }, { "ghtvaseGold", GOLD, P }, { "ghtvaseLeaf", LEAF, P }, { "ghtvaseRose", ROSE, P }, { "ghtvaseCream", CREAM, P } })
+	styled("ghtcafe", "Coffee Counter", "fun", 1, 2, 36, 1, { { "ghtcafeWood", GREEN, P }, { "ghtcafeMarble", MARBLE, P }, { "ghtcafeGold", GOLD, P }, { "ghtcafeDark", DARK, P }, { "ghtcafeCake", CREAM, P }, { "ghtcafeBerry", 0xd03444, P }, { "ghtcafeGlass", 0xd4ecfa, "Glass", "clear" } })
+	styled("ghtumb", "Umbrella Stand", "decor", 1, 1, 27, 0, { { "ghtumbBrass", GOLD, P }, { "ghtumbRed", RED, F }, { "ghtumbGreen", GREEN, F }, { "ghtumbCream", CREAM, F }, { "ghtumbWood", WALNUT, W } })
+	styled("ghthedge", "Hotel Hedge", "decor", 1, 2, 23, 3, { { "ghthedgeWood", WALNUT, W }, { "ghthedgeGold", GOLD, P }, { "ghthedgeLeaf", LEAF, P }, { "ghthedgeFlower", CREAM, P } })
+	styled("ghtrug", "Round Hotel Rug", "decor", 2, 2, 1, 1, { { "ghtrugRed", RED, F }, { "ghtrugGold", GOLD, F }, { "ghtrugGreen", GREEN, F } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
