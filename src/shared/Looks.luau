@@ -297,7 +297,7 @@ Looks.FLOOR_MOODS = {
 	{ id = "garden", swatch = rgb(150, 210, 130), ambient = rgb(214, 218, 206), sun = 1.8, tint = rgb(255, 252, 240), saturation = 0.1, contrast = 0.04, lamp = 0 },
 	{ id = "gallery", swatch = rgb(220, 160, 120), ambient = rgb(220, 206, 190), sun = 1.2, tint = rgb(255, 248, 236), saturation = 0.02, contrast = 0.02, lamp = 1 },
 	{ id = "cinema", swatch = rgb(150, 60, 80), ambient = rgb(206, 184, 204), sun = 0.4, tint = rgb(255, 240, 236), saturation = 0.05, contrast = 0.04, lamp = 0.4 },
-	{ id = "rooftop", swatch = rgb(90, 90, 170), ambient = rgb(168, 158, 206), sun = 0.5, tint = rgb(255, 238, 236), saturation = 0.1, contrast = 0.05, lamp = 1 },
+	{ id = "rooftop", swatch = rgb(90, 90, 170), ambient = rgb(206, 198, 232), sun = 0.7, tint = rgb(255, 238, 236), saturation = 0.1, contrast = 0.05, lamp = 1 },
 	{ id = "lounge", swatch = rgb(230, 170, 100), ambient = rgb(232, 204, 176), sun = 0.9, tint = rgb(255, 244, 228), saturation = 0, contrast = 0, lamp = 1 },
 } :: { Mood }
 

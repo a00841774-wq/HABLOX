@@ -28,7 +28,7 @@ local folder = Instance.new("Folder")
 folder.Name = "HabloxSkyline"
 folder.Parent = Workspace
 
-local SKY = Color3.fromRGB(150, 206, 232) -- daylight round the garden cafe
+local SKY = Color3.fromRGB(88, 116, 128) -- daylight round the garden cafe
 local on, day = false, false
 local room = 0
 local middle = Vector3.zero
@@ -121,12 +121,12 @@ local function build(grid: any, mine: number)
 		moon.Color, moon.Material = Color3.fromRGB(255, 244, 206), Enum.Material.Neon
 	end
 	-- Somebody is sitting up there.
-	local cat = Meshes.place(folder, "cPosterCat", CFrame.new(), Vector3.one * 11)
+	local cat = Meshes.place(folder, "cPosterCat", CFrame.new(), Vector3.one * 9)
 	if cat then
 		quiet(cat)
 		cat.PivotOffset = CFrame.new()
 		local face = CFrame.lookAt(moonAt, middle)
-		cat.CFrame = (face + face.LookVector * 24 - Vector3.new(0, 9, 0)) * CFrame.Angles(0, math.pi / 2, 0)
+		cat.CFrame = (face + face.LookVector * 24 - Vector3.new(0, 3, 0)) * CFrame.Angles(0, math.pi / 2, 0)
 		cat.Color, cat.Material = Color3.fromRGB(40, 32, 66), Enum.Material.SmoothPlastic
 	end
 	for _ = 1, 90 do

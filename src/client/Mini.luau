@@ -77,7 +77,7 @@ function Mini.camera(mini: Mini, aspect: number): Camera
 	camera.FieldOfView = 20
 	local middle = Vector3.new(mini.width / 2, 3.4, mini.depth / 2)
 	local across = (mini.width + mini.depth) * 0.71 + 2
-	local tall = across * 0.63 + 11
+	local tall = across * 0.63 + 14
 	local far = math.max(across / aspect, tall) / 2 / math.tan(math.rad(10))
 	camera.CFrame = CFrame.lookAt(middle + Vector3.new(1, 1.15, 1).Unit * far, middle)
 	return camera
