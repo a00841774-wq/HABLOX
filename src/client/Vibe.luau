@@ -393,7 +393,10 @@ RunService.RenderStepped:Connect(function(dt)
 			if square:IsA("BasePart") then
 				local phase = square:GetAttribute("Phase") or 0
 				local color = PARTY[(if known then danceColor(square.Position, count) else phase + step) % #PARTY + 1]
-				square.Color = color:Lerp(Color3.new(1, 1, 1), flash)
+				-- Deep colours that light up on the beat. Never towards white:
+				-- that hid the people on the floor, and flashed at their eyes.
+				local h, sat = color:ToHSV()
+				square.Color = Color3.fromHSV(h, math.min(0.86, sat * 1.05), 0.46 + flash * 0.75)
 			end
 		end
 		-- Holographic furniture: a slow rainbow sweeping up through the piece.
