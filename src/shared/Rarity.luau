@@ -75,6 +75,8 @@ local OF: { [string]: string } = {
 	spacetable = "uncommon", spacepod = "rare", spacebot = "rare", spacesuit = "epic", spacerocket = "epic",
 	-- Terrace (chair, garden table, pouf, rug and lanterns are Common).
 	terracesofa = "uncommon", terracearmchair = "uncommon", terracecoffee = "uncommon", terracetree = "uncommon", terraceparasol = "rare", terracescreen = "rare", terracehammock = "epic",
+	-- Architecture (half wall, railing and old column are Common).
+	archcolumn = "uncommon", archway = "uncommon", archbrick = "uncommon", archglass = "uncommon", archwindow = "rare", archniche = "rare", archstage = "rare", archflower = "epic", archfire = "epic", archstair = "epic", archstain = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

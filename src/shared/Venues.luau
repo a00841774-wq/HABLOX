@@ -477,10 +477,7 @@ Venues.LIST = {
 			{ "rgrass", 0, 7, 0 },
 			{ "rgrass", 0, 9, 0 },
 			-- round the fire
-			{ "terracerug", 6, 5, 0 },
-			{ "terracerug", 8, 5, 0 },
-			{ "terracerug", 6, 7, 0 },
-			{ "terracerug", 8, 7, 0 },
+			{ "rbigrug", 6, 5, 0 },
 			{ "rfire", 7, 6, 0 },
 			{ "terracesofa", 7, 4, 1 },
 			{ "terracesofa", 7, 9, 3 },

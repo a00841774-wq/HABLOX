@@ -25,6 +25,7 @@ Sets.LIST = {
 	{ id = "games", name = "Game Night", pieces = { "foosball", "popcorn", "pinball", "gameshelf", "snacktable", "puzzlerug" } },
 	{ id = "library", name = "Library Nook", pieces = { "readingchair", "ladder", "globe", "bankerlamp", "writingdesk", "bookstack" } },
 	{ id = "space", name = "Space Station", pieces = { "spacepod", "spacerocket", "spacetable", "spacebot", "spacesuit", "spaceflag", "spacerug" } },
+	{ id = "arch", name = "Architect", pieces = { "archcolumn", "archruin", "archway", "archbrick", "archflower", "archhalf", "archrail", "archglass", "archwindow", "archstain", "archfire", "archstair", "archstage", "archniche" } },
 	{ id = "terrace", name = "Terrace", pieces = { "terracesofa", "terracearmchair", "terracechair", "terracepouf", "terracehammock", "terracetable", "terracecoffee", "terracelantern", "terraceparasol", "terracetree", "terracescreen", "terracerug" } },
 	{ id = "music", name = "Music Room", pieces = { "piano", "pianostool", "drumkit", "guitarstand", "recordplayer", "musicstand" } },
 } :: { Set }

@@ -426,3 +426,584 @@ def _(p):
 @piece("terrace", "terraceHammockClothB")
 def _(p):
     hammock(p, [k for k in range(12) if k % 4 >= 2])
+
+
+# ============================================================== ARCHITECTURE
+# Pieces that shape a room: columns, arches you walk through, half walls,
+# tall windows, a fireplace, a winding stair and low stages.
+
+def arc_band(p, x0, x1, cy, cz, r0, r1, a0=0.0, a1=pi, n=20, gap=0.0):
+    """A curved band in the (y, z) plane, from angle a0 to a1."""
+    b = bmesh.new()
+    rows = []
+    for k in range(n + 1):
+        a = a0 + gap + (a1 - a0 - 2 * gap) * k / n
+        rows.append([b.verts.new((x, cy + r * cos(a), cz + r * sin(a))) for x, r in ((x0, r0), (x1, r0), (x1, r1), (x0, r1))])
+    for q0, q1 in zip(rows, rows[1:]):
+        for i in range(4):
+            j = (i + 1) % 4
+            b.faces.new((q0[i], q0[j], q1[j], q1[i]))
+    b.faces.new(rows[0][::-1])
+    b.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+    for f in list(p.bm.faces)[-(4 * n + 2):]:
+        f.smooth = False
+
+
+def arched(y0, y1, z0, spring, n=14):
+    """The outline of a window with a round top."""
+    cy, r = (y0 + y1) / 2, (y1 - y0) / 2
+    return [(y1, z0)] + [(cy + r * cos(pi * k / n), spring + r * sin(pi * k / n)) for k in range(n + 1)] + [(y0, z0)]
+
+
+def fluted(p, cx, cy, z0, z1, r, flutes=12, top=0.88):
+    b = bmesh.new()
+    n, rows = flutes * 4, []
+    for t in (0.0, 0.35, 0.7, 1.0):
+        rr = r * (1 - (1 - top) * t * t)
+        rows.append([b.verts.new((cx + rr * (1 - (0.1 if k % 4 in (1, 2) else 0)) * cos(2 * pi * k / n), cy + rr * (1 - (0.1 if k % 4 in (1, 2) else 0)) * sin(2 * pi * k / n), z0 + (z1 - z0) * t)) for k in range(n)])
+    for q0, q1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((q0[k], q0[j], q1[j], q1[k]))
+    b.faces.new(rows[-1])
+    p._take(b, C)
+    for f in list(p.bm.faces)[-(3 * n + 1):]:
+        f.smooth = False
+
+
+def column_foot(p, cx, cy, r):
+    e = r * 1.42
+    p.box(cx - e, cy - e, 0, cx + e, cy + e, 0.35, C, bevel=0.05)
+    p.lathe(cx, cy, [(0, 0.35), (r * 1.3, 0.35), (r * 1.36, 0.5), (r * 1.3, 0.66), (r * 1.08, 0.74), (r * 1.14, 0.9), (r, 1.0), (0, 1.0)], C, n=24)
+
+
+def column_head(p, cx, cy, r, z):
+    p.lathe(cx, cy, [(0, z), (r * 0.9, z), (r * 1.02, z + 0.12), (r * 0.95, z + 0.24), (r * 1.3, z + 0.6), (0, z + 0.6)], C, n=24)
+    for s in (-1, 1):  # two scrolls on each side
+        for t in (-1, 1):
+            spun(p, (cx + s * r * 1.1 - 0.16, cy + t * r * 1.1, z + 0.5), (1, 0, 0), [(0, 0), (r * 0.36, 0), (r * 0.36, 0.32), (0, 0.32)], n=14)
+    e = r * 1.45
+    p.box(cx - e, cy - e, z + 0.66, cx + e, cy + e, z + 0.95, C, bevel=0.05)
+
+
+# ---- marble column
+
+@piece("arch", "archcolumnShaft")
+def _(p):
+    fluted(p, 2.0, 2.0, 0.95, 8.1, 0.95)
+
+
+@piece("arch", "archcolumnTrim")
+def _(p):
+    column_foot(p, 2.0, 2.0, 0.95)
+    column_head(p, 2.0, 2.0, 0.95, 8.05)
+
+
+# ---- broken column with ivy and a lost piece on the floor
+
+@piece("arch", "archruinStone")
+def _(p):
+    column_foot(p, 1.7, 1.8, 0.85)
+    fluted(p, 1.7, 1.8, 0.95, 4.0, 0.85, top=0.95)
+    for x, y, z, r in ((1.35, 1.6, 4.1, 0.42), (2.0, 2.1, 4.05, 0.36), (1.75, 1.35, 4.0, 0.3)):  # the broken edge
+        p.box(x - r, y - r, z - 0.5, x + r, y + r, z + 0.3, C, bevel=0.1, rot=("Y", 18))
+    p.box(2.7, 2.85, 0.0, 3.55, 3.6, 0.6, C, bevel=0.12, rot=("Z", 24))
+    p.box(3.0, 1.0, 0.0, 3.5, 1.45, 0.36, C, bevel=0.1, rot=("Z", -18))
+
+
+@piece("arch", "archruinIvy")
+def _(p):
+    rnd = random.Random(12)
+    for k in range(46):
+        t = k / 45
+        a = 0.4 + t * 5.2
+        r = 0.92
+        at = (1.7 + r * cos(a), 1.8 + r * sin(a), 0.9 + 3.3 * t)
+        leaf(p, at, (cos(a) + rnd.uniform(-0.6, 0.6), sin(a) + rnd.uniform(-0.6, 0.6), rnd.uniform(-0.3, 0.7)), 0.62, 0.46, bend=0.25)
+
+
+# ---- a round white archway (two tiles wide, you walk through it)
+
+@piece("arch", "archwayWall")
+def _(p):
+    # the wall around the opening: two sides and a top cut to the arch
+    for y0, y1 in ((0.15, 1.0), (7.0, 7.85)):
+        p.box(1.45, y0, 0.0, 2.55, y1, 5.4, C, bevel=0.04)
+    n = 18
+    pts = [(7.85, 5.35)] + [(7.85, 9.3), (0.15, 9.3), (0.15, 5.35)] + [(4 - 3 * cos(pi * k / n), 5.35 + 3 * sin(pi * k / n)) for k in range(n + 1)]
+    slab(p, pts, 1.45, 2.55)
+
+
+@piece("arch", "archwayTrim")
+def _(p):
+    for s0, s1 in ((1.28, 1.5), (2.5, 2.72)):
+        arc_band(p, s0, s1, 4.0, 5.35, 2.95, 3.4)
+        for y0, y1 in ((0.6, 1.05), (6.95, 7.4)):
+            p.box(s0, y0, 0.0, s1, y1, 5.4, C, bevel=0.03)
+        p.box(s0 - 0.04, 3.7, 8.05, s1 + 0.04, 4.3, 9.05, C, bevel=0.06)
+    for y0, y1 in ((0.0, 1.12), (6.88, 8.0)):
+        p.box(1.2, y0, 0.0, 2.8, y1, 0.55, C, bevel=0.06)
+    p.box(1.15, 0.0, 9.2, 2.85, 8.0, 9.5, C, bevel=0.08)
+    p.box(1.3, 0.08, 9.0, 2.7, 7.92, 9.25, C, bevel=0.06)
+
+
+# ---- a brick archway with lanterns
+
+@piece("arch", "archbrickMortar")
+def _(p):
+    for y0, y1 in ((0.2, 1.0), (7.0, 7.8)):
+        p.box(1.35, y0, 0.0, 2.65, y1, 5.2, C, bevel=0.02)
+    arc_band(p, 1.35, 2.65, 4.0, 5.1, 3.02, 3.75, n=24)
+
+
+@piece("arch", "archbrickBricks")
+def _(p):
+    for y0, y1 in ((0.12, 1.08), (6.92, 7.88)):
+        for k in range(10):
+            z = 0.06 + k * 0.52
+            if k % 2:
+                p.box(1.25, y0, z, 2.75, y1, z + 0.44, C, bevel=0.05, seg=1)
+            else:
+                p.box(1.25, y0, z, 1.96, y1, z + 0.44, C, bevel=0.05, seg=1)
+                p.box(2.04, y0, z, 2.75, y1, z + 0.44, C, bevel=0.05, seg=1)
+    for k in range(19):  # wedge stones round the top
+        a0, a1 = pi * k / 19, pi * (k + 1) / 19
+        arc_band(p, 1.2 if k == 9 else 1.28, 2.8 if k == 9 else 2.72, 4.0, 5.15, 2.94, 4.1 if k == 9 else 3.86, a0, a1, n=2, gap=0.012)
+
+
+@piece("arch", "archbrickIron")
+def _(p):
+    for y in (0.6, 7.4):
+        p.tube([(2.7, y, 4.6), (3.15, y, 4.75), (3.3, y, 4.55)], 0.05, C, n=6)
+        p.box(3.08, y - 0.22, 4.4, 3.52, y + 0.22, 4.5, C, bevel=0.02)
+        p.box(3.08, y - 0.22, 3.65, 3.52, y + 0.22, 3.75, C, bevel=0.02)
+        posts(p, [(3.3 + sx * 0.19, y + sy * 0.19) for sx in (-1, 1) for sy in (-1, 1)], 3.7, 4.45, w=0.06, bevel=0.01)
+
+
+@piece("arch", "archbrickGlow")
+def _(p):
+    for y in (0.6, 7.4):
+        p.box(3.16, y - 0.14, 3.75, 3.44, y + 0.14, 4.38, C, bevel=0.05)
+
+
+# ---- half wall with panels (two tiles)
+
+@piece("arch", "archhalfWall")
+def _(p):
+    p.box(1.6, 0.0, 0.0, 2.4, 8.0, 3.6, C, bevel=0.02)
+    for x0, x1 in ((1.48, 1.62), (2.38, 2.52)):  # raised frames
+        for c in (1.4, 4.0, 6.6):
+            y0, y1, z0, z1 = c - 1.02, c + 1.02, 0.95, 3.05
+            p.box(x0, y0, z0, x1, y1, z0 + 0.16, C, bevel=0.03)
+            p.box(x0, y0, z1 - 0.16, x1, y1, z1, C, bevel=0.03)
+            p.box(x0, y0, z0, x1, y0 + 0.16, z1, C, bevel=0.03)
+            p.box(x0, y1 - 0.16, z0, x1, y1, z1, C, bevel=0.03)
+
+
+@piece("arch", "archhalfCap")
+def _(p):
+    p.box(1.2, 0.0, 3.55, 2.8, 8.0, 3.9, C, bevel=0.08)
+    p.box(1.42, 0.0, 0.0, 2.58, 8.0, 0.5, C, bevel=0.05)
+
+
+# ---- stone balustrade (two tiles)
+
+@piece("arch", "archrailStone")
+def _(p):
+    p.box(1.5, 0.0, 0.0, 2.5, 8.0, 0.4, C, bevel=0.06)
+    p.box(1.45, 0.0, 3.2, 2.55, 8.0, 3.55, C, bevel=0.09)
+    for y in (0.45, 7.55):
+        p.box(1.55, y - 0.45, 0.3, 2.45, y + 0.45, 3.3, C, bevel=0.05)
+    for k in range(7):
+        y = 1.45 + k * 0.85
+        p.lathe(2.0, y, [(0, 0.4), (0.27, 0.4), (0.27, 0.55), (0.15, 0.68), (0.3, 1.25), (0.3, 1.5), (0.13, 2.3), (0.13, 2.5), (0.24, 2.65), (0.24, 3.2), (0, 3.2)], C, n=12)
+
+
+@piece("arch", "archrailBalls")
+def _(p):
+    for y in (0.45, 7.55):
+        p.lathe(2.0, y, [(0, 3.55), (0.3, 3.55), (0.18, 3.72), (0, 3.72)], C, n=16)
+        ball(p, 2.0, y, 4.1, 0.42, nu=16, nv=10)
+
+
+# ---- glass wall (two tiles)
+
+@piece("arch", "archglassFrame")
+def _(p):
+    for y in (0.0, 2.6, 5.2, 7.78):
+        p.box(1.85, y, 0.0, 2.15, y + 0.22, 8.6, C, bevel=0.03)
+    for z in (0.0, 2.9, 8.4):
+        p.box(1.85, 0.0, z, 2.15, 8.0, z + 0.22, C, bevel=0.03)
+
+
+@piece("arch", "archglassPane")
+def _(p):
+    p.box(1.96, 0.2, 0.2, 2.04, 7.8, 8.4, C, bevel=0.0)
+
+
+# ---- tall arched window with evening light behind it (two tiles)
+
+@piece("arch", "archwindowWall")
+def _(p):
+    n = 16
+    y0, y1, z0, spring = 1.3, 6.7, 1.9, 6.0
+    r, cy = (y1 - y0) / 2, 4.0
+    p.box(0.1, 0.0, 0.0, 1.0, 8.0, z0, C, bevel=0.02)
+    p.box(0.1, 0.0, z0 - 0.05, 1.0, y0, spring, C, bevel=0.02)
+    p.box(0.1, y1, z0 - 0.05, 1.0, 8.0, spring, C, bevel=0.02)
+    slab(p, [(8.0, spring - 0.05), (8.0, 9.4), (0.0, 9.4), (0.0, spring - 0.05)] + [(cy - r * cos(pi * k / n), spring - 0.05 + r * sin(pi * k / n)) for k in range(n + 1)], 0.1, 1.0)
+
+
+@piece("arch", "archwindowTrim")
+def _(p):
+    arc_band(p, 0.95, 1.18, 4.0, 6.0, 2.62, 3.05)
+    for a, b in ((0.95, 1.38), (6.62, 7.05)):
+        p.box(0.95, a, 1.9, 1.18, b, 6.05, C, bevel=0.03)
+    p.box(0.9, 0.7, 1.55, 1.75, 7.3, 1.95, C, bevel=0.07)  # the sill
+    p.box(0.95, 0.0, 0.0, 1.12, 8.0, 0.55, C, bevel=0.04)
+    p.box(0.0, 0.0, 9.3, 1.3, 8.0, 9.6, C, bevel=0.07)
+    # the bars
+    for y in (2.65, 3.95, 5.25):
+        top = 6.0 + (max(0, 2.7 ** 2 - (y + 0.05 - 4) ** 2)) ** 0.5
+        p.box(0.6, y, 1.9, 0.8, y + 0.12, top, C, bevel=0.02)
+    for z in (3.3, 4.7, 6.0):
+        p.box(0.6, 1.3, z, 0.8, 6.7, z + 0.12, C, bevel=0.02)
+
+
+@piece("arch", "archwindowSky")
+def _(p):
+    slab(p, arched(1.25, 6.75, 1.85, 6.0), 0.5, 0.62)
+
+
+@piece("arch", "archwindowPot")
+def _(p):
+    for y in (2.2, 5.8):
+        p.lathe(1.42, y, [(0, 1.95), (0.2, 1.95), (0.28, 2.4), (0.33, 2.4), (0.33, 2.52), (0, 2.52)], C, n=14)
+
+
+@piece("arch", "archwindowLeaf")
+def _(p):
+    rnd = random.Random(2)
+    for y in (2.2, 5.8):
+        for k in range(16):
+            a = rnd.uniform(0, 2 * pi)
+            leaf(p, (1.42, y, 2.5), (cos(a) * 0.6, sin(a) * 0.6, rnd.uniform(0.5, 1.3)), rnd.uniform(0.6, 0.95), 0.28, bend=0.3)
+
+
+# ---- stained glass, a sun over water (two tiles)
+
+@piece("arch", "archstainStone")
+def _(p):
+    arc_band(p, 1.5, 2.5, 4.0, 6.0, 2.75, 3.45)
+    for a, b in ((0.55, 1.25), (6.75, 7.45)):
+        p.box(1.5, a, 0.0, 2.5, b, 6.05, C, bevel=0.05)
+    p.box(1.3, 0.3, 0.0, 2.7, 7.7, 1.0, C, bevel=0.08)
+    p.box(1.4, 3.6, 8.65, 2.6, 4.4, 9.75, C, bevel=0.1)
+
+
+SUN = (4.0, 5.4)
+
+
+def clipped_ray(a0, a1, r0):
+    """A slice between two angles, cut by the window's outline."""
+    def far(a):
+        d = (cos(a), sin(a))
+        t = 0.0
+        while t < 9:
+            y, z = SUN[0] + d[0] * t, SUN[1] + d[1] * t
+            if z < 3.6 or abs(y - 4) > 2.78 or (z > 6 and (y - 4) ** 2 + (z - 6) ** 2 > 2.78 ** 2):
+                break
+            t += 0.03
+        return (SUN[0] + d[0] * t, SUN[1] + d[1] * t)
+    n = 5
+    inner = [(SUN[0] + r0 * cos(a0 + (a1 - a0) * k / n), SUN[1] + r0 * sin(a0 + (a1 - a0) * k / n)) for k in range(n + 1)]
+    outer = [far(a0 + (a1 - a0) * k / n) for k in range(n + 1)]
+    return inner[::-1] + outer
+
+
+def rays(p, odd):
+    lo, hi = -0.58, pi + 0.58
+    n = 13
+    for k in range(n):
+        if k % 2 == odd:
+            g = 0.02
+            slab(p, clipped_ray(lo + (hi - lo) * k / n + g, lo + (hi - lo) * (k + 1) / n - g, 1.15), 1.92, 2.08)
+
+
+@piece("arch", "archstainSun")
+def _(p):
+    slab(p, [(SUN[0] + 1.05 * cos(2 * pi * k / 26), SUN[1] + 1.05 * sin(2 * pi * k / 26)) for k in range(26)], 1.9, 2.1)
+
+
+@piece("arch", "archstainRayA")
+def _(p):
+    rays(p, 0)
+
+
+@piece("arch", "archstainRayB")
+def _(p):
+    rays(p, 1)
+    slab(p, arched(1.25, 6.75, 2.5, 6.0), 1.97, 2.03)  # one warm pane behind it all
+
+
+def waves(p, row):
+    z0 = 1.0 + row * 0.88
+    n = 24
+    def line(z, ph):
+        return [(1.25 + 5.5 * k / n, z + 0.16 * sin(2 * pi * 2.5 * k / n + ph)) for k in range(n + 1)]
+    low = [(1.25, 1.0), (6.75, 1.0)][::1] if row == 0 else None
+    top = line(z0 + 0.82, row * 1.9)
+    bottom = [(6.75, 1.0), (1.25, 1.0)] if row == 0 else line(z0 + 0.0, (row - 1) * 1.9)[::-1]
+    slab(p, top + bottom, 1.92, 2.08)
+
+
+@piece("arch", "archstainWaveA")
+def _(p):
+    waves(p, 0)
+    waves(p, 2)
+
+
+@piece("arch", "archstainWaveB")
+def _(p):
+    waves(p, 1)
+
+
+# ---- grand fireplace (two tiles)
+
+@piece("arch", "archfireStone")
+def _(p):
+    for y0, y1 in ((0.35, 2.0), (6.0, 7.65)):
+        p.box(0.0, y0, 0.3, 2.2, y1, 4.6, C, bevel=0.06)
+        p.box(2.1, y0 + 0.3, 0.9, 2.36, y1 - 0.3, 3.9, C, bevel=0.08)
+    p.box(0.0, 0.35, 4.0, 2.2, 7.65, 4.6, C, bevel=0.06)
+    p.box(0.0, 0.0, 4.55, 2.75, 8.0, 5.0, C, bevel=0.1)
+    p.box(0.0, 0.1, 0.0, 3.4, 7.9, 0.32, C, bevel=0.06)
+    p.box(0.0, 1.5, 4.95, 1.3, 6.5, 9.2, C, bevel=0.05)
+    p.box(0.0, 1.25, 9.1, 1.6, 6.75, 9.5, C, bevel=0.08)
+    ball(p, 2.25, 4.0, 4.3, 0.4, squash=0.8)
+
+
+@piece("arch", "archfireDark")
+def _(p):
+    p.box(0.05, 1.95, 0.3, 0.35, 6.05, 4.05, C, bevel=0.0)
+    for y in (2.9, 5.1):  # fire dogs
+        p.tube([(2.15, y, 0.32), (2.15, y, 1.3)], 0.07, C, n=6)
+        ball(p, 2.15, y, 1.4, 0.14, nu=8, nv=6)
+        p.tube([(0.7, y, 0.62), (2.15, y, 0.62)], 0.06, C, n=6)
+
+
+@piece("arch", "archfireLogs")
+def _(p):
+    for a, b in (((1.0, 2.6, 0.85), (1.0, 5.4, 0.85)), ((1.65, 2.7, 0.85), (1.65, 5.3, 0.85)), ((1.1, 3.0, 1.3), (1.6, 5.0, 1.35))):
+        p.tube([a, b], 0.24, C, n=10)
+
+
+@piece("arch", "archfireFlameA")
+def _(p):
+    for y, h, r in ((3.2, 1.5, 0.36), (4.0, 2.3, 0.48), (4.75, 1.6, 0.38)):
+        p.lathe(1.35, y, [(0, 1.0), (r, 1.25), (r * 1.05, 1.2 + h * 0.25), (r * 0.55, 1.2 + h * 0.65), (0, 1.2 + h)], C, n=12)
+
+
+@piece("arch", "archfireFlameB")
+def _(p):
+    for y, h, r in ((3.55, 1.0, 0.28), (4.35, 1.25, 0.32), (4.0, 1.1, 0.34)):
+        p.lathe(1.72, y, [(0, 1.0), (r, 1.2), (r, 1.2 + h * 0.3), (r * 0.5, 1.2 + h * 0.65), (0, 1.2 + h)], C, n=12)
+
+
+@piece("arch", "archfireFrame")
+def _(p):
+    p.box(1.3, 2.4, 5.6, 1.48, 5.6, 8.5, C, bevel=0.05)
+    for y in (0.85, 7.15):  # candlesticks on the shelf
+        p.lathe(1.5, y, [(0, 5.0), (0.3, 5.0), (0.3, 5.08), (0.08, 5.2), (0.08, 5.8), (0.2, 5.9), (0.2, 5.98), (0, 5.98)], C, n=14)
+
+
+@piece("arch", "archfirePicture")
+def _(p):
+    p.box(1.46, 2.65, 5.85, 1.53, 5.35, 8.25, C, bevel=0.0)
+
+
+@piece("arch", "archfireHills")
+def _(p):
+    n = 12
+    slab(p, [(2.65 + 2.7 * k / n, 6.75 + 0.45 * sin(1.2 + 4.4 * k / n)) for k in range(n + 1)] + [(5.35, 5.85), (2.65, 5.85)], 1.5, 1.57)
+
+
+@piece("arch", "archfireCandle")
+def _(p):
+    for y in (0.85, 7.15):
+        p.lathe(1.5, y, [(0, 5.98), (0.11, 5.98), (0.11, 6.7), (0, 6.7)], C, n=10)
+
+
+# ---- winding stair (two by two tiles)
+
+STEPS = 15
+
+
+def stair_angle(k):
+    return -0.35 + 1.62 * pi * k / STEPS
+
+
+@piece("arch", "archstairSteps")
+def _(p):
+    for k in range(STEPS):
+        a0, a1 = stair_angle(k), stair_angle(k + 1) + 0.05
+        z = 0.35 + k * 0.62
+        b = bmesh.new()
+        pts = [(0.4, a0), (3.45, a0), (3.45, (a0 + a1) / 2), (3.45, a1), (0.4, a1)]
+        lo = [b.verts.new((4 + r * cos(a), 4 + r * sin(a), z)) for r, a in pts]
+        hi = [b.verts.new((4 + r * cos(a), 4 + r * sin(a), z + 0.22)) for r, a in pts]
+        b.faces.new(hi)
+        b.faces.new(lo[::-1])
+        for i in range(5):
+            j = (i + 1) % 5
+            b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+        p._take(b, C)
+        for f in list(p.bm.faces)[-7:]:
+            f.smooth = False
+
+
+@piece("arch", "archstairIron")
+def _(p):
+    p.lathe(4, 4, [(0, 0), (0.9, 0), (0.95, 0.1), (0.85, 0.28), (0.42, 0.4), (0.42, 10.9), (0.55, 11.0), (0.55, 11.15), (0.3, 11.3), (0, 11.35)], C, n=18)
+    ball(p, 4, 4, 11.6, 0.4, nu=14, nv=8)
+    rail = []
+    for k in range(STEPS):
+        a = (stair_angle(k) + stair_angle(k + 1)) / 2
+        x, y, z = 4 + 3.3 * cos(a), 4 + 3.3 * sin(a), 0.5 + k * 0.62
+        p.tube([(x, y, z), (x, y, z + 2.5)], 0.055, C, n=6)
+        rail.append((x, y, z + 2.5))
+    p.tube([(rail[0][0] + 0.1, rail[0][1] - 0.5, rail[0][2] - 0.25)] + rail, 0.11, C, n=8)
+
+
+# ---- round stage with a step (two by two tiles)
+
+@piece("arch", "archstageBody")
+def _(p):
+    p.lathe(4, 4, [(0, 0), (3.9, 0), (3.9, 0.55), (3.6, 0.6), (3.6, 1.1), (0, 1.1)], C, n=44)
+
+
+@piece("arch", "archstageTop")
+def _(p):
+    p.lathe(4, 4, [(0, 1.1), (3.72, 1.1), (3.78, 1.18), (3.72, 1.28), (0, 1.28)], C, n=44)
+
+
+@piece("arch", "archstageLights")
+def _(p):
+    for k in range(20):
+        a = 2 * pi * k / 20
+        ball(p, 4 + 3.64 * cos(a), 4 + 3.64 * sin(a), 0.84, 0.12, nu=8, nv=6)
+
+
+# ---- flower arch (two tiles wide, you walk through it)
+
+@piece("arch", "archflowerFrame")
+def _(p):
+    for x in (1.35, 2.65):
+        pts = [(x, 0.55, 0.0), (x, 0.55, 4.6)] + [(x, 4 - 3.45 * cos(pi * k / 14), 4.9 + 3.45 * sin(pi * k / 14)) for k in range(15)] + [(x, 7.45, 4.6), (x, 7.45, 0.0)]
+        p.tube(pts, 0.09, C, n=7)
+    for y in (0.55, 7.45):
+        for z in (0.6, 1.7, 2.8, 3.9):
+            p.tube([(1.35, y, z), (2.65, y, z)], 0.06, C, n=5)
+
+
+def along_arch(t):
+    """A point on the flower arch, t from 0 to 1."""
+    if t < 0.28:
+        return 0.55, 4.9 * t / 0.28
+    if t > 0.72:
+        return 7.45, 4.9 * (1 - t) / 0.28
+    a = pi * (t - 0.28) / 0.44
+    return 4 - 3.45 * cos(a), 4.9 + 3.45 * sin(a)
+
+
+@piece("arch", "archflowerLeaf")
+def _(p):
+    rnd = random.Random(21)
+    for k in range(230):
+        y, z = along_arch(rnd.random())
+        d = (rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.7, 0.9))
+        x = rnd.uniform(1.3, 2.7)
+        leaf(p, (x, y + rnd.uniform(-0.15, 0.15), z), d, 0.75, 0.5, bend=0.25)
+
+
+def blossoms(p, seed, n, r):
+    rnd = random.Random(seed)
+    for k in range(n):
+        y, z = along_arch(0.04 + 0.92 * (k + rnd.random()) / n)
+        x = rnd.choice((1.15, 2.0, 2.85)) + rnd.uniform(-0.15, 0.15)
+        nrm = Vector((x - 2.0, (y - 4) * 0.25, 0.3 if z > 5 else 0.0)).normalized()
+        at = Vector((x, y, z)) + nrm * 0.22
+        up = nrm.orthogonal().normalized()
+        side = nrm.cross(up)
+        for j in range(5):
+            a = 2 * pi * j / 5
+            q = at + (up * cos(a) + side * sin(a)) * r * 0.8
+            ball(p, q.x, q.y, q.z, r * 0.62, squash=0.8, nu=6, nv=4)
+
+
+@piece("arch", "archflowerPink")
+def _(p):
+    blossoms(p, 5, 20, 0.32)
+
+
+@piece("arch", "archflowerWhite")
+def _(p):
+    blossoms(p, 6, 17, 0.26)
+
+
+# ---- wall niche with a bust
+
+@piece("arch", "archnicheWall")
+def _(p):
+    p.box(0.1, 0.3, 0.0, 1.5, 3.7, 3.2, C, bevel=0.04)
+    p.box(0.1, 0.3, 3.1, 1.5, 0.75, 6.4, C, bevel=0.03)
+    p.box(0.1, 3.25, 3.1, 1.5, 3.7, 6.4, C, bevel=0.03)
+    n = 12
+    slab(p, [(3.7, 6.35), (3.7, 8.1), (0.3, 8.1), (0.3, 6.35)] + [(2 - 1.27 * cos(pi * k / n), 6.35 + 1.27 * sin(pi * k / n)) for k in range(n + 1)], 0.1, 1.5)
+
+
+@piece("arch", "archnicheTrim")
+def _(p):
+    p.box(0.1, 0.1, 3.0, 2.2, 3.9, 3.3, C, bevel=0.07)
+    p.box(0.1, 0.15, 0.0, 1.75, 3.85, 0.5, C, bevel=0.05)
+    p.box(0.05, 0.1, 8.0, 1.8, 3.9, 8.3, C, bevel=0.07)
+    arc_band(p, 1.45, 1.66, 2.0, 6.35, 1.2, 1.5, n=14)
+
+
+@piece("arch", "archnicheBack")
+def _(p):
+    p.box(0.15, 0.7, 3.2, 0.5, 3.3, 7.65, C, bevel=0.0)
+
+
+@piece("arch", "archnicheBust")
+def _(p):
+    x, y = 1.15, 2.0
+    p.lathe(x, y, [(0, 3.3), (0.42, 3.3), (0.42, 3.45), (0.22, 3.6), (0.22, 3.95), (0, 3.95)], C, n=16)
+    p.puff(x - 0.42, y - 0.85, 3.85, x + 0.42, y + 0.85, 5.0, C, e=0.8)
+    p.lathe(x, y, [(0, 4.7), (0.26, 4.7), (0.22, 5.3), (0, 5.3)], C, n=12)
+    p.puff(x - 0.42, y - 0.36, 5.1, x + 0.42, y + 0.36, 6.15, C, e=0.95)
+    for k in range(10):  # curls
+        a = 2 * pi * k / 10
+        ball(p, x - 0.05 + 0.32 * cos(a), y + 0.32 * sin(a), 5.95, 0.2, nu=8, nv=6)
+    ball(p, x - 0.05, y, 6.15, 0.28, nu=10, nv=6)
+    ball(p, x + 0.42, y, 5.55, 0.09, nu=8, nv=6)
+
+
+# ---- one rug for the rooftop fire (four by four tiles)
+
+@piece("arch", "rbigrugBase")
+def _(p):
+    p.box(0.4, 0.3, 0.0, 15.6, 15.7, 0.12, C, bevel=0.03)
+
+
+@piece("arch", "rbigrugStripes")
+def _(p):
+    for k in range(10):
+        y = 0.9 + k * 1.5
+        p.box(0.4, y, 0.1, 15.6, y + 0.62, 0.15, C, bevel=0.0)
+    for k in range(40):
+        y = 0.42 + k * 0.385
+        for x in (0.1, 15.6):
+            p.box(x, y, 0.0, x + 0.3, y + 0.16, 0.06, C, bevel=0.0)

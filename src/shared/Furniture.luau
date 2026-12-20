@@ -2728,6 +2728,44 @@ do
 	}, sofaSeat(8, 0.1))
 end
 
+-- Architecture (tools/blender/more_sets.py): pieces that shape a room.
+do
+	local STONE, WHITE, GOLD, OAK, BRICK, IRON, FLAME = 0xf0e8da, 0xfffaf0, 0xd9b25a, 0x8a5232, 0xb0553c, 0x2a2a30, 0xe89a30
+	local THROUGH = { walkable = true } -- you walk through it
+	styled("archcolumn", "Marble Column", "decor", 1, 1, 46, 1, { { "archcolumnShaft", STONE, "SmoothPlastic" }, { "archcolumnTrim", WHITE, "SmoothPlastic" } })
+	styled("archruin", "Old Column", "decor", 1, 1, 22, 0, { { "archruinStone", 0xd8cfbc, "SmoothPlastic" }, { "archruinIvy", 0x4f8a4a, "SmoothPlastic" } })
+	styled("archway", "White Archway", "decor", 1, 2, 48, 1, { { "archwayWall", 0xf0d9c0, "SmoothPlastic" }, { "archwayTrim", WHITE, "SmoothPlastic" } }, THROUGH)
+	styled("archbrick", "Brick Archway", "decor", 1, 2, 46, 2, {
+		{ "archbrickMortar", 0xd8ccb8, "SmoothPlastic" }, { "archbrickBricks", BRICK, "SmoothPlastic" }, { "archbrickIron", IRON, "SmoothPlastic" }, { "archbrickGlow", FLAME, "Neon" },
+	}, THROUGH)
+	styled("archflower", "Flower Arch", "decor", 1, 2, 43, 3, {
+		{ "archflowerFrame", WHITE, "SmoothPlastic" }, { "archflowerLeaf", 0x5a9a4f, "SmoothPlastic" }, { "archflowerPink", 0xf07aa8, "SmoothPlastic" }, { "archflowerWhite", 0xfff4f0, "SmoothPlastic" },
+	}, THROUGH)
+	styled("archhalf", "Half Wall", "decor", 1, 2, 19, 1, { { "archhalfWall", 0x3f7a78, "SmoothPlastic" }, { "archhalfCap", WHITE, "SmoothPlastic" } }, { top = 19.5 })
+	styled("archrail", "Stone Railing", "decor", 1, 2, 22, 1, { { "archrailStone", STONE, "SmoothPlastic" }, { "archrailBalls", GOLD, "Metal" } })
+	styled("archglass", "Glass Wall", "decor", 1, 2, 43, 1, { { "archglassFrame", IRON, "SmoothPlastic" }, { "archglassPane", 0xbfe3ee, "Glass", "clear" } })
+	styled("archwindow", "Sunset Window", "decor", 1, 2, 48, 1, {
+		{ "archwindowWall", 0xe8d4b8, "SmoothPlastic" }, { "archwindowTrim", WHITE, "SmoothPlastic" }, { "archwindowSky", 0xff9a5e, "SmoothPlastic" },
+		{ "archwindowPot", BRICK, "SmoothPlastic" }, { "archwindowLeaf", 0x4f8a4a, "SmoothPlastic" },
+	})
+	styled("archstain", "Stained Glass", "decor", 1, 2, 48, 1, {
+		{ "archstainStone", 0xb8b2a8, "SmoothPlastic" }, { "archstainSun", 0xd9a830, "Neon" }, { "archstainRayA", 0xc85030, "Neon" }, { "archstainRayB", 0xd88040, "Neon" },
+		{ "archstainWaveA", 0x2468a8, "Neon" }, { "archstainWaveB", 0x3a98a8, "Neon" },
+	})
+	styled("archfire", "Grand Fireplace", "decor", 1, 2, 48, 1, {
+		{ "archfireStone", STONE, "SmoothPlastic" }, { "archfireDark", IRON, "SmoothPlastic" }, { "archfireLogs", OAK, "Wood" },
+		{ "archfireFlameA", 0xe8702a, "Neon", "on twinkle" }, { "archfireFlameB", 0xe8b040, "Neon", "on twinkle" },
+		{ "archfireFrame", GOLD, "Metal" }, { "archfirePicture", 0x9ad0e8, "SmoothPlastic" }, { "archfireHills", 0x5a9a5a, "SmoothPlastic" }, { "archfireCandle", WHITE, "SmoothPlastic" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("archstair", "Winding Stair", "decor", 2, 2, 60, 1, { { "archstairSteps", OAK, "Wood" }, { "archstairIron", IRON, "SmoothPlastic" } })
+	styled("archstage", "Round Stage", "decor", 2, 2, 6, 1, {
+		{ "archstageBody", 0x7a3040, "SmoothPlastic" }, { "archstageTop", 0xb98a5a, "Wood" }, { "archstageLights", 0xe8b860, "Neon", "twinkle" },
+	}, { walkable = true, top = 6.4 })
+	styled("archniche", "Statue Niche", "decor", 1, 1, 41, 1, {
+		{ "archnicheWall", 0xd9c4a4, "SmoothPlastic" }, { "archnicheTrim", WHITE, "SmoothPlastic" }, { "archnicheBack", 0x8a6a5a, "SmoothPlastic" }, { "archnicheBust", WHITE, "SmoothPlastic" },
+	})
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.
@@ -3140,6 +3178,7 @@ do
 		{ "cSnackCorn", 0xffefb8, "SmoothPlastic" }, { "cSnackSign", 0xfff8ec, "Neon" }, { "cSnackTubs", RED, "SmoothPlastic" }, { "cSnackTubCorn", 0xffefb8, "SmoothPlastic" },
 	}, { use = "serve", useLabel = "Get popcorn" })
 	-- The rooftop.
+	venue("rbigrug", "Terrace Rug", 4, 4, { { "rbigrugBase", 0xf0e8da, "Fabric" }, { "rbigrugStripes", 0x2f7f8a, "Fabric" } }, { walkable = true, top = 1 })
 	venue("rfire", "Fire Bowl", 2, 2, {
 		{ "rFireBowl", 0x6a6a76, "SmoothPlastic" }, { "rFireStones", 0x2e2c34, "SmoothPlastic" }, { "rFireRed", 0xff6a2a, "Neon", "sway" }, { "rFireGold", 0xffd04a, "Neon", "sway" },
 	})
