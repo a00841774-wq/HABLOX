@@ -2796,6 +2796,37 @@ do
 	}, { toggle = true, use = "toggle", useLabel = "Light" })
 end
 
+-- Game Room (tools/blender/more_sets.py): buttons, pixels and bright plastic.
+do
+	local INK, GRAPE, AQUA, SUN, RED, LIME, PAPER, SKY = 0x2a2440, 0x6a3fc0, 0x2fc0c8, 0xffc83a, 0xf0405a, 0x50d060, 0xf4f0ff, 0x3a8af0
+	local P = "SmoothPlastic"
+	styled("playstool", "Button Stool", "seats", 1, 1, 15, 2, { { "playstoolBase", INK, P }, { "playstoolButton", RED, P }, { "playstoolRing", 0xd8a020, "Neon" } }, sofaSeat(14, 0.1))
+	styled("playbag", "Bean Bag", "seats", 1, 1, 21, 1, { { "playbagBody", 0xff8a3a, "Fabric" }, { "playbagPatch", PAPER, "Fabric" } }, sofaSeat(10, 0.5))
+	styled("playbench", "Controller Bench", "seats", 1, 2, 12, 1, {
+		{ "playbenchBody", PAPER, P }, { "playbenchDark", INK, P }, { "playbenchRed", RED, P }, { "playbenchBlue", SKY, P }, { "playbenchYellow", SUN, P }, { "playbenchGreen", LIME, P },
+	}, sofaSeat(12, 0.1))
+	styled("playtable", "Snake Table", "tables", 1, 1, 18, 2, { { "playtableFrame", INK, P }, { "playtableGlow", 0x28a8b0, "Neon" }, { "playtableSnake", 0x38b048, "Neon" }, { "playtableFood", 0xd03048, "Neon" } }, { top = 18.8 })
+	styled("playclaw", "Claw Machine", "fun", 1, 1, 43, 1, {
+		{ "playclawBody", 0xf05a9a, P }, { "playclawTrim", SUN, P }, { "playclawSign", 0xfff0f6, "Neon", "twinkle" }, { "playclawStick", RED, P }, { "playclawGlass", 0xcfeeff, "Glass", "clear" },
+		{ "playclawArm", 0xb8b8c8, P }, { "playclawToyA", 0x6ac0f0, P }, { "playclawToyB", 0xffa83a, P }, { "playclawToyC", LIME, P },
+	})
+	styled("playhockey", "Air Hockey", "fun", 1, 2, 18, 1, {
+		{ "playhockeyBody", GRAPE, P }, { "playhockeyTop", PAPER, P }, { "playhockeyRail", AQUA, P }, { "playhockeyLines", RED, P }, { "playhockeyRed", RED, P }, { "playhockeyBlue", SKY, P },
+	})
+	styled("playhoop", "Hoop Machine", "fun", 1, 1, 46, 1, {
+		{ "playhoopFrame", 0x3f5fb8, P }, { "playhoopBoard", PAPER, P }, { "playhoopRed", RED, P }, { "playhoopScore", RED, P }, { "playhoopNet", 0xffffff, P }, { "playhoopBall", 0xf08030, P },
+	})
+	styled("playlamp", "Pixel Star Lamp", "lights", 1, 1, 27, 1, { { "playlampStar", 0xd8a020, "Neon", "on" }, { "playlampBase", GRAPE, P }, { "playlampShine", 0xfff6c8, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("playtoken", "Token Machine", "fun", 1, 1, 37, 1, {
+		{ "playtokenBody", 0x2f7fd0, P }, { "playtokenPanel", INK, P }, { "playtokenGold", SUN, P }, { "playtokenStamp", 0x8a5a10, P }, { "playtokenGlow", 0xe8c860, "Neon", "twinkle" },
+	})
+	styled("playracer", "Race Seat", "seats", 1, 1, 27, 2, {
+		{ "playracerShell", INK, P }, { "playracerSeat", RED, P }, { "playracerStripe", PAPER, P }, { "playracerScreen", 0x3890c8, "Neon" }, { "playracerRoad", 0x3a3a4a, P }, { "playracerWheel", SUN, P },
+	}, sofaSeat(9, -0.1))
+	styled("playrug", "Pixel Heart Rug", "decor", 2, 2, 1, 3, { { "playrugBase", INK, "Fabric" }, { "playrugLine", 0xff70b0, "Fabric" }, { "playrugFill", 0xb03070, "Fabric" } }, { walkable = true, top = 1 })
+	styled("playshelf", "Game Shelf", "decor", 1, 2, 38, 1, { { "playshelfFrame", GRAPE, P }, { "playshelfA", RED, P }, { "playshelfB", AQUA, P }, { "playshelfC", SUN, P }, { "playshelfCup", 0xf0c040, P } })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

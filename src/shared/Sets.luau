@@ -22,6 +22,7 @@ Sets.LIST = {
 	{ id = "neon", name = "Neon Night", pieces = { "neonheart", "lavalamp", "glowcube", "neonpalm", "neonsign" } },
 	{ id = "snow", name = "Snow Days", pieces = { "snowman", "pinetree", "giftpile", "sled", "cocoa", "icelantern" } },
 	{ id = "cafe", name = "Cafe Corner", pieces = { "espresso", "pastry", "bistrotable", "bistrochair", "menuboard", "teatrolley" } },
+	{ id = "play", name = "Game Room", pieces = { "playstool", "playbag", "playbench", "playracer", "playtable", "playclaw", "playhockey", "playhoop", "playtoken", "playshelf", "playlamp", "playrug" } },
 	{ id = "games", name = "Game Night", pieces = { "foosball", "popcorn", "pinball", "gameshelf", "snacktable", "puzzlerug" } },
 	{ id = "library", name = "Library Nook", pieces = { "readingchair", "ladder", "globe", "bankerlamp", "writingdesk", "bookstack" } },
 	{ id = "space", name = "Space Station", pieces = { "spacepod", "spacerocket", "spacetable", "spacebot", "spacesuit", "spaceflag", "spacerug" } },

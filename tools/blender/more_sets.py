@@ -1433,3 +1433,466 @@ def _(p):
     spun(p, (2.68, 2.0, 4.1), (1, 0, 0), [(0, 0), (0.26, 0), (0.26, 0.04), (0, 0.04)], n=16)
     for k in range(4):
         p.box(2.62, 1.2 + k * 0.42, 3.05, 2.7, 1.52 + k * 0.42, 3.2, C, bevel=0)
+
+
+# ================================================================= GAME ROOM
+# The arcade's own furniture: buttons, pixels and bright plastic.
+
+def pixels(p, rows, at, size, depth, key, flat=False):
+    """Little cubes from a picture in letters. Standing (facing +X) or flat."""
+    x0, y0, z0 = at
+    for i, row in enumerate(rows):
+        j = 0
+        while j < len(row):
+            if row[j] not in key:
+                j += 1
+                continue
+            e = j
+            while e + 1 < len(row) and row[e + 1] in key:
+                e += 1
+            y1, y2 = y0 + j * size, y0 + (e + 1) * size
+            if flat:
+                p.box(x0 + i * size, y1, z0, x0 + (i + 1) * size, y2, z0 + depth, C, bevel=0)
+            else:
+                z = z0 + (len(rows) - 1 - i) * size
+                p.box(x0, y1, z, x0 + depth, y2, z + size, C, bevel=0)
+            j = e + 1
+
+
+# ---- stool: a giant arcade button
+
+@piece("play", "playstoolBase")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.2, 0.12), (1.05, 0.3), (0.4, 0.5), (0.34, 1.6), (1.15, 1.8), (1.35, 1.95), (1.35, 2.35), (1.2, 2.45), (0, 2.45)], C, n=28)
+
+
+@piece("play", "playstoolButton")
+def _(p):
+    p.lathe(2, 2, [(0, 2.4), (1.08, 2.4), (1.08, 2.7), (0.95, 2.9), (0.5, 3.0), (0, 3.02)], C, n=28)
+
+
+@piece("play", "playstoolRing")
+def _(p):
+    p.lathe(2, 2, [(1.3, 2.02), (1.42, 2.02), (1.42, 2.22), (1.3, 2.22)], C, n=28)
+
+
+# ---- bean bag with a star patch
+
+@piece("play", "playbagBody")
+def _(p):
+    p.puff(0.35, 0.4, 0.0, 3.75, 3.6, 2.5, C, e=0.8, nu=28, nv=14)
+    p.puff(0.25, 0.5, 0.0, 2.5, 3.5, 4.1, C, e=0.8, nu=28, nv=14, rot=("Y", -8))
+
+
+@piece("play", "playbagPatch")
+def _(p):
+    for k in range(6):  # seams
+        a = -1.1 + 2.2 * k / 5
+        p.tube([(2.2 + 1.5 * cos(a) * t, 2 + 1.45 * sin(a) * t, 2.52 - 0.95 * t ** 3) for t in (0.3, 0.6, 0.85, 0.97)], 0.045, C, n=5)
+    ball(p, 1.1, 2.0, 4.12, 0.24, nu=10, nv=6)
+
+
+# ---- bench shaped like a game controller (two tiles)
+
+@piece("play", "playbenchBody")
+def _(p):
+    p.puff(0.6, 0.5, 0.9, 3.5, 7.5, 2.4, C, e=0.4, nu=32, nv=10)
+    for y in (1.35, 6.65):
+        p.puff(0.75, y - 0.95, 0.0, 3.7, y + 0.95, 2.35, C, e=0.65, nu=20, nv=10)
+
+
+@piece("play", "playbenchDark")
+def _(p):
+    p.box(1.75, 1.0, 2.3, 2.25, 2.5, 2.52, C, bevel=0.06)
+    p.box(1.25, 1.5, 2.3, 2.75, 2.0, 2.52, C, bevel=0.06)
+    for y in (3.5, 4.25):
+        p.box(1.85, y, 2.3, 2.1, y + 0.45, 2.48, C, bevel=0.05)
+
+
+def dots(p, spots, r, z0, z1):
+    for x, y in spots:
+        p.lathe(x, y, [(0, z0), (r, z0), (r, z1 - 0.06), (r * 0.8, z1), (0, z1)], C, n=16)
+
+
+@piece("play", "playbenchRed")
+def _(p):
+    dots(p, [(2.55, 6.2)], 0.3, 2.28, 2.55)
+
+
+@piece("play", "playbenchBlue")
+def _(p):
+    dots(p, [(2.0, 5.65)], 0.3, 2.28, 2.55)
+
+
+@piece("play", "playbenchYellow")
+def _(p):
+    dots(p, [(2.0, 6.75)], 0.3, 2.28, 2.55)
+
+
+@piece("play", "playbenchGreen")
+def _(p):
+    dots(p, [(1.45, 6.2)], 0.3, 2.28, 2.55)
+
+
+# ---- round table with a game board under glass
+
+@piece("play", "playtableFrame")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.1, 0), (1.15, 0.12), (1.0, 0.3), (0.35, 0.5), (0.3, 2.9), (0.9, 3.2), (1.6, 3.3), (1.7, 3.4), (1.7, 3.62), (1.6, 3.7), (0, 3.7)], C, n=32)
+
+
+@piece("play", "playtableGlow")
+def _(p):
+    p.lathe(2, 2, [(1.62, 3.42), (1.76, 3.42), (1.76, 3.58), (1.62, 3.58)], C, n=32)
+    p.lathe(2, 2, [(0.28, 1.5), (0.4, 1.5), (0.4, 1.75), (0.28, 1.75)], C, n=20)
+
+
+@piece("play", "playtableSnake")
+def _(p):
+    pixels(p, ["..........", ".######...", ".#....#...", ".#.##.#...", ".#.#..#.#.", "...#..###.", "...#......", "...#####..", "..........", ".........."], (0.9, 0.9, 3.7), 0.22, 0.06, "#", flat=True)
+
+
+@piece("play", "playtableFood")
+def _(p):
+    pixels(p, ["..........", ".......##.", ".......##.", "..........", "..........", "..........", "..........", "..........", ".##.......", ".........."], (0.9, 0.9, 3.7), 0.22, 0.06, "#", flat=True)
+
+
+# ---- claw machine
+
+@piece("play", "playclawBody")
+def _(p):
+    p.box(0.3, 0.3, 0.0, 3.7, 3.7, 3.2, C, bevel=0.12)
+    p.box(0.3, 0.3, 7.2, 3.7, 3.7, 8.6, C, bevel=0.14)
+    posts(p, [(0.45, 0.45), (0.45, 3.55), (3.55, 0.45), (3.55, 3.55)], 3.1, 7.3, w=0.26)
+
+
+@piece("play", "playclawTrim")
+def _(p):
+    p.box(3.55, 0.6, 2.3, 4.0, 3.4, 2.9, C, bevel=0.1)
+    p.box(3.66, 0.7, 0.5, 3.78, 1.9, 1.7, C, bevel=0.05)
+    for z in (0.15, 3.15, 7.12):
+        p.box(0.22, 0.22, z, 3.78, 3.78, z + 0.14, C, bevel=0.03)
+
+
+@piece("play", "playclawSign")
+def _(p):
+    pixels(p, ["..##.##..", ".#######.", ".#######.", "..#####..", "...###...", "....#...."], (3.68, 1.28, 7.45), 0.16, 0.08, "#")
+
+
+@piece("play", "playclawStick")
+def _(p):
+    p.tube([(3.8, 1.2, 2.8), (3.84, 1.2, 3.4)], 0.05, C, n=6)
+    ball(p, 3.84, 1.2, 3.5, 0.2, nu=12, nv=8)
+    p.lathe(3.8, 2.5, [(0, 2.88), (0.24, 2.88), (0.2, 3.02), (0, 3.04)], C, n=14)
+
+
+@piece("play", "playclawGlass")
+def _(p):
+    p.box(0.42, 0.5, 3.2, 0.5, 3.5, 7.2, C, bevel=0)
+    for a in ((3.5, 0.5, 3.58, 3.5), (0.5, 0.42, 3.5, 0.5), (0.5, 3.5, 3.5, 3.58)):
+        p.box(a[0], a[1], 3.2, a[2], a[3], 7.2, C, bevel=0)
+
+
+@piece("play", "playclawArm")
+def _(p):
+    p.box(0.6, 1.85, 6.9, 3.4, 2.15, 7.1, C, bevel=0.03)
+    p.box(1.7, 1.7, 6.6, 2.3, 2.3, 7.0, C, bevel=0.05)
+    p.tube([(2, 2, 6.7), (2, 2, 5.9)], 0.06, C, n=6)
+    ball(p, 2, 2, 5.85, 0.26, nu=12, nv=8)
+    for k in range(3):
+        a = 2 * pi * k / 3
+        p.tube([(2 + 0.15 * cos(a), 2 + 0.15 * sin(a), 5.8), (2 + 0.55 * cos(a), 2 + 0.55 * sin(a), 5.45), (2 + 0.28 * cos(a), 2 + 0.28 * sin(a), 5.0)], 0.06, C, n=6)
+
+
+def toys(p, spots):
+    for x, y, z in spots:  # round bears
+        ball(p, x, y, z, 0.42, nu=12, nv=8)
+        ball(p, x + 0.08, y, z + 0.5, 0.33, nu=12, nv=8)
+        for s in (-1, 1):
+            ball(p, x, y + s * 0.24, z + 0.78, 0.13, nu=8, nv=6)
+
+
+@piece("play", "playclawToyA")
+def _(p):
+    toys(p, [(1.1, 1.1, 3.55), (2.8, 2.6, 3.55)])
+
+
+@piece("play", "playclawToyB")
+def _(p):
+    toys(p, [(1.2, 2.9, 3.55), (2.0, 2.0, 3.6)])
+
+
+@piece("play", "playclawToyC")
+def _(p):
+    toys(p, [(2.85, 1.2, 3.55), (0.95, 2.0, 3.7)])
+
+
+# ---- air hockey (two tiles long)
+
+@piece("play", "playhockeyBody")
+def _(p):
+    p.box(0.4, 0.2, 1.7, 3.6, 7.8, 2.9, C, bevel=0.25)
+    for y in (1.2, 6.8):
+        p.box(1.0, y - 0.5, 0, 3.0, y + 0.5, 1.8, C, bevel=0.15)
+
+
+@piece("play", "playhockeyTop")
+def _(p):
+    p.box(0.65, 0.45, 2.85, 3.35, 7.55, 2.96, C, bevel=0.03)
+
+
+@piece("play", "playhockeyRail")
+def _(p):
+    for x0, x1 in ((0.4, 0.66), (3.34, 3.6)):
+        p.box(x0, 0.2, 2.85, x1, 7.8, 3.2, C, bevel=0.08)
+    for y0, y1 in ((0.2, 0.46), (7.54, 7.8)):
+        for x0, x1 in ((0.4, 1.35), (2.65, 3.6)):
+            p.box(x0, y0, 2.85, x1, y1, 3.2, C, bevel=0.08)
+
+
+@piece("play", "playhockeyLines")
+def _(p):
+    p.box(0.66, 3.95, 2.95, 3.34, 4.05, 2.98, C, bevel=0)
+    p.tube([(2 + 0.65 * cos(2 * pi * k / 24), 4 + 0.65 * sin(2 * pi * k / 24), 2.96) for k in range(25)], 0.04, C, n=4)
+    for y in (0.5, 7.5):
+        n, s = 14, 1 if y < 4 else -1
+        p.tube([(2 + 0.75 * cos(pi * k / n), y + s * 0.75 * sin(pi * k / n), 2.96) for k in range(n + 1)], 0.035, C, n=4)
+
+
+def mallet(p, x, y):
+    p.lathe(x, y, [(0, 2.97), (0.34, 2.97), (0.36, 3.1), (0.26, 3.18), (0.14, 3.2), (0.14, 3.4), (0.2, 3.48), (0.12, 3.58), (0, 3.6)], C, n=18)
+
+
+@piece("play", "playhockeyRed")
+def _(p):
+    mallet(p, 1.7, 1.5)
+    p.lathe(2.3, 3.2, [(0, 2.97), (0.24, 2.97), (0.24, 3.06), (0, 3.06)], C, n=16)
+
+
+@piece("play", "playhockeyBlue")
+def _(p):
+    mallet(p, 2.2, 6.4)
+
+
+# ---- basketball hoops (one tile wide, against a wall)
+
+@piece("play", "playhoopFrame")
+def _(p):
+    for y in (0.35, 3.65):
+        p.box(0.2, y - 0.12, 0, 0.5, y + 0.12, 8.8, C, bevel=0.04)
+        p.box(0.2, y - 0.12, 0, 3.7, y + 0.12, 1.4, C, bevel=0.06)
+        p.tube([(3.55, y, 1.3), (3.55, y, 2.1), (0.4, y, 6.4)], 0.08, C, n=6)
+    p.box(0.25, 0.4, 0.8, 3.7, 3.6, 1.0, C, bevel=0.04, rot=("Y", 8))
+
+
+@piece("play", "playhoopBoard")
+def _(p):
+    p.box(0.3, 0.45, 5.6, 0.5, 3.55, 8.2, C, bevel=0.05)
+    p.box(0.2, 0.3, 8.2, 0.75, 3.7, 9.2, C, bevel=0.1)
+
+
+@piece("play", "playhoopRed")
+def _(p):
+    for a, b, c, d in ((1.35, 6.1, 2.65, 6.22), (1.35, 7.1, 2.65, 7.22), (1.35, 6.1, 1.47, 7.22), (2.53, 6.1, 2.65, 7.22)):
+        p.box(0.48, a, b, 0.55, c, d, C, bevel=0)
+    p.tube([(1.2 + 0.65 * cos(2 * pi * k / 20), 2 + 0.65 * sin(2 * pi * k / 20), 5.9) for k in range(21)], 0.06, C, n=6)
+
+
+@piece("play", "playhoopScore")
+def _(p):
+    pixels(p, ["###.###", "#.#.#.#", "#.#.#.#", "#.#.#.#", "###.###"], (0.74, 1.4, 8.36), 0.16, 0.05, "#")
+
+
+@piece("play", "playhoopNet")
+def _(p):
+    for k in range(12):
+        a, b = 2 * pi * k / 12, 2 * pi * (k + 1) / 12
+        for u, v in ((a, b), (b, a)):
+            p.tube([(1.2 + 0.64 * cos(u), 2 + 0.64 * sin(u), 5.88), (1.2 + 0.4 * cos(v), 2 + 0.4 * sin(v), 4.9)], 0.025, C, n=4)
+
+
+@piece("play", "playhoopBall")
+def _(p):
+    for x, y in ((3.0, 1.0), (3.05, 2.0), (2.95, 3.0), (2.1, 1.5), (2.1, 2.6)):
+        ball(p, x, y, 1.5 - (x - 2.1) * 0.12, 0.46, nu=16, nv=10)
+
+
+# ---- pixel star lamp
+
+STAR = [".....#.....", "....###....", "....###....", "###########", ".#########.", "..#######..", "..#######..", ".####.####.", ".##.....##."]
+
+
+@piece("play", "playlampStar")
+def _(p):
+    pixels(p, STAR, (1.7, 0.35, 2.6), 0.3, 0.6, "#")
+
+
+@piece("play", "playlampBase")
+def _(p):
+    p.box(1.0, 1.0, 0, 3.0, 3.0, 0.3, C, bevel=0.05)
+    p.box(1.4, 1.4, 0.3, 2.6, 2.6, 0.6, C, bevel=0.05)
+    p.box(1.85, 1.85, 0.5, 2.15, 2.15, 3.4, C, bevel=0.03)
+
+
+@piece("play", "playlampShine")
+def _(p):
+    pixels(p, ["...........", "...........", ".....#.....", "..###......", "...##......", "...#.......", "...........", "...........", "..........."], (2.28, 0.35, 2.6), 0.3, 0.06, "#")
+
+
+# ---- token machine
+
+@piece("play", "playtokenBody")
+def _(p):
+    p.box(0.3, 0.5, 0, 2.5, 3.5, 6.4, C, bevel=0.15)
+    p.box(0.3, 0.35, 6.3, 2.7, 3.65, 7.4, C, bevel=0.2)
+
+
+@piece("play", "playtokenPanel")
+def _(p):
+    p.box(2.44, 0.85, 3.3, 2.58, 3.15, 5.9, C, bevel=0.04)
+    p.box(2.44, 1.1, 0.9, 2.6, 2.9, 2.1, C, bevel=0.05)
+
+
+@piece("play", "playtokenGold")
+def _(p):
+    spun(p, (2.55, 2, 4.95), (1, 0, 0), [(0, 0), (0.7, 0), (0.7, 0.12), (0.55, 0.12), (0.55, 0.08), (0, 0.08)], n=24)
+    p.box(2.4, 1.0, 0.75, 3.2, 3.0, 0.95, C, bevel=0.05)
+    for y, z in ((1.4, 1.02), (1.9, 1.0), (2.4, 1.04), (2.1, 1.12)):
+        p.lathe(2.9, y, [(0, z - 0.06), (0.26, z - 0.06), (0.26, z + 0.04), (0, z + 0.04)], C, n=14)
+
+
+@piece("play", "playtokenStamp")
+def _(p):
+    pixels(p, ["..#..", "#####", ".###.", ".#.#."], (2.6, 1.6, 4.63), 0.16, 0.1, "#")
+
+
+@piece("play", "playtokenGlow")
+def _(p):
+    for k in range(6):
+        ball(p, 2.72, 0.75 + k * 0.5, 6.85, 0.14, nu=8, nv=6)
+    p.box(2.56, 1.4, 3.6, 2.64, 2.6, 3.85, C, bevel=0)
+
+
+# ---- race seat
+
+@piece("play", "playracerShell")
+def _(p):
+    p.box(0.3, 0.7, 0.0, 3.9, 3.3, 0.5, C, bevel=0.15)
+    p.box(3.2, 0.6, 0.4, 3.9, 3.4, 2.3, C, bevel=0.2)
+    p.box(3.35, 0.5, 2.2, 3.9, 3.5, 4.1, C, bevel=0.15)
+
+
+@piece("play", "playracerSeat")
+def _(p):
+    p.puff(0.5, 0.75, 0.6, 2.5, 3.25, 1.9, C, e=0.4)
+    p.puff(0.25, 0.75, 1.2, 1.0, 3.25, 5.4, C, e=0.4, rot=("Y", -8))
+
+
+@piece("play", "playracerStripe")
+def _(p):
+    for y in (1.55, 2.2):
+        p.puff(0.32, y, 1.3, 1.08, y + 0.25, 5.46, C, e=0.4, rot=("Y", -8), nu=12, nv=10)
+    for y in (0.62, 3.2):
+        p.puff(0.6, y - 0.05, 0.9, 2.4, y + 0.25, 2.4, C, e=0.5, nu=14, nv=8)
+
+
+@piece("play", "playracerScreen")
+def _(p):
+    p.box(3.27, 0.75, 2.45, 3.39, 3.25, 3.9, C, bevel=0.03)
+
+
+@piece("play", "playracerRoad")
+def _(p):
+    slab(p, [(1.1, 2.5), (2.9, 2.5), (2.12, 3.3), (1.88, 3.3)], 3.22, 3.28)
+
+
+@piece("play", "playracerWheel")
+def _(p):
+    spun_pts = [(2.95 - 0.16 * sin(2 * pi * k / 20), 2 + 0.5 * cos(2 * pi * k / 20), 2.35 + 0.42 * sin(2 * pi * k / 20)) for k in range(21)]
+    p.tube(spun_pts, 0.09, C, n=8)
+    p.tube([(2.95, 1.55, 2.35), (2.95, 2.45, 2.35)], 0.07, C, n=6)
+    p.tube([(2.95, 2, 2.35), (3.3, 2, 2.1)], 0.1, C, n=8)
+
+
+# ---- pixel carpet: a winding road through the levels
+
+@piece("play", "playrugBase")
+def _(p):
+    p.box(0.2, 0.2, 0, 7.8, 7.8, 0.12, C, bevel=0.02)
+
+
+HEART_RUG = ["................", "..###......###..", ".#...#....#...#.", "#.....#..#.....#", "#......##......#", "#..............#", "#..............#", ".#............#.", "..#..........#..", "...#........#...", "....#......#....", ".....#....#.....", "......#..#......", ".......##.......", "................", "................"]
+
+
+@piece("play", "playrugLine")
+def _(p):
+    pixels(p, HEART_RUG, (0.8, 0.8, 0.1), 0.4, 0.06, "#", flat=True)
+    for a, b, c, d in ((0.2, 0.2, 7.8, 0.5), (0.2, 7.5, 7.8, 7.8), (0.2, 0.2, 0.5, 7.8), (7.5, 0.2, 7.8, 7.8)):
+        p.box(a, b, 0.1, c, d, 0.16, C, bevel=0)
+
+
+@piece("play", "playrugFill")
+def _(p):
+    rows = []
+    for row in HEART_RUG:
+        on = [k for k, c in enumerate(row) if c == "#"]
+        out = ["."] * 16
+        if on:
+            for k in range(on[0], on[-1] + 1):
+                if row[k] == ".":
+                    out[k] = "o"
+        rows.append("".join(out))
+    rows[1] = "." * 16
+    rows[2] = "..ooo......ooo.."
+    rows[3] = ".ooooo....ooooo."
+    pixels(p, rows, (0.8, 0.8, 0.1), 0.4, 0.05, "o", flat=True)
+
+
+# ---- shelf of game cartridges and a helmet-free robot toy (two tiles)
+
+@piece("play", "playshelfFrame")
+def _(p):
+    for y in (0.2, 7.5):
+        p.box(0.2, y, 0, 1.9, y + 0.3, 7.6, C, bevel=0.05)
+    for z in (0.2, 2.6, 5.0, 7.3):
+        p.box(0.2, 0.2, z, 1.9, 7.8, z + 0.28, C, bevel=0.05)
+    p.box(0.2, 0.3, 0.3, 0.35, 7.7, 7.5, C, bevel=0)
+
+
+def carts(p, want):
+    rnd = random.Random(8)
+    for z in (0.48, 2.88):
+        y, k = 0.65, 0
+        while y < 7.2:
+            w = rnd.choice((0.3, 0.36, 0.42))
+            h = rnd.choice((1.45, 1.6, 1.75))
+            if k % 3 == want and not (z > 2 and 3.2 < y < 5.0):
+                p.box(0.5, y, z, 1.65, y + w - 0.04, z + h, C, bevel=0.04)
+            y += w
+            k += 1
+
+
+@piece("play", "playshelfA")
+def _(p):
+    carts(p, 0)
+
+
+@piece("play", "playshelfB")
+def _(p):
+    carts(p, 1)
+
+
+@piece("play", "playshelfC")
+def _(p):
+    carts(p, 2)
+    # a little console with its pad on the middle shelf
+    p.box(0.6, 3.5, 2.88, 1.7, 4.9, 3.35, C, bevel=0.08)
+
+
+@piece("play", "playshelfCup")
+def _(p):
+    for y, s in ((1.5, 1.0), (4.0, 1.25), (6.5, 1.0)):
+        z = 5.28
+        p.lathe(1.05, y, [(0, z), (0.4 * s, z), (0.4 * s, z + 0.22 * s), (0.12 * s, z + 0.32 * s), (0.12 * s, z + 0.6 * s), (0.42 * s, z + 0.9 * s), (0.5 * s, z + 1.4 * s), (0.42 * s, z + 1.4 * s), (0, z + 0.9 * s)], C, n=18)
+        for q in (-1, 1):
+            p.tube([(1.05, y + q * 0.45 * s, z + 1.3 * s), (1.05, y + q * 0.75 * s, z + 1.2 * s), (1.05, y + q * 0.4 * s, z + 0.85 * s)], 0.05 * s, C, n=6)
