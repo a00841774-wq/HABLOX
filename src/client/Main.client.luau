@@ -37,6 +37,7 @@ local Floor = require(script.Parent.Floor)
 local Ride = require(script.Parent.Ride)
 local Arcade = require(script.Parent.Arcade)
 local Places = {
+	guests = require(script.Parent.Guests),
 	gallery = require(script.Parent.Gallery),
 	cinema = require(script.Parent.Cinema),
 	skyline = require(script.Parent.Skyline),
@@ -625,6 +626,7 @@ function handlers.snapshot(data)
 	else
 		Cat.hide()
 	end
+	Places.guests.show(roomId, state)
 	if changed then
 		camFocus = roomCenter -- jump straight to the new room
 		hiddenSides = {}
@@ -2328,7 +2330,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 			return
 		end
 		-- The hotel cat comes first: a press on it is a pat, not a walk.
-		if editing or not Cat.press(point) then
+		if editing or not (Cat.press(point) or Places.guests.press(point)) then
 			onClick(point)
 		end
 	elseif t == Enum.UserInputType.Keyboard then

@@ -57,15 +57,22 @@ local MAX_BUBBLES = 4
 local bubbleOf: { [string]: TextLabel } = {}
 local bubbleLayer: ScreenGui? = nil
 
+-- Whose head a bubble hangs over: a player's, or a made-up hotel guest's
+-- (they have negative numbers).
+local speakers: { [number]: BasePart } = {}
+local function headOf(userId: number): BasePart?
+	local player = Players:GetPlayerByUserId(userId)
+	local found = player and player.Character and player.Character:FindFirstChild("Head")
+	return if found and found:IsA("BasePart") then found else speakers[userId]
+end
+
 local function showBubble(userId: number, messageId: string, text: string)
 	local known = bubbleOf[messageId]
 	if known then
 		known.Text = text -- the filtered words have arrived
 		return
 	end
-	local speaker = Players:GetPlayerByUserId(userId)
-	local head = speaker and speaker.Character and speaker.Character:FindFirstChild("Head")
-	if not head or text == "" then
+	if not headOf(userId) or text == "" then
 		return
 	end
 	-- The bubbles are drawn on the screen and follow the head each frame.
@@ -81,9 +88,8 @@ local function showBubble(userId: number, messageId: string, text: string)
 		RunService.RenderStepped:Connect(function()
 			local camera = Workspace.CurrentCamera
 			for _, stack in ipairs(layer:GetChildren()) do
-				local owner = Players:GetPlayerByUserId(tonumber(stack.Name) or 0)
-				local part = owner and owner.Character and owner.Character:FindFirstChild("Head")
-				if stack:IsA("Frame") and part and part:IsA("BasePart") and camera then
+				local part = headOf(tonumber(stack.Name) or 0)
+				if stack:IsA("Frame") and part and camera then
 					local at, onScreen = camera:WorldToViewportPoint(part.Position + Vector3.new(0, 2.4, 0))
 					stack.Visible = onScreen
 					stack.Position = UDim2.fromOffset(at.X, at.Y)
@@ -193,6 +199,11 @@ local bubbleCount = 0
 function Feel.bubble(userId: number, text: string)
 	bubbleCount += 1
 	showBubble(userId, "phrase" .. bubbleCount, text)
+end
+
+-- Gives a hotel guest a place for bubbles (nil when they have gone).
+function Feel.setSpeaker(id: number, head: BasePart?)
+	speakers[id] = head :: any
 end
 
 function Feel.play(name: string, at: Vector3?, pitch: number?)
