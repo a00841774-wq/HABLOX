@@ -343,7 +343,8 @@ local function tryLoad(userId: number): (string, any, number?)
 end
 
 -- Loads a player's save (yields). `stillHere` lets us give up if they leave.
-function PlayerStore.load(userId: number, stillHere: () -> boolean): Profile?
+-- `onBusy` is told each time another server still holds the save.
+function PlayerStore.load(userId: number, stillHere: () -> boolean, onBusy: ((tries: number) -> ())?): Profile?
 	local profile: Profile = {
 		userId = userId,
 		data = newData(),
@@ -353,7 +354,7 @@ function PlayerStore.load(userId: number, stillHere: () -> boolean): Profile?
 		savedAt = os.clock(),
 		released = false,
 	}
-	local errors = 0
+	local errors, waits = 0, 0
 	while stillHere() do
 		local result, data, backupDay = tryLoad(userId)
 		profile.backupDay = backupDay
@@ -393,6 +394,10 @@ function PlayerStore.load(userId: number, stillHere: () -> boolean): Profile?
 			end
 		end
 		if result == "busy" then
+			waits += 1
+			if onBusy then
+				onBusy(waits)
+			end
 			task.wait(6)
 		else
 			errors += 1

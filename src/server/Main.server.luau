@@ -3538,6 +3538,13 @@ local function onPlayerAdded(player: Player)
 	task.spawn(function()
 		local profile = PlayerStore.load(player.UserId, function()
 			return player.Parent == Players
+		end, function(tries)
+			-- Their last server still holds the save (it lets go within
+			-- minutes): say so, so nobody thinks their things are gone.
+			if tries % 2 == 1 then
+				task.wait(if tries == 1 then 4 else 0) -- (the screen is still opening)
+				remote:FireClient(player, "saveWait")
+			end
 		end)
 		if profile then
 			homes[player.UserId] = profile.data.home

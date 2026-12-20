@@ -881,6 +881,11 @@ function handlers.floor(data)
 	Floor.update(data)
 end
 
+-- Our things are still in the server we just left.
+function handlers.saveWait()
+	Hud.toast(Text.get("save.wait"))
+end
+
 function handlers.passport(data)
 	Places.passport.update(data)
 end

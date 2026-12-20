@@ -193,6 +193,7 @@ local EN: { [string]: string } = {
 	["pass.do.gallery"] = "Click a picture",
 	["pass.do.cinema"] = "Get a snack at the counter",
 	["pass.do.roof"] = "Look through the telescope",
+	["save.wait"] = "Bringing your things from your last visit. They are safe, one moment...",
 	["lift.pass"] = "Passport {n}/7",
 	["lift.title"] = "Which floor?",
 	["lift.lobby"] = "Lobby",
