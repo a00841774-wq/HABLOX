@@ -3330,6 +3330,26 @@ do
 	styled("poprug", "Star Rug", "decor", 2, 2, 1, 1, { { "poprugPurple", PURPLE, F }, { "poprugPink", PINK, F }, { "poprugGold", GOLD, F } }, { walkable = true, top = 1 })
 end
 
+-- Dino Camp (tools/blender/dino_set.py): friendly dinosaurs, eggs and bones.
+do
+	local P, F, N, W = "SmoothPlastic", "Fabric", "Neon", "Wood"
+	local GREEN, ORANGE, CREAM, BONE, STONE, EYE, WOOD, STRAW, LEAF, TEAL = 0x5cb054, 0xf08838, 0xf4e4a0, 0xf6ecd8, 0x8c8a98, 0x2c2838, 0x8a5a38, 0xc89850, 0x3c9048, 0x58b8b0
+	local light = { toggle = true, use = "toggle", useLabel = "Light" }
+	styled("dinosofa", "Dino Sofa", "seats", 1, 2, 30, 1, { { "dinosofaGreen", GREEN, F }, { "dinosofaBelly", CREAM, F }, { "dinosofaSpike", ORANGE, P }, { "dinosofaEye", EYE, P } }, sofaSeat(12.7, 0.6))
+	styled("dinoegg", "Egg Chair", "seats", 1, 1, 30, 2, { { "dinoeggShell", BONE, P }, { "dinoeggSeat", GREEN, F }, { "dinoeggSpot", TEAL, P }, { "dinoeggNest", STRAW, P } }, sofaSeat(12.7, 0.2))
+	styled("dinorock", "Mossy Rock", "seats", 1, 1, 13, 2, { { "dinorockStone", STONE, P }, { "dinorockMoss", 0x78b848, F } }, sofaSeat(12.7, 0))
+	styled("dinotrike", "Ride-on Triceratops", "seats", 1, 1, 15, 1, { { "dinotrikeBlue", 0x4c90d8, P }, { "dinotrikeFrill", 0x2c6ab0, P }, { "dinotrikeHorn", BONE, P }, { "dinotrikeEye", EYE, P }, { "dinotrikeSaddle", ORANGE, F } }, sofaSeat(12.9, 0))
+	styled("dinoslab", "Stone Slab Table", "tables", 1, 2, 14, 1, { { "dinoslabStone", STONE, P }, { "dinoslabBone", BONE, P }, { "dinoslabPrint", 0x5c5a6c, P } }, { top = 14 })
+	styled("dinovolc", "Volcano Lamp", "lights", 1, 1, 35, 2, { { "dinovolcRock", 0x5c4a50, P }, { "dinovolcLava", 0xd04810, N, "on" }, { "dinovolcSmoke", 0xe8e0e4, P, "bob" } }, light)
+	styled("dinopalm", "Old Palm", "decor", 1, 1, 31, 2, { { "dinopalmTrunk", WOOD, W }, { "dinopalmLeaf", LEAF, P } })
+	styled("dinoskull", "Dino Skull", "decor", 1, 1, 21, 0, { { "dinoskullRock", STONE, P }, { "dinoskullBone", BONE, P }, { "dinoskullDark", 0x443c4c, P } })
+	styled("dinonest", "Hatching Nest", "fun", 1, 1, 19, 4, { { "dinonestStraw", STRAW, P }, { "dinonestEgg", BONE, P }, { "dinonestSpot", TEAL, P }, { "dinonestBaby", GREEN, P, "bob", 0, 0.6 }, { "dinonestFace", EYE, P, "bob", 0, 0.6 }, { "dinonestHat", BONE, P, "bob", 0, 0.6 } })
+	styled("dinofence", "Bone Fence", "decor", 1, 2, 18, 2, { { "dinofenceBone", BONE, P }, { "dinofenceRope", 0xa87840, P } })
+	styled("dinosign", "Dino Camp Sign", "decor", 1, 2, 35, 1, { { "dinosignWood", WOOD, W }, { "dinosignText", CREAM, P }, { "dinosignLeaf", LEAF, P }, { "dinosignHead", GREEN, P }, { "dinosignEye", EYE, P }, { "dinosignSpike", ORANGE, P } })
+	styled("dinorug", "Footprint Rug", "decor", 2, 2, 1, 2, { { "dinorugSand", 0xe8d09c, F }, { "dinorugGreen", GREEN, F }, { "dinorugEdge", ORANGE, F } }, { walkable = true, top = 1 })
+	styled("dinorex", "Friendly T. Rex", "fun", 1, 1, 37, 1, { { "dinorexGreen", GREEN, P }, { "dinorexHead", GREEN, P }, { "dinorexBelly", CREAM, P }, { "dinorexWhite", 0xffffff, P }, { "dinorexEye", EYE, P }, { "dinorexSpike", ORANGE, P } })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

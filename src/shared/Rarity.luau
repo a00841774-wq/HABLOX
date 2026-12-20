@@ -127,6 +127,8 @@ local OF: { [string]: string } = {
 	ghtchair = "common", ghttable = "common", ghtrug = "common", ghtumb = "common", ghtlamp = "uncommon", ghtbell = "uncommon", ghthedge = "uncommon", ghtwing = "uncommon", ghttea = "uncommon", ghtsofa = "rare", ghtvase = "rare", ghtcafe = "epic", ghtclock = "epic",
 	-- Pop Star (a concert stage and its dressing room).
 	popdrum = "common", poprug = "common", poprec = "common", popcase = "uncommon", popmic = "uncommon", poprail = "uncommon", popbar = "uncommon", popsofa = "rare", popamp = "rare", popguit = "rare", popdress = "epic", popgold = "epic", popball = "legendary",
+	-- Dino Camp (friendly dinosaurs, eggs and bones).
+	dinorock = "common", dinorug = "common", dinofence = "common", dinopalm = "uncommon", dinoslab = "uncommon", dinoskull = "uncommon", dinoegg = "rare", dinosofa = "rare", dinovolc = "rare", dinosign = "rare", dinonest = "epic", dinotrike = "epic", dinorex = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

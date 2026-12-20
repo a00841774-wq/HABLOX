@@ -46,6 +46,7 @@ Sets.LIST = {
 	{ id = "movie", name = "Movie Night", pieces = { "movsofa", "movchair", "movtub", "movreel", "movscreen", "movbooth", "movcam", "movlight", "movclap", "movrope", "movstar", "movcandy", "movrug" } },
 	{ id = "grand", name = "Grand Hotel", pieces = { "ghtsofa", "ghtwing", "ghtchair", "ghtbell", "ghttable", "ghttea", "ghtlamp", "ghtclock", "ghtvase", "ghtcafe", "ghtumb", "ghthedge", "ghtrug" } },
 	{ id = "popstar", name = "Pop Star", pieces = { "popsofa", "popdrum", "poprec", "popcase", "popmic", "popball", "popamp", "popdress", "poprail", "popguit", "popbar", "popgold", "poprug" } },
+	{ id = "dino", name = "Dino Camp", friday = 6, pieces = { "dinosofa", "dinoegg", "dinorock", "dinotrike", "dinoslab", "dinovolc", "dinopalm", "dinoskull", "dinonest", "dinofence", "dinosign", "dinorug", "dinorex" } },
 	{ id = "museum", name = "Museum", pieces = { "museumbench", "museumrope", "museumlamp", "museumrug", "museumvase", "museumbust", "museumglobe", "museumeasel", "museumcase", "museumknight", "museummeteor", "museumdino" } },
 	{ id = "tropical", name = "Tropical", pieces = { "tikisofa", "tikichair", "tikistool", "tikitable", "tikihut", "tikitorch", "tikisurf", "tikipalm", "tikiparrot", "tikiclam", "tikirug", "tikicanoe" } },
 	{ id = "cottage", name = "Cottage", pieces = { "cottagesofa", "cottagebench", "cottagechair", "cottagetable", "cottagehutch", "cottagestove", "cottagelamp", "cottagerug", "cottagebarrow", "cottagebird", "cottagewell" } },
