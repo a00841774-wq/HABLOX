@@ -187,11 +187,12 @@ local function dressRoom()
 			label.AnchorPoint = Vector2.new(0.5, 0.5)
 			label.Position = UDim2.fromScale(0.5, 0.5)
 			label.AutomaticSize = Enum.AutomaticSize.X
-			label.Size = UDim2.fromOffset(0, 20)
+			local small = math.max(Fit.scale(), 0.75) -- (signs shrink on a phone too)
+			label.Size = UDim2.fromOffset(0, 20 * small)
 			label.BackgroundColor3 = Color3.fromRGB(92, 58, 36)
 			label.BorderSizePixel = 0
 			label.Font = Enum.Font.Arcade
-			label.TextSize = 14
+			label.TextSize = 14 * small
 			label.TextColor3 = Color3.fromRGB(255, 232, 190)
 			local function write()
 				local words = d:GetAttribute("Label") or Text.get("door." .. tostring(d:GetAttribute("Kind")), { n = d:GetAttribute("To") })
@@ -2712,6 +2713,22 @@ UserInputService.InputChanged:Connect(function(input, processed)
 		else
 			Feel.hover(nil, nil)
 		end
+	end
+end)
+
+-- Two fingers zoom, one step each time they move clearly apart or together.
+Places.pinch = 1
+UserInputService.TouchPinch:Connect(function(_, scale: number, _, phase: Enum.UserInputState, processed: boolean)
+	if phase == Enum.UserInputState.Begin then
+		Places.pinch = 1
+	end
+	if processed or drag or phase ~= Enum.UserInputState.Change then
+		return
+	end
+	local moved = scale / Places.pinch
+	if moved > 1.25 or moved < 0.8 then
+		Places.pinch = scale
+		zoom(if moved > 1 then 1 else -1)
 	end
 end)
 

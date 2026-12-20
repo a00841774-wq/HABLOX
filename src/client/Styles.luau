@@ -300,7 +300,7 @@ function Styles.showRoom(setId: string)
 		for _, id in ipairs({ "HabloxPassportCard", "HabloxGoals" }) do
 			local card = (screen.Parent :: Instance):FindFirstChild(id)
 			if card and card:IsA("ScreenGui") then
-				card.Enabled = on
+				card.Enabled = on and not (screen.Parent :: Instance):GetAttribute("StoreOpen")
 			end
 		end
 	end

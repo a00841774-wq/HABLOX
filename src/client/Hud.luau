@@ -774,6 +774,16 @@ function Hud.build(gui: ScreenGui, cb)
 	viewList.Padding = UDim.new(0, 2)
 	viewList.SortOrder = Enum.SortOrder.LayoutOrder
 	viewList.Parent = views
+	-- On a phone they grow to finger size and move down to the corner, under
+	-- the pet card.
+	local viewScale = Instance.new("UIScale")
+	viewScale.Parent = views
+	Fit.watch(function()
+		local small = Fit.scale() < 0.8
+		viewScale.Scale = if small then 1.35 else 1
+		views.AnchorPoint = Vector2.new(1, if small then 1 else 0.5)
+		views.Position = if small then UDim2.new(1, -8, 1, -8) else UDim2.new(1, -8, 0.5, 0)
+	end)
 	for i, info in ipairs({
 		{ "minus", "tip.zoomOut", "onZoom", -1 },
 		{ "plus", "tip.zoomIn", "onZoom", 1 },
@@ -4734,9 +4744,17 @@ function Hud.showShop(on: boolean)
 	tween(blur, 0.25, { Size = if on then 14 else 0 })
 	-- The store has the whole screen to itself (it shows your money itself).
 	goalsRow.Visible = not on and editButton:GetAttribute("On") ~= true
-	local nextUp = (screen.Parent :: Instance):FindFirstChild("HabloxGoals")
-	if nextUp and nextUp:IsA("ScreenGui") then
-		nextUp.Enabled = not on
+	for _, id in ipairs({ "HabloxGoals", "HabloxPassportCard" }) do
+		local card = (screen.Parent :: Instance):FindFirstChild(id)
+		if card and card:IsA("ScreenGui") then
+			card.Enabled = not on
+		end
+	end
+	for _, id in ipairs({ "Dock", "Camera", "Menu", "RoomCard", "Wallet" }) do
+		local piece = screen:FindFirstChild(id)
+		if piece and piece:IsA("GuiObject") then
+			piece.Visible = not on
+		end
 	end
 	Players.LocalPlayer:WaitForChild("PlayerGui"):SetAttribute("StoreOpen", on) -- (the Lost keys card steps aside)
 	-- The edit drawer steps aside too, so nothing shows through the store.
@@ -5105,7 +5123,7 @@ function Hud.setGiftClock(wait: number, out: boolean, where: string, name: strin
 	task.spawn(function()
 		while chip.Parent do
 			local left = math.floor(giftDue - os.clock())
-			local show = giftOut or (left > 0 and left <= 300)
+			local show = (giftOut or (left > 0 and left <= 300)) and not shopPanel.Visible
 			if show and not chip.Visible then
 				chip.Position = UDim2.new(1, 200, 0, 126)
 				chip.Visible = true

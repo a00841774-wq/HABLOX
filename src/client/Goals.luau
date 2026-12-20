@@ -67,8 +67,10 @@ end
 
 local function paint()
 	card.Visible = shown and not quiet and #last > 0
+	-- (a phone has room for the closest goal only: the menu starts under it)
+	local rows = if Fit.scale() < 0.8 then math.min(#last, 1) else #last
 	title.Text = Text.get("next.title") .. (if folded then "  +" else "")
-	card.Size = UDim2.fromOffset(if folded then 110 else WIDTH, 28 + (if folded then 0 else #last * ROW + 4))
+	card.Size = UDim2.fromOffset(if folded then 110 else WIDTH, 28 + (if folded then 0 else rows * ROW + 4))
 	for _, child in ipairs(card:GetChildren()) do
 		if child:IsA("TextButton") and child ~= title then
 			child:Destroy()
@@ -78,6 +80,9 @@ local function paint()
 		return
 	end
 	for i, goal in ipairs(last) do
+		if i > rows then
+			break
+		end
 		local full = goal.n >= goal.all
 		local row = Instance.new("TextButton")
 		row.Name = goal.kind
@@ -150,6 +155,7 @@ end
 
 function Goals.start(press: (any) -> ())
 	onPress = press
+	Fit.watch(paint)
 end
 
 return Goals
