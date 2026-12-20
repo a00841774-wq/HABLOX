@@ -384,6 +384,7 @@ end
 
 function Passport.setShown(on: boolean)
 	gui.Enabled = on
+	under.Enabled = on
 end
 
 return Passport

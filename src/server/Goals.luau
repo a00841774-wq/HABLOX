@@ -5,6 +5,8 @@
 local PlayerStore = require(script.Parent.PlayerStore)
 local Collection = require(script.Parent.Collection)
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Cosy = require(Shared.Cosy)
+local Designer = require(Shared.Designer)
 local Furniture = require(Shared.Furniture)
 local Levels = require(Shared.Levels)
 local Polish = require(Shared.Polish)
@@ -15,7 +17,47 @@ local Goals = {}
 
 export type Goal = { kind: string, id: string?, n: number, all: number }
 
-function Goals.of(player: Player): { Goal }
+-- The points behind the designer title: pieces found, whole styles, polish
+-- stars, likes, and the cosiest lounge so far. Kept at its best, so selling
+-- or moving things never takes a title away.
+function Goals.designer(player: Player, count: number): (number, boolean)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile then
+		return 0, false
+	end
+	local data = profile.data :: any
+	local points = count * Designer.PIECE + (tonumber(data.likes) or 0) * Designer.LIKE
+	for _, set in ipairs(Sets.LIST) do
+		if Sets.have(set, data.found) == #set.pieces then
+			points += Designer.SET
+		end
+	end
+	for typeId in pairs(if type(data.polish) == "table" then data.polish else {}) do
+		points += (Polish.stars(data.polish, typeId) - 1) * Designer.STAR
+	end
+	local cosy = 0
+	for _, room in ipairs(data.suite.rooms) do
+		if type(room) == "table" and type(room.items) == "table" then
+			local items = {}
+			for i, item in ipairs(room.items) do
+				items[i] = { type = item.type, stars = Polish.stars(data.polish, item.type) }
+			end
+			cosy = math.max(cosy, Cosy.score(items).stars)
+		end
+	end
+	points += cosy * Designer.COSY
+	local best = math.max(points, tonumber(data.designer) or 0)
+	local before = if data.designer then Designer.at(data.designer) else nil
+	if best ~= data.designer then
+		data.designer = best
+		profile.dirty = true
+	end
+	local rank = Designer.at(best)
+	player:SetAttribute("Designer", rank)
+	return best, before ~= nil and rank > before
+end
+
+function Goals.of(player: Player): ({ Goal }, number?)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile then
 		return {}
@@ -26,6 +68,11 @@ function Goals.of(player: Player): { Goal }
 	local level, into, need = Levels.at(data.xp or 0)
 	if need > 0 then
 		table.insert(list, { kind = "level", id = tostring(level + 1), n = into, all = need })
+	end
+	local points, up = Goals.designer(player, count)
+	local rank, from, to = Designer.at(points)
+	if to then
+		table.insert(list, { kind = "designer", id = tostring(rank + 1), n = points - from, all = to - from })
 	end
 	local step = Sets.MILESTONES[(data.foundPaid or 0) + 1]
 	if step then
@@ -66,7 +113,7 @@ function Goals.of(player: Player): { Goal }
 	while #list > 3 do
 		table.remove(list)
 	end
-	return list
+	return list, if up then rank else nil
 end
 
 return Goals

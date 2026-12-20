@@ -59,6 +59,9 @@ local function nameOf(goal: any): string
 	elseif goal.kind == "polish" then
 		return Text.get("next.polish", { name = Furniture.defs[goal.id].name })
 	end
+	if goal.kind == "designer" then
+		return Text.get("next.designer", { name = Text.get("designer." .. goal.id) })
+	end
 	return Text.get("next." .. goal.kind, { n = goal.id })
 end
 

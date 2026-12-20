@@ -464,6 +464,7 @@ Places.passport.busy = function()
 end
 Places.show = function(on: boolean)
 	gui.Enabled = on
+	signs.Parent = if on then player.PlayerGui else nil -- (no door names in a photo)
 	Floor.setShown(on) -- (no "Eat" button across the telescope)
 	Places.passport.setShown(on and not editing)
 	Places.goals.setShown(on and not editing)
@@ -1107,7 +1108,7 @@ do
 	end
 	Places.goals.start(function(goal)
 		Feel.play("ui")
-		if goal.kind == "level" then
+		if goal.kind == "level" or goal.kind == "designer" then
 			Hud.openLevel("level")
 		else
 			Hud.openBookAt(goal.kind, goal.id)
@@ -1115,6 +1116,12 @@ do
 		end
 	end)
 end
+-- A new designer title (shared/Designer).
+function handlers.designer(rank)
+	Feel.play("rare")
+	Hud.celebrate(Text.get("designer." .. rank), Text.get("designer.up"))
+end
+
 function handlers.goals(list)
 	Places.goals.set(list)
 end
@@ -2213,7 +2220,7 @@ Phone.build(gui, {
 		Feel.play("ui")
 	end,
 	onCamera = function(on: boolean)
-		gui.Enabled = not on
+		Places.show(not on)
 	end,
 })
 
@@ -2453,7 +2460,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if photo then
 			-- Any click ends photo mode, so nobody is left without their buttons.
 			photo = false
-			gui.Enabled = true
+			Places.show(true)
 			photoHint(false)
 			return
 		end
@@ -2500,12 +2507,12 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		elseif input.KeyCode == Enum.KeyCode.Z and not editing then
 			-- Photo mode: everything on the screen steps aside for a clean picture.
 			photo = not photo
-			gui.Enabled = not photo
+			Places.show(not photo)
 			photoHint(photo)
 		elseif input.KeyCode == Enum.KeyCode.Escape then
 			if photo then
 				photo = false
-				gui.Enabled = true
+				Places.show(true)
 				photoHint(false)
 			end
 			cancelDrag()

@@ -2764,6 +2764,10 @@ function Hud.showPlayer(player: Player?)
 		Hud.showSuite(nil)
 		selectionPanel.Visible = false
 		playerTitle.Text = player.DisplayName .. " (@" .. player.Name .. ")"
+		local rank = player:GetAttribute("Designer")
+		if type(rank) == "number" then
+			playerTitle.Text ..= "\n" .. Text.get("designer." .. rank)
+		end
 		muteButton.Text = Text.get(if mutedIds[player.UserId] then "player.unmute" else "player.mute")
 	end
 	playerPanel.Visible = player ~= nil
@@ -2859,6 +2863,11 @@ function Hud.setRoom(data)
 	end
 	if data.floor > 0 then
 		table.insert(parts, Text.get("floor." .. data.floor))
+	end
+	local owner = Players:GetPlayerByUserId(data.ownerId)
+	local rank = owner and owner:GetAttribute("Designer")
+	if type(rank) == "number" then
+		table.insert(parts, Text.get("designer." .. rank))
 	end
 	local text = table.concat(parts, ", ")
 	if not data.mine then
@@ -4174,6 +4183,14 @@ paintLevel = function()
 		TweenService:Create(fill, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Size = UDim2.fromScale(math.clamp(levelNow.into / levelNow.need, 0.02, 1), 1),
 		}):Play()
+	end
+	local rank = Players.LocalPlayer:GetAttribute("Designer")
+	if levelMode ~= "tasks" and type(rank) == "number" then
+		note(3, Text.get("designer.mine", { name = Text.get("designer." .. rank) }), ACCENT)
+		local ways = note(3, Text.get("designer.how"))
+		ways.AutomaticSize = Enum.AutomaticSize.Y
+		ways.Size = UDim2.fromOffset(330, 0)
+		ways.TextWrapped = true
 	end
 	local how = note(3, Text.get("level.how"))
 	how.AutomaticSize = Enum.AutomaticSize.Y
