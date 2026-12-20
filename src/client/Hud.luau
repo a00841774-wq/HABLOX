@@ -3905,8 +3905,9 @@ paintLevel = function()
 			count.Text = if task.got then Text.get("task.tick") else task.n .. "/" .. task.need
 			count.Parent = row
 			-- One press takes you to where it is done.
-			local there = Tasks.WHERE[task.id]
-			if there and not task.got and there ~= callbacks.where() then
+			-- (crates are in the store, and furniture goes in your own lounge)
+			local there = if task.id == "place" then string.format("home:%d:1", Players.LocalPlayer.UserId) else Tasks.WHERE[task.id]
+			if not task.got and (task.id == "crate" or (there and there ~= callbacks.where())) then
 				count.Position = UDim2.new(1, -52, 0, 0)
 				words.Size = UDim2.new(1, -124, 1, -3)
 				local go = makeButton(Text.get("task.go"), 40)
@@ -3919,7 +3920,12 @@ paintLevel = function()
 				go.Parent = row
 				go.Activated:Connect(function()
 					levelPanel.Visible = false
-					callbacks.onEnterRoom(there)
+					if there then
+						callbacks.onEnterRoom(there)
+					else
+						Hud.showShop(true)
+						openStoreTab("crates")
+					end
 				end)
 			end
 			local bar = Instance.new("Frame")
@@ -3956,8 +3962,12 @@ paintLevel = function()
 	road.ScrollBarImageColor3 = ACCENT
 	makeRow(road, 6)
 	road.Parent = levelPanel
+	local coming = 1
 	for i, step in ipairs(Levels.road()) do
 		local have = levelNow.level >= step.level
+		if have then
+			coming = i + 1
+		end
 		local tier = Rarity.of(step.typeId)
 		local cell = Instance.new("Frame")
 		cell.Name = step.typeId
@@ -3989,6 +3999,10 @@ paintLevel = function()
 			hideTip(cell)
 		end)
 	end
+	-- It opens at the next reward, with the last earned one beside it.
+	task.defer(function()
+		road.CanvasPosition = Vector2.new(math.max(0, coming - 2) * 70, 0)
+	end)
 	-- One purpose at a time: the Tasks button shows today's tasks, the Level
 	-- button shows the level and its rewards.
 	for _, child in ipairs(levelPanel:GetChildren()) do
