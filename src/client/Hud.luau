@@ -13,6 +13,7 @@ local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
 local Theme = require(Shared.Theme)
 local Fit = require(script.Parent.Fit)
+local Reel = require(script.Parent.Reel)
 local Glyphs = require(script.Parent.Glyphs)
 local Feel = require(script.Parent.Feel)
 local Tasks = require(Shared.Tasks)
@@ -683,6 +684,7 @@ end
 
 function Hud.build(gui: ScreenGui, cb)
 	callbacks = cb
+	Reel.start(PICTURE_GRID)
 	screen = gui
 
 	-- The dock, bottom middle.
@@ -4805,7 +4807,7 @@ function Hud.showReveal(code: string, reward: boolean?, crateId: string?)
 			if list then
 				at -= Rarity.weight(crate, t.id)
 				if at <= 0 then
-					return list[math.random(1, #list)]
+					return Reel.pick(t.id) or list[math.random(1, #list)]
 				end
 			end
 		end
