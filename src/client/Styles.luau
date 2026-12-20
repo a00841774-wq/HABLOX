@@ -35,7 +35,7 @@ local LOOK: { [string]: { any } } = {
 	museum = { "marble", 1, "marble", 2, 13 }, tropical = { "planks", 3, "sand", 1, 4 }, cottage = { "paint", 1, "planks", 3, 14 },
 	greenhouse = { "brick", 2, "stone", 7, 16 }, neon = { "concrete", 9, "smooth", 20, 23 }, snow = { "planks", 18, "planks", 2, 10 },
 	cafe = { "brick", 12, "planks", 5, 6 }, play = { "paint", 20, "carpet", 21, 18 }, games = { "paint", 16, "carpet", 20, 13 },
-	cloud = { "paint", 22, "carpet", 18, 2 }, toys = { "paint", 13, "planks", 3, 10 }, bakery = { "paint", 24, "smooth", 1, 5 }, library = { "wood", 16, "wood", 5, 6 }, space = { "metal", 8, "smooth", 20, 18 }, arch = { "paint", 1, "marble", 2, 3 },
+	carnival = { "paint", 18, "planks", 3, 10 }, cloud = { "paint", 22, "carpet", 18, 2 }, toys = { "paint", 13, "planks", 3, 10 }, bakery = { "paint", 24, "smooth", 1, 5 }, library = { "wood", 16, "wood", 5, 6 }, space = { "metal", 8, "smooth", 20, 18 }, arch = { "paint", 1, "marble", 2, 3 },
 	velvet = { "fabric", 16, "wood", 6, 13 }, terrace = { "brick", 1, "stone", 3, 2 }, music = { "fabric", 10, "wood", 5, 13 },
 	indus = { "brick", 12, "concrete", 7, 9 }, deco = { "paint", 16, "marble", 1, 13 }, trad = { "paint", 16, "wood", 5, 4 },
 	bau = { "paint", 2, "smooth", 7, 10 }, japandi = { "paint", 1, "wood", 3, 5 }, scandi = { "paint", 2, "planks", 3, 2 },

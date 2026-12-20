@@ -117,6 +117,8 @@ local OF: { [string]: string } = {
 	sigplaque = "rare", sigmodel = "epic", sigdesk = "epic", sigwall = "legendary", sigkey = "legendary",
 	-- Cloud Nine (friday 3).
 	cldstar = "common", cldrug = "common", cldtable = "common", cldlamp = "uncommon", cldsheep = "uncommon", cldsofa = "uncommon", cldbow = "rare", cldjar = "rare", cldmoon = "rare", cldcastle = "epic", cldswing = "epic",
+	-- Carnival (friday 4).
+	carnstool = "common", carnrug = "common", carntable = "common", carnlamp = "uncommon", carnsofa = "uncommon", carncandy = "uncommon", carncart = "uncommon", carntea = "rare", carnbell = "rare", carnhorse = "epic", carntent = "epic", carnwheel = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

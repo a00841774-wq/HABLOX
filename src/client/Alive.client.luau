@@ -38,7 +38,7 @@ type Rest = { still: BasePart, at: CFrame }
 -- leaves crept away and bulbs slowly turned white.)
 local rest: { [BasePart]: Rest } = {}
 local lit: { [BasePart]: Color3 } = {}
-for _, tag in ipairs({ "HabloxSway", "HabloxBob", "HabloxSwing", "HabloxSpin" }) do
+for _, tag in ipairs({ "HabloxSway", "HabloxBob", "HabloxSwing", "HabloxSpin", "HabloxTurn" }) do
 	CollectionService:GetInstanceRemovedSignal(tag):Connect(function(part)
 		rest[part :: any] = nil
 	end)
@@ -74,7 +74,7 @@ local function restOf(part: BasePart): Rest?
 	end
 	for _, other in ipairs(model:GetChildren()) do
 		-- (never an effect part: the stars that circle a rare piece move)
-		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") and not other:HasTag("HabloxSwing") and not other:HasTag("HabloxSpin") and string.sub(other.Name, 1, 6) ~= "Rarity" then
+		if other:IsA("BasePart") and not other:HasTag("HabloxSway") and not other:HasTag("HabloxBob") and not other:HasTag("HabloxSwing") and not other:HasTag("HabloxSpin") and not other:HasTag("HabloxTurn") and string.sub(other.Name, 1, 6) ~= "Rarity" then
 			r = { still = other, at = other.CFrame:ToObjectSpace(part.CFrame) }
 			rest[part] = r
 			return r
@@ -118,6 +118,18 @@ RunService.Heartbeat:Connect(function(dt)
 			local home = restOf(wheel)
 			if home then
 				wheel.CFrame = home.still.CFrame * home.at * CFrame.Angles(0, -t * math.pi * 2 / 9, 0)
+			end
+		end
+	end
+	-- A ferris wheel: one slow lap in twenty seconds, the cabins stay upright.
+	for _, part in ipairs(CollectionService:GetTagged("HabloxTurn")) do
+		if part:IsA("BasePart") and part:IsDescendantOf(workspace) then
+			local home = restOf(part)
+			local hub = part:GetAttribute("Hub") :: Vector3?
+			if home and hub then
+				local turn = CFrame.Angles(t * math.pi / 10, 0, 0)
+				local at = home.still.CFrame * home.at * CFrame.new(hub) * turn
+				part.CFrame = if hub.Magnitude > 0.01 then at * CFrame.new(-hub) * turn:Inverse() else at
 			end
 		end
 	end

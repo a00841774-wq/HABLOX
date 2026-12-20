@@ -1350,3 +1350,484 @@ def _(p):
 def _(p):
     for x, y, r, t in ((3.0, 3.0, 0.75, 0.2), (5.2, 4.4, 0.95, 0.9), (3.1, 5.3, 0.55, 0.5)):
         flat_star(p, x, y, 0.12, 0.24, r, 0.5, 5, t)
+
+
+# =============================================================== CARNIVAL
+# A day at the fair: red and cream stripes, gold knobs and warm bulbs.
+
+def hoop(p, x, y, z, big, small, n=32, m=8):
+    """A round ring standing up, facing the front."""
+    b = bmesh.new()
+    rows = []
+    for k in range(n):
+        a = 2 * pi * k / n
+        rows.append([b.verts.new((x + small * sin(2 * pi * i / m), y + (big + small * cos(2 * pi * i / m)) * sin(a), z + (big + small * cos(2 * pi * i / m)) * cos(a))) for i in range(m)])
+    for k in range(n):
+        u, v = rows[k], rows[(k + 1) % n]
+        for i in range(m):
+            b.faces.new((u[i], u[(i + 1) % m], v[(i + 1) % m], v[i]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+def gore(p, x, y, prof, a0, a1, thick=0.1, steps=3):
+    """A slice of a round thing from angle a0 to a1; prof = (radius, z)."""
+    b = bmesh.new()
+    out, inn = [], []
+    for i in range(steps + 1):
+        a = a0 + (a1 - a0) * i / steps
+        out.append([b.verts.new((x + r * cos(a), y + r * sin(a), z)) for r, z in prof])
+        inn.append([b.verts.new((x + max(r - thick, 0.01) * cos(a), y + max(r - thick, 0.01) * sin(a), z - thick * 0.4)) for r, z in prof])
+    m = len(prof)
+    for i in range(steps):
+        for j in range(m - 1):
+            b.faces.new((out[i][j], out[i + 1][j], out[i + 1][j + 1], out[i][j + 1]))
+            b.faces.new((inn[i][j], inn[i][j + 1], inn[i + 1][j + 1], inn[i + 1][j]))
+        for j in (0, m - 1):
+            b.faces.new((out[i][j], inn[i][j], inn[i + 1][j], out[i + 1][j]))
+    for i in (0, steps):
+        for j in range(m - 1):
+            b.faces.new((out[i][j], out[i][j + 1], inn[i][j + 1], inn[i][j]))
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+def gores(p, x, y, prof, n, odd, skip=(), **kw):
+    for k in range(odd, n, 2):
+        if k not in skip:
+            gore(p, x, y, prof, 2 * pi * (k - 0.5) / n, 2 * pi * (k + 0.5) / n, **kw)
+
+
+# ---- striped bench
+
+def bench_back(p, odd):
+    for k in range(odd, 8, 2):
+        y0 = 0.5 + k * 0.875
+        z = 5.3 + 0.95 * sin(pi * (k + 0.5) / 8)
+        mid = y0 + 0.4375
+        slab(p, [(y0, 1.3), (y0 + 0.875, 1.3), (y0 + 0.875, z)] + [(mid + 0.4375 * cos(a * pi / 8), z + 0.4375 * sin(a * pi / 8)) for a in range(1, 8)] + [(y0, z)], 0.45, 0.95)
+
+
+@piece("carnival", "carnsofaRed")
+def _(p):
+    bench_back(p, 0)
+    cushion(p, 0.85, 0.75, 1.7, 3.7, 7.25, 2.55, soft=0.35)
+
+
+@piece("carnival", "carnsofaCream")
+def _(p):
+    bench_back(p, 1)
+    p.box(0.6, 0.6, 0.6, 3.6, 7.4, 1.85, C, bevel=0.12)
+
+
+@piece("carnival", "carnsofaGold")
+def _(p):
+    for k in range(8):
+        y0 = 0.5 + k * 0.875 + 0.4375
+        ball(p, 0.7, y0, 5.3 + 0.95 * sin(pi * (k + 0.5) / 8) + 0.58, 0.17, nu=10, nv=8)
+    for y in (0.6, 7.4):
+        p.tube([(3.35, y, 1.5), (3.35, y, 3.35)], 0.13, C, n=10)
+        p.tube([(0.7, y, 3.35), (3.35, y, 3.35)], 0.15, C, n=10)
+        ball(p, 3.4, y, 3.38, 0.26, nu=12, nv=8)
+        for x in (1.0, 3.2):
+            ball(p, x, y + (0.3 if y < 4 else -0.3), 0.32, 0.34, nu=12, nv=8)
+
+
+# ---- teacup ride
+
+CUP = [(0.75, 0.62), (1.3, 0.8), (1.62, 1.4), (1.74, 2.3), (1.8, 3.45)]
+
+
+@piece("carnival", "carnteaCup")
+def _(p):
+    gores(p, 2, 2, CUP, 14, 1, skip=(1, 13), thick=0.16)  # (open in front, for the knees)
+    p.lathe(2, 2, [(0, 0.5), (0.8, 0.5), (1.1, 0.75), (1.2, 1.0), (0, 1.0)], C, n=28)
+
+
+@piece("carnival", "carnteaStripe")
+def _(p):
+    gores(p, 2, 2, CUP, 14, 2, thick=0.16)
+    p.lathe(2, 2, [(0, 0), (1.85, 0.14), (1.9, 0.24), (1.2, 0.3), (0.8, 0.5), (0, 0.5)], C, n=32)
+
+
+@piece("carnival", "carnteaSeat")
+def _(p):
+    p.lathe(2, 2, [(0, 0.95), (1.2, 0.95), (1.42, 1.2), (1.5, 2.0), (1.35, 2.3), (0.9, 2.45), (0, 2.45)], C, n=28)
+
+
+@piece("carnival", "carnteaGold")
+def _(p):
+    a0 = 2 * pi * 1.5 / 14
+    p.tube([(2 + 1.74 * cos(a0 + (2 * pi - 2 * a0) * k / 30), 2 + 1.74 * sin(a0 + (2 * pi - 2 * a0) * k / 30), 3.48) for k in range(31)], 0.1, C, n=8)
+    p.tube([(2, 3.65, 3.0), (2, 4.15, 2.95), (2, 4.2, 2.2), (2, 3.62, 1.6)], 0.13, C, n=8)
+
+
+# ---- carousel horse
+
+@piece("carnival", "carnhorseBody")
+def _(p):
+    p.puff(0.85, 1.35, 2.35, 3.0, 2.65, 3.75, C, e=0.85)
+    p.tube([(2.65, 2, 3.2), (3.05, 2, 4.3), (3.1, 2, 4.95)], 0.48, C, n=14)
+    p.puff(2.8, 1.62, 4.65, 4.0, 2.38, 5.45, C, e=0.75)
+    for s in (-1, 1):
+        p.puff(2.8, 2 + s * 0.22 - 0.1, 5.3, 3.0, 2 + s * 0.22 + 0.1, 5.8, C, e=0.9)
+        y = 2 + s * 0.4
+        p.tube([(2.65, y, 2.75), (3.4, y, 2.2), (3.15, y, 1.4)] if s > 0 else [(2.65, y, 2.75), (3.1, y, 1.9), (3.65, y, 1.5)], 0.22, C, n=10)
+        p.tube([(1.2, y, 2.75), (0.75, y, 2.1), (0.95, y, 1.2)] if s > 0 else [(1.2, y, 2.75), (0.55, y, 2.0), (0.4, y, 1.2)], 0.24, C, n=10)
+
+
+@piece("carnival", "carnhorseMane")
+def _(p):
+    for x, z, r in ((2.78, 5.65, 0.3), (2.58, 5.2, 0.34), (2.45, 4.7, 0.36), (2.3, 4.2, 0.34)):
+        p.puff(x - r, 2 - 0.26, z - r, x + r, 2 + 0.26, z + r, C, e=0.9)
+    p.tube([(0.95, 2.1, 3.3), (0.6, 2.45, 3.4), (0.3, 2.6, 2.7), (0.4, 2.6, 2.0)], 0.2, C, n=10)
+
+
+@piece("carnival", "carnhorseSaddle")
+def _(p):
+    p.puff(1.1, 1.22, 2.9, 2.35, 2.78, 3.95, C, e=0.6)
+    p.lathe(2, 2, [(0, 0.35), (1.6, 0.35), (1.6, 0.55), (0, 0.55)], C, n=32)
+
+
+@piece("carnival", "carnhorseGold")
+def _(p):
+    # (the pole stands behind the rider, not in front of their face)
+    p.tube([(0.4, 2, 0.35), (0.4, 2, 7.6)], 0.12, C, n=10)
+    p.tube([(0.4, 2, 2.75), (1.2, 2, 2.75)], 0.12, C, n=10)
+    ball(p, 0.4, 2, 7.7, 0.27, nu=12, nv=8)
+    p.lathe(2, 2, [(0, 0), (1.85, 0), (1.85, 0.25), (1.7, 0.38), (0, 0.38)], C, n=32)
+    hoop(p, 3.45, 2, 5.02, 0.4, 0.07, n=18)
+    for s in (-1, 1):
+        ball(p, 1.75, 2 + s * 0.8, 3.1, 0.17, nu=10, nv=8)
+
+
+@piece("carnival", "carnhorseEye")
+def _(p):
+    for s in (-1, 1):
+        ball(p, 3.3, 2 + s * 0.36, 5.22, 0.1, nu=8, nv=6)
+    for x, y, z in ((3.12, 2.4, 1.2), (3.72, 1.6, 1.32), (0.95, 2.4, 1.02), (0.36, 1.6, 1.02)):
+        p.puff(x - 0.26, y - 0.24, z - 0.2, x + 0.26, y + 0.24, z + 0.14, C, e=0.6)
+
+
+# ---- circus drum stool
+
+@piece("carnival", "carnstoolRed")
+def _(p):
+    p.lathe(2, 2, [(0, 0.2), (1.45, 0.2), (1.3, 2.05), (0, 2.05)], C, n=28)
+
+
+@piece("carnival", "carnstoolGold")
+def _(p):
+    ring(p, 2, 2, 0.18, 1.46, 0.17, n=32)
+    ring(p, 2, 2, 2.08, 1.32, 0.17, n=32)
+
+
+@piece("carnival", "carnstoolCream")
+def _(p):
+    p.lathe(2, 2, [(0, 2.0), (1.25, 2.0), (1.2, 2.3), (0.9, 2.42), (0, 2.46)], C, n=28)
+    for k in range(8):
+        a = 2 * pi * (k + 0.5) / 8
+        along_star = [(1.42 * cos(a), 1.42 * sin(a))]
+        x, y = 2 + along_star[0][0], 2 + along_star[0][1]
+        ball(p, x, y, 1.1, 0.24, nu=8, nv=6)
+
+
+# ---- top hat table
+
+@piece("carnival", "carntableHat")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.22, 0.12), (1.0, 1.2), (1.05, 1.95), (1.35, 2.08), (1.72, 2.1), (1.8, 2.2), (1.72, 2.32), (0, 2.32)], C, n=32)
+
+
+@piece("carnival", "carntableBand")
+def _(p):
+    p.lathe(2, 2, [(0.95, 1.3), (1.1, 1.3), (1.13, 1.8), (0.95, 1.85)], C, n=32)
+    p.lathe(2, 2, [(0, 2.3), (1.45, 2.3), (1.45, 2.38), (0, 2.38)], C, n=32)
+
+
+@piece("carnival", "carntableStar")
+def _(p):
+    flat_star(p, 2, 2, 2.36, 2.43, 0.95, 0.48, 5, 0.0)
+    star_up(p, 3.1, 2, 1.55, 0.4, 0.12)
+
+
+# ---- bulb post
+
+@piece("carnival", "carnlampRed")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (0.95, 0), (0.95, 0.3), (0.6, 0.5), (0.3, 0.7), (0, 0.7)], C, n=24)
+    for k in range(0, 6, 2):
+        p.lathe(2, 2, [(0, 0.6 + k * 0.75), (0.2, 0.6 + k * 0.75), (0.2, 1.35 + k * 0.75), (0, 1.35 + k * 0.75)], C, n=14)
+
+
+@piece("carnival", "carnlampCream")
+def _(p):
+    for k in range(1, 6, 2):
+        p.lathe(2, 2, [(0, 0.6 + k * 0.75), (0.2, 0.6 + k * 0.75), (0.2, 1.35 + k * 0.75), (0, 1.35 + k * 0.75)], C, n=14)
+    p.lathe(2, 2, [(0, 5.0), (0.2, 5.0), (0.2, 5.4), (0.14, 5.6), (0, 5.6)], C, n=14)
+    star_up(p, 2, 2, 6.1, 1.35, 0.3)
+
+
+@piece("carnival", "carnlampBulb")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * k / 5
+        for r in (0.45, 0.82, 1.2):
+            ball(p, 2.2, 2 + r * sin(a), 6.1 + r * cos(a), 0.13, nu=8, nv=6)
+    ball(p, 2.28, 2, 6.1, 0.2, nu=10, nv=8)
+
+
+# ---- ferris wheel
+
+WX, WY, WZ, WR = 2.0, 4.0, 4.9, 3.1
+
+
+@piece("carnival", "carnwheelFrame")
+def _(p):
+    p.box(0.7, 1.0, 0, 3.3, 7.0, 0.35, C, bevel=0.1)
+    for x in (1.05, 2.95):
+        p.tube([(x, 1.7, 0.3), (x, WY, WZ)], 0.17, C, n=10)
+        p.tube([(x, 6.3, 0.3), (x, WY, WZ)], 0.17, C, n=10)
+    p.tube([(0.85, WY, WZ), (3.15, WY, WZ)], 0.24, C, n=12)
+
+
+@piece("carnival", "carnwheelRim")
+def _(p):
+    for x in (1.45, 2.55):
+        hoop(p, x, WY, WZ, WR, 0.12, n=40)
+        for k in range(8):
+            a = 2 * pi * k / 8
+            p.tube([(x, WY, WZ), (x, WY + WR * sin(a), WZ + WR * cos(a))], 0.06, C, n=6)
+    for k in range(8):
+        a = 2 * pi * k / 8
+        p.tube([(1.4, WY + WR * sin(a), WZ + WR * cos(a)), (2.6, WY + WR * sin(a), WZ + WR * cos(a))], 0.08, C, n=6)
+
+
+# Eight cabins, each its own part: they stay upright while the wheel turns.
+def cabin(p, k):
+    a = 2 * pi * k / 8
+    y, z = WY + WR * sin(a), WZ + WR * cos(a)
+    p.lathe(2, y, [(0, z - 0.95), (0.32, z - 0.95), (0.5, z - 0.7), (0.52, z - 0.42), (0.4, z - 0.42), (0.36, z - 0.62), (0, z - 0.62)], C, n=16)
+    p.lathe(2, y, [(0, z - 0.05), (0.56, z - 0.05), (0.4, z + 0.14), (0, z + 0.34)], C, n=16)
+    for s in (-1, 1):
+        p.tube([(2, y + s * 0.42, z - 0.5), (2, y + s * 0.42, z)], 0.04, C, n=6)
+
+
+for _k in range(8):
+    piece("carnival", "carnwheelCab%d" % (_k + 1))(lambda p, k=_k: cabin(p, k))
+
+
+@piece("carnival", "carnwheelBulb")
+def _(p):
+    for k in range(16):
+        a = 2 * pi * (k + 0.5) / 16
+        ball(p, 2.7, WY + WR * sin(a), WZ + WR * cos(a), 0.14, nu=8, nv=6)
+    star_up(p, 3.2, WY, WZ, 0.6, 0.12)
+
+
+# ---- balloon cart
+
+@piece("carnival", "carncartWood")
+def _(p):
+    p.box(0.9, 0.75, 0.95, 3.1, 3.25, 2.3, C, bevel=0.12)
+    p.tube([(0.95, 1.1, 2.1), (0.35, 1.1, 2.9), (0.35, 2.9, 2.9), (0.95, 2.9, 2.1)], 0.09, C, n=8)
+
+
+@piece("carnival", "carncartGold")
+def _(p):
+    for y in (0.6, 3.4):
+        for t in range(6):
+            a = pi * t / 6
+            p.tube([(2 - 0.72 * cos(a), y, 0.85 - 0.72 * sin(a)), (2 + 0.72 * cos(a), y, 0.85 + 0.72 * sin(a))], 0.05, C, n=6)
+        p.tube([(2 + 0.75 * cos(2 * pi * t / 20), y, 0.85 + 0.75 * sin(2 * pi * t / 20)) for t in range(21)], 0.1, C, n=8)
+    p.box(0.8, 0.65, 2.25, 3.2, 3.35, 2.42, C, bevel=0.06)
+    star_up(p, 3.14, 2, 1.65, 0.45, 0.1)
+
+
+BUNCH = ((2.1, 1.2, 4.6), (1.5, 2.0, 5.4), (2.3, 2.7, 4.9), (2.6, 1.85, 5.75), (1.5, 2.9, 5.9), (1.6, 1.15, 6.0), (2.2, 2.2, 6.7))
+
+
+@piece("carnival", "carncartString")
+def _(p):
+    for x, y, z in BUNCH:
+        p.tube([(2, 2, 2.4), (x, y, z - 0.75)], 0.03, C, n=5)
+
+
+def bunch(p, which):
+    for k in which:
+        x, y, z = BUNCH[k]
+        ball(p, x, y, z, 0.62, squash=1.2, nu=16, nv=12)
+
+
+@piece("carnival", "carncartRed")
+def _(p):
+    bunch(p, (0, 4))
+    for y in (1.1, 2.9):
+        p.box(3.05, y - 0.16, 1.0, 3.14, y + 0.16, 2.25, C, bevel=0.02)
+
+
+@piece("carnival", "carncartBlue")
+def _(p):
+    bunch(p, (1, 2))
+
+
+@piece("carnival", "carncartYellow")
+def _(p):
+    bunch(p, (3, 5))
+
+
+@piece("carnival", "carncartPink")
+def _(p):
+    bunch(p, (6,))
+
+
+# ---- the big top
+
+WALL = [(3.3, 0.0), (3.3, 3.6)]
+ROOF = [(3.75, 3.35), (3.6, 3.75), (2.1, 5.2), (1.0, 6.4), (0.14, 7.6)]
+
+
+@piece("carnival", "carntentRed")
+def _(p):
+    gores(p, 4, 4, WALL, 16, 1, thick=0.12)
+    gores(p, 4, 4, ROOF, 16, 1, thick=0.12)
+
+
+@piece("carnival", "carntentCream")
+def _(p):
+    gores(p, 4, 4, WALL, 16, 0, skip=(0,), thick=0.12)
+    gores(p, 4, 4, ROOF, 16, 0, thick=0.12)
+
+
+@piece("carnival", "carntentGold")
+def _(p):
+    for k in range(16):
+        a = 2 * pi * k / 16
+        ball(p, 4 + 3.72 * cos(a), 4 + 3.72 * sin(a), 3.3, 0.22, nu=10, nv=8)
+    p.tube([(4, 4, 7.4), (4, 4, 9.0)], 0.08, C, n=8)
+    ball(p, 4, 4, 7.65, 0.24, nu=12, nv=8)
+    a = pi / 16
+    for s in (-1, 1):
+        p.tube([(4 + 3.34 * cos(a), 4 + s * 3.34 * sin(a), 0), (4 + 3.34 * cos(a), 4 + s * 3.34 * sin(a), 3.5)], 0.13, C, n=8)
+
+
+@piece("carnival", "carntentFlag")
+def _(p):
+    b = [(4.0, 8.9), (5.1, 8.55), (4.0, 8.2)]
+    slab(p, b, 3.95, 4.05)
+    ring(p, 4, 4, 0.06, 3.35, 0.07, n=40)
+
+
+@piece("carnival", "carntentGlow")
+def _(p):
+    p.box(7.02, 3.35, 0.05, 7.12, 4.65, 3.5, C, bevel=0.02)
+
+
+# ---- test your strength
+
+@piece("carnival", "carnbellBoard")
+def _(p):
+    p.box(1.0, 1.35, 0.2, 1.4, 2.65, 7.4, C, bevel=0.12)
+    p.box(0.6, 0.8, 0, 3.5, 3.2, 0.32, C, bevel=0.1)
+
+
+@piece("carnival", "carnbellRed")
+def _(p):
+    for k in (0, 2, 4):
+        p.box(1.36, 1.55, 1.1 + k * 0.95, 1.5, 2.45, 1.95 + k * 0.95, C, bevel=0.03)
+    p.lathe(2.7, 2, [(0, 0.3), (0.62, 0.3), (0.62, 0.62), (0.5, 0.75), (0, 0.78)], C, n=24)
+
+
+@piece("carnival", "carnbellYellow")
+def _(p):
+    for k in (1, 3, 5):
+        p.box(1.36, 1.55, 1.1 + k * 0.95, 1.5, 2.45, 1.95 + k * 0.95, C, bevel=0.03)
+    p.lathe(1.45, 2, [(0.0, 8.45), (0.2, 8.4), (0.6, 8.0), (0.72, 7.55), (0.85, 7.4), (0, 7.4)], C, n=24)
+    ball(p, 1.45, 2, 8.5, 0.16, nu=10, nv=8)
+
+
+@piece("carnival", "carnbellWood")
+def _(p):
+    p.tube([(3.25, 3.0, 0.4), (1.6, 3.15, 3.3)], 0.1, C, n=8)
+    p.tube([(2.95, 2.55, 0.62), (3.3, 3.5, 0.62)], 0.34, C, n=14)
+    ball(p, 1.55, 2, 4.0, 0.22, nu=10, nv=8)
+
+
+# ---- cotton candy cart
+
+@piece("carnival", "carncandyRed")
+def _(p):
+    p.box(0.7, 0.6, 0.5, 3.3, 3.4, 2.35, C, bevel=0.14)
+    gores(p, 2, 2, [(1.9, 5.5), (1.85, 5.75), (1.0, 6.35), (0.1, 6.65)], 12, 1, thick=0.1)
+
+
+@piece("carnival", "carncandyCream")
+def _(p):
+    gores(p, 2, 2, [(1.9, 5.5), (1.85, 5.75), (1.0, 6.35), (0.1, 6.65)], 12, 0, thick=0.1)
+    p.box(0.6, 0.5, 2.3, 3.4, 3.5, 2.5, C, bevel=0.06)
+    for y in (1.2, 2.0, 2.8):
+        p.box(3.25, y - 0.17, 0.7, 3.36, y + 0.17, 2.2, C, bevel=0.02)
+
+
+@piece("carnival", "carncandyGold")
+def _(p):
+    for x in (0.8, 3.2):
+        for y in (0.75, 3.25):
+            p.tube([(x, y, 2.4), (x, y, 5.6)], 0.08, C, n=8)
+    ball(p, 2, 2, 6.75, 0.2, nu=10, nv=8)
+    for y in (0.95, 3.05):
+        for x in (1.1, 2.9):
+            ball(p, x, y, 0.32, 0.32, nu=12, nv=8)
+    p.lathe(2, 2, [(0, 2.45), (1.1, 2.45), (1.2, 2.8), (1.05, 2.8), (0.95, 2.6), (0, 2.6)], C, n=28)
+
+
+@piece("carnival", "carncandyPink")
+def _(p):
+    puffs(p, [(1.9, 2.0, 3.1, 0.62), (1.5, 1.75, 2.95, 0.45), (2.35, 2.25, 2.95, 0.45)])
+    for x, y in ((2.9, 1.15), (2.9, 2.85)):
+        puffs(p, [(x, y, 4.15, 0.42), (x, y, 4.55, 0.36), (x, y, 4.85, 0.25)])
+
+
+@piece("carnival", "carncandyStick")
+def _(p):
+    for y in (1.15, 2.85):
+        p.lathe(2.9, y, [(0, 2.5), (0.06, 2.5), (0.2, 3.85), (0, 3.85)], C, n=10)
+
+
+# ---- ring rug with a star
+
+@piece("carnival", "carnrugRed")
+def _(p):
+    gores_flat(p, 0)
+    flat_disc(p, 4, 4, 2.35, 0.04, 0.12)
+
+
+@piece("carnival", "carnrugCream")
+def _(p):
+    gores_flat(p, 1)
+
+
+def gores_flat(p, odd):
+    n = 24
+    for k in range(odd, n, 2):
+        b = bmesh.new()
+        pts = []
+        for r in (2.3, 3.85):
+            for t in (-0.5, 0.0, 0.5):
+                a = 2 * pi * (k + t) / n
+                pts.append((4 + r * cos(a), 4 + r * sin(a)))
+        idx = [0, 1, 2, 5, 4, 3]
+        hi = [b.verts.new((*pts[i], 0.1)) for i in idx]
+        lo = [b.verts.new((*pts[i], 0.0)) for i in idx]
+        b.faces.new(hi)
+        b.faces.new(lo[::-1])
+        for i in range(6):
+            b.faces.new((hi[i], lo[i], lo[(i + 1) % 6], hi[(i + 1) % 6]))
+        bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        p._take(b, C)
+
+
+@piece("carnival", "carnrugGold")
+def _(p):
+    flat_star(p, 4, 4, 0.1, 0.18, 1.9, 0.48, 5, 0.3)
+    ring(p, 4, 4, 0.1, 2.32, 0.07, n=40)

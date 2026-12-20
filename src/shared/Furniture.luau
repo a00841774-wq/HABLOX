@@ -3230,6 +3230,27 @@ do
 	styled("cldrug", "Cloud Rug", "decor", 2, 2, 1, 2, { { "cldrugCloud", CLOUD, F }, { "cldrugEdge", SKY, F }, { "cldrugStar", YELLOW, F } }, { walkable = true, top = 1 })
 end
 
+-- Carnival (tools/blender/friday_sets.py): stripes, gold knobs and warm bulbs.
+do
+	local P, F, N = "SmoothPlastic", "Fabric", "Neon"
+	local RED, CREAM, GOLD, BLUE, YELLOW, PINK, BULB = 0xd8403c, 0xfbf0dc, 0xf0b83a, 0x4a98dc, 0xffd050, 0xf896c0, 0xc88030
+	local light = { toggle = true, use = "toggle", useLabel = "Light" }
+	styled("carnsofa", "Striped Bench", "seats", 1, 2, 34, 1, { { "carnsofaRed", RED, P }, { "carnsofaCream", CREAM, P }, { "carnsofaGold", GOLD, P } }, sofaSeat(12.5, 0.6))
+	styled("carntea", "Teacup Ride", "seats", 1, 1, 18, 2, { { "carnteaCup", CREAM, P }, { "carnteaStripe", 0x48b0a8, P }, { "carnteaSeat", RED, F }, { "carnteaGold", GOLD, P } }, sofaSeat(12.2, 0.2))
+	styled("carnhorse", "Carousel Horse", "seats", 1, 1, 38, 2, { { "carnhorseBody", CREAM, P }, { "carnhorseMane", 0x6cc4d8, P }, { "carnhorseSaddle", RED, F }, { "carnhorseGold", GOLD, P }, { "carnhorseEye", 0x3c2c3c, P } }, sofaSeat(19.5, -0.4))
+	styled("carnstool", "Circus Drum", "seats", 1, 1, 12, 1, { { "carnstoolRed", RED, P }, { "carnstoolGold", GOLD, P }, { "carnstoolCream", CREAM, P } }, sofaSeat(12.2, 0))
+	styled("carntable", "Top Hat Table", "tables", 1, 1, 12, 2, { { "carntableHat", 0x342c44, P }, { "carntableBand", RED, F }, { "carntableStar", GOLD, P } }, { top = 12 })
+	styled("carnlamp", "Star Light", "lights", 1, 1, 37, 1, { { "carnlampRed", RED, P }, { "carnlampCream", CREAM, P }, { "carnlampBulb", BULB, N, "on twinkle" } }, light)
+	styled("carnbell", "Strength Tester", "decor", 1, 1, 43, 1, { { "carnbellBoard", BLUE, P }, { "carnbellRed", RED, P }, { "carnbellYellow", GOLD, P }, { "carnbellWood", 0xa8703c, "Wood" } })
+	styled("carnwheel", "Ferris Wheel", "fun", 1, 2, 42, 1, { { "carnwheelFrame", RED, P }, { "carnwheelRim", CREAM, P, "turn" }, { "carnwheelBulb", BULB, N, "on twinkle turn" },
+		{ "carnwheelCab1", GOLD, P, "orbit" }, { "carnwheelCab2", BLUE, P, "orbit" }, { "carnwheelCab3", GOLD, P, "orbit" }, { "carnwheelCab4", BLUE, P, "orbit" }, { "carnwheelCab5", GOLD, P, "orbit" }, { "carnwheelCab6", BLUE, P, "orbit" }, { "carnwheelCab7", GOLD, P, "orbit" }, { "carnwheelCab8", BLUE, P, "orbit" },
+	}, { toggle = true, use = "toggle", useLabel = "Turn on" })
+	styled("carncart", "Balloon Cart", "decor", 1, 1, 38, 1, { { "carncartWood", CREAM, P }, { "carncartGold", GOLD, P }, { "carncartString", 0xd8d0c8, P }, { "carncartRed", RED, P }, { "carncartBlue", BLUE, P }, { "carncartYellow", YELLOW, P }, { "carncartPink", PINK, P } })
+	styled("carncandy", "Cotton Candy Cart", "fun", 1, 1, 35, 1, { { "carncandyRed", RED, P }, { "carncandyCream", CREAM, P }, { "carncandyGold", GOLD, P }, { "carncandyPink", PINK, F }, { "carncandyStick", 0xfff8e8, P } })
+	styled("carntent", "Big Top Tent", "decor", 2, 2, 45, 1, { { "carntentRed", RED, F }, { "carntentCream", CREAM, F }, { "carntentGold", GOLD, P }, { "carntentFlag", BLUE, F }, { "carntentGlow", 0xa8602c, N, "on" } }, light)
+	styled("carnrug", "Circus Ring Rug", "decor", 2, 2, 1, 1, { { "carnrugRed", RED, F }, { "carnrugCream", CREAM, F }, { "carnrugGold", GOLD, F } }, { walkable = true, top = 1 })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

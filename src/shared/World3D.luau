@@ -1220,6 +1220,7 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 		* CFrame.Angles(0, -rot * math.pi / 2, 0)
 		* CFrame.new(-def.footprint.w * T / 2, 0, -def.footprint.d * T / 2)
 	local lights = 0
+	local hub: Vector3? = nil
 	for i, k in ipairs(kit) do
 		local p = Meshes.place(model, k[1], if k[7] then at * CFrame.new(k[7]) * CFrame.Angles(0, k[8] or 0, 0) else at) :: MeshPart
 		local material = materialNamed(k[3])
@@ -1278,6 +1279,16 @@ local function buildKitItem(model: Model, def: Furniture.Def, base: Vector3, rot
 			end
 			p:Destroy()
 			continue
+		end
+		if has("turn") and lit then
+			p:SetAttribute("Hub", Vector3.zero)
+			p:AddTag("HabloxTurn") -- a big wheel: goes round facing the front
+			hub = hub or p.Position
+		elseif has("orbit") and lit and hub then
+			-- A cabin of that wheel: round the hub too, but always upright. It
+			-- hangs a little under its hook.
+			p:SetAttribute("Hub", p.CFrame:PointToObjectSpace(hub - Vector3.new(0, 0.305, 0)))
+			p:AddTag("HabloxTurn")
 		end
 		if has("spin") and lit then
 			p:AddTag("HabloxSpin") -- goes round its own middle (client/Alive)
