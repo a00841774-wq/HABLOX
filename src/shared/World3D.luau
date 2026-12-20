@@ -278,6 +278,8 @@ local function grandTile(parent: Instance, side: string, plane: number, a0: numb
 	end
 end
 
+World3D.hotelWall = grandTile -- (the floors you see from a hallway use it too)
+
 -- A ring of shaded candles on a chain, hanging from a beam in the wall.
 local function chandelier(parent: Instance, side: string, plane: number, am: number, top: number)
 	local reach, drop = 9, 4.5
@@ -373,6 +375,7 @@ local function layRug(parent: Instance, grid: RoomGrid.Grid, rug: any)
 	end
 	picture.Parent = p
 end
+World3D.layRug = layRug
 
 -- One tile-wide stretch of wall: wooden panels, a rail, painted boards, a
 -- top cap with a string of lights, and maybe a window, a doorway, a wall
@@ -533,6 +536,7 @@ local function farTile(parent: Instance, side: string, plane: number, a0: number
 	picture.Parent = p
 	piece(a0, a1, wallTop - 0.6, wallTop + 0.4, 0.8, 0.5, OLD_WOOD, Enum.Material.Wood, "Trim")
 end
+World3D.hotelFarWall = farTile
 
 -- The hotel's outside wall behind a balcony: brick with stone bands, tall lit
 -- windows, lanterns by the door and a striped awning over it.

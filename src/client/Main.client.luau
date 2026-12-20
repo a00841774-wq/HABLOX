@@ -41,6 +41,7 @@ local Places = {
 	cinema = require(script.Parent.Cinema),
 	skyline = require(script.Parent.Skyline),
 	nature = require(script.Parent.Nature),
+	atrium = require(script.Parent.Atrium),
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
 }
@@ -343,6 +344,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	-- Turned so a wall is between us and the room? Hide that wall.
 	setWallsHidden("x", direction.X < -0.05)
 	setWallsHidden("z", direction.Z < -0.05)
+	Places.atrium.step(direction)
 	if World3D.walledIn(grid.style) then
 		setWallsHidden("fx", direction.X > 0.05)
 		setWallsHidden("fz", direction.Z > 0.05)
@@ -594,9 +596,6 @@ function handlers.snapshot(data)
 	-- The lobby looks out on the city.
 	if grid.style == "lobby" then
 		City.show(grid)
-	elseif grid.style == "hall" then
-		-- Hallways look down on the street from their own floor.
-		City.show(grid, 26 + 16 * ((tonumber(string.match(tostring(data.roomId), "^hall:(%d+)")) or 1) - 1))
 	else
 		City.show(nil)
 	end
@@ -651,6 +650,7 @@ function handlers.snapshot(data)
 		Places.gallery.setRoom(roomId, grid, data.items)
 		Places.cinema.setRoom(roomId, grid, data.items)
 		Places.skyline.setRoom(grid)
+		Places.atrium.setRoom(roomId, grid)
 		Places.nature.setRoom(roomId, grid, data.items)
 		Ride.arrived()
 	end

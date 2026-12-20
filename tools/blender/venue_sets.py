@@ -2292,3 +2292,139 @@ for _key, _boxes in TOWERS.items():
 @piece("floors3", "vsignRoofText")
 def _(p):
     words(p, "ROOFTOP", 1.5, 0.3, 0.0, 0.0, deep=0.2)
+
+
+# ------------------------------------------------- the hallways' atrium
+# The hallways go round an open hall inside the hotel (client/Atrium).
+
+@piece("atrium", "aRailWood")
+def _(p):
+    # one tile of railing (along y), standing on the edge at x = 0
+    p.box(-0.3, 0.0, 0.0, 0.3, 4.0, 0.35, C, bevel=0.05)
+    p.box(-0.34, 0.0, 2.75, 0.34, 4.0, 3.1, C, bevel=0.12)
+    p.box(-0.42, -0.42, 0.0, 0.42, 0.42, 3.45, C, bevel=0.08)
+    p.box(-0.52, -0.52, 3.45, 0.52, 0.52, 3.65, C, bevel=0.06)
+
+
+@piece("atrium", "aRailTurned")
+def _(p):
+    prof = [(0.12, 0.35), (0.2, 0.45), (0.2, 0.6), (0.1, 0.72), (0.24, 1.15), (0.2, 1.5), (0.09, 1.95), (0.16, 2.1), (0.16, 2.3), (0.1, 2.4), (0.12, 2.75)]
+    for k in range(5):
+        p.lathe(0.0, 0.86 + 0.64 * k, prof, C, n=10)
+
+
+@piece("atrium", "aRailBall")
+def _(p):
+    ball(p, 0.0, 0.0, 4.0, 0.42, nu=12, nv=8)
+
+
+@piece("atrium", "aEdge")
+def _(p):
+    # the moulding round the edge of each floor, hanging below it
+    p.box(-0.35, 0.0, -1.0, 0.35, 4.0, 0.0, C, bevel=0.06)
+    p.box(-0.35, 0.0, -1.5, 0.18, 4.0, -1.0, C, bevel=0.08)
+    for k in range(2):
+        p.box(-0.3, 0.7 + 2.0 * k, -2.3, 0.3, 1.3 + 2.0 * k, -1.4, C, bevel=0.1)
+
+
+@piece("atrium", "aEdgeGold")
+def _(p):
+    p.box(-0.4, 0.0, -0.62, 0.42, 4.0, -0.38, C, bevel=0.04)
+
+
+@piece("atrium", "aColumn")
+def _(p):
+    # holds up one floor: 14 studs
+    p.box(-1.0, -1.0, 0.0, 1.0, 1.0, 0.6, C, bevel=0.08)
+    p.lathe(0, 0, [(0.95, 0.6), (0.95, 0.9), (0.72, 1.1), (0.66, 6.0), (0.6, 11.3), (0.72, 11.5), (0.95, 12.0)], C, n=18)
+    p.box(-1.05, -1.05, 12.0, 1.05, 1.05, 12.6, C, bevel=0.08)
+
+
+@piece("atrium", "aColumnGold")
+def _(p):
+    for z in (1.1, 11.3):
+        p.ring(0, 0, z, 0.74, 0.12, 0.12, C, n=18)
+
+
+CHAN = ((5.2, 0.0, 12), (3.5, 2.6, 8), (1.9, 4.8, 5))  # radius, height, lamps
+
+
+@piece("atrium", "aChanGold")
+def _(p):
+    p.lathe(0, 0, [(0, -1.6), (0.35, -1.2), (0.6, -0.5), (0.25, 0.2), (0.2, 2.4), (0.45, 2.8), (0.2, 3.2), (0.16, 4.6), (0.4, 5.0), (0.14, 5.6), (0.14, 6.6), (0, 6.7)], C, n=12)
+    for r, z, n in CHAN:
+        p.ring(0, 0, z, r, 0.16, 0.22, C, n=36)
+        for k in range(n):
+            a = 2 * pi * k / n
+            x, y = r * cos(a), r * sin(a)
+            p.lathe(x, y, [(0, z + 0.1), (0.34, z + 0.3), (0.38, z + 0.45), (0, z + 0.45)], C, n=8)
+            if k % 2 == 0:
+                bar(p, (0.15 * cos(a), 0.15 * sin(a), z + 0.9), (x, y, z + 0.15), 0.07, 5)
+    for k in range(16):  # the chain
+        p.ring(0, 0, 7.0 + 1.1 * k, 0.2, 0.06, 0.3, C, n=8)
+    bar(p, (0, 0, 6.6), (0, 0, 24.5), 0.08, 5)
+
+
+@piece("atrium", "aChanGlow")
+def _(p):
+    for r, z, n in CHAN:
+        for k in range(n):
+            a = 2 * pi * k / n
+            p.lathe(r * cos(a), r * sin(a), [(0.16, z + 0.45), (0.3, z + 0.8), (0.24, z + 1.15), (0, z + 1.5)], C, n=8)
+
+
+@piece("atrium", "aChanDrops")
+def _(p):
+    for r, z, n in CHAN:
+        for k in range(n * 2):
+            a = 2 * pi * (k + 0.5) / (n * 2)
+            ln = 0.9 if k % 2 else 0.6
+            p.lathe(r * cos(a), r * sin(a), [(0, z - 0.2 - ln), (0.14, z - 0.2 - ln * 0.65), (0, z - 0.15)], C, n=5)
+
+
+# the ground floor: 60 x 60 studs of checked marble with a star in the open part
+def checks(p, odd):
+    for i in range(15):
+        for j in range(15):
+            if (i + j) % 2 == odd:
+                p.box(i * 4 + 0.03, j * 4 + 0.03, -0.25, i * 4 + 3.97, j * 4 + 3.97, 0.0, C, bevel=0.0)
+
+
+@piece("atrium", "aFloorA")
+def _(p):
+    checks(p, 0)
+
+
+@piece("atrium", "aFloorB")
+def _(p):
+    checks(p, 1)
+
+
+def star(p, r0, r1, n, z, turn=0.0):
+    b = bmesh.new()
+    mid = b.verts.new((0, 0, z))
+    vs = []
+    for k in range(n * 2):
+        a = pi * k / n + turn
+        r = r1 if k % 2 else r0
+        vs.append(b.verts.new((r * cos(a), r * sin(a), z)))
+    for k in range(n * 2):
+        b.faces.new((mid, vs[k], vs[(k + 1) % (n * 2)]))
+    p._take(b, C)
+    flat(p, n * 2)
+
+
+@piece("atrium", "aStarDisc")
+def _(p):
+    p.lathe(0, 0, [(0, 0.0), (13.2, 0.0), (13.2, 0.06), (0, 0.06)], C, n=48)
+
+
+@piece("atrium", "aStarGold")
+def _(p):
+    p.lathe(0, 0, [(12.2, 0.02), (12.7, 0.02), (12.7, 0.12), (12.2, 0.12), (12.2, 0.02)], C, n=48)
+    star(p, 11.6, 3.6, 8, 0.11)
+
+
+@piece("atrium", "aStarRed")
+def _(p):
+    star(p, 8.6, 3.2, 8, 0.15, pi / 8)
