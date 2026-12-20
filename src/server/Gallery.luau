@@ -11,6 +11,7 @@ local Furniture = require(Shared.Furniture)
 local Suites = require(Shared.Suites)
 
 local PlayerStore = require(script.Parent.PlayerStore)
+local Passport = require(script.Parent.Passport)
 local Daily = require(script.Parent.Daily)
 local Staff = require(script.Parent.Staff)
 
@@ -171,14 +172,18 @@ function Gallery.install(uses: any, remoteEvent: RemoteEvent)
 
 	function uses.picture(player: Player, _room: any, _avatar: any, item: any)
 		remote:FireClient(player, "picture", item.id)
+		Passport.stamp(player, "gallery")
 	end
 
 	function uses.watch(player: Player)
 		remote:FireClient(player, "watch")
 	end
 
-	function uses.stargaze(player: Player)
+	function uses.stargaze(player: Player, room: any)
 		remote:FireClient(player, "stargaze")
+		if room.id == "venue:roof" then
+			Passport.stamp(player, "roof")
+		end
 	end
 end
 

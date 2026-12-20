@@ -2428,3 +2428,96 @@ def _(p):
 @piece("atrium", "aStarRed")
 def _(p):
     star(p, 8.6, 3.2, 8, 0.15, pi / 8)
+
+
+# ================================================================ PASSPORT
+# The prize for a full Hotel Passport: a little hotel with one row of lit
+# windows for each public floor, every row in that floor's colour.
+
+LH0, LH1 = 0.82, 3.18  # the walls of the tower
+LHROW = 0.86  # one storey
+
+
+def lh_row(i):
+    return 1.35 + i * LHROW
+
+
+@piece("passport", "lhotelBase")
+def _(p):
+    p.lathe(2.0, 2.0, [(0, 0.0), (1.9, 0.0), (1.96, 0.12), (1.9, 0.34), (1.8, 0.4), (0, 0.4)], C, n=32)
+
+
+@piece("passport", "lhotelBrick")
+def _(p):
+    top = lh_row(7) + 0.1
+    p.box(LH0, LH0, 0.4, LH1, LH1, top, C, bevel=0.05)
+    p.box(1.25, 1.25, top, 2.1, 2.1, top + 0.62, C, bevel=0.05)  # the lift house
+
+
+@piece("passport", "lhotelTrim")
+def _(p):
+    top = lh_row(7) + 0.1
+    p.box(LH0 - 0.1, LH0 - 0.1, 0.4, LH1 + 0.1, LH1 + 0.1, 0.62, C, bevel=0.03)
+    p.box(LH0 - 0.08, LH0 - 0.08, 1.16, LH1 + 0.08, LH1 + 0.08, 1.3, C, bevel=0.03)
+    p.box(LH0 - 0.16, LH0 - 0.16, top - 0.06, LH1 + 0.16, LH1 + 0.16, top + 0.16, C, bevel=0.05)
+    p.box(1.18, 1.18, top + 0.58, 2.17, 2.17, top + 0.7, C, bevel=0.03)
+    for i in range(1, 7):  # a thin ledge under each storey
+        z = lh_row(i) - 0.07
+        p.box(LH0 - 0.04, LH0 - 0.04, z - 0.035, LH1 + 0.04, LH1 + 0.04, z + 0.035, C, bevel=0.01)
+
+
+@piece("passport", "lhotelGold")
+def _(p):
+    top = lh_row(7) + 0.16
+    # the canopy over the door, its posts, and the plate on the base
+    p.box(LH1, 1.5, 0.98, LH1 + 0.5, 2.5, 1.1, C, bevel=0.03)
+    for y in (1.58, 2.42):
+        p.tube([(LH1 + 0.42, y, 0.4), (LH1 + 0.42, y, 1.0)], 0.04, C, n=8)
+    p.box(3.7, 1.62, 0.1, 4.0, 2.38, 0.32, C, bevel=0.03)
+    # the flag pole on the lift house
+    p.tube([(1.68, 1.68, top + 0.5), (1.68, 1.68, top + 1.75)], 0.04, C, n=8)
+    ball(p, 1.68, 1.68, top + 1.8, 0.09, nu=10, nv=6)
+
+
+@piece("passport", "lhotelFlag")
+def _(p):
+    top = lh_row(7) + 0.16
+    p.box(1.65, 1.7, top + 1.22, 1.71, 2.5, top + 1.68, C, bevel=0.02)
+
+
+@piece("passport", "lhotelSign")
+def _(p):
+    # H O T E L down the front corner, standing off the wall
+    for i, ch in enumerate("HOTEL"):
+        words(p, ch, 0.78, LH1 + 0.2, 2.9, lh_row(5) + 0.55 - i * 0.68, deep=0.1)
+
+
+@piece("passport", "lhotelSignBack")
+def _(p):
+    z1 = lh_row(5) + 0.98
+    p.box(LH1, 2.6, z1 - 3.55, LH1 + 0.12, 3.2, z1, C, bevel=0.04)
+
+
+@piece("passport", "lhotelDoor")
+def _(p):
+    p.box(LH1 - 0.02, 1.68, 0.5, LH1 + 0.05, 2.32, 0.96, C, bevel=0.02)
+    for y0 in (1.0, 2.55):
+        p.box(LH1 - 0.02, y0, 0.68, LH1 + 0.05, y0 + 0.45, 1.06, C, bevel=0.02)
+
+
+def lh_windows(i):
+    @piece("passport", "lhotelRow%d" % (i + 1))
+    def _(p, i=i):
+        z0, z1 = lh_row(i) + 0.14, lh_row(i) + 0.66
+        for k in range(3):
+            a = LH0 + 0.22 + k * 0.76
+            b = a + 0.42
+            if not (k == 2 and 2 <= i <= 5):  # (the sign hangs there)
+                p.box(LH1 - 0.02, a, z0, LH1 + 0.05, b, z1, C, bevel=0.02)
+            p.box(LH0 - 0.05, a, z0, LH0 + 0.02, b, z1, C, bevel=0.02)
+            p.box(a, LH1 - 0.02, z0, b, LH1 + 0.05, z1, C, bevel=0.02)
+            p.box(a, LH0 - 0.05, z0, b, LH0 + 0.02, z1, C, bevel=0.02)
+
+
+for _i in range(7):
+    lh_windows(_i)

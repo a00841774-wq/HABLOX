@@ -2441,6 +2441,8 @@ end
 -- Starts the first-visit guide again.
 function founderPowers.tour(player, profile)
 	profile.data.tour = 1
+	local data = profile.data :: any
+	data.pass, data.passPrize = nil, nil -- (the Hotel Passport starts again too)
 	profile.dirty = true
 	sendTour(player)
 end
@@ -3326,6 +3328,8 @@ Floors.install(actions :: any, uses :: any, remote, notice, {
 	end,
 	broadcast = broadcast,
 	giveXp = giveXp,
+	giveCoins = giveCoins,
+	sendBag = sendBag,
 	walkThen = walkThen,
 	tileNextTo = tileNextTo,
 	face = face,

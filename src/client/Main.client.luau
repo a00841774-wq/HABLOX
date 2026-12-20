@@ -42,6 +42,7 @@ local Places = {
 	skyline = require(script.Parent.Skyline),
 	nature = require(script.Parent.Nature),
 	atrium = require(script.Parent.Atrium),
+	passport = require(script.Parent.Passport),
 	viewing = false, -- looking through the telescope or at the big screen
 	show = function(_on: boolean) end, -- our buttons, set below
 }
@@ -425,8 +426,13 @@ end
 
 Floor.init(send)
 Places.gallery.init(send)
+Places.passport.busy = function()
+	return Places.viewing or Arcade.isOpen()
+end
 Places.show = function(on: boolean)
 	gui.Enabled = on
+	Floor.setShown(on) -- (no "Eat" button across the telescope)
+	Places.passport.setShown(on and not editing)
 end
 
 local function itemModel(id: number): Model?
@@ -567,6 +573,7 @@ local paintTour = function() end
 
 local function setEditing(on: boolean)
 	editing = on
+	Places.passport.setShown(not on)
 	Vibe.setEditing(on)
 	stopEmote()
 	stopDoorPick()
@@ -652,6 +659,7 @@ function handlers.snapshot(data)
 		Places.skyline.setRoom(grid)
 		Places.atrium.setRoom(roomId, grid)
 		Places.nature.setRoom(roomId, grid, data.items)
+		Places.passport.setRoom(roomId)
 		Ride.arrived()
 	end
 	Leak.setRoom(roomId)
@@ -871,6 +879,10 @@ end
 -- The public floors: the dance hall's vote and meter, the lounge's menu.
 function handlers.floor(data)
 	Floor.update(data)
+end
+
+function handlers.passport(data)
+	Places.passport.update(data)
 end
 
 function handlers.floorSong(data)
@@ -1125,6 +1137,7 @@ function handlers.tour(data)
 	Hud.setHints(data.hints)
 	tour = data
 	Hud.setNewcomer((data.step or 7) < 7)
+	Places.passport.setQuiet((data.step or 7) < 7)
 	paintTour()
 end
 
@@ -1168,6 +1181,9 @@ end)
 function handlers.tourDone(data)
 	Feel.play("place")
 	Hud.toast(Text.get("tour.done", { m = data.monies }))
+	task.delay(9, function()
+		Hud.toast(Text.get("pass.after"))
+	end)
 end
 
 -- The hotel left a present in the lobby.
@@ -1931,6 +1947,9 @@ Hud.build(gui, {
 		end
 		send("lift", { floor = floor })
 	end,
+	stamped = Places.passport.has,
+	stamps = Places.passport.count,
+	onPassport = Places.passport.open,
 	onVenue = function(place: any)
 		Feel.play("ui")
 		Hud.showLift(nil)

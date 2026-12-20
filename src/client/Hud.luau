@@ -3589,6 +3589,13 @@ function Hud.showLift(data: any?)
 		end
 		local b = makeButton(if place.count > 0 then Text.get("lift.venue", { name = Text.get("room." .. place.key), n = place.count }) else Text.get("room." .. place.key), 190)
 		b.Name = "Venue_" .. place.key
+		if callbacks.stamped(place.key) then
+			-- Its page in the Hotel Passport is stamped.
+			local star = makeIcon("star", 20)
+			star.AnchorPoint = Vector2.new(1, 0.5)
+			star.Position = UDim2.new(1, -5, 0.5, 0)
+			star.Parent = b
+		end
 		b.LayoutOrder = i
 		b.Parent = pair
 		if place.here then
@@ -3602,6 +3609,19 @@ function Hud.showLift(data: any?)
 			end)
 		end
 	end
+	-- The passport takes the free place next to the last floor.
+	if pair and #(data.venues or {}) % 2 == 1 then
+		local pass = makeButton(Text.get("lift.pass", { n = callbacks.stamps() }), 190)
+		pass.Name = "Passport"
+		pass.LayoutOrder = 99
+		pass.BackgroundColor3 = Color3.fromRGB(122, 34, 46)
+		pass.TextColor3 = ACCENT
+		pass.Parent = pair
+		pass.Activated:Connect(function()
+			Hud.showLift(nil)
+			callbacks.onPassport()
+		end)
+	end
 	if data.mine then
 		floorButton(data.mine, Text.get("lift.mine", { n = data.mine }))
 	end
@@ -3614,6 +3634,7 @@ function Hud.showLift(data: any?)
 	line.BackgroundTransparency = 1
 	line.AutomaticSize = Enum.AutomaticSize.XY
 	line.LayoutOrder = order
+	line.Visible = data.top > 1 -- (one floor of lounges: nothing to type)
 	makeRow(line, 8)
 	line.Parent = panel
 	local box = Instance.new("TextBox")

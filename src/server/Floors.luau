@@ -14,6 +14,8 @@ local World3D = require(Shared.World3D)
 
 local PlayerStore = require(script.Parent.PlayerStore)
 local Crew = require(script.Parent.Crew)
+local Passport = require(script.Parent.Passport)
+local RoomRules = require(Shared.RoomRules)
 
 local Floors = {}
 
@@ -175,6 +177,7 @@ function Floors.moved(player: Player, old: any, new: any)
 		left.votes[player.UserId] = nil
 		tell(left)
 	end
+	Passport.send(player)
 	local venue = Venues.get(new.id)
 	if venue then
 		local party = partyOf(venue)
@@ -316,6 +319,7 @@ end
 
 function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, noticeFn: any, given: any)
 	remote, notice, hooks = remoteEvent, noticeFn, given
+	Passport.install(remoteEvent, given)
 
 	function actions.vote(player: Player, data: any)
 		local room = hooks.roomOf(player)
@@ -378,6 +382,9 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 		end
 		task.wait(0.7)
 		Floors.giveDrink(player, drink.id)
+		if room.id == "venue:juice" or room.id == "venue:cinema" then
+			Passport.stamp(player, if room.id == "venue:juice" then "juice" else "cinema")
+		end
 	end
 
 	function actions.sip(player: Player)
@@ -398,6 +405,7 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 
 	Players.PlayerRemoving:Connect(function(player)
 		lastDrink[player.UserId] = nil
+		Passport.left(player)
 		for _, party in pairs(parties) do
 			party.dancers[player.UserId] = nil
 			party.votes[player.UserId] = nil
@@ -409,6 +417,15 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 		while true do
 			task.wait(1)
 			beat += 1
+			-- Anybody on a garden swing gets that page stamped.
+			local garden = hooks.rooms["venue:garden"]
+			for userId, avatar in pairs(if garden then garden.state.avatars else {}) do
+				local player = avatar.sit and Players:GetPlayerByUserId(userId)
+				local seat = player and RoomRules.seatAt(garden.state, avatar.x, avatar.y)
+				if player and seat and seat.type == "gswing" then
+					Passport.stamp(player, "garden")
+				end
+			end
 			for id, party in pairs(parties) do
 				if not party.venue.votes then
 					continue
@@ -429,6 +446,7 @@ function Floors.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 					local player = Players:GetPlayerByUserId(userId)
 					if player and not hooks.walking(player) then
 						dancing += 1
+						Passport.danced(player)
 					else
 						party.dancers[userId] = nil
 					end

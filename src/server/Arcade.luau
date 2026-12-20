@@ -8,6 +8,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Games = require(Shared.Games)
 
 local PlayerStore = require(script.Parent.PlayerStore)
+local Passport = require(script.Parent.Passport)
 local Daily = require(script.Parent.Daily)
 
 local Arcade = {}
@@ -214,6 +215,7 @@ function Arcade.install(actions: any, uses: any, remoteEvent: RemoteEvent, notic
 		end
 		profile.dirty = true
 		Daily.count(player, "arcade")
+		Passport.stamp(player, "arcade")
 		remote:FireClient(player, "arcadeResult", { game = info.id, score = score, best = mine.best[info.id] or 0, isBest = isBest, pay = pay, left = Games.PAID_A_DAY - mine.paid, top = Arcade.scores()[info.id] })
 		local room = hooks.roomOf(player)
 		if room then

@@ -35,7 +35,7 @@ local OF: { [string]: string } = {
 	balloons = "uncommon", punch = "uncommon", glowtube = "uncommon",
 	gametable = "rare", bar = "rare", tv = "rare", vending = "rare", speaker = "rare", fireplace = "rare",
 	jukebox = "epic", dancefloor = "epic", teleporter = "epic",
-	starclock = "legendary", raincloud = "exotic", emberegg = "mythic",
+	starclock = "legendary", littlehotel = "legendary", raincloud = "exotic", emberegg = "mythic",
 	djdeck = "legendary", harp = "legendary", telescope = "legendary", crystallamp = "legendary",
 	arcade = "exotic", aquarium = "exotic", crystaltree = "exotic",
 	throne = "mythic", skyballoon = "mythic", galaxyorb = "mythic",

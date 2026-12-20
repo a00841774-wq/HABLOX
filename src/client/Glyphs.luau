@@ -104,6 +104,67 @@ local function room(c: Canvas, walls: string, floor: string, trim: string?)
 end
 
 local DRAW: { [string]: (Canvas) -> () } = {
+	-- The pages of the Hotel Passport (client/Passport).
+	pass_dance = function(c)
+		L(c, 15, 2, 15, 7, "k", 2)
+		D(c, 16, 17, 10, "s")
+		for i = 0, 3 do
+			L(c, 7, 11 + i * 4, 25, 11 + i * 4, "k")
+			L(c, 9 + i * 5, 8, 9 + i * 5, 26, "k")
+		end
+		R(c, 10, 12, 13, 14, "p")
+		R(c, 15, 16, 18, 18, "w")
+		R(c, 20, 20, 22, 22, "b")
+	end,
+	pass_juice = function(c)
+		L(c, 19, 2, 15, 12, "r", 2)
+		P(c, { 7, 9, 25, 9, 22, 28, 10, 28 }, "w")
+		P(c, { 8, 14, 24, 14, 22, 27, 10, 27 }, "g")
+		D(c, 24, 9, 4, "y")
+	end,
+	pass_arcade = function(c)
+		R(c, 5, 20, 26, 28, "v")
+		R(c, 14, 10, 16, 20, "k")
+		D(c, 15, 7, 5, "r")
+		D(c, 22, 23, 2, "y")
+		D(c, 9, 23, 1, "g")
+	end,
+	pass_garden = function(c)
+		L(c, 15, 16, 15, 29, "g", 2)
+		P(c, { 16, 25, 24, 20, 23, 26 }, "g")
+		for i = 0, 5 do
+			local a = i * math.pi / 3
+			D(c, 16 + math.cos(a) * 6, 11 + math.sin(a) * 6, 3, "p")
+		end
+		D(c, 16, 11, 3, "y")
+	end,
+	pass_gallery = function(c)
+		R(c, 3, 5, 28, 26, "y")
+		R(c, 6, 8, 25, 23, "b")
+		P(c, { 6, 23, 13, 13, 19, 23 }, "g")
+		P(c, { 14, 23, 20, 16, 25, 23 }, "t")
+		D(c, 21, 11, 2, "w")
+	end,
+	pass_cinema = function(c)
+		P(c, { 6, 13, 26, 13, 23, 29, 9, 29 }, "r")
+		P(c, { 11, 13, 14, 13, 14, 29, 12, 29 }, "w")
+		P(c, { 18, 13, 21, 13, 20, 29, 18, 29 }, "w")
+		for i = 0, 4 do
+			D(c, 7 + i * 4.5, 10 - (i % 2) * 3, 3, "w")
+		end
+		D(c, 16, 5, 3, "y")
+	end,
+	pass_roof = function(c)
+		D(c, 20, 10, 7, "y")
+		R(c, 3, 15, 10, 29, "v")
+		R(c, 11, 20, 20, 29, "b")
+		R(c, 21, 17, 28, 29, "v")
+		for i = 0, 2 do
+			R(c, 5, 17 + i * 4, 6, 18 + i * 4, "y")
+			R(c, 23, 19 + i * 3, 24, 20 + i * 3, "y")
+		end
+		R(c, 14, 23, 16, 25, "y")
+	end,
 	furniture = function(c)
 		R(c, 6, 8, 25, 18, "t")
 		R(c, 8, 17, 23, 22, "g")

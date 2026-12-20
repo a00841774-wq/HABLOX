@@ -1187,6 +1187,25 @@ showpiece({
 	end,
 })
 
+-- The prize for a full Hotel Passport (shared/Passport): each row of windows
+-- is one public floor. `earn` 0 = not from a level, and never sold.
+showpiece({
+	id = "littlehotel",
+	earn = 0,
+	kit = {
+		{ "lhotelBase", WOOD_DARK, "Wood" }, { "lhotelBrick", 0x8a3226, "SmoothPlastic" }, { "lhotelTrim", 0xf0e2c8, "SmoothPlastic" }, { "lhotelGold", GOLD, "Metal" },
+		{ "lhotelFlag", 0x2fa39a, "Fabric" }, { "lhotelSignBack", 0x2a1c20, "SmoothPlastic" }, { "lhotelSign", 0xe09a1c, "Neon", "twinkle" }, { "lhotelDoor", 0xd8a850, "Neon" },
+		{ "lhotelRow1", 0xd0307f, "Neon" }, { "lhotelRow2", 0x2fa858, "Neon" }, { "lhotelRow3", 0x6a3fd0, "Neon" }, { "lhotelRow4", 0xd89a1c, "Neon" },
+		{ "lhotelRow5", 0xc9b48a, "Neon" }, { "lhotelRow6", 0xc93a2c, "Neon" }, { "lhotelRow7", 0x2a86c8, "Neon" },
+	},
+	name = "Little Hotel",
+	footprint = { w = 1, d = 1 },
+	twinkle = true,
+	boxes = function()
+		return { { 0.2, 0.2, 0, 0.8, 0.8, 37, 0xb04a3c, "Brick" } }
+	end,
+})
+
 -- Legendary: a tall clock in night blue whose pendulum never stops.
 showpiece({
 	id = "starclock",
