@@ -2888,6 +2888,32 @@ do
 	})
 end
 
+-- Museum (tools/blender/more_sets.py): treasures with a little card, and a bench to look from.
+do
+	local P = "SmoothPlastic"
+	local BRASS, STONE, WOOD, RED = 0xe0b04a, 0xd8d0c4, 0x6a3a24, 0xb02a3a
+	styled("museumdino", "T-Rex Bones", "decor", 2, 2, 41, 1, {
+		{ "museumdinoBone", 0xf4e6c8, P }, { "museumdinoTooth", 0xffffff, P }, { "museumdinoEye", 0x3a2a24, P }, { "museumdinoPlinth", WOOD, "Wood" }, { "museumdinoBrass", BRASS, P },
+	})
+	styled("museumbench", "Museum Bench", "seats", 1, 2, 13, 2, { { "museumbenchWood", WOOD, "Wood" }, { "museumbenchLeather", RED, P }, { "museumbenchButton", BRASS, P } }, sofaSeat(12, 0.2))
+	styled("museumrope", "Velvet Rope", "decor", 1, 1, 18, 2, { { "museumropeBrass", BRASS, P }, { "museumropeRope", RED, P } })
+	styled("museumcase", "Crown Case", "decor", 1, 1, 29, 3, {
+		{ "museumcaseWood", WOOD, "Wood" }, { "museumcaseBrass", BRASS, P }, { "museumcasePillow", RED, "Fabric" }, { "museumcaseCrown", 0xffc83a, P }, { "museumcaseGem", 0x3ac0e0, P, "twinkle" }, { "museumcaseGlass", 0xd8f0ff, "Glass", "clear" },
+	})
+	styled("museumknight", "Knight's Armour", "decor", 1, 1, 37, 4, {
+		{ "museumknightSteel", 0xa8b4c4, P }, { "museumknightDark", 0x2a2a34, P }, { "museumknightBase", WOOD, "Wood" }, { "museumknightPlume", RED, P }, { "museumknightSword", 0xe0e6f0, P }, { "museumknightGold", BRASS, P },
+	})
+	styled("museumglobe", "Big Globe", "decor", 1, 1, 26, 2, { { "museumglobeSea", 0x3a8ad0, P }, { "museumglobeLand", 0x7ac05a, P }, { "museumglobeWood", WOOD, "Wood" }, { "museumglobeBrass", BRASS, P } })
+	styled("museumvase", "Ancient Vase", "decor", 1, 1, 31, 1, { { "museumvaseClay", 0xd87840, P }, { "museumvaseBlack", 0x2a2226, P }, { "museumvaseStone", STONE, P } })
+	styled("museumbust", "Music Lover", "decor", 1, 1, 31, 3, { { "museumbustStone", STONE, P }, { "museumbustMarble", 0xf6f2ea, P }, { "museumbustPhones", 0xf05a8a, P }, { "museumbustShine", 0x40e0e0, P } })
+	styled("museumeasel", "Painter's Easel", "decor", 1, 1, 35, 4, {
+		{ "museumeaselWood", 0xb98a5a, "Wood" }, { "museumeaselCanvas", 0xfff8ea, P }, { "museumeaselSky", 0x7ac8f0, P }, { "museumeaselHill", 0x5aa860, P }, { "museumeaselSun", 0xffc83a, P },
+	})
+	styled("museummeteor", "Warm Meteor", "lights", 1, 1, 25, 1, { { "museummeteorRock", 0x5a4a5a, P }, { "museummeteorGlow", 0xe8702a, "Neon", "on twinkle" }, { "museummeteorStand", STONE, P } }, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("museumrug", "Star Carpet", "decor", 2, 2, 1, 1, { { "museumrugRed", RED, "Fabric" }, { "museumrugGold", BRASS, "Fabric" }, { "museumrugFringe", 0xf6e8c8, "Fabric" } }, { walkable = true, top = 1 })
+	styled("museumlamp", "Picture Lamp", "lights", 1, 1, 37, 2, { { "museumlampBrass", BRASS, P }, { "museumlampShade", 0x2f6a4f, P }, { "museumlampBulb", 0xe8c070, "Neon", "on" } }, { toggle = true, use = "toggle", useLabel = "Light" })
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

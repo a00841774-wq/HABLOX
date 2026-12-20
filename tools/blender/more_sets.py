@@ -3132,3 +3132,523 @@ def _(p):
         if k < 7:
             thick_leaf(p, (1.6, 1.45, 6.05), (cos(a) * 0.8, sin(a) * 0.5, rnd.uniform(0.3, 1.0)), 0.6, 0.3, bend=0.3)
     p.lathe(1.6, 1.45, [(0, 5.65), (0.25, 5.65), (0.32, 6.1), (0, 6.1)], C, n=12)
+
+
+# ==================================================================== MUSEUM
+# Things with a little card next to them, and benches to look at them from.
+
+# ---- T-rex skeleton on a plinth (two by two)
+
+def spine_at(t):
+    """The dinosaur's back, from the tip of the tail (0) to the neck (1)."""
+    pts = [Vector(q) for q in ((0.35, 4, 3.5), (1.5, 4, 3.55), (2.7, 4, 4.1), (3.7, 4, 4.75), (4.6, 4, 5.3), (5.2, 4, 6.1), (5.5, 4, 6.9))]
+    u = t * (len(pts) - 1)
+    i = min(int(u), len(pts) - 2)
+    return pts[i].lerp(pts[i + 1], u - i)
+
+
+@piece("museum", "museumdinoBone")
+def _(p):
+    n = 22
+    for k in range(n):  # the backbone, one knuckle at a time
+        t = k / (n - 1)
+        q = spine_at(t)
+        r = 0.1 + 0.17 * min(1, t * 1.9)
+        ball(p, q.x, q.y, q.z, r, nu=8, nv=6)
+        if 0.15 < t < 0.95:
+            p.box(q.x - 0.06, 3.95, q.z + r * 0.6, q.x + 0.06, 4.05, q.z + r + 0.22, C, bevel=0)
+    p.tube([tuple(spine_at(t / 12)) for t in range(13)], 0.09, C, n=6)
+    for k in range(6):  # ribs
+        q = spine_at(0.52 + 0.055 * k)
+        big = 0.75 + 0.25 * sin(pi * k / 5)
+        for s in (-1, 1):
+            p.tube([(q.x, 4, q.z), (q.x + 0.1, 4 + s * 0.72 * big, q.z - 0.3), (q.x + 0.3, 4 + s * 0.78 * big, q.z - 0.95 * big), (q.x + 0.5, 4 + s * 0.3, q.z - 1.45 * big)], 0.075, C, n=6)
+    p.tube([(4.0, 4, 3.45), (5.0, 4, 3.75), (5.75, 4, 4.75)], 0.1, C, n=6)  # breastbone
+    for s in (-1, 1):
+        y = 4 + s * 0.62
+        p.puff(3.0, min(4, 4 + s * 0.5), 3.95, 4.1, max(4, 4 + s * 0.5), 4.85, C, e=0.8, nu=12, nv=8)
+        front = 0.75 if s > 0 else -0.35  # one foot forward
+        knee = (3.95 + front, y + s * 0.15, 2.9)
+        heel = (3.25 + front, y + s * 0.15, 1.65)
+        toe = (3.75 + front, y + s * 0.15, 0.95)
+        p.tube([(3.5, y, 4.3), knee], 0.19, C, n=8)
+        p.tube([knee, heel], 0.14, C, n=8)
+        p.tube([heel, toe], 0.12, C, n=8)
+        for at, r in ((knee, 0.25), (heel, 0.19), (toe, 0.18)):
+            ball(p, *at, r, nu=9, nv=6)
+        for a in (-0.5, 0, 0.5):
+            p.tube([toe, (toe[0] + 0.75 * cos(a), toe[1] + 0.75 * sin(a), 0.86)], 0.09, C, n=6)
+        # the famous little arms
+        p.tube([(5.0, 4 + s * 0.6, 4.6), (5.35, 4 + s * 0.75, 4.1), (5.85, 4 + s * 0.65, 4.2)], 0.08, C, n=6)
+        for a in (-0.2, 0.2):
+            p.tube([(5.85, 4 + s * 0.65, 4.2), (6.1, 4 + s * 0.65 + a, 4.05)], 0.05, C, n=5)
+    # skull: brow, snout and jaw, with holes between the bars
+    p.puff(5.0, 3.35, 6.75, 6.3, 4.65, 8.0, C, e=0.55, nu=18, nv=10)
+    p.puff(5.9, 3.5, 6.85, 7.75, 4.5, 7.65, C, e=0.5, nu=18, nv=10)
+    p.puff(5.5, 3.55, 5.95, 7.45, 4.45, 6.35, C, e=0.5, nu=18, nv=8, rot=("Y", 10))
+
+
+@piece("museum", "museumdinoTooth")
+def _(p):
+    for s in (-1, 1):
+        for k in range(6):
+            x = 6.2 + k * 0.26
+            p.lathe(0, 0, [(0.09, 0), (0, 0.34)], C, n=6, matrix=along(x, 4 + s * 0.4, 6.95, (0, 0, -1)))
+            if k < 5:
+                p.lathe(0, 0, [(0.07, 0), (0, 0.25)], C, n=6, matrix=along(x, 4 + s * 0.36, 6.22 - 0.045 * k, (0, 0, 1)))
+
+
+@piece("museum", "museumdinoEye")
+def _(p):
+    for s in (-1, 1):
+        spun(p, (5.85, 4 + s * 0.6, 7.5), (0.25, s, 0), [(0, 0), (0.25, 0), (0.25, 0.07), (0, 0.07)], n=14)
+        spun(p, (7.35, 4 + s * 0.43, 7.4), (0.1, s, 0), [(0, 0), (0.1, 0), (0.1, 0.06), (0, 0.06)], n=10)
+
+
+@piece("museum", "museumdinoPlinth")
+def _(p):
+    p.box(0.3, 0.9, 0, 7.7, 7.1, 0.3, C, bevel=0.08)
+    p.box(0.55, 1.15, 0.3, 7.45, 6.85, 0.78, C, bevel=0.08)
+
+
+@piece("museum", "museumdinoBrass")
+def _(p):
+    p.box(7.42, 3.0, 0.4, 7.52, 5.0, 0.7, C, bevel=0.02)
+    p.tube([(2.6, 4, 0.78), (2.6, 4, 4.0)], 0.07, C, n=6)
+    p.tube([(5.1, 4, 0.78), (5.1, 4, 3.8)], 0.07, C, n=6)
+
+
+# ---- bench with a buttoned top (two tiles)
+
+@piece("museum", "museumbenchWood")
+def _(p):
+    p.box(0.6, 0.35, 1.2, 3.4, 7.65, 1.55, C, bevel=0.06)
+    for y in (0.8, 7.2):
+        for x in (0.95, 3.05):
+            p.lathe(x, y, [(0, 0), (0.14, 0), (0.2, 0.2), (0.13, 0.35), (0.26, 0.9), (0.2, 1.2), (0, 1.2)], C, n=14)
+
+
+@piece("museum", "museumbenchLeather")
+def _(p):
+    for k in range(4):
+        for i in range(2):
+            x, y = 0.55 + i * 1.45, 0.3 + k * 1.85
+            p.puff(x, y, 1.5, x + 1.48, y + 1.88, 2.5, C, e=0.5, nu=18, nv=8)
+
+
+@piece("museum", "museumbenchButton")
+def _(p):
+    for k in range(1, 4):
+        ball(p, 2.0, 0.3 + k * 1.85, 2.38, 0.13, nu=8, nv=6)
+    for x in (0.5, 3.5):
+        for k in range(19):
+            ball(p, x + (0.1 if x < 1 else -0.1), 0.5 + k * 0.39, 1.55, 0.07, nu=6, nv=4)
+
+
+# ---- rope and two posts
+
+@piece("museum", "museumropeBrass")
+def _(p):
+    for y in (0.45, 3.55):
+        p.lathe(2, y, [(0, 0), (0.45, 0), (0.45, 0.1), (0.15, 0.25), (0.09, 0.4), (0.09, 2.9), (0.17, 2.95), (0.17, 3.15), (0.06, 3.2), (0, 3.25)], C, n=18)
+        ball(p, 2, y, 3.4, 0.2, nu=12, nv=8)
+
+
+@piece("museum", "museumropeRope")
+def _(p):
+    pts = [(2, 0.45 + 3.1 * k / 12, 2.9 - 1.0 * sin(pi * k / 12)) for k in range(13)]
+    p.tube(pts, 0.14, C, n=8)
+
+
+# ---- a crown under glass
+
+@piece("museum", "museumcaseWood")
+def _(p):
+    p.box(0.7, 0.7, 0, 3.3, 3.3, 0.35, C, bevel=0.06)
+    p.box(0.95, 0.95, 0.35, 3.05, 3.05, 2.9, C, bevel=0.05)
+    p.box(0.75, 0.75, 2.9, 3.25, 3.25, 3.15, C, bevel=0.06)
+
+
+@piece("museum", "museumcaseBrass")
+def _(p):
+    for x in (0.9, 3.1):
+        for y in (0.9, 3.1):
+            p.box(x - 0.06, y - 0.06, 3.15, x + 0.06, y + 0.06, 5.6, C, bevel=0)
+    for a, b in ((0.84, 0.96), (3.04, 3.16)):
+        p.box(a, 0.84, 5.55, b, 3.16, 5.67, C, bevel=0)
+        p.box(0.84, a, 5.55, 3.16, b, 5.67, C, bevel=0)
+    p.box(3.04, 1.5, 1.9, 3.12, 2.5, 2.3, C, bevel=0.02)
+
+
+@piece("museum", "museumcaseGlass")
+def _(p):
+    p.box(0.9, 0.9, 3.15, 3.1, 3.1, 5.6, C, bevel=0)
+
+
+@piece("museum", "museumcasePillow")
+def _(p):
+    cushion(p, 1.15, 1.15, 3.12, 2.85, 2.85, 3.75, soft=0.5)
+
+
+@piece("museum", "museumcaseCrown")
+def _(p):
+    n = 30
+    b = bmesh.new()
+    skins = []
+    for r in (0.68, 0.6):
+        lo = [b.verts.new((2 + r * cos(2 * pi * k / n), 2 + r * sin(2 * pi * k / n), 3.65)) for k in range(n)]
+        hi = [b.verts.new((2 + (r + 0.1) * cos(2 * pi * k / n), 2 + (r + 0.1) * sin(2 * pi * k / n), 4.1 + 0.55 * (1 - abs((k % 6) - 3) / 3))) for k in range(n)]
+        skins.append((lo, hi))
+    for k in range(n):
+        j = (k + 1) % n
+        (l0, h0), (l1, h1) = skins
+        b.faces.new((l0[k], l0[j], h0[j], h0[k]))
+        b.faces.new((l1[k], h1[k], h1[j], l1[j]))
+        b.faces.new((h0[k], h0[j], h1[j], h1[k]))
+        b.faces.new((l0[k], l1[k], l1[j], l0[j]))
+    p._take(b, C)
+    for k in range(5):
+        a = 2 * pi * (k * 6 + 3) / n
+        ball(p, 2 + 0.75 * cos(a), 2 + 0.75 * sin(a), 4.72, 0.12, nu=8, nv=6)
+
+
+@piece("museum", "museumcaseGem")
+def _(p):
+    for k in range(5):
+        a = 2 * pi * (k * 6 + 3) / 30
+        ball(p, 2 + 0.72 * cos(a), 2 + 0.72 * sin(a), 4.05, 0.14, nu=8, nv=6)
+
+
+# ---- knight's armour
+
+@piece("museum", "museumknightSteel")
+def _(p):
+    for s in (-1, 1):
+        y = 2 + s * 0.42
+        p.puff(1.7, y - 0.28, 0.4, 2.75, y + 0.28, 0.85, C, e=0.7, nu=14, nv=8)
+        p.lathe(2, y, [(0, 0.55), (0.27, 0.55), (0.33, 1.3), (0.24, 1.85), (0.36, 2.0), (0.36, 2.2), (0.28, 2.3), (0.36, 3.1), (0, 3.2)], C, n=16)
+        ball(p, 2, 2 + s * 1.05, 4.95, 0.46, squash=0.85, nu=16, nv=10)  # shoulders
+        p.tube([(2, 2 + s * 1.15, 4.7), (2.05, 2 + s * 1.25, 3.95)], 0.22, C, n=10)
+        ball(p, 2.08, 2 + s * 1.25, 3.85, 0.27, nu=12, nv=8)
+        p.tube([(2.08, 2 + s * 1.25, 3.85), (2.45, 2 + s * 1.1, 3.35)], 0.2, C, n=10)
+        ball(p, 2.55, 2 + s * 1.08, 3.25, 0.26, nu=12, nv=8)
+    p.lathe(2, 2, [(0, 2.95), (0.95, 2.95), (0.78, 3.5), (0.72, 3.7), (0.98, 4.5), (0.85, 5.1), (0.35, 5.3), (0, 5.3)], C, n=24)
+    p.lathe(2, 2, [(0, 5.2), (0.42, 5.2), (0.55, 5.5), (0.58, 6.0), (0.45, 6.45), (0.2, 6.65), (0, 6.7)], C, n=22)
+    p.puff(2.2, 1.55, 5.45, 2.95, 2.45, 6.1, C, e=0.8, nu=16, nv=10)  # visor
+    p.box(1.97, 1.97, 6.5, 2.03, 2.03, 6.85, C, bevel=0)
+
+
+@piece("museum", "museumknightDark")
+def _(p):
+    p.box(2.4, 1.68, 6.02, 2.66, 2.32, 6.12, C, bevel=0.02)
+    for k in range(3):
+        for s in (-1, 1):
+            ball(p, 2.88, 2 + s * (0.12 + 0.0 * k), 5.6 + k * 0.14, 0.045, nu=6, nv=4)
+    p.lathe(2, 2, [(0, 3.55), (0.8, 3.55), (0.8, 3.75), (0, 3.75)], C, n=24)
+
+
+@piece("museum", "museumknightBase")
+def _(p):
+    p.box(0.7, 0.6, 0, 3.4, 3.4, 0.4, C, bevel=0.1)
+
+
+@piece("museum", "museumknightPlume")
+def _(p):
+    p.puff(1.2, 1.8, 6.45, 2.35, 2.2, 7.45, C, e=0.8, nu=16, nv=10, rot=("Y", -22))
+    p.puff(0.95, 1.83, 5.8, 1.65, 2.17, 7.1, C, e=0.9, nu=14, nv=10, rot=("Y", 14))
+
+
+@piece("museum", "museumknightSword")
+def _(p):
+    p.box(2.72, 1.9, 0.45, 2.82, 2.1, 3.0, C, bevel=0.02)
+
+
+@piece("museum", "museumknightGold")
+def _(p):
+    p.box(2.64, 1.45, 2.95, 2.9, 2.55, 3.12, C, bevel=0.04)
+    p.tube([(2.77, 2, 3.1), (2.77, 2, 3.6)], 0.09, C, n=8)
+    ball(p, 2.77, 2, 3.72, 0.15, nu=10, nv=6)
+    spun(p, (2.92, 2, 4.4), (1, 0, 0.15), [(0, 0), (0.28, 0), (0.22, 0.08), (0, 0.1)], n=16)
+
+
+# ---- globe
+
+GLOBE = (2.0, 2.0, 3.5)
+
+
+@piece("museum", "museumglobeSea")
+def _(p):
+    ball(p, *GLOBE, 1.4, nu=30, nv=20)
+
+
+@piece("museum", "museumglobeLand")
+def _(p):
+    lands = [(20, 35, 34), (52, 48, 24), (5, 5, 22), (-2, -18, 17), (100, 40, 30), (80, 18, 17), (135, -25, 17), (-100, 45, 26), (-85, 25, 14), (-60, -10, 21), (-65, -33, 13), (-42, 70, 13), (160, 55, 16)]
+    for lon, lat, size in lands:
+        c = Vector((cos(math.radians(lat)) * cos(math.radians(lon)), cos(math.radians(lat)) * sin(math.radians(lon)), sin(math.radians(lat))))
+        u = c.orthogonal().normalized()
+        v = c.cross(u)
+        rnd = random.Random(lon * 7 + lat)
+        n = 14
+        b = bmesh.new()
+        mid = b.verts.new(Vector(GLOBE) + c * 1.435)
+        rim = []
+        for k in range(n):
+            a = 2 * pi * k / n
+            s = math.radians(size * 0.78) * rnd.uniform(0.65, 1.15)
+            d = (c * cos(s) + (u * cos(a) + v * sin(a)) * sin(s)).normalized()
+            rim.append(b.verts.new(Vector(GLOBE) + d * 1.43))
+        half = [b.verts.new(Vector(GLOBE) + ((q.co - Vector(GLOBE)).normalized() + c).normalized() * 1.435) for q in rim]
+        low = [b.verts.new(Vector(GLOBE) + (q.co - Vector(GLOBE)).normalized() * 1.36) for q in rim]
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((mid, half[k], half[j]))
+            b.faces.new((half[k], rim[k], rim[j], half[j]))
+            b.faces.new((rim[k], low[k], low[j], rim[j]))
+        p._take(b, C)
+
+
+@piece("museum", "museumglobeWood")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.15, 0), (1.15, 0.18), (0.5, 0.45), (0.22, 0.7), (0.3, 1.1), (0.16, 1.4), (0.16, 1.95), (0, 1.95)], C, n=24)
+
+
+@piece("museum", "museumglobeBrass")
+def _(p):
+    tilt = 0.4
+    pts = []
+    for k in range(21):
+        a = -pi / 2 - tilt + pi * k / 20
+        pts.append((2, 2 + 1.62 * cos(a), 3.5 + 1.62 * sin(a)))
+    p.tube(pts, 0.09, C, n=7)
+    for s in (-1, 1):
+        ball(p, 2, 2 + s * 1.62 * sin(tilt), 3.5 + s * 1.62 * cos(tilt), 0.15, nu=8, nv=6)
+    p.tube([(2, 2, 1.85), (2, 2, 1.95)], 0.2, C, n=8)
+
+
+# ---- Greek vase on a stand
+
+VASE = [(0, 2.6), (0.42, 2.6), (0.46, 2.7), (0.25, 2.85), (0.5, 3.3), (0.95, 4.1), (1.0, 4.6), (0.78, 5.1), (0.35, 5.45), (0.3, 5.85), (0.5, 6.05), (0.5, 6.15), (0, 6.12)]
+
+
+def vase_r(z):
+    for (r0, z0), (r1, z1) in zip(VASE[1:], VASE[2:]):
+        if z0 <= z <= z1 and z1 > z0:
+            return r0 + (r1 - r0) * (z - z0) / (z1 - z0)
+    return 0.5
+
+
+@piece("museum", "museumvaseClay")
+def _(p):
+    p.lathe(2, 2, VASE, C, n=30)
+
+
+@piece("museum", "museumvaseBlack")
+def _(p):
+    for z0, z1 in ((2.86, 3.15), (3.62, 3.74), (4.86, 5.0), (5.42, 5.86)):
+        p.lathe(2, 2, [(0, z0), (vase_r(z0) + 0.04, z0), (vase_r(z1) + 0.04, z1), (0, z1)], C, n=30)
+    for k in range(14):  # a running key pattern round the belly
+        a = 2 * pi * k / 14
+        for da, z0, z1, w in ((0.0, 4.0, 4.6, 0.05), (0.11, 4.5, 4.62, 0.16), (0.2, 4.2, 4.6, 0.05), (0.13, 4.16, 4.28, 0.1)):
+            b = bmesh.new()
+            q = []
+            for z in (z0, z1):
+                for aa in (a + da - w, a + da + w):
+                    for o in (0.05, -0.05):
+                        r = vase_r(z) + o
+                        q.append(b.verts.new((2 + r * cos(aa), 2 + r * sin(aa), z)))
+            for f in ((0, 2, 6, 4), (1, 5, 7, 3), (0, 4, 5, 1), (2, 3, 7, 6), (4, 6, 7, 5), (0, 1, 3, 2)):
+                b.faces.new([q[i] for i in f])
+            bmesh.ops.recalc_face_normals(b, faces=b.faces)
+            p._take(b, C)
+    for s in (-1, 1):
+        p.tube([(2, 2 + s * 0.45, 5.85), (2, 2 + s * 0.95, 5.8), (2, 2 + s * 1.05, 5.3), (2, 2 + s * 0.8, 4.95)], 0.08, C, n=7)
+
+
+@piece("museum", "museumvaseStone")
+def _(p):
+    p.box(0.8, 0.8, 0, 3.2, 3.2, 0.35, C, bevel=0.06)
+    p.box(1.05, 1.05, 0.35, 2.95, 2.95, 2.3, C, bevel=0.05)
+    p.box(0.85, 0.85, 2.3, 3.15, 3.15, 2.6, C, bevel=0.07)
+
+
+# ---- bust with headphones
+
+@piece("museum", "museumbustStone")
+def _(p):
+    p.box(0.8, 0.8, 0, 3.2, 3.2, 0.35, C, bevel=0.06)
+    p.box(1.05, 1.05, 0.35, 2.95, 2.95, 2.1, C, bevel=0.05)
+    p.box(0.85, 0.85, 2.1, 3.15, 3.15, 2.4, C, bevel=0.07)
+
+
+@piece("museum", "museumbustMarble")
+def _(p):
+    p.lathe(2, 2, [(0, 2.4), (0.55, 2.4), (0.45, 2.6), (0.3, 2.75), (0, 2.8)], C, n=20)
+    p.puff(1.5, 0.85, 2.7, 2.6, 3.15, 4.0, C, e=0.7, nu=22, nv=12)  # shoulders
+    p.tube([(2.0, 2, 3.7), (2.1, 2, 4.5)], 0.34, C, n=14)
+    p.puff(1.45, 1.42, 4.2, 2.65, 2.58, 5.75, C, e=0.85, nu=22, nv=14)  # head
+    p.puff(2.5, 1.86, 4.75, 2.86, 2.14, 5.2, C, e=0.8, nu=10, nv=8)  # nose
+    p.box(2.45, 1.6, 5.15, 2.68, 2.4, 5.27, C, bevel=0.05)  # brow
+    p.puff(2.48, 1.78, 4.48, 2.7, 2.22, 4.62, C, e=0.8, nu=10, nv=6)  # lips
+    rnd = random.Random(12)
+    for k in range(46):  # curls
+        a, e = rnd.uniform(0, 2 * pi), rnd.uniform(0.25, 1.5)
+        d = Vector((cos(a) * cos(e) - 0.35, sin(a) * cos(e), sin(e))).normalized()
+        ball(p, 2.02 + d.x * 0.58, 2 + d.y * 0.56, 5.0 + d.z * 0.74, 0.2, nu=7, nv=5)
+
+
+@piece("museum", "museumbustPhones")
+def _(p):
+    p.tube([(2.05, 2 + 0.74 * cos(pi * k / 14), 5.05 + 0.98 * sin(pi * k / 14)) for k in range(15)], 0.1, C, n=8)
+    for s in (-1, 1):
+        spun(p, (2.05, 2 + s * 0.54, 5.0), (0, s, 0), [(0, 0), (0.4, 0), (0.42, 0.15), (0.33, 0.32), (0, 0.34)], n=18)
+
+
+@piece("museum", "museumbustShine")
+def _(p):
+    for s in (-1, 1):
+        spun(p, (2.05, 2 + s * 0.87, 5.0), (0, s, 0), [(0, 0), (0.2, 0), (0.2, 0.06), (0, 0.06)], n=16)
+
+
+# ---- easel with an unfinished picture
+
+@piece("museum", "museumeaselWood")
+def _(p):
+    for y0, y1 in ((0.7, 1.75), (3.3, 2.25)):
+        p.tube([(2.75, y0, 0), (1.55, y1, 6.9)], 0.11, C, n=7)
+    p.tube([(0.5, 2, 0), (1.55, 2, 6.7)], 0.11, C, n=7)
+    p.box(2.1, 0.6, 2.15, 2.75, 3.4, 2.32, C, bevel=0.04)
+    p.box(1.5, 1.6, 6.35, 1.75, 2.4, 6.55, C, bevel=0.03)
+
+
+def canvas_bit(p, y0, z0, y1, z1, lift):
+    """A patch of paint on the leaning canvas (y, z across the picture)."""
+    lean = math.radians(-10)
+    b = bmesh.new()
+    q = []
+    for x in (0, lift):
+        for y, z in ((y0, z0), (y1, z0), (y1, z1), (y0, z1)):
+            q.append(b.verts.new((2.48 + x * cos(lean) + z * sin(lean), y, 2.32 + z * cos(lean) - x * sin(lean))))
+    for f in ((4, 5, 6, 7), (3, 2, 1, 0), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        b.faces.new([q[i] for i in f])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    p._take(b, C)
+
+
+@piece("museum", "museumeaselCanvas")
+def _(p):
+    canvas_bit(p, 0.45, 0, 3.55, 3.9, 0.14)
+
+
+@piece("museum", "museumeaselSky")
+def _(p):
+    canvas_bit(p, 0.65, 1.6, 3.35, 3.7, 0.17)
+
+
+@piece("museum", "museumeaselHill")
+def _(p):
+    for k in range(11):
+        y = 0.65 + 2.7 * k / 11
+        canvas_bit(p, y, 0.9, y + 2.7 / 11 + 0.001, 1.65 + 0.2 * round(3 * sin(0.4 + k * 0.5)), 0.2)
+
+
+@piece("museum", "museumeaselSun")
+def _(p):
+    for dy, h in ((-2, 1), (-1, 2), (0, 2), (1, 1)):
+        canvas_bit(p, 1.4 + dy * 0.2, 2.85 - h * 0.2, 1.6 + dy * 0.2, 2.85 + h * 0.2, 0.19)
+    for y, c in ((1.2, 0), (2.6, 0)):  # tubes of paint on the ledge
+        p.tube([(2.65, y, 2.4), (2.65, y + 0.45, 2.4)], 0.08, C, n=7)
+
+
+# ---- glowing meteor
+
+METEOR_DENTS = []
+for _k in range(15):  # spread evenly, like the seeds of a sunflower
+    _z = 1 - 2 * (_k + 0.5) / 15
+    METEOR_DENTS.append((Vector((math.sqrt(1 - _z * _z) * cos(_k * 2.4), math.sqrt(1 - _z * _z) * sin(_k * 2.4), _z)), (0.5, 0.34, 0.42)[_k % 3]))
+
+
+@piece("museum", "museummeteorRock")
+def _(p):
+    b = bmesh.new()
+    bmesh.ops.create_icosphere(b, subdivisions=4, radius=1.0)
+    dents = METEOR_DENTS
+    for v in b.verts:
+        d = v.co.normalized()
+        r = 1.35 + 0.12 * sin(d.x * 4 + 1) * cos(d.y * 5) + 0.1 * d.z
+        for c, w in dents:
+            t = (d - c).length / w
+            if t < 1:
+                r -= 0.26 * (1 - t * t)
+        v.co = Vector((2, 2, 3.5)) + d * r * Vector((1, 1.08, 0.92)).length / 1.734
+    p._take(b, C)
+
+
+@piece("museum", "museummeteorGlow")
+def _(p):
+    dents = METEOR_DENTS
+    for k, (c, w) in enumerate(dents):
+        q = Vector((2, 2, 3.5)) + c * 0.93
+        ball(p, q.x, q.y, q.z, 0.16 + w * 0.35, nu=12, nv=9)
+
+
+@piece("museum", "museummeteorStand")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.5, 0), (1.5, 0.25), (1.2, 0.4), (1.1, 1.0), (1.3, 1.15), (1.3, 1.35), (0, 1.35)], C, n=28)
+    for k in range(4):
+        a = pi / 4 + pi * k / 2
+        p.tube([(2 + 0.75 * cos(a), 2 + 0.75 * sin(a), 1.3), (2 + 1.2 * cos(a), 2 + 1.2 * sin(a), 2.0), (2 + 1.22 * cos(a), 2 + 1.22 * sin(a), 2.9)], 0.09, C, n=7)
+
+
+# ---- long red rug with a gold pattern (two by two)
+
+@piece("museum", "museumrugRed")
+def _(p):
+    p.box(0.3, 0.3, 0, 7.7, 7.7, 0.1, C, bevel=0)
+
+
+@piece("museum", "museumrugGold")
+def _(p):
+    for a, b, w in ((0.6, 7.4, 0.18), (1.25, 6.75, 0.1)):
+        p.box(a, a, 0.05, b, a + w, 0.14, C, bevel=0)
+        p.box(a, b - w, 0.05, b, b, 0.14, C, bevel=0)
+        p.box(a, a, 0.05, a + w, b, 0.14, C, bevel=0)
+        p.box(b - w, a, 0.05, b, b, 0.14, C, bevel=0)
+    for k in range(8):
+        a = pi / 4 * k
+        L = 2.3 if k % 2 == 0 else 1.5
+        b = bmesh.new()
+        c = Vector((4, 4, 0.14))
+        d, s = Vector((cos(a), sin(a), 0)), Vector((-sin(a), cos(a), 0))
+        v = [b.verts.new(q) for q in (c + d * 0.35, c + d * 0.9 - s * 0.32, c + d * L, c + d * 0.9 + s * 0.32)]
+        b.faces.new(v)
+        p._take(b, C)
+    for x in (1.9, 6.1):
+        for y in (1.9, 6.1):
+            p.lathe(x, y, [(0, 0.05), (0.32, 0.05), (0.32, 0.14), (0, 0.14)], C, n=4)
+
+
+@piece("museum", "museumrugFringe")
+def _(p):
+    for y in (0.1, 7.7):
+        for k in range(19):
+            p.box(0.4 + k * 0.395, y, 0, 0.55 + k * 0.395, y + 0.2, 0.05, C, bevel=0)
+
+
+# ---- brass picture light on a stand
+
+@piece("museum", "museumlampBrass")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (0.85, 0), (0.85, 0.12), (0.3, 0.3), (0.1, 0.45), (0.1, 6.2), (0, 6.2)], C, n=22)
+    p.tube([(2, 2, 6.1), (2.05, 2, 6.9), (2.5, 2, 7.2), (2.9, 2, 6.95)], 0.09, C, n=8)
+    ball(p, 2, 2, 6.15, 0.17, nu=10, nv=6)
+
+
+@piece("museum", "museumlampShade")
+def _(p):
+    spun(p, (2.9, 2, 7.15), (0.35, 0, -1), [(0, 0), (0.22, 0), (0.75, 0.75), (0.68, 0.75), (0.18, 0.08), (0, 0.08)], n=24)
+
+
+@piece("museum", "museumlampBulb")
+def _(p):
+    ball(p, 3.1, 2, 6.55, 0.33, nu=14, nv=9)

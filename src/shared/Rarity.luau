@@ -85,6 +85,8 @@ local OF: { [string]: string } = {
 	cottagesofa = "uncommon", cottagebench = "uncommon", cottagelamp = "uncommon", cottagebarrow = "uncommon", cottagehutch = "rare", cottagestove = "rare", cottagewell = "epic",
 	-- Tropical (drum stool, torch, surfboard table and rug are Common).
 	tikisofa = "uncommon", tikisurf = "uncommon", tikipalm = "uncommon", tikicanoe = "uncommon", tikichair = "rare", tikiclam = "rare", tikiparrot = "rare", tikihut = "epic",
+	-- Museum (bench, rope, picture lamp and vase are Common).
+	museumrug = "uncommon", museumglobe = "uncommon", museumeasel = "uncommon", museumbust = "rare", museumknight = "rare", museummeteor = "epic", museumcase = "epic", museumdino = "legendary",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",
