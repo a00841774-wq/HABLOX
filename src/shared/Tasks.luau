@@ -22,7 +22,20 @@ local ALONE: { Task } = {
 	{ id = "pet", need = 1 }, -- pet the hotel cat in the lobby
 	{ id = "wish", need = 1 }, -- make a wish at the lobby fountain
 	{ id = "arcade", need = 2 }, -- play games in the arcade
+	{ id = "dance", need = 30 }, -- seconds on the dance floor
+	{ id = "drink", need = 1 }, -- a drink from the juice lounge
+	{ id = "swing", need = 15 }, -- seconds on a garden swing
+	{ id = "picture", need = 3 }, -- look at pictures in the gallery
+	{ id = "snack", need = 1 }, -- something from the cinema's counter
+	{ id = "stars", need = 1 }, -- look through the rooftop telescope
 }
+
+-- Where a task is done, for its Go button (nil = anywhere).
+Tasks.WHERE = {
+	gift = "lobby", pet = "lobby", wish = "lobby",
+	arcade = "venue:arcade", dance = "venue:dance", drink = "venue:juice", swing = "venue:garden",
+	picture = "venue:gallery", snack = "venue:cinema", stars = "venue:roof",
+} :: { [string]: string }
 -- No task ever needs another player (Miguel's rule): visiting and liking
 -- suites still pay Hotel Level points, but they are never a daily task.
 

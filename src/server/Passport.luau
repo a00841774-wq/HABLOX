@@ -3,11 +3,14 @@
 
 local Pages = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Passport"))
 local PlayerStore = require(script.Parent.PlayerStore)
+local Daily = require(script.Parent.Daily)
 
 local Passport = {}
 
 local remote: RemoteEvent
 local hooks: any = nil
+-- The same things are daily tasks too (shared/Tasks), and those count every day.
+local TASK = { juice = "drink", cinema = "snack", garden = "swing", gallery = "picture", roof = "stars" }
 local danced: { [number]: number } = {} -- seconds on the dance floor
 
 local function doneOf(data: any): { [string]: boolean }
@@ -29,6 +32,9 @@ function Passport.stamp(player: Player, key: string)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile or not hooks or not Pages.page(key) then
 		return
+	end
+	if TASK[key] then
+		Daily.count(player, TASK[key])
 	end
 	local data = profile.data :: any
 	local done = doneOf(data)
@@ -53,6 +59,7 @@ end
 function Passport.danced(player: Player)
 	local n = (danced[player.UserId] or 0) + 1
 	danced[player.UserId] = n
+	Daily.count(player, "dance")
 	if n == Pages.DANCE then
 		Passport.stamp(player, "dance")
 	end

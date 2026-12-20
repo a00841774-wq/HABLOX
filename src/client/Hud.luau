@@ -3811,7 +3811,7 @@ paintLevel = function()
 			local row = Instance.new("Frame")
 			row.Name = "Task_" .. i
 			row.LayoutOrder = 4 + i
-			row.Size = UDim2.fromOffset(330, 26)
+			row.Size = UDim2.fromOffset(370, 26)
 			row.BackgroundColor3 = TILE
 			row.BackgroundTransparency = 0.35
 			row.BorderSizePixel = 0
@@ -3848,6 +3848,24 @@ paintLevel = function()
 			count.TextColor3 = if task.got then Color3.fromRGB(110, 220, 130) else ACCENT
 			count.Text = if task.got then Text.get("task.tick") else task.n .. "/" .. task.need
 			count.Parent = row
+			-- One press takes you to where it is done.
+			local there = Tasks.WHERE[task.id]
+			if there and not task.got and there ~= callbacks.where() then
+				count.Position = UDim2.new(1, -52, 0, 0)
+				words.Size = UDim2.new(1, -124, 1, -3)
+				local go = makeButton(Text.get("task.go"), 40)
+				go.Name = "Go"
+				go.AnchorPoint = Vector2.new(1, 0.5)
+				go.Position = UDim2.new(1, -5, 0.5, 0)
+				go.Size = UDim2.fromOffset(40, 18)
+				go.TextSize = 13
+				go.BackgroundColor3 = ACCENT
+				go.Parent = row
+				go.Activated:Connect(function()
+					levelPanel.Visible = false
+					callbacks.onEnterRoom(there)
+				end)
+			end
 			local bar = Instance.new("Frame")
 			bar.Name = "Bar"
 			bar.AnchorPoint = Vector2.new(0, 1)

@@ -50,7 +50,20 @@ local function todays(player: Player, tasks: any): { Tasks.Task }
 		tasks.solo = true
 		tasks.n[3] = 0
 	end
-	return Tasks.today(player.UserId, tasks.day, tasks.solo == true)
+	local list = Tasks.today(player.UserId, tasks.day, tasks.solo == true)
+	-- An update can change the list in the middle of a day: a new task starts
+	-- from nothing, and one already paid stays done.
+	local ids = if type(tasks.ids) == "table" then tasks.ids else {}
+	for i, task in ipairs(list) do
+		if ids[i] ~= task.id then
+			ids[i] = task.id
+			if not tasks.got[i] then
+				tasks.n[i] = 0
+			end
+		end
+	end
+	tasks.ids = ids
+	return list
 end
 
 function Daily.send(player: Player)

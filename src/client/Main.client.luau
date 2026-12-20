@@ -1956,6 +1956,9 @@ Hud.build(gui, {
 	end,
 	stamped = Places.passport.has,
 	stamps = Places.passport.count,
+	where = function(): string
+		return roomId
+	end,
 	onPassport = Places.passport.open,
 	onVenue = function(place: any)
 		Feel.play("ui")
