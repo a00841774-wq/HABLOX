@@ -913,8 +913,27 @@ local EN: { [string]: string } = {
 	["fx.confetti"] = "Confetti",
 }
 
+-- On a touch screen nobody clicks or presses a key, so sentences say "tap" and
+-- the key names go away. These few need their own words:
+local TOUCH: { [string]: string } = {
+	["game.help.tower"] = "Stop each floor on top of the last one. Tap the screen.",
+	["game.help.beat"] = "Hit the arrows on the line. Tap the lane they fall in.",
+	["hint.stuckPlace"] = "Tap a tile on the floor to put it down.",
+	["edit.placeHelp"] = "Tap tiles to place it",
+	["photo.hint"] = "Photo mode. Tap to bring everything back",
+}
+local UserInputService = game:GetService("UserInputService")
+local isClient = game:GetService("RunService"):IsClient()
+
+function Text.touch(): boolean
+	return isClient and UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
 function Text.get(key: string, args: { [string]: any }?): string
 	local text = EN[key] or key
+	if Text.touch() then
+		text = TOUCH[key] or text:gsub("%f[%a]Click%f[%A]", "Tap"):gsub("%f[%a]click%f[%A]", "tap"):gsub("%s*%[%u%]", "")
+	end
 	return (string.gsub(text, "{(%w+)}", function(name)
 		local value = args and args[name]
 		return if value == nil then "" else tostring(value)

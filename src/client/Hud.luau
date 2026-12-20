@@ -478,7 +478,9 @@ end
 -- Gives a picture button a key, and shows it in the button's name.
 local function hotkey(b: GuiButton, key: Enum.KeyCode)
 	keys[key] = b
-	b:SetAttribute("Tip", (b:GetAttribute("Tip") or "") .. "  [" .. key.Name .. "]")
+	if not Text.touch() then
+		b:SetAttribute("Tip", (b:GetAttribute("Tip") or "") .. "  [" .. key.Name .. "]")
+	end
 end
 
 -- A key was pressed: presses its button, if that button is on screen.
@@ -2777,7 +2779,7 @@ function Hud.setRoom(data)
 			label.Text = Text.get(if data.mine then "dock.homeIn" else "dock.home")
 		end
 		hideTip(homeButton)
-		homeButton:SetAttribute("Tip", Text.get(if data.mine then "tip.homeIn" else "tip.home") .. "  [H]")
+		homeButton:SetAttribute("Tip", Text.get(if data.mine then "tip.homeIn" else "tip.home") .. (if Text.touch() then "" else "  [H]"))
 	end
 	for _, b in ipairs(ownerButtons) do
 		b.Visible = data.mine
