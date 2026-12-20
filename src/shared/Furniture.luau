@@ -2827,6 +2827,35 @@ do
 	styled("playshelf", "Game Shelf", "decor", 1, 2, 38, 1, { { "playshelfFrame", GRAPE, P }, { "playshelfA", RED, P }, { "playshelfB", AQUA, P }, { "playshelfC", SUN, P }, { "playshelfCup", 0xf0c040, P } })
 end
 
+-- Cottage (tools/blender/more_sets.py): flowers, ruffles and painted wood.
+do
+	local P = "SmoothPlastic"
+	local MILK, SAGE, PINK, BUTTER, OAK, LEAF, IRON, BRASS = 0xfffaf0, 0x8fb89a, 0xf0a0b8, 0xffd060, 0xb98a5a, 0x5a9a4f, 0x3a3a44, 0xd9b25a
+	styled("cottagesofa", "Daisy Sofa", "seats", 1, 2, 25, 1, { { "cottagesofaBody", SAGE, "Fabric" }, { "cottagesofaSkirt", 0x6f9a7c, "Fabric" }, { "cottagesofaPetal", MILK, P }, { "cottagesofaHeart", BUTTER, P } }, sofaSeat(13, 0.6))
+	styled("cottagechair", "Heart Chair", "seats", 1, 1, 28, 2, { { "cottagechairWood", MILK, P }, { "cottagechairCushion", PINK, "Fabric" }, { "cottagechairHeart", 0xe0607a, P } }, sofaSeat(14, 0.3))
+	styled("cottagetable", "Tea Table", "tables", 1, 1, 22, 1, {
+		{ "cottagetableCloth", 0xf6c8d4, "Fabric" }, { "cottagetableLace", MILK, P }, { "cottagetableLeg", OAK, "Wood" }, { "cottagetableTea", 0x7ab0d0, P }, { "cottagetableCake", 0xd88a9a, P },
+	})
+	styled("cottagebench", "Garden Bench", "seats", 1, 2, 26, 2, { { "cottagebenchWood", MILK, P }, { "cottagebenchPillow", SAGE, "Fabric" }, { "cottagebenchFlower", MILK, P } }, sofaSeat(11, 0.4))
+	styled("cottagehutch", "Plate Dresser", "decor", 1, 2, 41, 1, {
+		{ "cottagehutchWood", SAGE, P }, { "cottagehutchTop", 0xe8c890, "Wood" }, { "cottagehutchKnob", BRASS, P }, { "cottagehutchPlate", MILK, P }, { "cottagehutchBlue", 0x4a80c0, P }, { "cottagehutchFlower", PINK, P },
+	})
+	styled("cottagelamp", "Tulip Lamp", "lights", 1, 1, 40, 3, {
+		{ "cottagelampStem", LEAF, P }, { "cottagelampPot", 0xc87850, P }, { "cottagelampPetal", PINK, P }, { "cottagelampGlow", 0xe8b868, "Neon", "on" },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("cottagerug", "Daisy Rug", "decor", 2, 2, 1, 3, { { "cottagerugPetal", MILK, "Fabric" }, { "cottagerugLine", 0xd8cdb8, "Fabric" }, { "cottagerugHeart", BUTTER, "Fabric" } }, { walkable = true, top = 1 })
+	styled("cottagebarrow", "Flower Barrow", "decor", 1, 1, 19, 1, {
+		{ "cottagebarrowWood", OAK, "Wood" }, { "cottagebarrowWheel", IRON, P }, { "cottagebarrowLeaf", LEAF, P }, { "cottagebarrowPink", PINK, P }, { "cottagebarrowYellow", BUTTER, P }, { "cottagebarrowBlue", 0x7a90e0, P },
+	})
+	styled("cottagestove", "Kettle Stove", "decor", 1, 1, 44, 1, {
+		{ "cottagestoveIron", IRON, P }, { "cottagestoveDoor", BRASS, P }, { "cottagestoveFire", 0xe8702a, "Neon", "on twinkle" }, { "cottagestoveKettle", 0xd04a3a, P },
+	}, { toggle = true, use = "toggle", useLabel = "Light" })
+	styled("cottagebird", "Birdhouse", "decor", 1, 1, 37, 2, { { "cottagebirdWood", MILK, P }, { "cottagebirdRoof", 0xd0604a, P }, { "cottagebirdHole", IRON, P }, { "cottagebirdBird", 0x5aa0e0, P }, { "cottagebirdBeak", 0xf0a030, P } })
+	styled("cottagewell", "Wishing Well", "decor", 2, 2, 45, 6, {
+		{ "cottagewellStone", 0xb8b0a4, P }, { "cottagewellMortar", 0x8a8278, P }, { "cottagewellWater", 0x4ab0d8, P }, { "cottagewellWood", OAK, "Wood" }, { "cottagewellRope", 0xe0cfa0, P }, { "cottagewellRoof", 0xb0553c, P }, { "cottagewellVine", LEAF, P },
+	})
+end
+
 -- Remakes ---------------------------------------------------------------------
 -- The older pieces were built from plain blocks. Each one now has Blender
 -- parts (tools/blender/style_sets.py); it keeps its id, size and what it does.

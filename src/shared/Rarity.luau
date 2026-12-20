@@ -81,6 +81,8 @@ local OF: { [string]: string } = {
 	velvetchair = "uncommon", velvetcoffee = "uncommon", velvetlamp = "uncommon", velvetrug = "uncommon", velvetsofa = "rare", velvetcart = "rare", velvetscreen = "rare", velvetjuke = "legendary",
 	-- Game Room (stool, bean bag, token machine and rug are Common).
 	playtable = "uncommon", playshelf = "uncommon", playlamp = "uncommon", playbench = "rare", playracer = "rare", playhoop = "rare", playhockey = "epic", playclaw = "legendary",
+	-- Cottage (chair, tea table, rug and birdhouse are Common).
+	cottagesofa = "uncommon", cottagebench = "uncommon", cottagelamp = "uncommon", cottagebarrow = "uncommon", cottagehutch = "rare", cottagestove = "rare", cottagewell = "epic",
 	-- Hotel Level rewards.
 	welcomemat = "uncommon", trophy1 = "rare", luggage = "rare", trophy2 = "epic", hotelsign = "epic",
 	trophy3 = "legendary", fountain = "exotic",

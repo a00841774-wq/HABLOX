@@ -268,7 +268,11 @@ local garden: { { any } } = {
 	{ "gtree", 7, 6, 0 },
 	{ "gpond", 12, 9, 0 },
 	{ "birdbath", 11, 12, 0 },
-	{ "planterbench", 10, 4, 1 },
+	{ "cottagebench", 10, 4, 1 },
+	{ "cottagewell", 5, 9, 0 },
+	{ "cottagebarrow", 5, 3, 1 },
+	{ "cottagebird", 1, 13, 0 },
+	{ "cottagebird", 15, 5, 2 },
 	-- hedges on the sunny sides
 	{ "ghedge", 15, 3, 0 },
 	{ "gbed", 15, 6, 0 },
@@ -279,9 +283,9 @@ local garden: { { any } } = {
 	{ "gbed", 12, 13, 1 },
 }
 for _, at in ipairs({ { 3, 5 }, { 3, 10 }, { 8, 11 }, { 12, 6 } }) do
-	table.insert(garden, { "bistrotable", at[1], at[2], 0 })
-	table.insert(garden, { "bistrochair", at[1] - 1, at[2], 0 })
-	table.insert(garden, { "bistrochair", at[1] + 1, at[2], 2 })
+	table.insert(garden, { "cottagetable", at[1], at[2], 0 })
+	table.insert(garden, { "cottagechair", at[1] - 1, at[2], 0 })
+	table.insert(garden, { "cottagechair", at[1] + 1, at[2], 2 })
 end
 
 local cinema: { { any } } = {

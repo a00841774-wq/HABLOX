@@ -1896,3 +1896,601 @@ def _(p):
         p.lathe(1.05, y, [(0, z), (0.4 * s, z), (0.4 * s, z + 0.22 * s), (0.12 * s, z + 0.32 * s), (0.12 * s, z + 0.6 * s), (0.42 * s, z + 0.9 * s), (0.5 * s, z + 1.4 * s), (0.42 * s, z + 1.4 * s), (0, z + 0.9 * s)], C, n=18)
         for q in (-1, 1):
             p.tube([(1.05, y + q * 0.45 * s, z + 1.3 * s), (1.05, y + q * 0.75 * s, z + 1.2 * s), (1.05, y + q * 0.4 * s, z + 0.85 * s)], 0.05 * s, C, n=6)
+
+
+# =================================================================== COTTAGE
+# Flowers, ruffles, painted wood and a kettle that is always warm.
+
+def daisy(p, at, nrm, r, part):
+    """A flat flower on a surface; part = "petal" or "heart"."""
+    n = Vector(nrm).normalized()
+    u = n.orthogonal().normalized()
+    v = n.cross(u)
+    at = Vector(at)
+    if part == "heart":
+        q = at + n * r * 0.12
+        ball(p, q.x, q.y, q.z, r * 0.34, squash=0.9, nu=8, nv=5)
+        return
+    for k in range(6):
+        a = 2 * pi * k / 6
+        d = u * cos(a) + v * sin(a)
+        b = bmesh.new()
+        m = at + d * r * 0.6
+        s = n.cross(d)
+        pts = [at + d * r * 0.15, m + s * r * 0.26, at + d * r, m - s * r * 0.26]
+        f = [b.verts.new(q + n * 0.05) for q in pts]
+        g = [b.verts.new(q - n * 0.03) for q in pts]
+        b.faces.new(f)
+        b.faces.new(g[::-1])
+        for i in range(4):
+            b.faces.new((f[(i + 1) % 4], f[i], g[i], g[(i + 1) % 4]))
+        bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        p._take(b, C)
+
+
+def ruffle(p, pts, z0, z1, out=0.16, waves=1.0):
+    """A wavy skirt that follows a line of points (closed)."""
+    path = []
+    for i in range(len(pts)):
+        a, b = Vector(pts[i]), Vector(pts[(i + 1) % len(pts)])
+        n = max(2, int((b - a).length / 0.16))
+        for k in range(n):
+            path.append((a.lerp(b, k / n), (b - a).normalized()))
+    bm = bmesh.new()
+    top, low = [], []
+    for i, (q, d) in enumerate(path):
+        nrm = Vector((d.y, -d.x))
+        w = out * (0.55 + 0.45 * sin(i * pi / 2 * waves))
+        top.append(bm.verts.new((q.x, q.y, z1)))
+        low.append(bm.verts.new((q.x + nrm.x * w, q.y + nrm.y * w, z0)))
+    for i in range(len(path)):
+        j = (i + 1) % len(path)
+        bm.faces.new((low[i], low[j], top[j], top[i]))
+    p._take(bm, C)
+
+
+# ---- flowered sofa with a ruffled skirt (two tiles)
+
+@piece("cottage", "cottagesofaBody")
+def _(p):
+    p.puff(0.35, 0.4, 0.7, 3.7, 7.6, 2.0, C, e=0.3)
+    for y0 in (0.95, 4.03):
+        cushion(p, 0.95, y0, 1.75, 3.75, y0 + 3.02, 2.65, soft=0.45)
+    p.puff(0.2, 0.5, 1.0, 1.25, 4.1, 5.0, C, e=0.5, rot=("Y", -6))
+    p.puff(0.2, 3.9, 1.0, 1.25, 7.5, 5.0, C, e=0.5, rot=("Y", -6))
+    for y in (0.5, 7.5):
+        p.puff(0.5, y - 0.45, 0.8, 3.6, y + 0.45, 3.3, C, e=0.6)
+
+
+@piece("cottage", "cottagesofaSkirt")
+def _(p):
+    ruffle(p, [(0.4, 0.3), (3.65, 0.3), (3.65, 7.7), (0.4, 7.7)], 0.05, 1.05)
+
+
+SOFA_FLOWERS = [((3.82, 1.4, 1.35), (1, 0, 0)), ((3.82, 2.9, 1.35), (1, 0, 0)), ((3.82, 4.6, 1.35), (1, 0, 0)), ((3.82, 6.3, 1.35), (1, 0, 0)),
+                ((1.6, 1.6, 2.68), (0, 0, 1)), ((2.9, 2.3, 2.68), (0, 0, 1)), ((1.9, 3.2, 2.68), (0, 0, 1)), ((3.0, 4.8, 2.68), (0, 0, 1)), ((1.9, 5.5, 2.68), (0, 0, 1)), ((2.8, 6.3, 2.68), (0, 0, 1)),
+                ((1.3, 1.3, 3.6), (1, 0, 0.1)), ((1.28, 2.5, 4.2), (1, 0, 0.1)), ((1.3, 3.3, 3.4), (1, 0, 0.1)), ((1.3, 4.8, 3.6), (1, 0, 0.1)), ((1.28, 5.8, 4.2), (1, 0, 0.1)), ((1.3, 6.8, 3.5), (1, 0, 0.1)),
+                ((2.2, 0.05, 2.1), (0, -1, 0)), ((2.2, 7.95, 2.1), (0, 1, 0)), ((1.6, 0.45, 3.32), (0, 0, 1)), ((2.8, 0.45, 3.28), (0, 0, 1)), ((1.6, 7.5, 3.32), (0, 0, 1)), ((2.8, 7.5, 3.28), (0, 0, 1))]
+
+
+@piece("cottage", "cottagesofaPetal")
+def _(p):
+    for at, n in SOFA_FLOWERS:
+        daisy(p, at, n, 0.36, "petal")
+
+
+@piece("cottage", "cottagesofaHeart")
+def _(p):
+    for at, n in SOFA_FLOWERS:
+        daisy(p, at, n, 0.36, "heart")
+
+
+# ---- painted ladder-back chair with a tied cushion
+
+@piece("cottage", "cottagechairWood")
+def _(p):
+    for y in (0.85, 3.15):
+        p.tube([(0.75, y, 0), (0.75, y, 2.4), (0.5, y, 5.2)], 0.14, C, n=8)
+        ball(p, 0.48, y, 5.35, 0.2, nu=10, nv=6)
+        p.tube([(3.1, y, 0), (3.1, y, 2.3)], 0.14, C, n=8)
+        p.tube([(0.75, y, 0.9), (3.1, y, 0.9)], 0.08, C, n=6)
+    p.tube([(3.1, 0.85, 1.2), (3.1, 3.15, 1.2)], 0.08, C, n=6)
+    for z, x in ((3.2, 0.68), (4.0, 0.6), (4.75, 0.54)):
+        n = 8
+        b = []
+        for k in range(n + 1):
+            t = k / n
+            b.append((0.85 + 2.3 * t, z + 0.3 * sin(pi * t)))
+        slab(p, b + [(q[0], q[1] - 0.42) for q in b[::-1]], x - 0.06, x + 0.08)
+    p.box(0.6, 0.7, 2.15, 3.3, 3.3, 2.4, C, bevel=0.08)
+
+
+@piece("cottage", "cottagechairCushion")
+def _(p):
+    cushion(p, 0.85, 0.85, 2.38, 3.2, 3.15, 2.85, soft=0.5)
+    ruffle(p, [(0.95, 0.95), (3.1, 0.95), (3.1, 3.05), (0.95, 3.05)], 2.3, 2.6, out=0.28)
+
+
+@piece("cottage", "cottagechairHeart")
+def _(p):
+    n = 24
+    pts = []
+    for k in range(n):
+        t = 2 * pi * k / n
+        pts.append((2 + 0.026 * 16 * sin(t) ** 3, 4.2 + 0.026 * (13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t))))
+    slab(p, pts, 0.64, 0.78)
+
+
+# ---- round table with a lace cloth and tea for two
+
+@piece("cottage", "cottagetableCloth")
+def _(p):
+    n = 48
+    b = bmesh.new()
+    rows = []
+    for r, z, w in ((0.0, 3.5, 0), (1.5, 3.5, 0), (1.62, 3.42, 0), (1.75, 2.6, 0.06), (1.9, 1.5, 0.13)):
+        if r == 0:
+            mid = b.verts.new((2, 2, z))
+            continue
+        rows.append([b.verts.new((2 + (r + w * sin(12 * 2 * pi * k / n)) * cos(2 * pi * k / n), 2 + (r + w * sin(12 * 2 * pi * k / n)) * sin(2 * pi * k / n), z)) for k in range(n)])
+    for k in range(n):
+        b.faces.new((mid, rows[0][k], rows[0][(k + 1) % n]))
+    for q0, q1 in zip(rows, rows[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            b.faces.new((q0[k], q1[k], q1[j], q0[j]))
+    p._take(b, C)
+
+
+@piece("cottage", "cottagetableLace")
+def _(p):
+    n = 48
+    for k in range(24):
+        a = 2 * pi * k / 24
+        r = 1.92
+        ball(p, 2 + r * cos(a), 2 + r * sin(a), 1.45, 0.16, nu=8, nv=5)
+    p.lathe(2, 2, [(0, 3.5), (1.1, 3.5), (1.1, 3.54), (0, 3.54)], C, n=30)
+    for x, y in ((2.95, 1.2), (1.1, 2.9)):  # saucers
+        p.lathe(x, y, [(0, 3.5), (0.2, 3.5), (0.36, 3.6), (0, 3.58)], C, n=16)
+
+
+@piece("cottage", "cottagetableLeg")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (1.1, 0), (1.1, 0.15), (0.35, 0.4), (0.2, 0.7), (0.2, 3.4), (0, 3.4)], C, n=18)
+
+
+@piece("cottage", "cottagetableTea")
+def _(p):
+    p.puff(1.6, 1.6, 3.54, 2.4, 2.4, 4.25, C, e=0.85, nu=18, nv=10)
+    p.lathe(2, 2, [(0, 4.2), (0.25, 4.2), (0.2, 4.3), (0.06, 4.33), (0, 4.45)], C, n=12)
+    p.tube([(2.35, 2.0, 3.8), (2.65, 2.0, 3.95), (2.75, 2.0, 4.2)], 0.07, C, n=7)
+    p.tube([(1.65, 2, 4.1), (1.35, 2, 4.1), (1.35, 2, 3.75), (1.65, 2, 3.7)], 0.05, C, n=6)
+    for x, y in ((2.95, 1.2), (1.1, 2.9)):
+        p.lathe(x, y, [(0, 3.58), (0.14, 3.58), (0.24, 3.9), (0, 3.86)], C, n=14)
+
+
+@piece("cottage", "cottagetableCake")
+def _(p):
+    p.lathe(2.75, 2.75, [(0, 3.54), (0.42, 3.54), (0.42, 3.95), (0, 3.95)], C, n=20)
+    for k in range(7):
+        a = 2 * pi * k / 7
+        ball(p, 2.75 + 0.3 * cos(a), 2.75 + 0.3 * sin(a), 4.0, 0.09, nu=7, nv=5)
+
+
+# ---- white garden bench (two tiles)
+
+@piece("cottage", "cottagebenchWood")
+def _(p):
+    for y in (0.4, 7.6):
+        for x in (0.8, 3.2):
+            p.box(x - 0.16, y - 0.16, 0, x + 0.16, y + 0.16, 3.3 if x > 2 else 4.6, C, bevel=0.04)
+        p.box(0.6, y - 0.2, 3.2, 3.5, y + 0.2, 3.42, C, bevel=0.06)
+    for k in range(5):
+        x = 0.95 + k * 0.5
+        p.box(x, 0.3, 1.95, x + 0.4, 7.7, 2.12, C, bevel=0.04)
+    for k in range(13):
+        y = 0.95 + k * 0.51
+        p.box(0.72, y - 0.12, 2.1, 0.86, y + 0.12, 4.4, C, bevel=0.02)
+    n = 14
+    top = [(0.25 + 7.5 * k / n, 4.45 + 0.75 * sin(pi * k / n)) for k in range(n + 1)]
+    slab(p, top + [(y, z - 0.4) for y, z in top[::-1]], 0.64, 0.94)
+
+
+@piece("cottage", "cottagebenchPillow")
+def _(p):
+    cushion(p, 0.95, 0.75, 2.1, 1.6, 2.4, 3.6, soft=0.55, rot=("Y", -14))
+    cushion(p, 0.95, 5.6, 2.1, 1.6, 7.25, 3.6, soft=0.55, rot=("Y", -14))
+
+
+@piece("cottage", "cottagebenchFlower")
+def _(p):
+    for y in (1.2, 1.95, 6.05, 6.8):
+        for z in (2.6, 3.2):
+            daisy(p, (1.72 - (z - 2.6) * 0.25, y + (0.2 if z > 3 else 0), z), (1, 0, 0.25), 0.24, "petal")
+
+
+# ---- plate dresser (two tiles)
+
+@piece("cottage", "cottagehutchWood")
+def _(p):
+    p.box(0.1, 0.3, 0.3, 2.3, 7.7, 3.4, C, bevel=0.06)
+    p.box(0.1, 0.5, 3.4, 0.3, 7.5, 8.0, C, bevel=0.02)
+    for y in (0.45, 7.3):
+        p.box(0.1, y, 3.4, 1.4, y + 0.25, 8.0, C, bevel=0.04)
+    for z in (5.0, 6.5):
+        p.box(0.1, 0.5, z, 1.4, 7.5, z + 0.16, C, bevel=0.03)
+    p.box(0.0, 0.25, 7.9, 1.6, 7.75, 8.2, C, bevel=0.08)
+    n = 24
+    edge = [(0.35 + 7.3 * k / n, 7.7 - 0.22 * abs(sin(pi * 6 * k / n))) for k in range(n + 1)]
+    slab(p, edge + [(7.65, 8.0), (0.35, 8.0)], 1.36, 1.46)
+    for x, y in ((0.4, 0.6), (2.0, 0.6), (0.4, 7.4), (2.0, 7.4)):
+        ball(p, x, y, 0.22, 0.24, nu=10, nv=6)
+
+
+@piece("cottage", "cottagehutchTop")
+def _(p):
+    p.box(0.0, 0.1, 3.35, 2.55, 7.9, 3.6, C, bevel=0.07)
+    for k in range(3):
+        y = 0.55 + k * 2.36
+        p.box(2.26, y, 2.6, 2.38, y + 2.18, 3.2, C, bevel=0.04)
+        p.box(2.26, y, 0.55, 2.38, y + 2.18, 2.45, C, bevel=0.04)
+
+
+@piece("cottage", "cottagehutchKnob")
+def _(p):
+    for k in range(3):
+        y = 0.55 + k * 2.36
+        ball(p, 2.46, y + 1.09, 2.9, 0.12, nu=8, nv=6)
+        ball(p, 2.46, y + 1.9, 1.5, 0.12, nu=8, nv=6)
+
+
+@piece("cottage", "cottagehutchPlate")
+def _(p):
+    for z in (5.2, 6.7):
+        for k in range(5):
+            spun(p, (0.45, 1.2 + k * 1.4, z + 0.52), (1, 0, 0.2), [(0, 0), (0.5, 0.05), (0.54, 0.12), (0, 0.06)], n=20)
+    for k in range(4):
+        y = 1.3 + k * 1.8
+        p.lathe(1.0, y, [(0, 3.6), (0.2, 3.6), (0.34, 4.1), (0, 4.05)], C, n=14)
+
+
+@piece("cottage", "cottagehutchBlue")
+def _(p):
+    for z in (5.2, 6.7):
+        for k in range(5):
+            at = Vector((0.45, 1.2 + k * 1.4, z + 0.52)) + Vector((1, 0, 0.2)).normalized() * 0.1
+            spun(p, tuple(at), (1, 0, 0.2), [(0, 0), (0.26, 0.0), (0.26, 0.04), (0, 0.04)], n=14)
+    p.lathe(1.1, 6.9, [(0, 3.6), (0.25, 3.6), (0.42, 4.0), (0.3, 4.5), (0.36, 4.7), (0, 4.7)], C, n=16)
+
+
+@piece("cottage", "cottagehutchFlower")
+def _(p):
+    rnd = random.Random(3)
+    for k in range(9):
+        a = rnd.uniform(0, 2 * pi)
+        r = rnd.uniform(0.0, 0.4)
+        ball(p, 1.1 + r * cos(a), 6.9 + r * sin(a), 4.95 - r * 0.3 + rnd.uniform(0, 0.15), 0.18, nu=8, nv=5)
+
+
+# ---- tulip lamp
+
+@piece("cottage", "cottagelampStem")
+def _(p):
+    p.tube([(2, 2, 0.8), (2.1, 2, 3.0), (1.95, 2, 5.4), (2.0, 2, 5.9)], 0.11, C, n=8)
+    leaf(p, (2.05, 2, 1.2), (0.6, 0.5, 1.2), 2.4, 0.75, bend=0.15)
+    leaf(p, (2.05, 2, 1.2), (-0.3, -0.8, 1.2), 2.1, 0.7, bend=0.15)
+
+
+@piece("cottage", "cottagelampPot")
+def _(p):
+    p.lathe(2, 2, [(0, 0), (0.75, 0), (1.0, 1.0), (1.1, 1.0), (1.1, 1.3), (0.92, 1.3), (0.9, 1.15), (0, 1.15)], C, n=24)
+
+
+@piece("cottage", "cottagelampPetal")
+def _(p):
+    for k in range(6):
+        a = 2 * pi * k / 6
+        o = 0.12 if k % 2 else 0.0
+        b = bmesh.new()
+        rows = []
+        for t in range(7):
+            u = t / 6
+            r = 0.15 + (0.95 - o) * sin(pi * min(1, u * 0.95 + 0.04) * 0.72)
+            z = 5.7 + 2.3 * u
+            w = 0.72 * sin(pi * (0.12 + 0.86 * u)) + 0.05
+            rows.append([b.verts.new((2 + r * cos(a + da * w), 2 + r * sin(a + da * w), z)) for da in (-0.8, -0.4, 0, 0.4, 0.8)])
+        for q0, q1 in zip(rows, rows[1:]):
+            for i in range(4):
+                b.faces.new((q0[i], q0[i + 1], q1[i + 1], q1[i]))
+        p._take(b, C)
+
+
+@piece("cottage", "cottagelampGlow")
+def _(p):
+    p.puff(1.55, 1.55, 6.2, 2.45, 2.45, 7.7, C, e=0.9, nu=14, nv=10)
+
+
+# ---- round daisy rug
+
+def daisy_disc(p, R, z0, z1, n=96, petals=12, deep=0.12):
+    b = bmesh.new()
+    top, low = [], []
+    for k in range(n):
+        a = 2 * pi * k / n
+        r = R * (1 - deep + deep * abs(cos(petals * a / 2)) ** 0.7)
+        top.append(b.verts.new((4 + r * cos(a), 4 + r * sin(a), z1)))
+        low.append(b.verts.new((4 + r * cos(a), 4 + r * sin(a), z0)))
+    b.faces.new(top)
+    for k in range(n):
+        j = (k + 1) % n
+        b.faces.new((low[k], low[j], top[j], top[k]))
+    p._take(b, C)
+    for f in list(p.bm.faces)[-(n + 1):]:
+        f.smooth = False
+
+
+@piece("cottage", "cottagerugPetal")
+def _(p):
+    daisy_disc(p, 3.85, 0, 0.12)
+
+
+@piece("cottage", "cottagerugLine")
+def _(p):
+    for k in range(12):
+        a = 2 * pi * (k + 0.5) / 12
+        p.tube([(4 + 1.5 * cos(a), 4 + 1.5 * sin(a), 0.12), (4 + 3.25 * cos(a), 4 + 3.25 * sin(a), 0.12)], 0.05, C, n=4)
+
+
+@piece("cottage", "cottagerugHeart")
+def _(p):
+    p.lathe(4, 4, [(0, 0), (1.4, 0), (1.4, 0.17), (0, 0.17)], C, n=36)
+
+
+# ---- wheelbarrow full of flowers
+
+@piece("cottage", "cottagebarrowWood")
+def _(p):
+    for y in (1.1, 2.9):
+        p.tube([(0.15, y, 1.9), (1.4, y, 1.35), (3.4, 2 + (y - 2) * 0.3, 0.75)], 0.1, C, n=7)
+        p.tube([(1.2, y, 1.3), (1.0, y, 0.0)], 0.1, C, n=7)
+    b = bmesh.new()
+    lo = [b.verts.new(q) for q in ((1.2, 1.1, 1.3), (2.9, 1.4, 1.2), (2.9, 2.6, 1.2), (1.2, 2.9, 1.3))]
+    hi = [b.verts.new(q) for q in ((0.75, 0.65, 2.5), (3.5, 0.95, 2.4), (3.5, 3.05, 2.4), (0.75, 3.35, 2.5))]
+    b.faces.new(lo[::-1])
+    b.faces.new(hi)
+    for i in range(4):
+        j = (i + 1) % 4
+        b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    p._take(b, C)
+
+
+@piece("cottage", "cottagebarrowWheel")
+def _(p):
+    p.tube([(3.3 + 0.62 * cos(2 * pi * k / 20), 2, 0.68 + 0.62 * sin(2 * pi * k / 20)) for k in range(21)], 0.09, C, n=6)
+    for k in range(6):
+        a = pi * k / 3
+        p.tube([(3.3, 2, 0.68), (3.3 + 0.6 * cos(a), 2, 0.68 + 0.6 * sin(a))], 0.04, C, n=5)
+    for y in (1.1, 2.9):
+        p.tube([(0.1, y, 1.92), (0.5, y, 1.74)], 0.14, C, n=8)
+
+
+@piece("cottage", "cottagebarrowLeaf")
+def _(p):
+    rnd = random.Random(5)
+    for k in range(60):
+        x, y = rnd.uniform(1.0, 3.2), rnd.uniform(1.0, 3.0)
+        leaf(p, (x, y, 2.45), (rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(0.4, 1.4)), rnd.uniform(0.6, 1.0), 0.35, bend=0.2)
+
+
+def bouquet(p, seed, n, r=0.26):
+    rnd = random.Random(seed)
+    for k in range(n):
+        x, y = rnd.uniform(1.0, 3.2), rnd.uniform(0.95, 3.05)
+        z = 3.0 + rnd.uniform(0, 0.55) - 0.25 * abs(y - 2)
+        for j in range(5):
+            a = 2 * pi * j / 5
+            ball(p, x + r * 0.7 * cos(a), y + r * 0.7 * sin(a), z, r * 0.55, nu=7, nv=5)
+        ball(p, x, y, z + 0.08, r * 0.5, nu=7, nv=5)
+
+
+@piece("cottage", "cottagebarrowPink")
+def _(p):
+    bouquet(p, 1, 8)
+
+
+@piece("cottage", "cottagebarrowYellow")
+def _(p):
+    bouquet(p, 2, 6)
+
+
+@piece("cottage", "cottagebarrowBlue")
+def _(p):
+    bouquet(p, 4, 6, 0.22)
+
+
+# ---- wood stove with a kettle
+
+@piece("cottage", "cottagestoveIron")
+def _(p):
+    p.puff(0.7, 0.6, 0.7, 3.2, 3.4, 3.3, C, e=0.35)
+    p.lathe(1.95, 2, [(0, 3.2), (1.35, 3.2), (1.4, 3.32), (1.3, 3.45), (0, 3.45)], C, n=26)
+    p.tube([(1.2, 2, 3.4), (1.2, 2, 8.8)], 0.32, C, n=14)
+    p.lathe(1.2, 2, [(0.3, 5.9), (0.42, 5.9), (0.42, 6.15), (0.3, 6.15)], C, n=16)
+    for x, y in ((1.0, 0.95), (2.9, 0.95), (1.0, 3.05), (2.9, 3.05)):
+        p.tube([(x, y, 0.9), (x + (0.15 if x > 2 else -0.1), y + (0.12 if y > 2 else -0.12), 0)], 0.15, C, n=7)
+
+
+@piece("cottage", "cottagestoveDoor")
+def _(p):
+    arc_band(p, 3.12, 3.3, 2, 1.95, 0.72, 0.9, 0, 2 * pi, n=24)
+    p.box(3.14, 1.92, 1.25, 3.28, 2.08, 2.65, C, bevel=0.02)
+    p.box(3.14, 1.3, 1.87, 3.28, 2.7, 2.03, C, bevel=0.02)
+    p.tube([(3.3, 2.95, 1.8), (3.5, 2.95, 1.8), (3.5, 2.95, 2.2)], 0.06, C, n=6)
+
+
+@piece("cottage", "cottagestoveFire")
+def _(p):
+    spun(p, (3.14, 2, 1.95), (1, 0, 0), [(0, 0), (0.75, 0), (0.75, 0.1), (0, 0.1)], n=24)
+
+
+@piece("cottage", "cottagestoveKettle")
+def _(p):
+    p.lathe(2.45, 2, [(0, 3.45), (0.5, 3.45), (0.58, 3.7), (0.42, 4.1), (0.2, 4.2), (0.08, 4.35), (0, 4.4)], C, n=18)
+    p.tube([(2.85, 2, 3.75), (3.2, 2, 3.95), (3.3, 2, 4.15)], 0.08, C, n=7)
+    p.tube([(2.45, 2 + 0.42 * cos(pi * k / 8), 4.1 + 0.6 * sin(pi * k / 8)) for k in range(9)], 0.05, C, n=6)
+
+
+# ---- birdhouse on a post
+
+@piece("cottage", "cottagebirdWood")
+def _(p):
+    p.tube([(2, 2, 0), (2, 2, 4.6)], 0.16, C, n=8)
+    p.lathe(2, 2, [(0, 0), (0.8, 0), (0.7, 0.25), (0.2, 0.4), (0, 0.4)], C, n=16)
+    slab(p, [(1.1, 4.6), (2.9, 4.6), (2.9, 6.2), (2.0, 7.1), (1.1, 6.2)], 1.2, 2.8)
+    p.box(0.95, 0.9, 4.5, 3.25, 3.1, 4.7, C, bevel=0.05)
+
+
+@piece("cottage", "cottagebirdRoof")
+def _(p):
+    for s in (-1, 1):
+        for k in range(4):  # shingles
+            t0, t1 = k / 4, (k + 1) / 4 + 0.06
+            y0, y1 = 2 + s * 1.3 * t0, 2 + s * 1.3 * t1
+            z0, z1 = 7.38 - 1.3 * t0, 7.38 - 1.3 * t1
+            b = bmesh.new()
+            h = 0.16
+            v = [b.verts.new(q) for q in ((1.0, y0, z0), (3.0, y0, z0), (3.0, y1, z1), (1.0, y1, z1), (1.0, y0, z0 - h), (3.0, y0, z0 - h), (3.0, y1, z1 - h), (1.0, y1, z1 - h))]
+            for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+                b.faces.new([v[i] for i in f])
+            bmesh.ops.recalc_face_normals(b, faces=b.faces)
+            p._take(b, C)
+
+
+@piece("cottage", "cottagebirdHole")
+def _(p):
+    spun(p, (2.78, 2, 5.75), (1, 0, 0), [(0, 0), (0.33, 0), (0.33, 0.06), (0, 0.06)], n=18)
+
+
+@piece("cottage", "cottagebirdBird")
+def _(p):
+    ball(p, 3.0, 2.55, 5.05, 0.32, nu=12, nv=8)
+    ball(p, 3.12, 2.5, 5.45, 0.23, nu=12, nv=8)
+    p.box(2.4, 2.45, 4.95, 2.85, 2.7, 5.05, C, bevel=0.03, rot=("Y", 14))
+
+
+@piece("cottage", "cottagebirdBeak")
+def _(p):
+    spun(p, (3.3, 2.48, 5.45), (1, 0, 0), [(0.08, 0), (0, 0.2)], n=8)
+    p.tube([(2.75, 2, 5.15), (3.2, 2, 5.15)], 0.06, C, n=6)
+
+
+# ---- wishing well (two by two)
+
+@piece("cottage", "cottagewellStone")
+def _(p):
+    rnd = random.Random(7)
+    for row in range(3):
+        n = 14
+        for k in range(n):
+            a0 = 2 * pi * (k + (0.5 if row % 2 else 0)) / n
+            b = bmesh.new()
+            g, r0, r1 = 0.035, 1.75, 2.5 + rnd.uniform(-0.07, 0.07)
+            z0, z1 = row * 0.8, row * 0.8 + 0.75
+            a1, a2 = a0 + g, a0 + 2 * pi / n - g
+            am = (a1 + a2) / 2
+            lo, hi = [], []
+            for r, a in ((r0, a1), (r1, a1), (r1 + 0.06, am), (r1, a2), (r0, a2)):
+                lo.append(b.verts.new((4 + r * cos(a), 4 + r * sin(a), z0)))
+                hi.append(b.verts.new((4 + r * cos(a), 4 + r * sin(a), z1)))
+            b.faces.new(hi)
+            b.faces.new(lo[::-1])
+            for i in range(5):
+                j = (i + 1) % 5
+                b.faces.new((lo[i], lo[j], hi[j], hi[i]))
+            p._take(b, C)
+            for f in list(p.bm.faces)[-7:]:
+                f.smooth = False
+
+
+@piece("cottage", "cottagewellMortar")
+def _(p):
+    p.lathe(4, 4, [(0, 0), (2.42, 0), (2.42, 1.9), (0, 1.9)], C, n=36)
+
+
+@piece("cottage", "cottagewellWater")
+def _(p):
+    p.lathe(4, 4, [(0, 1.88), (1.76, 1.88), (1.76, 1.98), (0, 1.98)], C, n=30)
+
+
+@piece("cottage", "cottagewellWood")
+def _(p):
+    for y in (1.85, 6.15):
+        p.box(3.8, y - 0.2, 0.0, 4.2, y + 0.2, 7.4, C, bevel=0.05)
+    p.tube([(4, 1.6, 5.2), (4, 6.4, 5.2)], 0.2, C, n=10)
+    p.tube([(4, 6.4, 5.2), (4, 6.8, 5.2), (4.6, 6.8, 5.2), (4.6, 7.1, 5.2)], 0.08, C, n=6)
+    # the bucket
+    p.lathe(4, 4, [(0, 3.1), (0.4, 3.1), (0.55, 3.9), (0.46, 3.9), (0.36, 3.2), (0, 3.2)], C, n=16)
+
+
+@piece("cottage", "cottagewellRope")
+def _(p):
+    p.lathe(0, 0, [(0.2, -0.8), (0.32, -0.75), (0.32, 0.75), (0.2, 0.8)], C, n=14, matrix=along(4, 4, 5.2, (0, 1, 0)))
+    p.tube([(4.3, 4, 5.2), (4.3, 4, 4.5), (4, 4, 4.4)], 0.05, C, n=5)
+    p.tube([(4, 4 + 0.5 * cos(pi * k / 8), 3.85 + 0.55 * sin(pi * k / 8)) for k in range(9)], 0.04, C, n=5)
+
+
+@piece("cottage", "cottagewellRoof")
+def _(p):
+    for s in (-1, 1):
+        for k in range(5):
+            t0, t1 = k / 5, (k + 1) / 5 + 0.05
+            x0, x1 = 4 + s * 2.6 * t0, 4 + s * 2.6 * t1
+            z0, z1 = 8.9 - 2.0 * t0, 8.9 - 2.0 * t1
+            for j in range(7):
+                y0 = 1.2 + j * 0.8 + (0.0)
+                b = bmesh.new()
+                h, g = 0.16, 0.03
+                v = [b.verts.new(q) for q in ((x0, y0 + g, z0), (x0, y0 + 0.8 - g, z0), (x1, y0 + 0.8 - g, z1), (x1, y0 + g, z1), (x0, y0 + g, z0 - h), (x0, y0 + 0.8 - g, z0 - h), (x1, y0 + 0.8 - g, z1 - h), (x1, y0 + g, z1 - h))]
+                for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+                    b.faces.new([v[i] for i in f])
+                bmesh.ops.recalc_face_normals(b, faces=b.faces)
+                p._take(b, C)
+
+
+@piece("cottage", "cottagewellVine")
+def _(p):
+    rnd = random.Random(11)
+    for k in range(70):
+        t = rnd.random()
+        a = -0.6 + 1.9 * t
+        z = 0.3 + rnd.uniform(0, 1) * (2.2 - 1.2 * abs(2 * t - 1))
+        leaf(p, (4 + 2.5 * cos(a), 4 + 2.5 * sin(a), z), (cos(a) + rnd.uniform(-0.8, 0.8), sin(a) + rnd.uniform(-0.8, 0.8), rnd.uniform(-0.3, 0.6)), 0.55, 0.4, bend=0.25)
+    for k in range(30):
+        z = 0.4 + 5.5 * k / 30
+        a = k * 1.3
+        leaf(p, (4 + 0.25 * cos(a), 6.15 + 0.25 * sin(a), z), (cos(a), sin(a), 0.2), 0.5, 0.36, bend=0.25)
+
+
+# The tulip's petals, seen from both sides (goes out with the next set).
+
+@piece("tiki", "cottagelampPetals")
+def _(p):
+    for k in range(6):
+        a = 2 * pi * k / 6
+        o = 0.12 if k % 2 else 0.0
+        b = bmesh.new()
+        shells = []
+        for off in (0.0, -0.06):
+            rows = []
+            for t in range(7):
+                u = t / 6
+                r = 0.15 + off + (0.95 - o) * sin(pi * min(1, u * 0.95 + 0.04) * 0.72)
+                w = 0.72 * sin(pi * (0.12 + 0.86 * u)) + 0.05
+                rows.append([b.verts.new((2 + r * cos(a + da * w), 2 + r * sin(a + da * w), 5.7 + 2.3 * u)) for da in (-0.8, -0.4, 0, 0.4, 0.8)])
+            shells.append(rows)
+        for s, rows in enumerate(shells):
+            for q0, q1 in zip(rows, rows[1:]):
+                for i in range(4):
+                    f = (q0[i], q0[i + 1], q1[i + 1], q1[i])
+                    b.faces.new(f if s == 0 else f[::-1])
+        p._take(b, C)
