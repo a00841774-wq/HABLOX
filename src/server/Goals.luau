@@ -12,6 +12,7 @@ local Levels = require(Shared.Levels)
 local Polish = require(Shared.Polish)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
+local Theme = require(Shared.Theme)
 
 local Goals = {}
 
@@ -57,7 +58,8 @@ function Goals.designer(player: Player, count: number): (number, boolean)
 	return best, before ~= nil and rank > before
 end
 
-function Goals.of(player: Player): ({ Goal }, number?)
+-- theme = pieces of the week's theme in their best room (nil when it's done).
+function Goals.of(player: Player, theme: number?): ({ Goal }, number?)
 	local profile = PlayerStore.get(player.UserId)
 	if not profile then
 		return {}
@@ -73,6 +75,9 @@ function Goals.of(player: Player): ({ Goal }, number?)
 	local rank, from, to = Designer.at(points)
 	if to then
 		table.insert(list, { kind = "designer", id = tostring(rank + 1), n = points - from, all = to - from })
+	end
+	if theme and theme > 0 then
+		table.insert(list, { kind = "theme", id = Theme.now(os.time()).name, n = theme, all = Theme.NEED })
 	end
 	local step = Sets.MILESTONES[(data.foundPaid or 0) + 1]
 	if step then

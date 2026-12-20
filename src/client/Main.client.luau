@@ -1153,12 +1153,20 @@ do
 		Feel.play("ui")
 		if goal.kind == "level" or goal.kind == "designer" then
 			Hud.openLevel("level")
+		elseif goal.kind == "theme" then
+			send("top")
 		else
 			Hud.openBookAt(goal.kind, goal.id)
 			send("collection")
 		end
 	end)
 end
+-- Our lounge fits this week's theme: a crate is on its way.
+function handlers.themed(data)
+	Feel.play("rare")
+	Hud.celebrate(Text.get("theme.done"), Text.get("theme.doneSub", { name = data.name }))
+end
+
 -- A new designer title (shared/Designer).
 function handlers.designer(rank)
 	Feel.play("rare")
@@ -1459,7 +1467,7 @@ function handlers.crate(data)
 	if data.reward then
 		Hud.toast(Text.get("crate.free", { name = Rarity.CRATE[data.crate].name }))
 	end
-	Hud.showReveal(data.code, data.reward)
+	Hud.showReveal(data.code, data.reward, data.crate)
 end
 
 function handlers.layouts(counts)

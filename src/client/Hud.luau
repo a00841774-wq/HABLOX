@@ -11,6 +11,7 @@ local Text = require(Shared.Text)
 local Config = require(Shared.Config)
 local Rarity = require(Shared.Rarity)
 local Sets = require(Shared.Sets)
+local Theme = require(Shared.Theme)
 local Fit = require(script.Parent.Fit)
 local Glyphs = require(script.Parent.Glyphs)
 local Feel = require(script.Parent.Feel)
@@ -82,7 +83,7 @@ local bellPanel: Frame
 local bells: { any } = {} -- visitors waiting at our door, first come first served
 local ownerButtons: { GuiObject } = {} -- in the player menu, only in our own suite
 local placingPanel: Frame
-local revealQueue: { string } = {}
+local revealQueue: { { code: string, crate: string? } } = {}
 local sellButton: TextButton
 local sellCode: string? = nil
 local sellAsked = 0
@@ -2391,7 +2392,7 @@ function Hud.build(gui: ScreenGui, cb)
 		-- Rewards that came at the same moment are shown one after another.
 		local nextCode = table.remove(revealQueue, 1)
 		if nextCode then
-			Hud.showReveal(nextCode, true)
+			Hud.showReveal(nextCode.code, true, nextCode.crate)
 		end
 	end)
 
@@ -3828,6 +3829,12 @@ function Hud.showTop(data: { list: { any }, mine: number, week: any? })
 		line(-20, Text.get("week.title"), ACCENT)
 		local days = math.max(1, math.ceil(week.left / 86400))
 		small(-19, Text.get(if days == 1 then "week.left1" else "week.left", { n = days, m = grouped(week.prize) }))
+		local theme = Theme.now(math.floor(workspace:GetServerTimeNow()))
+		line(-28, Text.get("theme.title", { name = theme.name }), ACCENT)
+		small(-27, Text.get("theme.styles", { names = Theme.styles(theme) }))
+		small(-26, Text.get(if week.theme.had then "theme.had" else "theme.need", { n = math.min(week.theme.pieces, Theme.NEED), m = Theme.NEED }))
+		small(-25, Text.get("theme.double"))
+		small(-24, " ")
 		if week.champion then
 			small(-18, Text.get("week.champion", { name = week.champion.name, n = week.champion.likes }))
 		end
@@ -4660,13 +4667,13 @@ end
 -- Shows the piece a crate gave: its picture, its name, how rare it is.
 -- reward = it came from a Hotel Level, not a crate (no "open another").
 local revealRun = 0
-function Hud.showReveal(code: string, reward: boolean?)
+function Hud.showReveal(code: string, reward: boolean?, crateId: string?)
 	local typeId, finish, serial = Rarity.parse(code)
 	if not typeId then
 		return
 	end
 	if reward and (revealPanel.Visible or revealRolling) then
-		table.insert(revealQueue, code)
+		table.insert(revealQueue, { code = code, crate = crateId })
 		return
 	end
 	local again = revealPanel:FindFirstChild("Again", true)
@@ -4677,7 +4684,7 @@ function Hud.showReveal(code: string, reward: boolean?)
 	revealPanel:SetAttribute("Code", code)
 	local placeNow = revealPanel:FindFirstChild("PlaceNow", true)
 	if placeNow and placeNow:IsA("TextButton") then
-		placeNow.Visible = editButton.Visible
+		placeNow.Visible = editButton.Visible and inMySuite
 	end
 	local tier = Rarity.of(typeId)
 	local picture = revealPanel:FindFirstChild("Picture") :: Frame
@@ -4739,7 +4746,8 @@ function Hud.showReveal(code: string, reward: boolean?)
 	heading.Font = Enum.Font.Arcade
 	heading.TextSize = 22
 	heading.TextColor3 = ACCENT
-	heading.Text = Text.get("reveal.rolling", { name = (Rarity.CRATE[if reward then "wood" else lastCrate] or Rarity.CRATES[1]).name })
+	local from = Rarity.CRATE[crateId or (if reward then "" else lastCrate)]
+	heading.Text = if from then Text.get("reveal.rolling", { name = from.name }) else Text.get("reveal.opening")
 	heading.ZIndex = 40
 	heading.Parent = dim
 	local skipNote = Instance.new("TextLabel")
@@ -4776,7 +4784,7 @@ function Hud.showReveal(code: string, reward: boolean?)
 	strip.Position = UDim2.fromOffset(0, 12)
 	strip.ZIndex = 41
 	strip.Parent = reel
-	local crate = Rarity.CRATE[if reward then "wood" else lastCrate] or Rarity.CRATES[1]
+	local crate = Rarity.CRATE[crateId or (if reward then "wood" else lastCrate)] or Rarity.CRATES[1]
 	local byTier: { [string]: { string } } = {}
 	for _, id in ipairs(Furniture.order) do
 		local def = Furniture.defs[id]

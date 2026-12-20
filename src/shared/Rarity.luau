@@ -7,6 +7,7 @@
 
 local Furniture = require(script.Parent.Furniture)
 local Sets = require(script.Parent.Sets)
+local Theme = require(script.Parent.Theme)
 
 local Rarity = {}
 
@@ -275,6 +276,9 @@ end
 
 -- Days until a style is on sale (0 = today).
 function Rarity.styleWait(setId: string, now: number): number
+	if Theme.now(now).sets[1] == setId then
+		return 0 -- the contest's theme is on sale all week
+	end
 	local at = table.find(styleOrder, setId)
 	if not at then
 		return math.huge

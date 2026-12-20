@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Levels = require(Shared.Levels)
 local Tasks = require(Shared.Tasks)
+local Theme = require(Shared.Theme)
 
 local PlayerStore = require(script.Parent.PlayerStore)
 local Staff = require(script.Parent.Staff)
@@ -176,6 +177,7 @@ end
 local WEEK = 7 * 86400
 local WEEK_STORE = "HabloxWeekLikes_"
 local WEEK_COUNT = 6 -- as many as the gallery has frames
+local RACE_LEVEL = 3 -- the Hotel Level from which a like counts in the race
 local WEEK_PRIZE = 1500 -- Monies for last week's winner
 local WEEK_NEED = 3 -- likes a winner needs at least, so one like on a quiet week is not a crown
 
@@ -272,6 +274,64 @@ local function crown(player: Player)
 	notice(player, "week.won", { n = won.likes, m = WEEK_PRIZE })
 end
 
+-- The most pieces of this week's theme that are in one room of a lounge.
+function Daily.themed(userId: number): number
+	local profile = PlayerStore.get(userId)
+	if not profile then
+		return 0
+	end
+	hooks.flush(userId)
+	local theme, best = Theme.now(os.time()), 0
+	for _, room in ipairs(profile.data.suite.rooms) do
+		if type(room) == "table" and type(room.items) == "table" then
+			best = math.max(best, Theme.count(theme, room.items))
+		end
+	end
+	return best
+end
+
+-- Enough of the theme in one room: a free crate, once a week. Returns how
+-- many pieces there are, and whether this week's crate was had already.
+function Daily.theme(player: Player): (number, boolean)
+	local profile = PlayerStore.get(player.UserId)
+	if not profile or not Staff.on("contest") then
+		return 0, true
+	end
+	local data = profile.data :: any
+	local n = Daily.themed(player.UserId)
+	local turn = thisWeek() .. Theme.now(os.time()).id
+	if n >= Theme.NEED and data.themeWeek ~= turn then
+		data.themeWeek = turn
+		profile.dirty = true
+		remote:FireClient(player, "themed", { name = Theme.now(os.time()).name })
+		task.delay(2.5, function()
+			if player.Parent == Players then
+				hooks.freeCrate(player, Theme.CRATE)
+			end
+		end)
+	end
+	return n, data.themeWeek == turn
+end
+
+-- Does this like count in the week's race? Each lounge once a week from
+-- everybody, and only from people who have played a little, so a second
+-- account made just to vote is no help.
+local function raceLike(player: Player, profile: any, ownerId: number): boolean
+	if Levels.at(profile.data.xp or 0) < RACE_LEVEL then
+		return false
+	end
+	local raced = profile.data.raced
+	if type(raced) ~= "table" or raced.week ~= thisWeek() or type(raced.ids) ~= "table" then
+		raced = { week = thisWeek(), ids = {} }
+		profile.data.raced = raced
+	end
+	if table.find(raced.ids, ownerId) then
+		return false
+	end
+	table.insert(raced.ids, ownerId)
+	return true
+end
+
 local function sendLikes(player: Player)
 	local ownerId = hooks.roomOwner(player)
 	local profile = PlayerStore.get(player.UserId)
@@ -322,8 +382,8 @@ function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 		owner.data.likes = (owner.data.likes or 0) + 1
 		owner.dirty = true
 		waiting[ownerId] = owner.data.likes
-		if Staff.on("contest") then
-			weekWaiting[ownerId] = (weekWaiting[ownerId] or 0) + 1
+		if Staff.on("contest") and raceLike(player, profile, ownerId) then
+			weekWaiting[ownerId] = (weekWaiting[ownerId] or 0) + (if Daily.themed(ownerId) >= Theme.NEED then 2 else 1)
 		end
 		if hooks.liked then
 			hooks.liked(ownerId)
@@ -361,7 +421,9 @@ function Daily.install(actions: { [string]: (Player, any) -> () }, theRemote: Re
 				-- Likes given on this server in the last minute are not on the board yet.
 				weekList[i] = { userId = entry.userId, name = entry.name, likes = entry.likes + (weekWaiting[entry.userId] or 0), here = Players:GetPlayerByUserId(entry.userId) ~= nil }
 			end
+			local pieces, had = Daily.theme(player)
 			week = {
+				theme = { pieces = pieces, had = had },
 				list = weekList,
 				left = (thisWeek() + 1) * WEEK - os.time(),
 				prize = WEEK_PRIZE,

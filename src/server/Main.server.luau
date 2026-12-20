@@ -3500,6 +3500,14 @@ Daily.install(actions :: any, remote, notice, {
 		local room = avatarRoom[player.UserId]
 		return room and room.ownerId
 	end,
+	-- What stands in the open rooms goes into the save, so it can be counted.
+	flush = function(userId: number)
+		for _, room in pairs(rooms) do
+			if room.ownerId == userId then
+				flushRoom(room)
+			end
+		end
+	end,
 	liked = function(ownerId: number)
 		Hosting.liked(ownerId)
 		Gallery.liked(ownerId)
@@ -3571,7 +3579,8 @@ Arcade.install(actions :: any, uses :: any, remote, notice, {
 Collection.install(actions :: any, remote, notice, { giveCoins = giveCoins })
 
 function actions.goals(player: Player)
-	local list, title = require(script.Parent.Goals).of(player)
+	local pieces, had = Daily.theme(player) -- (also puts the open rooms in the save)
+	local list, title = require(script.Parent.Goals).of(player, if had then nil else pieces)
 	remote:FireClient(player, "goals", list)
 	if title then
 		remote:FireClient(player, "designer", title)
