@@ -38,7 +38,13 @@ local TOWER = 70
 local SIDE = 30
 
 local rgb = Color3.fromRGB
-local BRICKS = { rgb(142, 74, 60), rgb(120, 62, 54), rgb(170, 120, 92), rgb(96, 88, 92), rgb(188, 172, 150), rgb(110, 84, 70), rgb(150, 96, 78), rgb(84, 92, 110) }
+local BRICKS = { rgb(146, 62, 46), rgb(164, 78, 52), rgb(122, 62, 48), rgb(112, 76, 56), rgb(178, 122, 86), rgb(134, 54, 46) }
+local STONES = { rgb(230, 217, 191), rgb(214, 200, 172), rgb(196, 188, 174) }
+local IRONS = { rgb(232, 224, 204), rgb(189, 184, 170), rgb(169, 184, 160), rgb(216, 199, 160), rgb(56, 84, 72) } -- painted iron fronts
+local BROWNS = { rgb(104, 66, 52), rgb(122, 80, 62), rgb(92, 59, 46), rgb(196, 180, 150) }
+local LIMES = { rgb(201, 180, 143), rgb(184, 160, 122), rgb(217, 208, 188), rgb(172, 128, 98) } -- the tall stepped towers
+local LEDGES = { rgb(59, 54, 50), rgb(63, 90, 74), rgb(78, 52, 40), rgb(214, 202, 178) }
+local SIGNS = { "MINT DELI", "FLOWERS", "PIZZA", "BOOKS", "LAUNDRY", "BAKERY", "NOODLES", "SHOES", "RECORDS", "GROCERY", "TAILOR", "CAMERAS", "TOYS", "HATS" }
 -- Rooftop billboards: a line from Text, the board's colour, the ink.
 local BOARDS: { { any } } = {
 	{ "city.ad.1", rgb(34, 60, 54), rgb(255, 214, 120) },
@@ -56,7 +62,7 @@ local HATS = { rgb(60, 60, 70), rgb(120, 72, 44), rgb(186, 52, 52), rgb(40, 90, 
 local HAIRS = { rgb(40, 30, 26), rgb(96, 60, 36), rgb(200, 160, 80), rgb(150, 150, 156), rgb(170, 60, 40), rgb(30, 60, 110) }
 local WINDOW_DAY = rgb(150, 186, 208)
 local WINDOW_DARK = rgb(36, 40, 58)
-local WINDOW_LIT = { rgb(255, 214, 140), rgb(255, 236, 190), rgb(255, 196, 110), rgb(190, 220, 255) }
+local WINDOW_LIT = { rgb(184, 134, 68), rgb(180, 148, 98), rgb(182, 122, 64), rgb(176, 142, 84), rgb(112, 130, 152) }
 
 local folder: Folder? = nil -- everything, once built
 local shownFor: any = nil
@@ -81,6 +87,8 @@ local caps: { BasePart } = {} -- snow lying on the roofs
 local puddles: { BasePart } = {}
 local mist: { { part: BasePart, full: number } } = {}
 local windows: { { frame: Frame, lit: Color3? } } = {}
+local panes: { BasePart } = {} -- window glass: the sky by day, dark at night
+local litParts: { { part: BasePart, on: boolean } } = {} -- windows with somebody home
 local nightParts: { { part: BasePart, on: number } } = {} -- see-through by day, glowing at night
 local signals: { { axis: string, lamps: { BasePart } } } = {}
 local night: boolean? = nil
@@ -96,7 +104,7 @@ local wantUp = 0
 -- The Blender pieces (tools/blender/city_assets.py). Each is one plain
 -- colour and faces +X; without them the city falls back to simple blocks.
 local FACE = CFrame.Angles(0, math.pi / 2, 0) -- turns +X to where a model looks
-local function piece(name: string, parent: Instance, cf: CFrame, color: Color3, scale: number?): MeshPart?
+local function piece(name: string, parent: Instance, cf: CFrame, color: Color3, scale: (number | Vector3)?): MeshPart?
 	local models = ReplicatedStorage:FindFirstChild("CityModels")
 	local source = models and models:FindFirstChild(name)
 	if not (source and source:IsA("MeshPart")) then
@@ -105,7 +113,7 @@ local function piece(name: string, parent: Instance, cf: CFrame, color: Color3, 
 	local p = source:Clone()
 	if scale then
 		p.Size *= scale
-		p.PivotOffset = p.PivotOffset.Rotation + p.PivotOffset.Position * scale
+		p.PivotOffset = p.PivotOffset.Rotation + p.PivotOffset.Position * (scale :: any)
 	end
 	p.Color = color
 	p:PivotTo(cf)
@@ -175,30 +183,6 @@ end
 -- Buildings
 ----------------------------------------------------------------------------
 
-local function windowsOn(body: Part, face: Enum.NormalId, wide: number, high: number)
-	local PX = 4
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = face
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	gui.CanvasSize = Vector2.new(wide * PX, high * PX)
-	gui.LightInfluence = 0
-	gui.Parent = body
-	local cols = math.max(2, math.floor((wide - 4) / 7))
-	local rows = math.min(if outdoors then 16 else 9, math.floor((high - 16) / 8))
-	local gap = (wide - cols * 3.6) / (cols + 1)
-	for r = 0, rows - 1 do
-		for c = 0, cols - 1 do
-			local f = Instance.new("Frame")
-			f.BorderSizePixel = 0
-			f.Size = UDim2.fromOffset(3.6 * PX, 5 * PX)
-			f.Position = UDim2.fromOffset((gap + c * (3.6 + gap)) * PX, (high - (13 + r * 8) - 5) * PX)
-			f.BackgroundColor3 = WINDOW_DAY
-			f.Parent = gui
-			table.insert(windows, { frame = f, lit = if random:NextNumber() < 0.45 then WINDOW_LIT[random:NextInteger(1, #WINDOW_LIT)] else nil })
-		end
-	end
-end
-
 -- The hotel's own windows: rows that line up with its floors, each with a
 -- pale frame and a sill.
 local function towerWindows(body: Part, face: Enum.NormalId, wide: number, high: number, lowest: number, step: number)
@@ -235,103 +219,183 @@ local function towerWindows(body: Part, face: Enum.NormalId, wide: number, high:
 	end
 end
 
-local function building(u0: number, u1: number, v0: number, v1: number, high: number)
+-- Glass, and the windows with somebody home.
+local function glaze(parent: Instance, name: string, cf: CFrame, scale: Vector3)
+	local glass = piece(name .. "Glass", parent, cf, WINDOW_DAY, scale)
+	if glass then
+		table.insert(panes, glass)
+	end
+	local lit = piece(name .. "Lit", parent, cf, WINDOW_LIT[random:NextInteger(1, #WINDOW_LIT)], scale)
+	if lit then
+		lit.Material = Enum.Material.Neon
+		lit.Transparency = 1
+		table.insert(litParts, { part = lit, on = false })
+	end
+end
+
+-- The kinds of house in a New York street (tools/blender/city_set4.py): how
+-- wide the front was drawn, where the roof is, how high its floors are.
+local HOUSES: { [string]: any } = {
+	nyWalkA = { wide = 24, roof = 56, floors = 5, pitch = 8, shop = true, escape = 0.85 },
+	nyWalkB = { wide = 24, roof = 47.4, floors = 4, pitch = 8, shop = true, escape = 0.6 },
+	nyLoft = { wide = 30, roof = 60, floors = 5, pitch = 9, shop = true, escape = 0.35 },
+	nyFlats = { wide = 28, roof = 95, floors = 10, pitch = 8, shop = true, escape = 0 },
+	nyBrown = { wide = 20, roof = 42.4, floors = 3, pitch = 8.4, shop = false, escape = 0 },
+}
+
+-- One front, hung on a wall: its middle at (u, v), looking towards (du, dv).
+local function hang(parent: Instance, kind: string, u: number, v: number, du: number, dv: number, wide: number, tall: number, look: any)
+	local h = HOUSES[kind]
+	local cf = facing(u, v, du, dv)
+	local scale = Vector3.new(1, tall, wide / h.wide)
+	local function put(part: string, color: Color3, snow: number?)
+		local p = piece(kind .. part, parent, cf, color, scale)
+		if p then
+			tint(p, snow)
+		end
+	end
+	glaze(parent, kind, cf, scale)
+	put("Frame", look.frame)
+	put("Trim", look.trim, 0.25)
+	put("Cornice", look.ledge, 0.3)
+	if h.shop then
+		put("Shop", look.shop)
+		put("Awning", AWNINGS[random:NextInteger(1, #AWNINGS)], 0.5)
+		local glass = piece(kind .. "ShopGlass", parent, cf, rgb(120, 150, 170), scale)
+		if glass then
+			table.insert(nightParts, { part = glass, on = 0.15 })
+		end
+		-- The shop's name.
+		local board = P(parent, Vector3.new(0.3, 1.9 * tall, wide - 2), Vector3.zero, look.shop:Lerp(Color3.new(0, 0, 0), 0.35))
+		board.CFrame = cf * CFrame.new(1.05, 9.65 * tall, 0)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Right
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 16
+		gui.LightInfluence = 0
+		gui.Parent = board
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.Arcade
+		label.TextSize = 26
+		label.TextColor3 = rgb(255, 236, 200)
+		label.Text = SIGNS[random:NextInteger(1, #SIGNS)]
+		label.Parent = gui
+	else
+		put("Stoop", look.trim, 0.6)
+		put("Door", rgb(64, 38, 26))
+		put("Iron", rgb(32, 32, 36))
+		local low = piece(kind .. "Low", parent, cf, WINDOW_DAY, scale)
+		if low then
+			table.insert(panes, low)
+		end
+	end
+	if random:NextNumber() < h.escape then
+		-- An iron fire escape zig-zags up the middle, landing by landing.
+		local iron = rgb(34, 34, 38)
+		for r = 0, h.floors - 2 do
+			local at0 = cf * CFrame.new(0.45, (12.5 + r * h.pitch) * tall, 0)
+			piece("escape", parent, at0, iron, Vector3.new(1, tall * h.pitch / 8, 1))
+			if r == 0 then
+				piece("escapeLadder", parent, at0, iron)
+			end
+		end
+	end
+end
+
+-- A house on a lot, with a front on every side in `fronts` ({ du, dv }).
+local function building(u0: number, u1: number, v0: number, v1: number, kind: string, fronts: { { number } })
 	local cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
 	local parent = bucket(cu, cv)
-	local color = BRICKS[random:NextInteger(1, #BRICKS)]
-	local body = tint(box(parent, u0, u1, v0, v1, 0.4, high, color, Enum.Material.Brick)) :: Part
-	tint(box(parent, u0 - 0.4, u1 + 0.4, v0 - 0.4, v1 + 0.4, 0.4, 10, color:Lerp(Color3.new(0, 0, 0), 0.45), Enum.Material.Concrete))
-	tint(box(parent, u0 - 0.6, u1 + 0.6, v0 - 0.6, v1 + 0.6, high, high + 1.2, color:Lerp(Color3.new(0, 0, 0), 0.3), Enum.Material.Concrete))
-	local cap = tint(box(parent, u0 - 0.2, u1 + 0.2, v0 - 0.2, v1 + 0.2, high + 1.2, high + 1.7, rgb(244, 248, 252)))
+	local h = HOUSES[kind]
+	local tall = random:NextNumber(0.95, 1.07) -- (no two roofs in line)
+	local high = h.roof * tall
+	local black = Color3.new(0, 0, 0)
+	local colors = if kind == "nyLoft" then IRONS elseif kind == "nyBrown" then BROWNS elseif kind == "nyFlats" then LIMES else BRICKS
+	local color = colors[random:NextInteger(1, #colors)]
+	local stone = STONES[random:NextInteger(1, #STONES)]
+	local look = {
+		frame = if random:NextNumber() < 0.6 then rgb(228, 222, 208) else rgb(48, 56, 52),
+		trim = if kind == "nyLoft" then color:Lerp(Color3.new(1, 1, 1), 0.12) elseif kind == "nyBrown" then color:Lerp(stone, 0.18) else stone,
+		ledge = if kind == "nyLoft" then color elseif kind == "nyWalkB" then color:Lerp(black, 0.18) elseif kind == "nyFlats" then stone else LEDGES[random:NextInteger(1, #LEDGES)],
+		shop = ({ rgb(40, 62, 54), rgb(52, 42, 38), rgb(36, 48, 74), rgb(96, 40, 38), rgb(38, 38, 42) })[random:NextInteger(1, 5)],
+	}
+	if kind == "nyBrown" then
+		-- Set back from the pavement, so there is room for the steps.
+		for _, f in ipairs(fronts) do
+			if f[1] > 0 then u1 -= 5 elseif f[1] < 0 then u0 += 5 elseif f[2] > 0 then v1 -= 5 else v0 += 5 end
+		end
+	end
+	local smooth = kind == "nyLoft" or kind == "nyBrown" or kind == "nyFlats"
+	tint(box(parent, u0, u1, v0, v1, 0.4, high, color, if smooth then Enum.Material.Concrete else Enum.Material.Brick))
+	for _, f in ipairs(fronts) do
+		local du, dv = f[1], f[2]
+		local long = if du ~= 0 then v1 - v0 else u1 - u0
+		local n = math.max(1, math.floor(long / h.wide + 0.4))
+		for i = 1, n do
+			local a = (i - 0.5) * long / n
+			if du ~= 0 then
+				hang(parent, kind, if du > 0 then u1 else u0, v0 + a, du, 0, long / n, tall, look)
+			else
+				hang(parent, kind, u0 + a, if dv > 0 then v1 else v0, 0, dv, long / n, tall, look)
+			end
+		end
+	end
+	-- The roof: tar or silver paint inside a low wall.
+	local roof = high + 0.1
+	local tar = ({ rgb(84, 78, 80), rgb(104, 92, 84), rgb(150, 150, 152), rgb(92, 60, 54) })[random:NextInteger(1, 4)]
+	tint(box(parent, u0 + 0.8, u1 - 0.8, v0 + 0.8, v1 - 0.8, high - 0.1, roof, tar))
+	local wall = color:Lerp(black, 0.12)
+	for _, r in ipairs({ { u0, u0 + 0.9, v0, v1 }, { u1 - 0.9, u1, v0, v1 }, { u0, u1, v0, v0 + 0.9 }, { u0, u1, v1 - 0.9, v1 } }) do
+		tint(box(parent, r[1], r[2], r[3], r[4], high - 0.1, high + 1.7, wall), 0.6)
+	end
+	local cap = tint(box(parent, u0 + 0.9, u1 - 0.9, v0 + 0.9, v1 - 0.9, roof, roof + 0.5, rgb(244, 248, 252)))
 	cap.Transparency = 1
 	table.insert(caps, cap)
-	local awning = AWNINGS[random:NextInteger(1, #AWNINGS)]
-	-- Shop fronts and windows on the faces that look at a street.
-	local faces = {
-		{ cu < 0, Enum.NormalId.Right, v1 - v0, u1, true },
-		{ cu > W, Enum.NormalId.Left, v1 - v0, u0, true },
-		{ cv < 0, Enum.NormalId.Back, u1 - u0, v1, false },
-		{ cv > D, Enum.NormalId.Front, u1 - u0, v0, false },
-	}
-	for _, face in ipairs(faces) do
-		if face[1] then
-			windowsOn(body, face[2] :: Enum.NormalId, face[3] :: number, high - 0.4)
-			local edge = face[4] :: number
-			local out = if face[2] == Enum.NormalId.Right or face[2] == Enum.NormalId.Back then 1 else -1
-			-- An iron fire escape zig-zags up most walls, landing by landing.
-			local floors = math.min(6, math.floor((high - 16.4) / 8) - 1)
-			if floors >= 1 and random:NextNumber() < 0.75 then
-				local iron = rgb(30, 32, 36):Lerp(color, 0.12)
-				local along = if face[5] then random:NextNumber(v0 + 9, v1 - 9) else random:NextNumber(u0 + 9, u1 - 9)
-				for r = 0, floors - 1 do
-					local cf = if face[5] then facing(edge, along, out, 0, 12.9 + r * 8) else facing(along, edge, 0, out, 12.9 + r * 8)
-					if not piece("escape", parent, cf, iron) then
-						break
-					end
-					if r == 0 then
-						piece("escapeLadder", parent, cf, iron)
-					end
-				end
-			end
-			if face[5] then
-				box(parent, math.min(edge, edge + out * 3.5), math.max(edge, edge + out * 3.5), v0 + 3, v1 - 3, 9.2, 10, awning)
-				local glass = box(parent, math.min(edge, edge + out * 0.5), math.max(edge, edge + out * 0.5), v0 + 4, v1 - 4, 1.4, 8.4, rgb(255, 214, 150))
-				table.insert(nightParts, { part = glass, on = 0.15 })
-				glass.Color = rgb(120, 150, 170)
-			else
-				box(parent, u0 + 3, u1 - 3, math.min(edge, edge + out * 3.5), math.max(edge, edge + out * 3.5), 9.2, 10, awning)
-				local glass = box(parent, u0 + 4, u1 - 4, math.min(edge, edge + out * 0.5), math.max(edge, edge + out * 0.5), 1.4, 8.4, rgb(255, 214, 150))
-				table.insert(nightParts, { part = glass, on = 0.15 })
-				glass.Color = rgb(120, 150, 170)
-			end
-		end
+	local ru, rv = (u0 + u1) / 2, (v0 + v1) / 2
+	local hu, hv = (u1 - u0) / 2, (v1 - v0) / 2
+	local function spin(a: number, b: number): CFrame
+		return CFrame.new(at(ru + a * hu, roof, rv + b * hv)) * CFrame.Angles(0, random:NextInteger(0, 3) * math.pi / 2, 0)
 	end
-	local roof = high + 1.2
-	local function spin(u: number, v: number): CFrame
-		return CFrame.new(at(u, roof, v)) * CFrame.Angles(0, random:NextInteger(0, 3) * math.pi / 2, 0)
-	end
-	-- Roof machines: every roof hums a little.
+	-- Things on the roof, each in a corner of its own.
 	local metal = rgb(168, 172, 178)
-	for _ = 1, random:NextInteger(1, 2) do
-		local cf = spin(cu + random:NextNumber(-11, -5), cv + random:NextNumber(5, 11))
-		if piece("acBody", parent, cf, metal) then
-			piece("acDark", parent, cf, rgb(44, 46, 52))
-		else
-			box(parent, cu - 12, cu - 6, cv + 6, cv + 11, roof, high + 4, rgb(150, 152, 158), Enum.Material.Metal)
-			break
-		end
+	local s1, s2 = if random:NextNumber() < 0.5 then 1 else -1, if random:NextNumber() < 0.5 then 1 else -1
+	local stairs = spin(0.45 * s1, 0.5 * s2)
+	local house = piece("stairHouse", parent, stairs, color:Lerp(stone, 0.35))
+	if house then
+		tint(house, 0.5)
+		piece("stairHouseDark", parent, stairs, rgb(56, 52, 54))
 	end
-	for _ = 1, random:NextInteger(1, 3) do
-		piece("roofVent", parent, spin(cu + random:NextNumber(4, 11), cv + random:NextNumber(-11, 11)), metal)
+	local ac = spin(-0.5 * s1, 0.55 * s2)
+	if piece("acBody", parent, ac, metal) then
+		piece("acDark", parent, ac, rgb(44, 46, 52))
 	end
-	if random:NextNumber() < 0.6 then
-		local c = piece("chimney", parent, spin(cu + random:NextNumber(-11, 11), cv + random:NextNumber(-11, -6)), color:Lerp(Color3.new(0, 0, 0), 0.2))
-		if c then
-			c.Material = Enum.Material.Brick
-			tint(c)
-		end
+	for _ = 1, 2 do
+		piece("roofVent", parent, spin(0.5 * s1 + random:NextNumber(-0.2, 0.2), random:NextNumber(-0.7, 0.1) * s2), metal)
 	end
-	if high < 50 then
-		-- A wooden water tank on the roof.
-		local tu, tv = cu + random:NextNumber(-8, 8), cv + random:NextNumber(-8, 8)
-		local cf = spin(tu, tv)
-		local wood = piece("tankWood", parent, cf, rgb(128, 84, 54):Lerp(rgb(96, 70, 52), random:NextNumber()))
+	local stack = piece("chimney", parent, spin(-0.62 * s1, -0.05), color:Lerp(black, 0.2))
+	if stack then
+		stack.Material = Enum.Material.Brick
+		tint(stack)
+	end
+	if kind ~= "nyBrown" and random:NextNumber() < 0.55 then
+		-- A wooden water tank.
+		local cf = spin(-0.42 * s1, -0.5 * s2)
+		local wood = piece("tankWood", parent, cf, rgb(138, 92, 58):Lerp(rgb(104, 78, 58), random:NextNumber()))
 		if wood then
 			wood.Material = Enum.Material.Wood
 			tint(wood)
 			piece("tankIron", parent, cf, rgb(40, 40, 46))
-			piece("tankRoof", parent, cf, rgb(70, 56, 50))
-		else
-			box(parent, tu - 2.6, tu + 2.6, tv - 2.6, tv + 2.6, roof, high + 5, rgb(50, 50, 56))
-			local tank = P(parent, Vector3.new(8, 7, 7), at(tu, high + 9, tv), rgb(128, 84, 54), Enum.Material.WoodPlanks)
-			tank.Shape = Enum.PartType.Cylinder
-			tank.Orientation = Vector3.new(0, 0, 90)
-			local cap = P(parent, Vector3.new(1.2, 7.8, 7.8), at(tu, high + 13.4, tv), rgb(70, 56, 50))
-			cap.Shape = Enum.PartType.Cylinder
-			cap.Orientation = Vector3.new(0, 0, 90)
+			local lid = piece("tankRoof", parent, cf, rgb(74, 62, 56))
+			if lid then
+				tint(lid, 0.9)
+			end
 		end
+	end
+	if kind == "nyWalkB" then
 		-- Some low roofs carry a billboard that looks at the hotel.
-		if random:NextNumber() < 0.45 and math.min(u1 - u0, v1 - v0) >= 24 then
+		if random:NextNumber() < 0.5 and math.min(u1 - u0, v1 - v0) >= 22 then
 			local du, dv = 0, 0
 			local bu, bv = cu, cv
 			if cu < 0 then
@@ -378,6 +442,33 @@ local function building(u0: number, u1: number, v0: number, v1: number, high: nu
 				piece("boardLamps", parent, cf, rgb(40, 40, 46))
 			end
 		end
+	end
+end
+
+-- The tall ones that stand behind: stepped stone, glass, or a plain block.
+local CROWNS = { nyDecoA = rgb(184, 190, 196), nyDecoB = rgb(201, 160, 88), nyDecoC = rgb(92, 150, 130) }
+local function tower(name: string, u: number, v: number, scale: number)
+	local parent = bucket(u, v)
+	local cf = CFrame.new(at(u, 0.4, v)) * CFrame.Angles(0, random:NextInteger(0, 3) * math.pi / 2, 0)
+	local size = Vector3.one * scale
+	local function put(part: string, color: Color3)
+		local p = piece(name .. part, parent, cf, color, size)
+		if p then
+			tint(p)
+		end
+	end
+	local deco = CROWNS[name] ~= nil
+	local glass = name:find("nyGlass") ~= nil
+	local color = if deco then LIMES[random:NextInteger(1, #LIMES)] elseif glass then rgb(74, 92, 108) else BRICKS[random:NextInteger(1, #BRICKS)]
+	put("Body", color)
+	put("Dark", if deco then rgb(82, 74, 70) else rgb(86, 78, 78))
+	put("Trim", if glass then rgb(166, 176, 184) else STONES[random:NextInteger(1, #STONES)])
+	put("Crown", CROWNS[name] or color)
+	glaze(parent, name, cf, size)
+	local glow = piece(name .. "Glow", parent, cf, rgb(224, 170, 92), size)
+	if glow then
+		glow.Material = Enum.Material.Neon
+		table.insert(nightParts, { part = glow, on = 0 })
 	end
 end
 
@@ -453,9 +544,6 @@ local tree: (u: number, v: number) -> ()
 
 local function buildBlocks()
 	local near, deep = WALK + ROAD + FAR_WALK, WALK + ROAD + FAR_WALK + 58
-	local function high(): number
-		return if random:NextNumber() < 0.4 then random:NextNumber(26, 46) else random:NextNumber(60, 120)
-	end
 	if outdoors then
 		-- The hotel's own tower, behind the balcony's door.
 		local f = Instance.new("Folder")
@@ -558,28 +646,79 @@ local function buildBlocks()
 			end
 		end
 	end
-	-- Along each side of the hotel: a row of three.
-	for i = 0, 2 do
-		local a0, a1 = -WALK + FAR_WALK + i * (D + 2 * WALK - 2 * FAR_WALK) / 3, -WALK + FAR_WALK + (i + 1) * (D + 2 * WALK - 2 * FAR_WALK) / 3 - 4
-		building(-deep, -near, a0, a1, high())
-		building(W + near, W + deep, a0, a1, high())
-		local b0, b1 = -WALK + FAR_WALK + i * (W + 2 * WALK - 2 * FAR_WALK) / 3, -WALK + FAR_WALK + (i + 1) * (W + 2 * WALK - 2 * FAR_WALK) / 3 - 4
-		building(b0, b1, -deep, -near, high())
-		building(b0, b1, D + near, D + deep, high())
+	-- Every street is a row of narrow houses, wall to wall, no two alike.
+	local last = ""
+	local function pick(wide: number): string
+		local list = if wide < 21.5 then { "nyBrown", "nyWalkB", "nyBrown", "nyWalkA" } else { "nyWalkA", "nyWalkB", "nyLoft", "nyWalkA", "nyFlats", "nyWalkB", "nyBrown" }
+		local kind
+		repeat
+			kind = list[random:NextInteger(1, #list)]
+		until kind ~= last
+		last = kind
+		return kind
 	end
-	-- At each corner: one on the corner and one down each street.
+	local function row(u0: number, u1: number, v0: number, v1: number, du: number, dv: number)
+		local a0, a1 = if du ~= 0 then v0 else u0, if du ~= 0 then v1 else u1
+		local widths, sum = {}, 0
+		for i = 1, math.max(1, math.floor((a1 - a0) / 24 + 0.5)) do
+			widths[i] = random:NextNumber(0.84, 1.16)
+			sum += widths[i]
+		end
+		local a = a0
+		for _, share in ipairs(widths) do
+			local b = a + share * (a1 - a0) / sum
+			local back = random:NextNumber(0, 14) -- the yards behind differ
+			local kind = pick(b - a)
+			if du ~= 0 then
+				building(if du > 0 then u0 + back else u0, if du > 0 then u1 else u1 - back, a, b, kind, { { du, 0 } })
+			else
+				building(a, b, if dv > 0 then v0 + back else v0, if dv > 0 then v1 else v1 - back, kind, { { 0, dv } })
+			end
+			a = b
+			task.wait()
+		end
+	end
+	local edge = -WALK + FAR_WALK
+	row(-deep, -near, edge, D - edge, 1, 0)
+	row(W + near, W + deep, edge, D - edge, -1, 0)
+	row(edge, W - edge, -deep, -near, 0, 1)
+	row(edge, W - edge, D + near, D + deep, 0, -1)
+	-- A bigger house on each corner, with a front on both streets, and the
+	-- rows going on past it.
+	local corner = { "nyFlats", "nyLoft", "nyWalkA", "nyLoft" }
+	for i, c in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+		local su, sv = c[1], c[2]
+		local function rect(n0: number, n1: number, m0: number, m1: number): (number, number, number, number)
+			return if su < 0 then -n1 else W + n0, if su < 0 then -n0 else W + n1, if sv < 0 then -m1 else D + m0, if sv < 0 then -m0 else D + m1
+		end
+		local u0, u1, v0, v1 = rect(near, deep, near, deep)
+		building(u0, u1, v0, v1, corner[i], { { -su, 0 }, { 0, -sv } })
+		u0, u1, v0, v1 = rect(near, deep, deep, deep + 120)
+		row(u0, u1, v0, v1, -su, 0)
+		u0, u1, v0, v1 = rect(deep, deep + 120, near, deep)
+		row(u0, u1, v0, v1, 0, -sv)
+	end
+	-- Behind them the city goes on: brick blocks, and two clumps of towers.
+	local names = { "nyDecoA", "nyBlockA", "nyGlassA", "nyDecoC", "nyBlockB", "nyDecoB", "nyBlockA", "nyGlassB", "nyBlockB" }
+	local k = 0
+	local function behind(u: number, v: number)
+		k += 1
+		tower(names[(k - 1) % #names + 1], u, v, random:NextNumber(1, 1.15))
+	end
+	local out = deep + 34
+	for a = 20, W, 54 do
+		behind(a, -out)
+		behind(a, D + out)
+	end
+	for a = 20, D, 54 do
+		behind(-out, a)
+		behind(W + out, a)
+	end
 	for _, su in ipairs({ -1, 1 }) do
 		for _, sv in ipairs({ -1, 1 }) do
-			local function lot(n0: number, n1: number, m0: number, m1: number)
-				local u0 = if su < 0 then -n1 else W + n0
-				local u1 = if su < 0 then -n0 else W + n1
-				local v0 = if sv < 0 then -m1 else D + m0
-				local v1 = if sv < 0 then -m0 else D + m1
-				building(u0, u1, v0, v1, high())
+			for _, s in ipairs({ { 0, 0 }, { 56, 0 }, { 0, 56 }, { 56, 56 } }) do
+				behind(if su < 0 then -out - s[1] else W + out + s[1], if sv < 0 then -out - s[2] else D + out + s[2])
 			end
-			lot(near, deep, near, deep)
-			lot(near, deep, deep + 5, deep + 66)
-			lot(deep + 5, deep + 66, near, deep)
 		end
 	end
 end
@@ -1211,6 +1350,14 @@ local function setNight(on: boolean)
 	end
 	-- Windows change a few at a time, like people coming home.
 	task.spawn(function()
+		for _, w in ipairs(litParts) do
+			if night ~= on or not folder then
+				return
+			end
+			w.on = on
+			w.part.Transparency = if on then 0 else 1
+			task.wait(0.04)
+		end
 		for i, w in ipairs(windows) do
 			if night ~= on or not folder then
 				return
@@ -1401,7 +1548,9 @@ RunService.Heartbeat:Connect(function(dt)
 	if camera then
 		local look = camera.CFrame.LookVector
 		for _, b in pairs(buckets) do
-			local show = not ((b.bu > 0 and look.X < -0.05) or (b.bu < 0 and look.X > 0.05) or (b.bv > 0 and look.Z < -0.05) or (b.bv < 0 and look.Z > 0.05))
+			-- (the corners level with the lobby never cover it, so they stay)
+			local toward = -(b.bu * look.X + b.bv * look.Z)
+			local show = toward < 0.12
 			if show ~= b.shown then
 				b.shown = show
 				b.folder.Parent = if show then f else nil
@@ -1434,6 +1583,11 @@ RunService.Heartbeat:Connect(function(dt)
 			for _, cap in ipairs(caps) do
 				cap.Transparency = 1 - math.min(1, cover * 1.5)
 			end
+			-- Glass shows the sky, and goes dark with it.
+			local glass = rgb(30, 34, 52):Lerp(rgb(84, 106, 124):Lerp(haze, 0.3), day)
+			for _, p in ipairs(panes) do
+				p.Color = glass
+			end
 			for _, m in ipairs(mist) do
 				m.part.Color = haze
 				m.part.Transparency = 1 - m.full * math.max(0, now.fog - 0.12) / 0.88
@@ -1460,6 +1614,7 @@ local function reset()
 	end
 	folder = nil
 	lanes, buckets, tinted, windows, nightParts, signals = {}, {}, {}, {}, {}, {}
+	panes, litParts = {}, {}
 	caps, puddles, mist = {}, {}, {}
 	night, shade = nil, ""
 	leaves = nil

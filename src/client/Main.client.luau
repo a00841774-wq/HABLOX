@@ -107,7 +107,8 @@ void.Color = Color3.new(0, 0, 0)
 void.Size = Vector3.new(1600, 900, 1)
 void.Parent = Workspace
 
-local zoomLevel = 2
+local zoomLevel = 2 -- 0 in the lobby: a low look out over the city
+local cityView = 0 -- how far the camera has moved into that look
 local turn = 0 -- quarter turns around the room (0-3)
 local editShift = 0
 local EDIT_SHIFT_SPAN = 2 * math.tan(math.rad(CAMERA_FOV / 2)) -- screen height, per stud of distance
@@ -234,7 +235,7 @@ local function watchRoom()
 end
 
 local function zoom(step: number)
-	zoomLevel = math.clamp(zoomLevel + step, 1, #ZOOM_DISTANCES)
+	zoomLevel = math.clamp(zoomLevel + step, if City.shown() then 0 else 1, #ZOOM_DISTANCES)
 end
 
 local function turnCamera(step: number)
@@ -297,7 +298,7 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	-- In a really big one (the lobby) only the far view shows everything.
 	local tiles = math.max(grid.width, grid.depth)
 	local big = tiles > 16
-	local distance = ZOOM_DISTANCES[zoomLevel] * math.max(1, (if big then (if zoomLevel > 1 then 13 else 20) else tiles) / 10)
+	local distance = ZOOM_DISTANCES[math.max(1, zoomLevel)] * math.max(1, (if big then (if zoomLevel > 1 then 13 else 20) else tiles) / 10)
 	camDistance += (distance - camDistance) * blend
 	-- Zoomed in, the camera drifts towards your avatar (but stays on the room).
 	local target = roomCenter
@@ -317,10 +318,26 @@ RunService:BindToRenderStep("HabloxCamera", Enum.RenderPriority.Camera.Value + 1
 	-- view down a little so the whole room stays above it.
 	editShift += ((if editing then 0.14 else 0) - editShift) * blend
 	camera.CFrame = CFrame.lookAt(camFocus + direction * camDistance, camFocus) * CFrame.new(0, -camDistance * EDIT_SHIFT_SPAN * editShift, 0)
+	-- Zoomed all the way out in the lobby: down low behind the room, with the
+	-- streets and the houses all round.
+	if zoomLevel < 1 and (editing or not City.shown()) then
+		zoomLevel = 1
+	end
+	cityView += ((if zoomLevel < 1 then 1 else 0) - cityView) * blend * 0.5
+	if not City.shown() then
+		cityView = 0
+	end
+	if cityView > 0.002 then
+		local flat = Vector3.new(dir.X, 0, dir.Z).Unit
+		local eye = roomCenter + flat * 104 + Vector3.new(0, 68, 0)
+		local out = CFrame.lookAt(eye, eye - flat - Vector3.new(0, 0.39, 0))
+		camera.CFrame = camera.CFrame:Lerp(out, cityView)
+		camera.FieldOfView = CAMERA_FOV + (44 - CAMERA_FOV) * cityView
+	end
 	-- From far away Roblox stops drawing lamp light, and the hotel's dark wood
 	-- needs a little more of it: make up for both.
 	local lift = if grid.style == "hall" then 0.6 elseif grid.style == "lobby" then 0.3 else 0
-	Lighting.ExposureCompensation = math.max(lift, math.clamp((camDistance - 280) / 120, 0, 1) * 0.75)
+	Lighting.ExposureCompensation = math.max(lift, math.clamp((camDistance - 280) / 120, 0, 1) * 0.75 * (1 - cityView))
 	-- A door's sign would cover the speech bubble of someone standing there.
 	for _, sign in ipairs(signs:GetChildren()) do
 		if sign:IsA("BillboardGui") and sign.Adornee and root then
