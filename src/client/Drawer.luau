@@ -311,6 +311,29 @@ local function furniturePage(parent: Instance): Frame
 		shelf.CanvasPosition = Vector2.zero
 		filter()
 	end)
+	-- One press stands pieces from the bag in good places.
+	local magic = Instance.new("TextButton")
+	magic.Name = "Decorate"
+	magic.LayoutOrder = 100
+	magic.Size = UDim2.fromOffset(134, 30)
+	magic.BackgroundColor3 = kit.ACCENT
+	magic.BorderSizePixel = 0
+	magic.Font = Enum.Font.Arcade
+	magic.TextSize = 13
+	magic.TextColor3 = kit.DARK
+	magic.Text = Text.get("decorate.button")
+	magic:SetAttribute("Tip", Text.get("decorate.tip"))
+	kit.round(magic, 8)
+	magic.MouseEnter:Connect(function()
+		kit.showTip(magic, "above")
+	end)
+	magic.MouseLeave:Connect(function()
+		kit.hideTip(magic)
+	end)
+	magic.Activated:Connect(function()
+		callbacks.onLayout("decorate")
+	end)
+	magic.Parent = cats
 	nothing = Instance.new("TextLabel")
 	nothing.BackgroundTransparency = 1
 	nothing.AutomaticSize = Enum.AutomaticSize.X
@@ -752,7 +775,7 @@ function Drawer.build(gui: ScreenGui, hudKit: any, cb: any): Frame
 	panel.Position = UDim2.new(0.5, 0, 1, -kit.BAR_HEIGHT - 10)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
 	local function fit()
-		panel.Size = UDim2.fromOffset(math.clamp(gui.AbsoluteSize.X - 150, 300, 640), 0)
+		panel.Size = UDim2.fromOffset(math.clamp(gui.AbsoluteSize.X - 150, 300, 826), 0) -- (room for the six tabs, Undo and Redo)
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
@@ -855,11 +878,17 @@ end
 -- What is in the bag now.
 function Drawer.setBag(codes: { string })
 	bag = codes
-	if drawer and drawer.Visible then
-		fillShelf(codes)
-	else
-		shelfStale = true
+	-- Drawn once for a burst of changes, and not at all while it is closed.
+	if shelfStale then
+		return
 	end
+	shelfStale = true
+	task.delay(0.05, function()
+		if shelfStale and drawer and drawer.Visible then
+			shelfStale = false
+			fillShelf(bag)
+		end
+	end)
 end
 
 -- How many changes can be taken back.

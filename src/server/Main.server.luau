@@ -2782,7 +2782,8 @@ function actions.tint(player: Player, data: any)
 end
 
 -- Takes back the last change to the furniture, or does it again.
-local function replay(player: Player, mode: string)
+local replay: (Player, string) -> ()
+function replay(player: Player, mode: string)
 	local userId = player.UserId
 	local stack = if mode == "undo" then undoStack[userId] else redoStack[userId]
 	local entry = stack and table.remove(stack)
@@ -2790,6 +2791,8 @@ local function replay(player: Player, mode: string)
 		return
 	end
 	replaying = mode
+	local other = if mode == "undo" then redoStack else undoStack
+	local before = #(other[userId] or {})
 	if entry.kind == "pickup" then
 		actions.pickup(player, { id = entry.id })
 	elseif entry.kind == "move" then
@@ -2799,6 +2802,64 @@ local function replay(player: Player, mode: string)
 	end
 	replaying = nil
 	remote:FireClient(player, "undo", #(undoStack[userId] or {}), #(redoStack[userId] or {}))
+	-- A whole "Decorate for me" goes (and comes back) in one press.
+	if entry.group then
+		local there = other[userId]
+		if there and #there > before then
+			there[#there].group = entry.group
+		end
+		local nextUp = stack and stack[#stack]
+		if nextUp and nextUp.group == entry.group then
+			replay(player, mode)
+		end
+	end
+end
+
+-- Stands up to fourteen pieces from the bag in good places (shared/Decorate).
+-- Pressed again straight away, it takes that back and tries another idea.
+function actions.decorate(player: Player)
+	local userId = player.UserId
+	local room = editableRoom(player)
+	local profile = PlayerStore.get(userId)
+	if not room or not room.data or not profile or os.clock() - ((room :: any).decorated or 0) < 1.5 then
+		return
+	end
+	(room :: any).decorated = os.clock()
+	local last = undoStack[userId] and undoStack[userId][#undoStack[userId]]
+	if last and last.group then
+		replay(player, "undo")
+	end
+	local Decorate = require(Shared.Decorate)
+	local steps = Decorate.plan(room.state, profile.data.stored, math.random(1, 1e6), math.min(Decorate.MOST, Config.MAX_FURNITURE - countOf(room.state.items)))
+	local group, placed = {}, 0
+	for _, step in ipairs(steps) do
+		local typeId, finish, serial, tint = Rarity.parse(step.code)
+		local slot = table.find(profile.data.stored, step.code)
+		local item = slot and typeId and addItem(room, typeId, step.x, step.y, step.rot, nil, finish, serial, tint)
+		if item then
+			table.remove(profile.data.stored, slot)
+			profile.dirty = true
+			touch(room) -- (each time: they could leave halfway)
+			broadcast(room, "itemAdd", item)
+			remember(player, { kind = "pickup", id = item.id, group = group })
+			placed += 1
+			task.wait(0.09) -- one after another, like somebody unpacking
+			if not editableRoom(player) or editableRoom(player) ~= room then
+				break
+			end
+		end
+	end
+	profile.dirty = true
+	sendBag(player)
+	if placed == 0 then
+		notice(player, "decorate.none")
+		return
+	end
+	paintDoorOf(userId)
+	touch(room)
+	refreshSeated(room)
+	tourTo(player, 6, 5)
+	notice(player, "decorate.done", { n = placed })
 end
 
 function actions.undo(player: Player)
