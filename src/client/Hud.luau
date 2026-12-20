@@ -1607,7 +1607,18 @@ function Hud.build(gui: ScreenGui, cb)
 	local storeTab = "items"
 	local tabButtons: { [string]: TextButton } = {}
 	local pagesOf: { [string]: Frame } = {}
+	-- Crates and packs are thousands of little squares, so each page is drawn
+	-- the first time somebody opens it.
+	local builders: { [string]: () -> () } = {}
+	local function ready(id: string)
+		local build = builders[id]
+		if build then
+			builders[id] = nil
+			build()
+		end
+	end
 	local function paintTabs()
+		ready(storeTab)
 		for id, b in pairs(tabButtons) do
 			b.BackgroundColor3 = if id == storeTab then ACCENT else TILE
 			b.TextColor3 = if id == storeTab then DARK else LIGHT
@@ -2011,7 +2022,7 @@ function Hud.build(gui: ScreenGui, cb)
 
 	-- The crates. Left: the special ones that are still to come. Right: the
 	-- ones on sale, each with its own chances written out.
-	do
+	builders.crates = function()
 		local page = pagesOf.crates
 		local soon = Instance.new("Frame")
 		soon.Name = "Soon"
@@ -2150,10 +2161,12 @@ function Hud.build(gui: ScreenGui, cb)
 		end)
 		paintCrate()
 		table.insert(onPurse, paintCrate)
-		tabButtons.crates.Activated:Connect(function()
-			choose(page:FindFirstChild("Crate_" .. lastCrate) :: GuiObject)
-		end)
+		choose(page:FindFirstChild("Crate_" .. lastCrate) :: GuiObject)
 	end
+	tabButtons.crates.Activated:Connect(function()
+		ready("crates")
+		choose(pagesOf.crates:FindFirstChild("Crate_" .. lastCrate) :: GuiObject)
+	end)
 
 	-- The two money stores: four packs, each drawn bigger than the last (a few
 	-- on the floor, a pouch, a chest, a golden chest that overflows).
@@ -2255,14 +2268,20 @@ function Hud.build(gui: ScreenGui, cb)
 		paintPay()
 		table.insert(onPurse, paintPay)
 	end
-	packPage("monies", Config.MONIES_PACKS, Color3.fromRGB(176, 122, 36))
-	packPage("habloxs", Config.HABLOXS_PACKS, Color3.fromRGB(130, 70, 170))
-	tabButtons.monies.Activated:Connect(function()
+	builders.monies = function()
+		packPage("monies", Config.MONIES_PACKS, Color3.fromRGB(176, 122, 36))
 		choose(pagesOf.monies:FindFirstChild("Pack_1") :: GuiObject)
-	end)
-	tabButtons.habloxs.Activated:Connect(function()
+	end
+	builders.habloxs = function()
+		packPage("habloxs", Config.HABLOXS_PACKS, Color3.fromRGB(130, 70, 170))
 		choose(pagesOf.habloxs:FindFirstChild("Pack_1") :: GuiObject)
-	end)
+	end
+	for _, id in ipairs({ "monies", "habloxs" }) do
+		tabButtons[id].Activated:Connect(function()
+			ready(id)
+			choose(pagesOf[id]:FindFirstChild("Pack_1") :: GuiObject)
+		end)
+	end
 	tabButtons.items.Activated:Connect(function()
 		chosen = nil
 		choose(nil)
