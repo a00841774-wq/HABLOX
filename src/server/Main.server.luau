@@ -1875,6 +1875,7 @@ local function dropGift(): boolean
 			end
 			broadcast(room, "itemAdd", item)
 			if giftPlace == LOBBY_ID then
+				-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 				conciergeDoes("cheer")
 			end
 			for _, player in ipairs(Players:GetPlayers()) do

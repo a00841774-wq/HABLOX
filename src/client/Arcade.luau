@@ -154,6 +154,7 @@ local function over()
 		ended.stop()
 	end
 	callbacks.onPlaying(nil)
+	-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 	send("arcadeDone", { score = score })
 	task.delay(0.9, function()
 		if not run and gui.Enabled then
@@ -557,6 +558,7 @@ local function begin()
 	clearWorld()
 	setScore(0)
 	clock = 0
+	-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 	send("arcadeStart", { game = current.game })
 	callbacks.onPlaying(current.game)
 	run = START[current.game]()

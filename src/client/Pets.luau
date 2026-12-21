@@ -182,6 +182,7 @@ local function paintEditor(w: Frame, look: Rules.Look)
 		turn(1)
 	end)
 	button(w, "Save", Text.get(if mine then "pet.save" else "pet.adopt", { name = Rules.NAMES[look.name] }), 12, 364, W - 24, 34, GREEN, function()
+		-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 		send("petLook", look)
 		editing = nil
 		Pets.close()
@@ -213,6 +214,7 @@ local function paintCare(w: Frame)
 	for i, what in ipairs(Rules.CARE) do
 		local done = mine.done[what]
 		local b = button(w, "Care_" .. what, Text.get("pet." .. what) .. "\n" .. Text.get(if done then "pet.done" else "pet.heart"), 12 + (i - 1) * 118, 204, 112, 48, if done then kit.LIGHT else GREEN, function()
+			-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 			send("petCare", what)
 		end)
 		b.TextSize = 13
@@ -222,6 +224,7 @@ local function paintCare(w: Frame)
 		local open = trick.level <= level
 		button(w, "Trick_" .. trick.id, if open then Text.get("pet." .. trick.id) else Text.get("pet.locked", { name = Text.get("pet." .. trick.id), n = trick.level }), 12 + (i - 1) * 88, 284, 84, 48, if open then kit.ACCENT else kit.TILE, if open
 			then function()
+				-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 				send("petTrick", trick.id)
 			end
 			else nil).TextSize = 13
@@ -365,6 +368,7 @@ function Pets.show(roomState: RoomRules.State, pet: any, isHome: boolean)
 	Pets.close()
 	build()
 	if isHome then
+		-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 		send("petMine")
 		-- It comes to the door to say hello.
 		local me = roomState.avatars[Players.LocalPlayer.UserId]
@@ -427,6 +431,7 @@ function Pets.press(point: Vector2): boolean
 	if not animal or not animal:press(point) then
 		return false
 	end
+	-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 	send("petCare", "pat")
 	if home and not window and not quiet then
 		Pets.open()

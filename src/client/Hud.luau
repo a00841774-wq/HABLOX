@@ -141,6 +141,12 @@ local doorInfo: { price: number?, have: number, saved: number } = { price = nil,
 local paintDoorCard = function() end
 local phoneBadge: TextLabel
 local phoneButton: GuiObject
+-- Features the founder has switched off for now (name -> true). The server
+-- already refuses them; this only hides their buttons. See Hud.setSwitches.
+local switchedOff: { [string]: boolean } = {}
+local repaintStore = function() end -- filled in when the store is built
+-- Which switch hides which store tab (styles use their own action, not "buy").
+local TAB_SWITCH: { [string]: string } = { items = "shop", crates = "crates" }
 local shopPanel: Frame
 local storeAmounts: { [string]: TextLabel } = {}
 local storeBlur: BlurEffect? = nil
@@ -756,6 +762,7 @@ function Hud.build(gui: ScreenGui, cb)
 	round(phoneBadge, 4)
 	phoneBadge.Parent = phone
 	phoneButton = phone
+	phone.Visible = not switchedOff.phone -- (in case the switches came first)
 	hotkey(phone, Enum.KeyCode.P)
 	hotkey(emotes, Enum.KeyCode.T)
 	hotkey(editButton, Enum.KeyCode.F)
@@ -838,6 +845,7 @@ function Hud.build(gui: ScreenGui, cb)
 	for n = 1, PHRASES do
 		local b = makeButton(Text.get("phrase." .. n), 104)
 		b.Name = "Phrase_" .. n
+		b.Visible = not switchedOff.phrases
 		local angle = (n - 1) * 2 * math.pi / PHRASES - math.pi / 2
 		b.AnchorPoint = Vector2.new(0.5, 0.5)
 		b.Position = UDim2.new(0.5, math.cos(angle) * 138, 0.5, math.sin(angle) * 132)
@@ -1656,8 +1664,15 @@ function Hud.build(gui: ScreenGui, cb)
 		end
 	end
 	local function paintTabs()
+		-- A switched-off tab hides; if it was the open one, show Monies instead.
+		local gate = TAB_SWITCH[storeTab]
+		if gate and switchedOff[gate] then
+			storeTab = "monies"
+		end
 		ready(storeTab)
 		for id, b in pairs(tabButtons) do
+			local tabGate = TAB_SWITCH[id]
+			b.Visible = not (tabGate and switchedOff[tabGate])
 			b.BackgroundColor3 = if id == storeTab then ACCENT else TILE
 			b.TextColor3 = if id == storeTab then DARK else LIGHT
 			pagesOf[id].Visible = id == storeTab
@@ -1667,6 +1682,7 @@ function Hud.build(gui: ScreenGui, cb)
 		storeTab = id
 		paintTabs()
 	end
+	repaintStore = paintTabs
 	local tabBar = Instance.new("Frame")
 	tabBar.Name = "Tabs"
 	tabBar.AnchorPoint = Vector2.new(0.5, 0)
@@ -4808,6 +4824,29 @@ end
 
 -- The number on the phone button (0 hides it).
 local phoneBob: Tween? = nil
+-- The founder's switches (name -> on). Hides the buttons of features that are
+-- off for now: the phone, the ready-made phrases, and the Items and Crates
+-- tabs of the store. The server refuses them either way.
+function Hud.setSwitches(list: { [string]: boolean })
+	switchedOff = {}
+	for name, on in pairs(list) do
+		if on == false then
+			switchedOff[name] = true
+		end
+	end
+	if phoneButton then
+		phoneButton.Visible = not switchedOff.phone
+	end
+	if emoteTray then
+		for _, b in ipairs(emoteTray:GetChildren()) do
+			if b:IsA("GuiObject") and string.sub(b.Name, 1, 7) == "Phrase_" then
+				b.Visible = not switchedOff.phrases
+			end
+		end
+	end
+	repaintStore()
+end
+
 function Hud.setPhoneBadge(n: number)
 	-- With something unread the phone bobs gently, and nothing else moves.
 	local icon = phoneButton:FindFirstChild("Icon")

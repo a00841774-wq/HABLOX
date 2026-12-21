@@ -109,6 +109,7 @@ local function takeClosed(ownerId: number, till: any)
 	local before = Staff.isClosed(ownerId)
 	closed[ownerId] = if type(till) ~= "number" then nil elseif till < 0 then math.huge else till
 	if Staff.isClosed(ownerId) and not before then
+		-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 		onClosed(ownerId)
 	end
 end

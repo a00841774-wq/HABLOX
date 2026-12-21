@@ -763,7 +763,6 @@ local EN: { [string]: string } = {
 	["game.lost"] = "{name} wins",
 	["game.draw"] = "Nobody wins",
 	["game.ended"] = "The game is over",
-	["game.leave"] = "Leave",
 	["game.room.won"] = "{name} won at the game table!",
 	["notice.gameBusy"] = "Two people are playing. Watch the table and play the winner",
 	["store.door"] = "Door",

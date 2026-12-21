@@ -1424,10 +1424,9 @@ function handlers.muted(list)
 	Hud.setMuted(muted)
 end
 
--- Features the founder has switched off for now.
-local switches: { [string]: boolean } = {}
+-- Features the founder has switched off for now: hide their buttons too.
 function handlers.switches(list)
-	switches = list
+	Hud.setSwitches(list)
 end
 
 function handlers.staff(data)

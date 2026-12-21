@@ -232,6 +232,7 @@ function Gallery.look(itemId: number)
 		label(w, line, 20, 500, 380, 24, 16, GOLD, Enum.TextXAlignment.Left)
 		if entry.here then
 			button(w, Text.get("go.visit"), 544, GOLD, function()
+				-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 				send("enter", { id = if entry.venue then entry.venue.id else "home:" .. entry.userId })
 			end).Name = "Visit"
 		end

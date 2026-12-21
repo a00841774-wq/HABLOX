@@ -128,6 +128,7 @@ local function paint()
 		bars[key] = to
 		TweenService:Create(fill, TweenInfo.new(0.6, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromScale(to, 1) }):Play()
 		row.Activated:Connect(function()
+			-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 			onPress(goal)
 		end)
 		row.Parent = card

@@ -124,6 +124,7 @@ function Floor.dance(on: boolean)
 	if not on then
 		stopTracks()
 	end
+	-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 	send("dance", { on = on })
 	paint()
 end
@@ -363,6 +364,7 @@ for i = 1, 4 do
 	n.ZIndex = 2
 	row.Activated:Connect(function()
 		Feel.play("ui")
+		-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 		send("vote", { n = i })
 	end)
 	choiceRows[i] = { row = row, fill = fill, name = name, n = n }
@@ -484,6 +486,7 @@ function Floor.showMenu(counter: string?)
 		b.Activated:Connect(function()
 			Feel.play("ui")
 			closeMenu()
+			-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 			send("drink", { id = drink.id })
 		end)
 	end
@@ -505,6 +508,7 @@ sip.Visible = false
 function Floor.sip()
 	if sip.Visible then
 		Feel.play("ui")
+		-- selene: allow(mismatched_arg_count) -- callback starts as an empty placeholder and is swapped in later
 		send("sip")
 	end
 end
@@ -538,6 +542,7 @@ RunService.Stepped:Connect(function()
 			local p = (now - at) / SIP_TIME
 			local lift = math.clamp(math.min(p, 1 - p) * 4, 0, 1)
 			lift = lift * lift * (3 - 2 * lift)
+			-- selene: allow(incorrect_standard_library_use) -- CFrame.identity is a CFrame; Selene's Roblox list lacks it
 			bend(character, "RightUpperArm", "RightShoulder", CFrame.identity:Lerp(SIP_SHOULDER, lift))
 			bend(character, "RightLowerArm", "RightElbow", CFrame.Angles(math.rad(90) * lift, 0, 0))
 		end
